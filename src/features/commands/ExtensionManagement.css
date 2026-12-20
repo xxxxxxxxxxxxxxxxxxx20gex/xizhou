@@ -52,6 +52,27 @@
 .plugin-skill-dialog header, .plugin-skill-dialog header > div { display: flex; align-items: center; gap: var(--space-3); }
 .plugin-skill-dialog header { justify-content: space-between; }
 .plugin-skill-dialog h2, .plugin-skill-dialog p { margin: 0; }
+.plugin-group-editor { width: min(520px, calc(100vw - 48px)); overflow-wrap: anywhere; }
+.plugin-group-editor h2 { font-size: var(--text-title); }
+.plugin-group-editor p, .plugin-group-members small { color: var(--text-muted); font-size: var(--text-label); }
+.plugin-group-editor p.error { color: var(--accent-danger); }
+.plugin-group-editor > input {
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-control);
+  background: var(--surface-input);
+  color: var(--text-primary);
+  font-size: var(--text-ui);
+}
+.plugin-group-members { height: min(36vh, 360px); overflow: auto; overscroll-behavior: contain; }
+.plugin-group-members label { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); font-size: var(--text-ui); cursor: pointer; }
+.plugin-group-members label:hover { background: var(--surface-raised); }
+.plugin-group-members span { flex: 1; min-width: 0; }
+.plugin-group-members small { display: block; }
+.plugin-group-editor footer { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.plugin-group-editor footer button:first-child:nth-last-child(3) { margin-right: auto; color: var(--accent-danger); }
+.plugin-group-editor footer button:last-child { background: var(--surface-action); color: var(--text-on-action); }
 .skill-detail-dialog { width: min(900px, calc(100vw - 48px)); height: min(760px, calc(100vh - 48px)); padding: var(--space-6); }
 .skill-detail-dialog header { align-items: center; }
 .skill-detail-toolbar { min-height: var(--control-height-large); }

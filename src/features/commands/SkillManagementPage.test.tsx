@@ -29,6 +29,7 @@ const skill = (overrides: Partial<SkillMetadata> = {}): SkillMetadata => ({
 });
 const defaults = () => ({
   codexHome: "C:/cs-home", onClose: vi.fn(),
+  readConfig: vi.fn(async () => ({ version: "1", servers: {} })),
   loadSkills: vi.fn(async (): Promise<SkillMetadata[]> => []),
   setEnabled: vi.fn(async (_path: string, enabled: boolean) => enabled),
 });

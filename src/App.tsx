@@ -353,7 +353,7 @@ function App() {
           {pluginPages.map(({ id, Panel }) => <AgentPluginPage key={id} Panel={Panel} active={mainView === id} askAgent={session.askPluginAgent}
             channelId={settings.activeChannelId} settings={conversation} loadModels={loadModels}
             onClose={() => setMainView("conversation")} />)}
-          {page ? null : mainView === "skills" ? <SkillManagementPage key={session.codexHome} loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged} onClose={() => setMainView("conversation")} /> : <>
+          {page ? null : mainView === "skills" ? <SkillManagementPage key={session.codexHome} readConfig={session.extensions.readMcpConfig} loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged} onClose={() => setMainView("conversation")} /> : <>
           {session.turns.length > 0 ? (
             <ConversationTimeline
               key={session.thread?.id ?? "new"}
@@ -427,7 +427,7 @@ function App() {
                   : currentProjectPath ? "描述任务，输入 / 使用命令或 @ 引用文件…" : "正在准备默认项目目录…"} />
               {currentProjectPath && mentionQuery !== null && <FileMentionMenu query={mentionQuery} results={mentionResults} loading={mentionLoading} onSelect={selectMention} />}
               {slashMenuVisible && <SlashCommandMenu query={slashQuery ?? ""} selectedIndex={slashSelectedIndex} hasThread={Boolean(session.thread)} running={session.running} onSelect={(id) => void runSlashCommand(id)} />}
-              {commandPanel === "skills" && <SkillPicker codexHome={session.codexHome} selected={skills} revision={session.skillsRevision} loadSkills={session.listSkills} onToggle={toggleSkill} onClose={() => setCommandPanel(null)} />}
+              {commandPanel === "skills" && <SkillPicker key={session.codexHome} codexHome={session.codexHome} selected={skills} revision={session.skillsRevision} loadSkills={session.listSkills} onToggle={toggleSkill} onClose={() => setCommandPanel(null)} />}
               {commandPanel === "mcp" && <McpStatusPanel key={session.thread?.id} loadServers={session.listMcpServers} loginServer={session.loginMcpServer} reloadServers={session.reloadMcpServers} readResource={session.readMcpResource} readConfig={session.extensions.readMcpConfig} writeConfig={session.extensions.writeMcpConfig} revision={session.skillsRevision} onChanged={session.extensionsChanged} onClose={() => setCommandPanel(null)} />}
               {commandPanel === "review" && <ReviewPanel startReview={session.startReview} onStarted={() => { setCommandPanel(null); setCommandNotice("已在当前会话启动代码审查。"); }} onClose={() => setCommandPanel(null)} />}
               <div className="composer-toolbar">

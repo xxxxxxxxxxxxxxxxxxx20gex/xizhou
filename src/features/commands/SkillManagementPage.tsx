@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { Layers, Plus, Search, Trash2 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import { errorMessage } from "../../shared/errors";
+import type { UserMcpConfig } from "../extensions/mcpConfig";
+import { readGroups, saveGroups, type PluginGroup } from "../extensions/pluginGroups";
+import { PluginGroupEditor } from "./PluginGroupEditor";
 import "./CommandPanels.css";
 import "./ExtensionManagement.css";
 import { SkillDetailDialog } from "./SkillDetailDialog";
@@ -13,6 +16,7 @@ import { builtins, localFolder, matchesSkillQuery, skillInfo, type Builtin } fro
 
 interface Props {
   loadSkills: (forceReload?: boolean) => Promise<SkillMetadata[]>;
+  readConfig: () => Promise<UserMcpConfig>;
   revision: number;
   codexHome: string;
   setEnabled: (path: string, enabled: boolean) => Promise<boolean>;
@@ -22,8 +26,10 @@ interface Props {
   onOpenSkillPath?: (path: string) => Promise<void>;
 }
 
-export function SkillManagementPage({ loadSkills, revision, codexHome, setEnabled, onClose, onChanged, readSkillContent, onOpenSkillPath }: Props) {
+export function SkillManagementPage({ loadSkills, readConfig, revision, codexHome, setEnabled, onClose, onChanged, readSkillContent, onOpenSkillPath }: Props) {
   const [skills, setSkills] = useState<SkillMetadata[]>([]);
+  const [{ groups, error: groupError }, setGroups] = useState(() => readGroups(codexHome));
+  const [editing, setEditing] = useState<PluginGroup | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -120,13 +126,14 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
   const installed = new Map<string, SkillMetadata>();
   const others: SkillMetadata[] = [];
   for (const skill of skills) {
-    if (skill.pluginId) continue;
     const folder = localFolder(skill, codexHome);
     if (folder && builtins.some(item => item.id === folder)) installed.set(folder, skill);
     else others.push(skill);
   }
   others.sort((a, b) => a.name.localeCompare(b.name, "zh-CN") || a.path.localeCompare(b.path, "en"));
   const normalized = query.trim().toLocaleLowerCase();
+  const visibleGroups = groups.filter(group => [group.name, ...group.members.map(ref => ref.name)]
+    .some(text => text.toLowerCase().includes(normalized)));
   const selectedState = skills.find(skill => skill.path === selected?.path) || selected;
   const detail = selectedState && skillInfo(selectedState, builtins.find(item => installed.get(item.id) === selectedState));
 
@@ -141,6 +148,7 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
       <header className="skill-management-header">
         <h1>技能</h1>
         <div>
+          <button type="button" disabled={!codexHome || !!groupError || busy} onClick={() => setEditing({ id: "", name: "", members: [] })}>新建组合</button>
           <button type="button" disabled={busy} onClick={() => void install()}>从目录安装</button>
           <button type="button" onClick={onClose}>返回会话</button>
         </div>
@@ -149,11 +157,32 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
       {error && !selectedState && <p className="error" role="alert">{error}</p>}
       {loadError && <p className="error" role="alert">{loadError}</p>}
       {checkError && <p className="error" role="alert">{checkError}</p>}
+      {groupError && <p className="error" role="alert">{groupError}</p>}
+      {editing && <PluginGroupEditor group={editing} skills={skills} readConfig={readConfig} onClose={() => setEditing(null)}
+        onSave={group => {
+          const next = !group ? groups.filter(item => item.id !== editing.id)
+            : editing.id ? groups.map(item => item.id === editing.id ? group : item) : [...groups, group];
+          saveGroups(codexHome, groups, next);
+          setGroups({ groups: next, error: "" });
+        }} />}
+      {visibleGroups.length > 0 && <section className="skill-management-section" aria-label="个人组合">
+        <h2>个人组合</h2>
+        {visibleGroups.map(group => <div key={group.id} className="skill-management-card">
+          <button type="button" className="skill-management-main" onClick={() => setEditing(group)}>
+            <span className="skill-management-icon"><Layers aria-hidden="true" /></span>
+            <span className="skill-management-copy">
+              <span className="skill-management-title"><strong>{group.name}</strong></span>
+              <span className="skill-management-description">{group.members.map(ref => ref.name).join(" · ")}</span>
+            </span>
+          </button>
+          <button type="button" className="skill-management-install" aria-label={"编辑组合 " + group.name} onClick={() => setEditing(group)}>编辑</button>
+        </div>)}
+      </section>}
       {["栖舟内置", "个人", "系统"].map(group => {
         const rows = [
           ...builtins.filter(item => item.group === group).map(item => ({ ...item, skill: installed.get(item.id) })),
-          ...others.filter(skill => (skill.scope === "user" ? "个人" : "系统") === group)
-            .map(skill => ({ ...skillInfo(skill), id: skill.path, aliases: "", skill })),
+          ...others.filter(skill => (skill.pluginId || skill.scope === "user" ? "个人" : "系统") === group)
+            .map(skill => ({ ...skillInfo(skill), id: skill.path, aliases: skill.pluginId ?? "", skill })),
         ].filter(row => matchesSkillQuery(normalized, row.skill, row.title, row.aliases, row.description,
           "command" in row ? row.id : ""));
         if (!rows.length) return null;
@@ -163,13 +192,13 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
             const { skill } = row;
             const { title, description, Icon } = skill && "command" in row ? skillInfo(skill, row) : row;
             const update = "command" in row && skill ? updates[row.id] : undefined;
-            const scope = skill?.scope === "repo" ? "项目" : skill?.scope === "admin" ? "管理员" : null;
+            const scope = skill?.pluginId ? "插件" : skill?.scope === "repo" ? "项目" : skill?.scope === "admin" ? "管理员" : null;
             const summary = <>
               <span className="skill-management-icon"><Icon aria-hidden="true" /></span>
               <span className="skill-management-copy">
                 <span className="skill-management-title"><strong>{title}</strong>{scope && <em className="skill-scope-badge">{scope}</em>}</span>
                 {update?.state === "failed" ? <span className="error" role="alert">无法检查更新：{update.error}</span>
-                  : <span className="skill-management-description">{description}</span>}
+                  : <span className="skill-management-description">{skill?.pluginId && skill.pluginId + " · "}{description}</span>}
               </span>
             </>;
             return <article key={row.id} className="skill-management-card">
@@ -183,7 +212,7 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
                     busy={busy} onUpdate={() => void updateBuiltin(row.id, update)} />}
                   {localFolder(skill, codexHome) && <CompactIconButton className="skill-management-remove" icon={<Trash2 aria-hidden="true" />}
                     label={"卸载" + title} title={"卸载" + title + "（可恢复）"} disabled={busy} onClick={() => void uninstall(skill)} />}
-                  {enableSwitch(skill)}
+                  {skill.pluginId ? <span className="skill-scope-badge">由插件管理</span> : enableSwitch(skill)}
                 </> : "command" in row && <button type="button" className="skill-management-install" aria-label={"安装" + title}
                   disabled={busy} onClick={() => void installBuiltin(row.command)}><Plus aria-hidden="true" />安装</button>}
               </div>
@@ -192,7 +221,7 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
         </section>;
       })}
       {selectedState && detail && <SkillDetailDialog title={detail.title} description={detail.description} path={selectedState.path}
-        icon={<detail.Icon />} toolbarAction={enableSwitch(selectedState)} content={content} loading={contentLoading}
+        icon={<detail.Icon />} toolbarAction={!selectedState.pluginId && enableSwitch(selectedState)} content={content} loading={contentLoading}
         contentError={contentError} error={error} onOpenPath={onOpenSkillPath} onClose={() => setSelected(null)} />}
     </div>
   </div>;

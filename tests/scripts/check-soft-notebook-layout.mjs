@@ -94,7 +94,7 @@ function Host({view}) {
  window.readySetup=()=>{setSandboxReadiness('ready');setSandboxSetup({pending:false,error:''})};
  if(closed)return h('button',{id:'reopen',onClick:()=>setClosed(false)},'重新打开');
  const close=()=>{window.closedCount=(window.closedCount||0)+1;setClosed(true)};
- if(view==='skills')return h('div',{style:{height:'100%',display:'grid',gridTemplateRows:'0 minmax(0,1fr) 0',gridTemplateColumns:'minmax(0,1fr)'}},h(SkillManagementPage,{loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async()=>true,onChanged:noop,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
+ if(view==='skills')return h('div',{style:{height:'100%',display:'grid',gridTemplateRows:'0 minmax(0,1fr) 0',gridTemplateColumns:'minmax(0,1fr)'}},h(SkillManagementPage,{readConfig:async()=>({version:"1",servers:{docs:{enabled:false}}}),loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async()=>true,onChanged:noop,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
  if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
  if(view==='empty')return h(EmptyWorkspace);
  if(view==='context')return h(React.Fragment,null,h('button',{id:'anchor'},'操作'),h(ContextMenu,{label:'测试菜单',anchor:document.body,x:80,y:80,actions:[{label:'复制',icon:h(Copy),run:noop}],onClose:close,onError:noop}));
@@ -213,6 +213,21 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await page.getByRole('dialog').waitFor();
           await page.mouse.click(2,2);
           await page.getByRole('dialog').waitFor({state:'detached'});
+          const create = page.getByRole("button", {name:"新建组合"});
+          await create.focus();
+          await page.keyboard.press("Enter");
+          const group = page.getByRole("dialog", {name:"新建组合"});
+          await group.getByRole("checkbox", {name:/docs MCP/}).waitFor();
+          assert(await group.getByLabel("组合名称").evaluate(el => el === document.activeElement));
+          await group.getByLabel("组合名称").fill("项目助手");
+          await group.getByRole("checkbox", {name:/项目文档管理/}).check();
+          await group.getByRole("checkbox", {name:/docs MCP/}).check();
+          assert(await group.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight));
+          await screenshot(page, `plugin-group-${theme}-${width}.png`);
+          await page.keyboard.press("Escape");
+          await group.waitFor({state:"detached"});
+          assert(await create.evaluate(el => el === document.activeElement));
+          assert.equal(await page.getByText("项目助手", {exact:true}).count(),0);
         }
         if (view === "slash") {
           assert.equal(await page.getByRole('option').count(), 7);

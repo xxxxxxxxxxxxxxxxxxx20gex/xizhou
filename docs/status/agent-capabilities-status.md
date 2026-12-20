@@ -2,11 +2,13 @@
 
 - 模块职责：把 app-server 的 Skill、MCP、上下文压缩、目标、计划和 Review 映射为 Composer `+` 菜单与 `/` 快捷命令体验。
 - 当前状态：工作台管理独立 Skill 和用户级 MCP 配置，不管理 Core 插件市场或安装生命周期。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：MCP 本地表单校验失败不重读配置，错误显示在操作栏；后台刷新保留列表，不插入加载行。重载失败可通过「刷新」重试，新增或更换 Token 后按[退出步骤](../../README.md#mcp-服务器)重启栖舟。
+- 最近变更：技能页可创建、编辑和删除个人组合；`/skills` 按当前可用项批量添加。包内技能显示归属，不写入独立技能配置。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
-- 最后更新：2026-12-17
+- 最后更新：2026-12-20
 
 ## 技能来源与能力边界
+
+- [个人组合](../../src/features/extensions/pluginGroups.ts)按数据目录写入 WebView 本地存储，不随数据迁移。技能按路径、名称和所属插件匹配，缺失或关闭的不附加；MCP 只记录用户配置名称，不读运行状态，不变更启停。每目录最多 200 个组合、每组 100 个引用；读取失败或外部变更时不覆盖。
 
 - [资源解析](../../src-tauri/src/builtin_skills.rs)依次检查资源目录下的 `_up_/bundled/skills` 和 `bundled/skills`，以目标技能存在 `SKILL.md` 为准。只有 Debug 可再回退到源码。安装不覆盖已有目录，依赖、重装与恢复见[技能说明](../../README.md#技能)。
 - 安装、更新和卸载通过扩展 revision 刷新列表。随包技能新装后请求默认关闭；启停写入 `skills/config/write`，以 `effectiveEnabled` 为准。管理页另查内置别名，选择器仅列启用项，提交使用 Core 返回的名称与路径。
