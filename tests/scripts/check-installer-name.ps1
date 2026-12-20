@@ -12,8 +12,11 @@ try {
     $result = & $rename -BundleDirectory $temporary
     if ($result -ne $expected -or (Test-Path $old) -or (Test-Path "$old.sig")) { throw 'Rename failed' }
     if ([IO.File]::ReadAllText($expected) -ne 'test installer' -or [IO.File]::ReadAllText("$expected.sig") -ne 'test signature') { throw 'Asset content changed' }
-    & (Join-Path $root 'scripts/generate-updater-manifest.ps1') -BundleDirectory $temporary -Repository 'test/repository' -Tag "v$($config.version)" -OutputPath (Join-Path $temporary 'latest.json') | Out-Null
-    $manifest = Get-Content -Raw (Join-Path $temporary 'latest.json') | ConvertFrom-Json
+    $tag = "v$($config.version)"
+    $notes = & (Join-Path $root 'scripts/read-release-notes.ps1') -Tag $tag
+    & (Join-Path $root 'scripts/generate-updater-manifest.ps1') -BundleDirectory $temporary -Repository 'test/repository' -Tag $tag -Notes $notes -OutputPath (Join-Path $temporary 'latest.json') | Out-Null
+    $manifest = Get-Content -Raw -Encoding UTF8 (Join-Path $temporary 'latest.json') | ConvertFrom-Json
+    if ($manifest.notes -cne $notes) { throw 'Manifest release notes differ from the release summary' }
     if (-not $manifest.platforms.'windows-x86_64'.url.EndsWith([IO.Path]::GetFileName($expected))) { throw 'Manifest uses old name' }
     [IO.File]::WriteAllText($old, 'new unsigned test installer')
     & $rename -BundleDirectory $temporary | Out-Null
@@ -21,7 +24,7 @@ try {
     $rejected = $false
     try { & $rename -BundleDirectory $temporary | Out-Null } catch { $rejected = $true }
     if (-not $rejected) { throw 'Missing new installer accepted' }
-    Write-Output 'PASS: installer rename, signature pairing, repeat build, missing source and updater URL'
+    Write-Output 'PASS: installer rename, signature pairing, repeat build, missing source, updater URL and release notes'
 } finally {
     $resolved = [IO.Path]::GetFullPath($temporary)
     $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
