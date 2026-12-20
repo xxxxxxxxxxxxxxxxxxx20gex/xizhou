@@ -11,6 +11,7 @@ mod config;
 mod credentials;
 mod desktop_pet;
 mod mcp_credentials;
+mod plugin_packages;
 mod skill_files;
 mod runtime;
 mod workspace;
@@ -35,6 +36,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(desktop_pet::init())
         .manage(AppServerState::default())
+        .manage(plugin_packages::Staging::default())
         .manage(application_update::DownloadState::default())
         .setup(move |app| {
             let window = app.get_webview_window("main").ok_or("主窗口不存在")?;
@@ -75,6 +77,9 @@ pub fn run() {
             mcp_credentials::save_mcp_secret,
             skill_files::install_local_skill,
             skill_files::uninstall_local_skill,
+            plugin_packages::prepare_plugin_package,
+            plugin_packages::discard_plugin_package,
+            plugin_packages::check_plugin_change,
             builtin_skills::install_builtin_skill,
             builtin_skills::install_builtin_cs_docs,
             builtin_skills::install_builtin_amap,

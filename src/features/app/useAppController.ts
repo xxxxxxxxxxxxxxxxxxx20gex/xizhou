@@ -256,7 +256,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   useEffect(() => setSlashSelectedIndex(0), [slashQuery]);
 
   useDismissiblePopover<HTMLDivElement>({
-    open: slashMenuVisible || commandPanel !== null,
+    open: slashMenuVisible || typeof commandPanel === "string",
     onClose: () => {
       setSlashMenuDismissed(true);
       setCommandPanel(null);

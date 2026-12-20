@@ -121,7 +121,8 @@ export async function isolated(run) {
     });
     send({ method: "initialized" });
     async function start(params = {}) {
-      const { thread } = await rpc("thread/start", { cwd, approvalPolicy: "never", sandbox: "read-only", ...params });
+      const { thread, disabledPluginIds } = await rpc("thread/start", { cwd, approvalPolicy: "never", sandbox: "read-only", ...params });
+      assert(Array.isArray(disabledPluginIds), "thread/start must report exclusions");
       return thread.id;
     }
     async function finish(turnId) {
@@ -157,7 +158,7 @@ export async function isolated(run) {
     await mkdir(cwd);
     gateway.listen(0, "127.0.0.1");
     await once(gateway, "listening");
-    await run({ cwd, connect, holdNext });
+    await run({ cwd, connect, holdNext, requests });
   } finally {
     await stop();
     gateway.closeAllConnections();

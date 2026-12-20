@@ -2,11 +2,13 @@
 
 - 模块职责：维护双向 JSON-RPC 请求、响应、通知和反向请求。
 - 当前状态：主会话、临时侧聊和插件对话复用同一连接。业务接口按[协议与生成类型](protocol-status.md)适配；有生成类型不代表存在业务调用。
-- 最近变更：[插件对话](../../src/features/runtime/pluginAgent.ts)按次注册动态工具；宿主处理连接、调用归属与回收，业务工具由[插件定义](../plugin-development.md#插件对话)。
+- 最近变更：`thread/start`、`thread/fork`、`thread/resume` 记录会话目录与禁用列表，设置通知更新、退订和断线清理；普通发送只重算[托管包](agent-capabilities-status.md#个人插件)的禁用状态。
 - 当前接口：Tauri Transport、Thread／Turn、文件读写与监听、Skills、MCP、模型、Review、压缩、目标、Windows 沙箱和 Item 事件。插件工具处理 `item/tool/call`，审批与问答按[审批规则](approvals-status.md)分派。
-- 最后更新：2026-12-18
+- 最后更新：2026-12-20
 
 ## 连接和消息归属
+
+- [插件对话](../../src/features/runtime/pluginAgent.ts)按次绑定动态工具，插件助手与桌宠共用临时线程入口，不向主对话注册安装工具。`turn/start` 过滤时保留非托管禁用项；记录上限 256 条，缺少托管包所需的上下文时要求重新打开会话。
 
 - `xizhou-plugin` 不加入普通线程退订集合，完成时不刷新主历史。调用必须匹配进程代际、临时线程、回合及无命名空间的本轮工具名。取消或超时后释放监听，在原连接可用时尝试中断及退订；断开不重放。
 - 渠道和数据目录切换共用重连入口，切换中禁止业务组件自行启动 Core。启动失败仅在已取得进程时请求停止。

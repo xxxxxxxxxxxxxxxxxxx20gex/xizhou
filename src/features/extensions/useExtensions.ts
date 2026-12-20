@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import type { AppServerClient } from "../runtime/appServerClient";
+import { applyPackage, type PackageChange } from "./pluginPackages";
 import { mcpHttpUrl, mcpKey, userMcpConfig, type McpConfig } from "./mcpConfig";
 
 export function useExtensions(ensureConnected: () => Promise<AppServerClient>) {
@@ -19,5 +20,8 @@ export function useExtensions(ensureConnected: () => Promise<AppServerClient>) {
   }, [ensureConnected]);
   const setSkillEnabled = useCallback(async (path: string, enabled: boolean) =>
     (await (await ensureConnected()).writeSkillConfig({ path, enabled })).effectiveEnabled, [ensureConnected]);
-  return { readMcpConfig, writeMcpConfig, readSkillContent, setSkillEnabled };
+  const listPackages = useCallback(async () => (await ensureConnected()).extensions.packages(), [ensureConnected]);
+  const changePackage = useCallback(async (home: string, change: PackageChange) =>
+    applyPackage(await ensureConnected(), home, change), [ensureConnected]);
+  return { readMcpConfig, writeMcpConfig, readSkillContent, setSkillEnabled, listPackages, changePackage };
 }

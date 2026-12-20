@@ -56,7 +56,21 @@
 .plugin-group-editor h2 { font-size: var(--text-title); }
 .plugin-group-editor p, .plugin-group-members small { color: var(--text-muted); font-size: var(--text-label); }
 .plugin-group-editor p.error { color: var(--accent-danger); }
-.plugin-group-editor > input {
+.plugin-assistant-result { overflow: auto; white-space: pre-wrap; line-height: 1.6; font-size: var(--text-ui); }
+.plugin-assistant .plugin-assistant-result p { margin-top: var(--space-2); color: var(--text-secondary); }
+.plugin-assistant textarea { resize: vertical; max-height: 36vh; font-family: inherit; }
+.plugin-scope { display: flex; justify-content: flex-end; color: var(--text-muted); font-size: var(--text-label); }
+.plugin-scope label { display: flex; gap: var(--space-2); align-items: center; }
+.plugin-scope select, .package-row select {
+  background: var(--surface-panel);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-2);
+  min-height: var(--control-height-compact);
+  font-size: var(--text-label);
+}
+.plugin-group-editor > textarea, .plugin-group-editor > input {
   min-height: var(--control-height);
   padding: 0 var(--space-2);
   border: 1px solid var(--border-input);

@@ -40,6 +40,7 @@ pub struct StartedServer {
     #[serde(flatten)]
     process: AppServerProcess,
     previous_homes: Vec<String>,
+    personal_plugins: Result<Vec<crate::plugin_packages::Package>, String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -132,6 +133,7 @@ pub fn app_server_start(
     let executable = resolve_codex_executable()?;
     let codex_home = resolve_codex_home(&app)?;
     let previous_homes = crate::codex_home::previous_homes(&codex_home)?;
+    let personal_plugins = crate::plugin_packages::installed(&codex_home);
     let catalog_path = crate::catalog::materialize_catalog(&codex_home, &channel.vendor)?;
     // A disconnected workspace drive must not prevent opening other projects.
     // This empty directory is process-only: new threads require an explicit cwd.
@@ -247,7 +249,7 @@ pub fn app_server_start(
         }
     });
 
-    Ok(StartedServer { process, previous_homes })
+    Ok(StartedServer { process, previous_homes, personal_plugins })
 }
 
 /// 把激活渠道翻译成 app-server 启动参数。

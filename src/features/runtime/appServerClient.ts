@@ -294,7 +294,8 @@ export class AppServerClient {
     return this.request<TurnSettingsUpdateResponse>("turn/settings/update", params);
   }
 
-  addQueuedSubmission(params: ThreadQueueAddParams) {
+  async addQueuedSubmission(params: ThreadQueueAddParams) {
+    this.extensions.checkContinuation(params, this.serverInfo?.codexHome);
     return this.request<ThreadQueueAddResponse>("thread/queue/add", params);
   }
 
@@ -315,7 +316,10 @@ export class AppServerClient {
   }
 
   unsubscribeThread(params: ThreadUnsubscribeParams) {
-    return this.request<ThreadUnsubscribeResponse>("thread/unsubscribe", params);
+    return this.request<ThreadUnsubscribeResponse>("thread/unsubscribe", params).then(result => {
+      this.extensions.forget(params.threadId);
+      return result;
+    });
   }
 
   startThread(params: ThreadStartParams) {
@@ -422,18 +426,30 @@ export class AppServerClient {
     return this.request<FsUnwatchResponse>("fs/unwatch", params);
   }
 
-  startTurn(params: TurnStartParams, collaborationMode?: CollaborationMode) {
-    return this.request<TurnStartResponse>(
+  async startTurn(params: TurnStartParams, collaborationMode?: CollaborationMode) {
+    let unavailable: string[] | undefined;
+    if (this.extensions.catalogUnavailable) {
+      const generation = this.generation;
+      const {data} = await this.listSkills({ forceReload: true });
+      if (!data.length || data.some(row => row.errors.length) || this.generation !== generation)
+        throw Error("无法核对个人插件，请检查插件记录。");
+      unavailable = data.flatMap(row => row.skills.flatMap(s => s.pluginId?.endsWith("@xizhou-local") ? [s.pluginId] : []));
+    }
+    params = this.extensions.filterTurn(params, this.serverInfo?.codexHome, unavailable);
+    const result = await this.request<TurnStartResponse>(
       "turn/start",
       collaborationMode ? { ...params, collaborationMode } : params,
     );
+    this.extensions.rememberTurn(params);
+    return result;
   }
 
   interruptTurn(params: TurnInterruptParams) {
     return this.request<TurnInterruptResponse>("turn/interrupt", params);
   }
 
-  steerTurn(params: TurnSteerParams) {
+  async steerTurn(params: TurnSteerParams) {
+    this.extensions.checkContinuation(params, this.serverInfo?.codexHome);
     return this.request<TurnSteerResponse>("turn/steer", params);
   }
 
@@ -455,6 +471,7 @@ export class AppServerClient {
       await this.attachTransportListeners();
       const process = await this.transport.start();
       this.activeProcess = process;
+      this.extensions.setPackages(process.personalPlugins);
       this.initializeResponse = await this.requestRaw<InitializeResponse>("initialize", {
         clientInfo: { name: APP_NAME, title: "栖舟", version: APP_VERSION },
         capabilities: {
@@ -515,7 +532,12 @@ export class AppServerClient {
       clearTimeout(pending.timeout);
       this.pending.delete(message.id);
       if (message.error) pending.reject(new RpcResponseError(`${message.error.code}: ${message.error.message}`));
-      else pending.resolve(message.result ?? null);
+      else {
+        if (message.result && ["thread/start", "thread/resume", "thread/fork"].includes(pending.method)) {
+          this.extensions.track(message.result as ThreadStartResponse | ThreadResumeResponse | ThreadForkResponse);
+        }
+        pending.resolve(message.result ?? null);
+      }
       return;
     }
 
@@ -525,6 +547,7 @@ export class AppServerClient {
     }
 
     if (message.method) {
+      if (message.method === "thread/settings/updated") this.extensions.update(message.params as import("../../generated/app-server/v2").ThreadSettingsUpdatedNotification);
       this.notificationHandlers.get(message.method)?.forEach((handler) => handler(message.params));
     }
   }
@@ -534,6 +557,7 @@ export class AppServerClient {
     this.status = "stopped";
     this.initializeResponse = null;
     this.activeProcess = null;
+    this.extensions.setPackages(undefined);
     this.disposeListeners();
     for (const request of this.pending.values()) {
       clearTimeout(request.timeout);

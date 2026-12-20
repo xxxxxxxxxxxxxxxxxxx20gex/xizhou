@@ -9,6 +9,7 @@ import {
   PanelRight,
   Settings,
   Sparkles,
+  Boxes,
   X,
 } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -20,6 +21,7 @@ import { ImageAnnotationContext } from "./features/attachments/ImageAnnotationCo
 import { McpStatusPanel } from "./features/commands/McpStatusPanel";
 import { ReviewPanel } from "./features/commands/ReviewPanel";
 import { SkillPicker } from "./features/commands/SkillPicker";
+import { PluginAssistant } from "./features/commands/PluginAssistant";
 import { SkillManagementPage } from "./features/commands/SkillManagementPage";
 import { SendModeControl } from "./features/composer/SendModeControl";
 import { ComposerAddMenu } from "./features/composer/ComposerAddMenu";
@@ -247,12 +249,14 @@ function App() {
   }
 
   const [conversationImage, setConversationImage] = useState<string | null>(null);
-  function openPage(id: "skills" | PluginId) {
+  function openPage(id: "conversation" | "skills" | PluginId) {
     setMainView(id);
     setSideChatMaximized(false);
     setCommandPanel(null);
     setModelPickerOpen(false);
   }
+
+  const mcpPanel = commandPanel === "mcp" && <McpStatusPanel key={session.thread?.id} loadServers={session.listMcpServers} loginServer={session.loginMcpServer} reloadServers={session.reloadMcpServers} readResource={session.readMcpResource} readConfig={session.extensions.readMcpConfig} writeConfig={session.extensions.writeMcpConfig} revision={session.skillsRevision} onChanged={session.extensionsChanged} onClose={() => setCommandPanel(null)} />;
 
   return (
     <ImageAnnotationContext.Provider value={(image, text) => {
@@ -263,6 +267,8 @@ function App() {
       setCommandNotice(text ? "图片与批注已加入草稿，请确认后发送。" : "草图已加入附件，请确认后发送。");
     }}>
     <main className="app-shell" data-theme={personalization.theme}>
+      {commandPanel && typeof commandPanel === "object" && <PluginAssistant key={session.codexHome} session={session}
+        initial={commandPanel.plugins} ask={request => session.askPluginAgent(request, conversation)} onClose={() => setCommandPanel(null)} />}
       {conversationImage && <AttachmentPreviewDialog key={conversationImage} target={{ kind: "image", name: conversationImage.split(/[\\/]/).pop() || "图片", path: conversationImage }} readFile={session.readWorkspaceFile} onClose={() => setConversationImage(null)} onOpenPath={openResourceInExplorer} onOpenInExplorer={openResourceInExplorer} />}
       {sketchOpen && <AttachmentPreviewDialog sketchMode target={{ kind: "image", name: "草图.png", url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='%23101112'/%3E%3C/svg%3E" }} readFile={session.readWorkspaceFile} onClose={() => setSketchOpen(false)} />}
       <WindowTitleBar>
@@ -283,8 +289,8 @@ function App() {
               <span>新建对话</span>
             </button>
             <button type="button" className="sidebar-action" aria-current={mainView === "skills" ? "page" : undefined} onClick={() => openPage("skills")}>
-              <Sparkles aria-hidden="true" />
-              <span>技能</span>
+              <Boxes aria-hidden="true" />
+              <span>插件</span>
             </button>
             {pluginPages.map(({ id, label, Icon }) => <button key={id} type="button" className="sidebar-action"
               aria-current={mainView === id ? "page" : undefined} onClick={() => openPage(id)}>
@@ -347,13 +353,19 @@ function App() {
         <section className="conversation panel" data-content-width={personalization.contentWidth}>
           <header className="conversation-header" title={mainView === "conversation" && session.thread ? `Session ID：${session.thread.id}` : undefined}>
             <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen((open) => !open)} label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<PanelLeft aria-hidden="true" />} />
-            <strong title={mainView === "conversation" && session.thread ? threadFullTitle(session.thread) : undefined}>{page?.label ?? (mainView === "skills" ? "技能" : session.thread ? threadTitle(session.thread) : "新对话")}</strong>
+            <strong title={mainView === "conversation" && session.thread ? threadFullTitle(session.thread) : undefined}>{page?.label ?? (mainView === "skills" ? "插件" : session.thread ? threadTitle(session.thread) : "新对话")}</strong>
             <CompactIconButton className="drawer-toggle-right" onClick={() => setInspectorOpen((open) => !open)} label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<PanelRight aria-hidden="true" />} />
           </header>
           {pluginPages.map(({ id, Panel }) => <AgentPluginPage key={id} Panel={Panel} active={mainView === id} askAgent={session.askPluginAgent}
             channelId={settings.activeChannelId} settings={conversation} loadModels={loadModels}
             onClose={() => setMainView("conversation")} />)}
-          {page ? null : mainView === "skills" ? <SkillManagementPage key={session.codexHome} readConfig={session.extensions.readMcpConfig} loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged} onClose={() => setMainView("conversation")} /> : <>
+          {page ? null : mainView === "skills" ? <>
+            <SkillManagementPage key={session.codexHome} readConfig={session.extensions.readMcpConfig} loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged}
+              catalog={{ listPackages: session.extensions.listPackages, scope: { cwd: currentProjectPath, threadId: session.thread?.id },
+                manage: name => setCommandPanel({ plugins: name ? "管理插件 " + name : "" }), mcp: () => setCommandPanel("mcp") }}
+              onClose={() => openPage("conversation")} />
+            {mcpPanel}
+          </> : <>
           {session.turns.length > 0 ? (
             <ConversationTimeline
               key={session.thread?.id ?? "new"}
@@ -428,7 +440,7 @@ function App() {
               {currentProjectPath && mentionQuery !== null && <FileMentionMenu query={mentionQuery} results={mentionResults} loading={mentionLoading} onSelect={selectMention} />}
               {slashMenuVisible && <SlashCommandMenu query={slashQuery ?? ""} selectedIndex={slashSelectedIndex} hasThread={Boolean(session.thread)} running={session.running} onSelect={(id) => void runSlashCommand(id)} />}
               {commandPanel === "skills" && <SkillPicker key={session.codexHome} codexHome={session.codexHome} selected={skills} revision={session.skillsRevision} loadSkills={session.listSkills} onToggle={toggleSkill} onClose={() => setCommandPanel(null)} />}
-              {commandPanel === "mcp" && <McpStatusPanel key={session.thread?.id} loadServers={session.listMcpServers} loginServer={session.loginMcpServer} reloadServers={session.reloadMcpServers} readResource={session.readMcpResource} readConfig={session.extensions.readMcpConfig} writeConfig={session.extensions.writeMcpConfig} revision={session.skillsRevision} onChanged={session.extensionsChanged} onClose={() => setCommandPanel(null)} />}
+              {mcpPanel}
               {commandPanel === "review" && <ReviewPanel startReview={session.startReview} onStarted={() => { setCommandPanel(null); setCommandNotice("已在当前会话启动代码审查。"); }} onClose={() => setCommandPanel(null)} />}
               <div className="composer-toolbar">
                 <div className="composer-tools">

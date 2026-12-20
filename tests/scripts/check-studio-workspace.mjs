@@ -52,7 +52,7 @@ try {
       assert.match(await draft.getAttribute('placeholder'),/规划/);
       await page.getByRole('radio',{name:/设定目标/}).check();
       assert.match(await draft.getAttribute('placeholder'),/目标/);
-      const skills = nav.getByRole('button',{name:'技能'});
+      const skills = nav.getByRole('button',{name:'插件'});
       assert.equal(await page.getByRole('button',{name:'工作台',exact:true}).count(),0);
       const newRow = await nav.getByRole('button',{name:'新建对话'}).boundingBox();
       const skillRow = await skills.boundingBox();
@@ -61,7 +61,7 @@ try {
       await skills.focus();
       await page.keyboard.press('Enter');
       assert.equal(await skills.getAttribute('aria-current'),'page');
-      await page.getByPlaceholder('搜索技能').waitFor();
+      await page.getByPlaceholder('搜索插件或技能').waitFor();
       await page.getByRole('button',{name:'返回会话'}).click();
       assert.equal(await skills.getAttribute('aria-current'),null);
       assert.equal(await draft.inputValue(),'保留这份草稿');

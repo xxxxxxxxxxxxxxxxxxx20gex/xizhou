@@ -43,6 +43,9 @@ const {useUpdateNotice}=await import("/src/features/preferences/useUpdateNotice.
 const {PreferencesPanel}=await import('/src/features/preferences/PreferencesPanel.tsx');
 await import('/src/features/commands/ExtensionManagement.css');
 const {SkillManagementPage}=await import('/src/features/commands/SkillManagementPage.tsx');
+const {PluginAssistant}=await import('/src/features/commands/PluginAssistant.tsx');
+const {PackageRows}=await import('/src/features/commands/PackageRows.tsx');
+const pkg={name:"example",skills:["find-docs","write-docs"],version:"1.0.0",digest:"a".repeat(64),resources:2,source:"C:/fixture/example.zip"};
 const {SlashCommandMenu}=await import('/src/features/commands/SlashCommandMenu.tsx');
 const {EmptyWorkspace}=await import('/src/features/layout/EmptyWorkspace.tsx');
 const {RuntimeLogStore}=await import('/src/features/runtime/runtimeLogStore.ts');
@@ -55,6 +58,8 @@ const skills=['image-gen','amap','project-management-docs','cs-docs','code-revie
 skills.push({name:'project-skill-with-a-very-long-name-for-narrow-windows',description:'项目范围的工具。',path:'C:/project/skills/tool/SKILL.md',enabled:true,scope:'repo'});
 const loadSkills=async()=>skills;
 window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
+  if(command==='prepare_plugin_package')return {package:pkg,marketplacePath:'C:/stage'};
+  if(command==='discard_plugin_package'){window.discarded=true;return;}
   if(command==='storage_info'){
     if(window.deferUsage)await new Promise(resolve=>{window.loadUsage=()=>{window.deferUsage=false;resolve()};});
     return {path:'C:/fixture',defaultPath:'C:/default',conversations:1024,attachments:2048,other:512,canClean:true};
@@ -94,7 +99,11 @@ function Host({view}) {
  window.readySetup=()=>{setSandboxReadiness('ready');setSandboxSetup({pending:false,error:''})};
  if(closed)return h('button',{id:'reopen',onClick:()=>setClosed(false)},'重新打开');
  const close=()=>{window.closedCount=(window.closedCount||0)+1;setClosed(true)};
- if(view==='skills')return h('div',{style:{height:'100%',display:'grid',gridTemplateRows:'0 minmax(0,1fr) 0',gridTemplateColumns:'minmax(0,1fr)'}},h(SkillManagementPage,{readConfig:async()=>({version:"1",servers:{docs:{enabled:false}}}),loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async()=>true,onChanged:noop,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
+ if(view==='plugins')return h('div',{style:{margin:40}},
+   h(PackageRows,{packages:[pkg],scope:{cwd:'C:/work',threadId:'thread'},home:'C:/fixture',onManage:noop}),
+   h(PluginAssistant,{ask:async()=>{throw Error('unexpected AI')},session:{codexHome:'C:/fixture',extensions:{
+     listPackages:async()=>[],changePackage:async()=>{window.installed=true}},extensionsChanged:noop},onClose:noop}));
+ if(view==='skills')return h('div',{style:{height:'100%',display:'grid',gridTemplateRows:'0 minmax(0,1fr) 0',gridTemplateColumns:'minmax(0,1fr)'}},h(SkillManagementPage,{catalog:{listPackages:async()=>[],manage:noop,mcp:noop,scope:{}},readConfig:async()=>({version:"1",servers:{docs:{enabled:false}}}),loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async()=>true,onChanged:noop,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
  if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
  if(view==='empty')return h(EmptyWorkspace);
  if(view==='context')return h(React.Fragment,null,h('button',{id:'anchor'},'操作'),h(ContextMenu,{label:'测试菜单',anchor:document.body,x:80,y:80,actions:[{label:'复制',icon:h(Copy),run:noop}],onClose:close,onError:noop}));
@@ -187,7 +196,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
             assert.equal(new Set(rows.map(row => row.x)).size, 1, 'installed and available titles align');
             assert.equal(new Set(rows.map(row => row.right)).size, 1, 'switch and install right edges align');
             assert(rows.every(row => row.fits && !row.overlap && row.centered), 'skill actions fit');
-            const builtins = locator.getByRole('region', {name: '栖舟内置'});
+            const builtins = locator.getByRole('region', {name: '内置插件'});
             assert.equal(await builtins.getByRole('button', {name: '安装项目文档质量治理规范'}).count(), 1);
             assert(rows.slice(0, await builtins.locator('article').count()).every(row => row.hit), 'builtin controls have a 28px hit area');
           }
@@ -230,7 +239,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await page.getByText("项目助手", {exact:true}).count(),0);
         }
         if (view === "slash") {
-          assert.equal(await page.getByRole('option').count(), 7);
+          assert.equal(await page.getByRole('option').count(), 8);
           assert.equal(await page.getByRole('option').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
           await page.getByRole('option').first().click();
           assert.equal(await page.evaluate(()=>window.selectedCommand),'skills');
@@ -376,6 +385,28 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await page.getByRole('button',{name:'重新打开'}).waitFor();
         }
       }
+      await page.evaluate(() => {window.discarded=false;window.installed=false;window.show("plugins");});
+      const assistant = page.getByRole("dialog",{name:"插件助手"});
+      await assistant.getByLabel("插件需求").fill("C:/fixture/example.zip");
+      await assistant.getByText("继续").click();
+      await assistant.getByText("检查来源").click();
+      await assistant.getByText("确认安装").waitFor();
+      await assistant.locator("summary").click();
+      assert(await assistant.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight));
+      await screenshot(page, `plugin-preview-${theme}-${width}.png`);
+      await assistant.getByText("取消").click();
+      await assistant.getByLabel("插件需求").waitFor();
+      assert(await page.evaluate(()=>window.discarded && !window.installed));
+      await page.keyboard.press("Escape");
+      await page.getByLabel("设置范围").selectOption("project:c:/work");
+      const mode=page.getByLabel("example 使用方式");
+      await mode.selectOption("off");
+      await page.getByText(/当前禁用/).waitFor();
+      await page.getByLabel("设置范围").selectOption("thread:thread");
+      await mode.selectOption("always");
+      await page.getByText(/当前常驻/).waitFor();
+      await mode.selectOption("");
+      await page.getByText(/当前禁用/).waitFor();
     }
     await page.evaluate(()=>document.documentElement.dataset.theme='system');
     await page.emulateMedia({colorScheme:'dark'});

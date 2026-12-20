@@ -8,6 +8,9 @@ import { errorMessage } from "../../shared/errors";
 import type { UserMcpConfig } from "../extensions/mcpConfig";
 import { readGroups, saveGroups, type PluginGroup } from "../extensions/pluginGroups";
 import { PluginGroupEditor } from "./PluginGroupEditor";
+import { PackageRows } from "./PackageRows";
+import type { PersonalPackage } from "../extensions/pluginPackages";
+import type { Scope } from "../extensions/pluginPolicy";
 import "./CommandPanels.css";
 import "./ExtensionManagement.css";
 import { SkillDetailDialog } from "./SkillDetailDialog";
@@ -17,6 +20,12 @@ import { builtins, localFolder, matchesSkillQuery, skillInfo, type Builtin } fro
 interface Props {
   loadSkills: (forceReload?: boolean) => Promise<SkillMetadata[]>;
   readConfig: () => Promise<UserMcpConfig>;
+  catalog: {
+    listPackages: () => Promise<PersonalPackage[]>;
+    manage: (name?: string) => void;
+    mcp: () => void;
+    scope: Scope;
+  };
   revision: number;
   codexHome: string;
   setEnabled: (path: string, enabled: boolean) => Promise<boolean>;
@@ -26,10 +35,21 @@ interface Props {
   onOpenSkillPath?: (path: string) => Promise<void>;
 }
 
-export function SkillManagementPage({ loadSkills, readConfig, revision, codexHome, setEnabled, onClose, onChanged, readSkillContent, onOpenSkillPath }: Props) {
+export function SkillManagementPage({ loadSkills, readConfig, catalog, revision, codexHome, setEnabled, onClose, onChanged, readSkillContent, onOpenSkillPath }: Props) {
   const [skills, setSkills] = useState<SkillMetadata[]>([]);
-  const [{ groups, error: groupError }, setGroups] = useState(() => readGroups(codexHome));
+  const [groupState, setGroups] = useState(() => ({ ...readGroups(codexHome), revision }));
+  if (groupState.revision !== revision) setGroups({ ...readGroups(codexHome), revision });
+  const { groups, error: groupError } = groupState;
   const [editing, setEditing] = useState<PluginGroup | null>(null);
+  const [packages, setPackages] = useState<PersonalPackage[]>([]);
+  const [packageError, setPackageError] = useState("");
+  const listPackages = catalog.listPackages;
+  useEffect(() => {
+    let active = true;
+    void listPackages().then(items => { if (active) { setPackages(items); setPackageError(""); } })
+      .catch(value => { if (active) setPackageError(errorMessage(value)); });
+    return () => { active = false; };
+  }, [listPackages, revision]);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -132,6 +152,7 @@ export function SkillManagementPage({ loadSkills, readConfig, revision, codexHom
   }
   others.sort((a, b) => a.name.localeCompare(b.name, "zh-CN") || a.path.localeCompare(b.path, "en"));
   const normalized = query.trim().toLocaleLowerCase();
+  const visiblePackages = packages.filter(pkg => [pkg.name, ...pkg.skills].some(name => name.includes(normalized)));
   const visibleGroups = groups.filter(group => [group.name, ...group.members.map(ref => ref.name)]
     .some(text => text.toLowerCase().includes(normalized)));
   const selectedState = skills.find(skill => skill.path === selected?.path) || selected;
@@ -146,16 +167,19 @@ export function SkillManagementPage({ loadSkills, readConfig, revision, codexHom
   return <div className="workspace-page skill-management-page extension-catalog">
     <div className="workspace-page-content">
       <header className="skill-management-header">
-        <h1>技能</h1>
+        <h1>插件</h1>
         <div>
+          <button type="button" disabled={busy} onClick={() => catalog.manage()}>插件助手</button>
+          <button type="button" disabled={busy} onClick={catalog.mcp}>MCP</button>
           <button type="button" disabled={!codexHome || !!groupError || busy} onClick={() => setEditing({ id: "", name: "", members: [] })}>新建组合</button>
-          <button type="button" disabled={busy} onClick={() => void install()}>从目录安装</button>
+          <button type="button" disabled={busy} onClick={() => void install()}>导入技能</button>
           <button type="button" onClick={onClose}>返回会话</button>
         </div>
       </header>
-      <div className="skill-management-search"><Search aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索技能" /></div>
+      <div className="skill-management-search"><Search aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索插件或技能" /></div>
       {error && !selectedState && <p className="error" role="alert">{error}</p>}
-      {loadError && <p className="error" role="alert">{loadError}</p>}
+      {(loadError || packageError) && <p className="error" role="alert">{loadError || packageError}
+        <button type="button" className="skill-management-install" onClick={onChanged}>重试</button></p>}
       {checkError && <p className="error" role="alert">{checkError}</p>}
       {groupError && <p className="error" role="alert">{groupError}</p>}
       {editing && <PluginGroupEditor group={editing} skills={skills} readConfig={readConfig} onClose={() => setEditing(null)}
@@ -163,36 +187,38 @@ export function SkillManagementPage({ loadSkills, readConfig, revision, codexHom
           const next = !group ? groups.filter(item => item.id !== editing.id)
             : editing.id ? groups.map(item => item.id === editing.id ? group : item) : [...groups, group];
           saveGroups(codexHome, groups, next);
-          setGroups({ groups: next, error: "" });
+          setGroups({ groups: next, error: "", revision });
         }} />}
-      {visibleGroups.length > 0 && <section className="skill-management-section" aria-label="个人组合">
-        <h2>个人组合</h2>
-        {visibleGroups.map(group => <div key={group.id} className="skill-management-card">
-          <button type="button" className="skill-management-main" onClick={() => setEditing(group)}>
-            <span className="skill-management-icon"><Layers aria-hidden="true" /></span>
-            <span className="skill-management-copy">
-              <span className="skill-management-title"><strong>{group.name}</strong></span>
-              <span className="skill-management-description">{group.members.map(ref => ref.name).join(" · ")}</span>
-            </span>
-          </button>
-          <button type="button" className="skill-management-install" aria-label={"编辑组合 " + group.name} onClick={() => setEditing(group)}>编辑</button>
-        </div>)}
-      </section>}
-      {["栖舟内置", "个人", "系统"].map(group => {
+      {["内置插件", "个人插件"].map(group => {
+        const personal = group === "个人插件";
         const rows = [
-          ...builtins.filter(item => item.group === group).map(item => ({ ...item, skill: installed.get(item.id) })),
-          ...others.filter(skill => (skill.pluginId || skill.scope === "user" ? "个人" : "系统") === group)
+          ...(personal ? [] : builtins).map(item => ({ ...item, skill: installed.get(item.id) })),
+          ...others.filter(skill => (!!skill.pluginId || skill.scope === "user" || skill.scope === "repo") === personal)
             .map(skill => ({ ...skillInfo(skill), id: skill.path, aliases: skill.pluginId ?? "", skill })),
         ].filter(row => matchesSkillQuery(normalized, row.skill, row.title, row.aliases, row.description,
           "command" in row ? row.id : ""));
-        if (!rows.length) return null;
+        if (!rows.length && !(personal && (visiblePackages.length || visibleGroups.length))) return null;
         return <section className="skill-management-section" aria-label={group} key={group}>
           <h2>{group}</h2>
+          {personal && visiblePackages.length > 0 && <PackageRows key={revision} home={codexHome} scope={catalog.scope}
+            packages={visiblePackages} onManage={catalog.manage} />}
+          {personal && <>
+            {visibleGroups.map(group => <div key={group.id} className="skill-management-card">
+              <button type="button" className="skill-management-main" onClick={() => setEditing(group)}>
+                <span className="skill-management-icon"><Layers aria-hidden="true" /></span>
+                <span className="skill-management-copy">
+                  <span className="skill-management-title"><strong>{group.name}</strong></span>
+                  <span className="skill-management-description">组合 · {group.members.map(ref => ref.name).join(" · ")}</span>
+                </span>
+              </button>
+              <button type="button" className="skill-management-install" aria-label={"编辑组合 " + group.name} onClick={() => setEditing(group)}>编辑</button>
+            </div>)}
+          </>}
           {rows.map(row => {
             const { skill } = row;
             const { title, description, Icon } = skill && "command" in row ? skillInfo(skill, row) : row;
             const update = "command" in row && skill ? updates[row.id] : undefined;
-            const scope = skill?.pluginId ? "插件" : skill?.scope === "repo" ? "项目" : skill?.scope === "admin" ? "管理员" : null;
+            const scope = skill?.pluginId ? "插件" : skill?.scope === "repo" ? "项目" : skill?.scope === "admin" ? "管理员" : skill?.scope === "system" ? "系统" : null;
             const summary = <>
               <span className="skill-management-icon"><Icon aria-hidden="true" /></span>
               <span className="skill-management-copy">

@@ -26,7 +26,7 @@ Resolve conflicts in this order: correctness and safety, accessibility and opera
 
 ### Built-in plugin surfaces
 
-The host places sidebar pages after Skills and owns the welcome stack and conversation dock. Widgets must fit the supplied space, leave no gap when empty, and never cover the composer. If a widget fails, remove only that widget. Failed pages offer retry and return; failed secondary windows offer retry and close. Never replace the conversation with a plugin error.
+The host places sidebar pages after Plugins and owns the welcome stack and conversation dock. Widgets must fit the supplied space, leave no gap when empty, and never cover the composer. If a widget fails, remove only that widget. Failed pages offer retry and return; failed secondary windows offer retry and close. Never replace the conversation with a plugin error.
 
 Long-running editors use the full center pane below its header, not a modal over the workbench. Keep navigation available. Switching away from an open editor preserves its draft and pending work; returning shows the same editor. Hidden editors must not take focus or intercept input. Explicit exit is distinct from navigation.
 
@@ -42,7 +42,7 @@ In automatic mode, respond briefly to confirmed workspace actions in place, with
 
 ## Workbench hierarchy
 
-Opening Skills or Desktop pet preserves the current session and draft. Keep the [window controls](#window-chrome) separate from the drag region. An empty workspace has one display heading (22–32px), optional inline pet and compact icon-and-label radio cards for writing, planning and goals. Center each icon-and-label pair horizontally and vertically within its card. Changing cards never submits or replaces the draft. In existing threads omit the mode cards.
+Opening Plugins or Desktop pet preserves the current session and draft. Keep the [window controls](#window-chrome) separate from the drag region. An empty workspace has one display heading (22–32px), optional inline pet and compact icon-and-label radio cards for writing, planning and goals. Center each icon-and-label pair horizontally and vertically within its card. Changing cards never submits or replaces the draft. In existing threads omit the mode cards.
 
 ## Source Of Truth
 
@@ -163,7 +163,7 @@ Stable dimensions:
 - composer toolbar: `32px` high;
 - sidebar target width: `248px`, inspector target width: `288px`; project files and previews open at `400px`;
 - region header: `48px` high (`--header-height`) for the conversation, inspector home, project files, and side chat so their bottom borders align; secondary bars inside a region (such as the file preview path bar) use `32px`;
-- main content column: the [title-bar width menu](#window-chrome) saves the choice on selection. It sets `--column-content-width` for new and existing conversations (including turns, notices, queue, goal and composer), Skills and Desktop Pet. Standard is `760px` by default, Wide is `1120px`, and Fill uses the available pane. Center the content, not its scrollport: keep the vertical scrollbar at the pane's right edge. Always shrink to fit, reserving room for navigation and the docked pet. Side chat, file preview and dialogs size independently;
+- main content column: the [title-bar width menu](#window-chrome) saves the choice on selection. It sets `--column-content-width` for new and existing conversations (including turns, notices, queue, goal and composer), Plugins and Desktop Pet. Standard is `760px` by default, Wide is `1120px`, and Fill uses the available pane. Center the content, not its scrollport: keep the vertical scrollbar at the pane's right edge. Always shrink to fit, reserving room for navigation and the docked pet. Side chat, file preview and dialogs size independently;
 
 Radii:
 
@@ -245,7 +245,7 @@ Radii:
 
 - The product title belongs to the frameless window title bar and is not repeated inside the sidebar.
 - Sidebar primary actions use borderless icon-and-label rows, not framed buttons.
-- Place Skills directly below New conversation, then Desktop pet. Open either page in the conversation area without replacing the draft. Keep GIF import, previews, display mode and playback rules on the pet page. Show rename and delete only for the selected custom clip. Keep per-event bindings in an expandable section under automatic playback. MCP is accessed from the composer. Plugin marketplace management is outside the shell product surface.
+- Place Plugins directly below New conversation, then Desktop pet. Open either page in the conversation area without replacing the draft. Keep GIF import, previews, display mode and playback rules on the pet page. Show rename and delete only for the selected custom clip. Keep per-event bindings in an expandable section under automatic playback. Group capabilities under Built-in plugins and Personal plugins, keep independent Skill and MCP controls available, and show the effective scope of package overrides. MCP is also accessible from the composer. Plugin marketplace management is outside the shell product surface.
 
 ## Panels, Menus, And Dialogs
 

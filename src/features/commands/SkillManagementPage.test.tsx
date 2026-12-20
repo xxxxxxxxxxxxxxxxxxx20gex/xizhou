@@ -29,11 +29,12 @@ const skill = (overrides: Partial<SkillMetadata> = {}): SkillMetadata => ({
 });
 const defaults = () => ({
   codexHome: "C:/cs-home", onClose: vi.fn(),
+  catalog: { listPackages: async () => [], manage: vi.fn(), mcp: vi.fn(), scope: {} },
   readConfig: vi.fn(async () => ({ version: "1", servers: {} })),
   loadSkills: vi.fn(async (): Promise<SkillMetadata[]> => []),
   setEnabled: vi.fn(async (_path: string, enabled: boolean) => enabled),
 });
-const titles = () => Array.from(screen.getByRole("region", { name: "栖舟内置" }).querySelectorAll("strong"), (node) => node.textContent);
+const titles = () => Array.from(screen.getByRole("region", { name: "内置插件" }).querySelectorAll("strong"), (node) => node.textContent);
 const installButton = () => within(screen.getByText("项目文档管理").closest("article")!).getByRole("button", { name: "安装项目文档管理" });
 
 it("finds enabled skills by the displayed title, summary or ID and submits the original identity", async () => {
@@ -118,7 +119,7 @@ it.each([
   render(<SkillManagementPage {...props} />);
   await waitFor(() => expect(props.loadSkills).toHaveBeenCalled());
   const initial = titles();
-  expect(initial).toEqual(["通用生图", "高德地图", "项目文档管理", "项目文档质量治理规范", "凭证管理"]);
+  expect(initial).toEqual(["通用生图", "高德地图", "项目文档管理", "项目文档质量治理规范", "凭证管理", "栖舟文档"]);
   fireEvent.click(screen.getByRole("button", { name: `安装${title}` }));
   const toggle = await screen.findByRole("switch", { name: `${name} 启用状态` });
   expect(invoke).toHaveBeenCalledWith(commandName);
@@ -206,17 +207,17 @@ it("does not treat a same-name skill outside the CS user directory as bundled", 
     skill({ name: "amap", path: "C:\\CS-home\\skills\\amap\\SKILL.md", interface: metadata("高德地图") }),
     skill({ name: "nested", path: "C:/cs-home/skills/tools/nested/SKILL.md" }),
     skill({ name: "system", path: "C:/cs-home/skills/.system/SKILL.md" }),
-    skill({ name: "policy", path: "C:/cs-home/skills/policy/SKILL.md", scope: "admin" }),
+    skill({ name: "policy", interface: metadata("管理员策略"), path: "C:/cs-home/skills/policy/SKILL.md", scope: "admin" }),
   ]);
   render(<SkillManagementPage {...props} />);
-  const personal = await screen.findByRole("region", { name: "个人" });
+  const personal = await screen.findByRole("region", { name: "个人插件" });
   expect(within(personal).queryByRole("button", { name: /^卸载/ })).toBeNull();
   expect(screen.getAllByRole("button", { name: /^卸载/ })).toEqual([screen.getByRole("button", { name: "卸载高德地图" })]);
-  expect(titles()).toEqual(["通用生图", "高德地图", "项目文档管理", "项目文档质量治理规范", "凭证管理"]);
-  fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "信息漂移" } });
+  expect(titles()).toEqual(["通用生图", "高德地图", "项目文档管理", "项目文档质量治理规范", "凭证管理", "栖舟文档", "管理员策略"]);
+  fireEvent.change(screen.getByPlaceholderText("搜索插件或技能"), { target: { value: "信息漂移" } });
   expect(titles()).toEqual(["项目文档质量治理规范"]);
-  fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "测量距离" } });
+  fireEvent.change(screen.getByPlaceholderText("搜索插件或技能"), { target: { value: "测量距离" } });
   expect(titles()).toEqual(["高德地图"]);
-  fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "project-management-docs" } });
+  fireEvent.change(screen.getByPlaceholderText("搜索插件或技能"), { target: { value: "project-management-docs" } });
   expect(titles()).toEqual(["项目文档管理"]);
 });

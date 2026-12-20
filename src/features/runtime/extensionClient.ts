@@ -1,9 +1,81 @@
 import type { ConfigReadResponse } from "../../generated/app-server/v2/ConfigReadResponse";
 import type { ConfigBatchWriteParams } from "../../generated/app-server/v2/ConfigBatchWriteParams";
 import type { ConfigWriteResponse } from "../../generated/app-server/v2/ConfigWriteResponse";
+import type { AppServerProcess } from "./appServerTransport";
+import type { ThreadStartResponse, ThreadSettingsUpdatedNotification, TurnStartParams } from "../../generated/app-server/v2";
+import { disabledForTurn, packageId, readRules, type ThreadPlugins } from "../extensions/pluginPolicy";
+import type { PluginReadParams, PluginReadResponse, PluginInstallParams, PluginInstallResponse,
+  PluginUninstallParams, PluginUninstallResponse } from "../../generated/app-server/v2";
 
 export class ExtensionClient {
+  private catalog: AppServerProcess["personalPlugins"];
+  private threads = new Map<string, ThreadPlugins>();
   constructor(private readonly request: <T>(method: string, params?: unknown) => Promise<T>) {}
+
+  setPackages(catalog: AppServerProcess["personalPlugins"]) {
+    this.catalog = catalog;
+    if (!catalog) this.threads.clear();
+  }
+
+  packages() {
+    if (this.catalog && "Err" in this.catalog) throw Error("无法读取个人插件：" + this.catalog.Err);
+    return this.catalog?.Ok ?? [];
+  }
+
+  get catalogUnavailable() {
+    return !!this.catalog && "Err" in this.catalog;
+  }
+
+  track(result: Pick<ThreadStartResponse, "thread" | "cwd" | "disabledPluginIds">) {
+    const id = result.thread?.id;
+    if (id) {
+      this.threads.delete(id);
+      if (this.threads.size >= 256) this.threads.delete(this.threads.keys().next().value!);
+      this.threads.set(id, { threadId: id, cwd: result.cwd, ephemeral: result.thread.ephemeral, disabledPluginIds: result.disabledPluginIds });
+    }
+  }
+
+  update({ threadId, threadSettings }: ThreadSettingsUpdatedNotification) {
+    const state = this.threads.get(threadId);
+    if (state && threadSettings?.disabledPluginIds) state.disabledPluginIds = threadSettings.disabledPluginIds;
+  }
+
+  forget(id: string) {
+    this.threads.delete(id);
+  }
+
+  rememberTurn({threadId, disabledPluginIds}: TurnStartParams) {
+    const state = this.threads.get(threadId);
+    if (state && disabledPluginIds) state.disabledPluginIds = disabledPluginIds;
+  }
+
+  checkContinuation(params: Pick<TurnStartParams, "threadId" | "input">, home?: string) {
+    const skills = params.input.filter(item => item.type === "skill");
+    if (!skills.length || !this.packages().length) return;
+    this.filterTurn(params, home);
+    const disabled = this.threads.get(params.threadId)?.disabledPluginIds;
+    if (this.packages().some(pkg => disabled?.includes(packageId(pkg.name))
+        && skills.some(item => item.name.startsWith(pkg.name + ":")))) {
+      throw Error("所选技能在当前回合不可用，排队和引导不能切换插件。请在本轮结束后发送。");
+    }
+  }
+
+  filterTurn(params: TurnStartParams, home?: string, unavailable?: string[]): TurnStartParams {
+    const packages = unavailable ? [] : this.packages();
+    if (!packages.length && !unavailable?.length) return params;
+    const state = this.threads.get(params.threadId);
+    if (!home || !state?.disabledPluginIds) throw Error("无法核对插件选择，请重新打开会话。");
+    const exclude = (ids: string[]) => {
+      if (params.input.some(item => item.type === "skill" && ids.some(id => item.name.startsWith(id.split("@")[0] + ":"))))
+        throw Error("插件记录不可用，请先移除所选插件技能。");
+      return { ...params, disabledPluginIds: [...new Set([...state.disabledPluginIds, ...ids])] };
+    };
+    if (unavailable) return exclude(unavailable);
+    let rules;
+    try { rules = readRules(home); }
+    catch { return exclude(packages.map(pkg => packageId(pkg.name))); }
+    return { ...params, disabledPluginIds: disabledForTurn(packages, rules, state, params.input) };
+  }
 
   readConfig() {
     return this.request<ConfigReadResponse>("config/read", { includeLayers: true });
@@ -13,4 +85,15 @@ export class ExtensionClient {
     return this.request<ConfigWriteResponse>("config/batchWrite", params);
   }
 
+  readPlugin(params: PluginReadParams) {
+    return this.request<PluginReadResponse>("plugin/read", params);
+  }
+
+  installPlugin(params: PluginInstallParams) {
+    return this.request<PluginInstallResponse>("plugin/install", params);
+  }
+
+  uninstallPlugin(params: PluginUninstallParams) {
+    return this.request<PluginUninstallResponse>("plugin/uninstall", params);
+  }
 }

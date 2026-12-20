@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::AppHandle;
 
-fn plain_metadata(path: &Path) -> Result<fs::Metadata, String> {
+pub(crate) fn plain_metadata(path: &Path) -> Result<fs::Metadata, String> {
     let metadata = fs::symlink_metadata(path).map_err(|e| format!("无法读取技能文件信息：{e}"))?;
     #[cfg(windows)]
     {

@@ -43,6 +43,7 @@
 - [ADR-004：以厂商分组的渠道承载模型路由](decisions/ADR-004-model-provider-channels.md)
 - [ADR-005：使用 Core 原生迁移保留旧会话编辑](decisions/ADR-005-native-history-migration.md)
 - [ADR-006：按需启用混合渠道协议转换](decisions/ADR-006-optional-model-bridge.md)
+- [ADR-007：个人插件由宿主确认、原版内核安装与选择](decisions/ADR-007-personal-plugin-boundary.md)
 
 ## 配套资料
 

@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { PersonalPackage } from "../extensions/pluginPackages";
 
 export type DisposeListener = () => void;
 
@@ -7,6 +8,7 @@ export interface AppServerProcess {
   processId: number;
   generation: number;
   previousHomes?: string[];
+  personalPlugins?: { Ok: PersonalPackage[] } | { Err: string };
 }
 
 export interface AppServerOutput extends AppServerProcess {
