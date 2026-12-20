@@ -2,9 +2,11 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
+import { PluginAssistant } from "../commands/PluginAssistant";
 import { SkillManagementPage } from "../commands/SkillManagementPage";
 import { SkillPicker } from "../commands/SkillPicker";
 import { memberKey, readGroups, saveGroups, skillMember, type PluginGroup } from "./pluginGroups";
+import { packageId, scopeKey, writeRule } from "./pluginPolicy";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => ({})) }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
@@ -67,6 +69,61 @@ it("attaches only currently enabled and unselected exact identities even with du
   fireEvent.click(await screen.findByRole("button", { name: /Shared 组合/ }));
   expect(onToggle).toHaveBeenCalledTimes(1);
   expect(onToggle).toHaveBeenCalledWith({ name: packaged.name, path: packaged.path });
+});
+
+it("uses the current package policy for both individual skills and group members", async () => {
+  const owned = { ...packaged, name: "shared:find", pluginId: packageId("shared") };
+  const scope = { cwd: "C:/work", threadId: "one" };
+  writeRule(home, "shared", scopeKey({ cwd: scope.cwd }), "off");
+  writeRule(home, "shared", scopeKey({ threadId: "two" }), "auto");
+  saveGroups(home, [], [{ ...group, members: [skillMember(local), skillMember(owned)] }]);
+  const onToggle = vi.fn();
+  const picker = { ...props, loadSkills: async () => [local, owned], selected: [], onToggle };
+  const view = render(<SkillPicker {...picker} scope={scope} />);
+  await screen.findByRole("button", { name: /Shared 组合/ });
+  expect(screen.queryByText(owned.name)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Shared 组合 · 1\/2/ }));
+  expect(onToggle).toHaveBeenCalledOnce();
+  expect(onToggle).toHaveBeenCalledWith({ name: local.name, path: local.path });
+  view.rerender(<SkillPicker {...picker} scope={{ ...scope, threadId: "two" }} />);
+  await screen.findByText(owned.name);
+  screen.getByRole("button", { name: /Shared 组合 · 2\/2/ });
+});
+
+it("keeps package queries usable without an editable MCP layer and reports missing member data", async () => {
+  const extensions = {
+    listPackages: async () => [{ name: "docs", version: "1", source: "C:/docs", digest: "test", skills: ["find"], resources: 0 }],
+    readMcpConfig: vi.fn().mockRejectedValue(Error("未找到栖舟用户配置层")),
+    writeMcpConfig: vi.fn(), readSkillContent: vi.fn(), setSkillEnabled: vi.fn(), changePackage: vi.fn(),
+  };
+  const session = { codexHome: home, listSkills: props.loadSkills, extensions, extensionsChanged: vi.fn() };
+  render(<PluginAssistant session={session} onClose={vi.fn()} initial="查看插件和成员" ask={async ({ tools }) => {
+    const list = tools[0];
+    const packages = JSON.parse(list.call({ kind: "packages" }));
+    const members = list.call({ kind: "members" });
+    return packages[0].name + " · " + members;
+  }} />);
+  fireEvent.click(screen.getByText("继续"));
+  const result = await screen.findByRole("status");
+  expect(result.textContent).toContain("docs · ");
+  expect(result.textContent).toContain("shared");
+  expect(result.textContent).toContain("MCP");
+  expect(result.textContent).not.toContain("未找到栖舟用户配置层");
+  expect(screen.getByRole("alert").textContent).toContain("未能读取MCP");
+  expect(extensions.writeMcpConfig).not.toHaveBeenCalled();
+  expect(extensions.changePackage).not.toHaveBeenCalled();
+});
+
+it("keeps independent and unrelated skills selectable when package rules cannot be read", async () => {
+  writeRule(home, "shared", "global", "always");
+  const key = localStorage.key(0)!;
+  localStorage.setItem(key, "{");
+  const owned = { ...packaged, name: "shared:find", path: "C:/other/find", pluginId: packageId("shared") };
+  render(<SkillPicker {...props} loadSkills={async () => [local, packaged, owned]} selected={[]} onToggle={vi.fn()} />);
+  expect((await screen.findByRole("alert")).textContent).toContain("插件选择设置损坏");
+  expect(screen.queryByText(owned.name)).toBeNull();
+  expect(screen.getAllByText(local.name)).toHaveLength(2);
+  expect(localStorage.getItem(key)).toBe("{");
 });
 
 it("retains an unavailable reference and the edited name when saving fails, then retries", async () => {

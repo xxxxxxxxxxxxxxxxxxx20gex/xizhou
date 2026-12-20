@@ -2,7 +2,10 @@ import type { UserInput } from "../../generated/app-server/v2/UserInput";
 import { historyProjectKey } from "../threads/historyGroups";
 import type { PersonalPackage } from "./pluginPackages";
 
-export const packageId = (name: string) => name + "@xizhou-local";
+const packageSuffix = "@xizhou-local";
+export const packageId = (name: string) => name + packageSuffix;
+export const managedPackageName = (id?: string | null) =>
+  id?.endsWith(packageSuffix) ? id.slice(0, -packageSuffix.length) : null;
 
 export type PluginMode = "auto" | "always" | "off";
 export const modeLabels = { auto: "按需", always: "常驻", off: "禁用" } as const;
@@ -16,11 +19,14 @@ function key(home: string) {
 
 export function readRules(home: string): Rule[] {
   const raw = localStorage.getItem(key(home));
-  if (!raw) return [];
-  const rules: Rule[] = JSON.parse(raw);
+  if (raw === null) return [];
+  const invalid = "插件选择设置损坏，已保留原数据。请检查本地存储。";
+  let rules: Rule[];
+  try { rules = JSON.parse(raw); }
+  catch { throw Error(invalid); }
   if (!Array.isArray(rules) || rules.length > 2000 || rules.some(rule => !rule || typeof rule.name !== "string" ||
-    typeof rule.scope !== "string" || !Object.prototype.hasOwnProperty.call(modeLabels, rule.mode))) {
-    throw Error("插件选择设置损坏，请检查本地存储。");
+    typeof rule.scope !== "string" || typeof rule.mode !== "string" || !Object.prototype.hasOwnProperty.call(modeLabels, rule.mode))) {
+    throw Error(invalid);
   }
   return rules;
 }

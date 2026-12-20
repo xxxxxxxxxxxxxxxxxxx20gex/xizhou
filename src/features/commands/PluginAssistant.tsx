@@ -56,11 +56,14 @@ export function PluginAssistant({ session, ask, initial, onClose }: Props) {
         setProposal({ action: "install", source: text });
         return;
       }
-      const [skills, config] = await Promise.all([session.listSkills(), extensions.readMcpConfig()]);
+      const [skills, config] = await Promise.allSettled([session.listSkills(), extensions.readMcpConfig()]);
       controller.signal.throwIfAborted();
       const result = await planPluginChange(ask, controller.signal, text, {
-        packages: packages.current, groups: saved.groups, skills, servers: Object.keys(config.servers),
+        packages: packages.current, groups: saved.groups,
+        skills: skills.status === "fulfilled" ? skills.value : null,
+        servers: config.status === "fulfilled" ? Object.keys(config.value.servers) : null,
       });
+      if (result.missingMembers.length) setError("未能读取" + result.missingMembers.join("和") + "，仅列出可用成员。");
       setProposal(result.proposal);
       setAnswer(result.proposal ? "" : result.answer || "未生成操作，请说明要管理的插件。");
     } catch (value) {

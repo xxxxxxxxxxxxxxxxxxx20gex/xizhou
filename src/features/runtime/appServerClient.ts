@@ -1,5 +1,6 @@
 import { APP_NAME, APP_VERSION } from "../../appVersion";
 import { ExtensionClient } from "./extensionClient";
+import { managedPackageName } from "../extensions/pluginPolicy";
 import { hydrateThreadHistory as hydratePaginatedThreadHistory, relocatePastedImages } from "./threadHistoryClient";
 import type { SkillsConfigWriteParams } from "../../generated/app-server/v2/SkillsConfigWriteParams";
 import type { SkillsConfigWriteResponse } from "../../generated/app-server/v2/SkillsConfigWriteResponse";
@@ -433,7 +434,7 @@ export class AppServerClient {
       const {data} = await this.listSkills({ forceReload: true });
       if (!data.length || data.some(row => row.errors.length) || this.generation !== generation)
         throw Error("无法核对个人插件，请检查插件记录。");
-      unavailable = data.flatMap(row => row.skills.flatMap(s => s.pluginId?.endsWith("@xizhou-local") ? [s.pluginId] : []));
+      unavailable = data.flatMap(row => row.skills.flatMap(s => s.pluginId && managedPackageName(s.pluginId) ? [s.pluginId] : []));
     }
     params = this.extensions.filterTurn(params, this.serverInfo?.codexHome, unavailable);
     const result = await this.request<TurnStartResponse>(

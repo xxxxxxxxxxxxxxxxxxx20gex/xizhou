@@ -44,6 +44,7 @@ const {PreferencesPanel}=await import('/src/features/preferences/PreferencesPane
 await import('/src/features/commands/ExtensionManagement.css');
 const {SkillManagementPage}=await import('/src/features/commands/SkillManagementPage.tsx');
 const {PluginAssistant}=await import('/src/features/commands/PluginAssistant.tsx');
+const {SkillPicker}=await import('/src/features/commands/SkillPicker.tsx');
 const {PackageRows}=await import('/src/features/commands/PackageRows.tsx');
 const pkg={name:"example",skills:["find-docs","write-docs"],version:"1.0.0",digest:"a".repeat(64),resources:2,source:"C:/fixture/example.zip"};
 const {SlashCommandMenu}=await import('/src/features/commands/SlashCommandMenu.tsx');
@@ -101,8 +102,16 @@ function Host({view}) {
  const close=()=>{window.closedCount=(window.closedCount||0)+1;setClosed(true)};
  if(view==='plugins')return h('div',{style:{margin:40}},
    h(PackageRows,{packages:[pkg],scope:{cwd:'C:/work',threadId:'thread'},home:'C:/fixture',onManage:noop}),
-   h(PluginAssistant,{ask:async()=>{throw Error('unexpected AI')},session:{codexHome:'C:/fixture',extensions:{
+   h(PluginAssistant,{ask:async({prompt,tools})=>{
+     if(prompt!=='查看成员')throw Error('unexpected AI');
+     const result=JSON.parse(tools[0].call({kind:'members'}));
+     return result.items[0].name;
+   },session:{codexHome:'C:/fixture',listSkills:loadSkills,extensions:{
+     readMcpConfig:async()=>{throw Error('模拟读取失败')},
      listPackages:async()=>[],changePackage:async()=>{window.installed=true}},extensionsChanged:noop},onClose:noop}));
+ if(view==='picker')return h('div',{className:'composer',style:{position:'absolute',bottom:12,left:'25%',width:'50%'}},
+   h(SkillPicker,{codexHome:'C:/fixture',scope:{cwd:'C:/work',threadId:'thread'},selected:[],revision:0,onToggle:noop,onClose:close,
+     loadSkills:async()=>[skills[0],{...skills[4],pluginId:'example@xizhou-local',name:'example:find-docs'}]}));
  if(view==='skills')return h('div',{style:{height:'100%',display:'grid',gridTemplateRows:'0 minmax(0,1fr) 0',gridTemplateColumns:'minmax(0,1fr)'}},h(SkillManagementPage,{catalog:{listPackages:async()=>[],manage:noop,mcp:noop,scope:{}},readConfig:async()=>({version:"1",servers:{docs:{enabled:false}}}),loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async()=>true,onChanged:noop,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
  if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
  if(view==='empty')return h(EmptyWorkspace);
@@ -397,6 +406,11 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
       await assistant.getByText("取消").click();
       await assistant.getByLabel("插件需求").waitFor();
       assert(await page.evaluate(()=>window.discarded && !window.installed));
+      await assistant.getByLabel("插件需求").fill("查看成员");
+      await assistant.getByText("继续").click();
+      await assistant.getByText("image-gen",{exact:true}).waitFor();
+      await assistant.getByRole("alert").filter({hasText:"MCP"}).waitFor();
+      assert(await assistant.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight));
       await page.keyboard.press("Escape");
       await page.getByLabel("设置范围").selectOption("project:c:/work");
       const mode=page.getByLabel("example 使用方式");
@@ -407,6 +421,9 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
       await page.getByText(/当前常驻/).waitFor();
       await mode.selectOption("");
       await page.getByText(/当前禁用/).waitFor();
+      await page.evaluate(() => window.show("picker"));
+      await page.getByText("Image Gen - Tuzi").waitFor();
+      assert.equal(await page.getByText("example:find-docs").count(),0);
     }
     await page.evaluate(()=>document.documentElement.dataset.theme='system');
     await page.emulateMedia({colorScheme:'dark'});

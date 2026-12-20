@@ -1,6 +1,6 @@
 # 栖舟插件工作单（临时）
 
-> **接手点 · 2026-12-20**：V01–V06、I01 已完成。I02–I04 纯技能包路径与验证已推送 `ac3d769`，见 [ADR-007](../docs/decisions/ADR-007-personal-plugin-boundary.md)。**下一步 G01**：请用户决定带 MCP 包的授权与回收策略。确认前不接入外部服务，不将纯技能包结果扩大到全部插件。
+> **接手点 · 2026-12-20**：V01–V06、I01 已完成。I02–I04 纯技能包路径（`ac3d769`）已通过完整门禁；单选与组合禁用、成员读取失败已补回归。见 [ADR-007 和架构图](../docs/decisions/ADR-007-personal-plugin-boundary.md)。**下一步 G01**：请用户决定带 MCP 包的授权与回收策略。确认前不接入外部服务，不将纯技能包结果扩大到全部插件。
 
 目标：用户可以安装很多插件，只在需要时选择少数能力。判断依据是模型实际收到什么、后台实际启动了什么，而不是管理页显示了几个开关。
 
@@ -40,10 +40,10 @@
 - [x] **I01 归属和组合**：现有 Skill、MCP 配置与启停状态不丢失；组合只引用，重名不覆盖，删除组合不误删共享项。
   **2026-12-20｜**[个人组合](../src/features/extensions/pluginGroups.ts)只存作用域内的引用；同名不覆盖，插件技能不提供单独卸载。`pnpm exec vitest run src/features/extensions/pluginGroups.test.tsx src/features/commands/SkillManagementPage.test.tsx` 17 项通过，覆盖原配置、重名、共享、旧写入、离线和重试；Chrome 四尺寸双主题检查编辑器和取消。`/skills` 仅添加可用技能，用户级 MCP 只作关联，不改变服务权限、进程或状态。未验 WebView2。
 - [ ] **I02 对话管理**：验证查询、创建组合、安装、配置、更新和卸载。覆盖来源与权限确认、取消、失败回滚及权限变化；外部包不得直接加载进宿主 WebView。
-  **2026-12-20｜纯技能包阶段验证** `pnpm runtime:probe-plugins I02`：模拟网关隔离目录中独立索引可升级、恢复旧版和卸载；`plugin/read` 的版本属于候选源，不能当作已装版本证据。`cargo test --lib plugin_packages` 的自制目录与 ZIP 样例通过，Vitest 模拟助手提案、只读查询、确认边界、装卸、更新、额外能力拒绝与提交失败补偿；未访问外部包、未向真实供应商发送请求。
+  **2026-12-20｜纯技能包阶段验证** `pnpm runtime:probe-plugins I02`：模拟网关隔离目录中独立索引可升级、恢复旧版和卸载；`plugin/read` 的版本属于候选源，不能当作已装版本证据。`cargo test --lib plugin_packages` 的自制目录与 ZIP 样例通过，Vitest 模拟助手提案、只读查询、确认边界、装卸、更新、额外能力拒绝与提交失败补偿；成员读取失败不阻断包查询，工具和界面标明缺失类别。未访问外部包、未向真实供应商发送请求。
 - [ ] **I03 按需选择**：验证手选与自动发现、多包共用、三层覆盖和禁用。复测 V02–V06，确认无关能力不随安装数量全量注入，未达到的边界明确告知用户。
-  **2026-12-20｜已验纯技能包** `pnpm runtime:probe-plugins` 重跑全部通过。`src/features/extensions/pluginPackages.test.ts` 验证按名称、显式技能多包、三层覆盖、临时线程及保留非托管禁用项。`I03` 隔离实测排队和引导沿用前一轮禁用列表，不会注入被禁技能正文；客户端拦截当前不可用的显式选择。仅普通发送重算，不承诺过滤历史、独立项或全进程隔离。
+  **2026-12-20｜已验纯技能包** `pnpm runtime:probe-plugins` 重跑全部通过。`src/features/extensions/pluginPackages.test.ts` 验证按名称、显式技能多包、三层覆盖、临时线程及保留非托管禁用项。`I03` 隔离实测排队和引导沿用前一轮禁用列表，不会注入被禁技能正文；客户端拦截当前不可用的显式选择。`pluginGroups.test.tsx` 验证 `/skills` 单选和组合遵循当前范围禁用，切换会话后重新判断。仅普通发送重算，不承诺过滤历史、独立项或全进程隔离。
 - [ ] **I04 统一界面**：按[设计契约](../DESIGN.md)验收两个分类、查找、状态切换、独立项管理和失败恢复；回归主对话、侧聊、桌宠工坊及原有审批。
-  **2026-12-20｜已验客户端入口** 已接入两个分类、组合、独立技能及 MCP 入口；Chrome `test:studio-workspace` 五尺寸双主题、`test:soft-notebook-layout` 四尺寸双主题通过。已验证模拟安装预览、取消不执行、分层覆盖及恢复。Debug 原位构建并以 Windows UI Automation 验证插件助手打开、关闭、新建组合取消与返回，不在个人目录装包。
+  **2026-12-20｜已验客户端入口** 已接入两个分类、组合、独立技能及 MCP 入口；Chrome `test:studio-workspace` 五尺寸双主题、`test:soft-notebook-layout` 四尺寸双主题通过。已验证模拟安装预览、取消不执行、分层覆盖及恢复、选择器禁用过滤和成员读取失败。Debug 原位构建并以 Windows UI Automation 验证插件助手打开、关闭、新建组合取消与返回，不在个人目录装包。
 - [ ] **F01 收尾**：按[项目门禁](../AGENTS.md)验证并同步受影响的使用说明、模块状态和测试边界。正式跨模块设计按规则补决策与架构图。确认无待办、必要结论已归档后，同步移除本临时单及[导航入口](../docs/README.md)，历史由 Git 保留。
-  **2026-12-20｜进行中** `pnpm test:quality` 通过；`pnpm desktop:build` 核心及 helper 校验通过。已同步使用说明、状态、决策和[架构图](../docs/diagrams/personal-plugins.svg)，待 G01 决策及其余范围验收。
+  **2026-12-20｜进行中** `pnpm test:quality`（前端 864 项）、`pnpm test:protocol-surface` 通过；`pnpm desktop:build` 核心及 helper 校验通过。已同步使用说明、状态、决策和[架构图](../docs/diagrams/personal-plugins.svg)，待 G01 决策及其余范围验收。

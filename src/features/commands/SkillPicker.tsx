@@ -3,12 +3,14 @@ import { Check, Layers, Search, Sparkles, X } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { errorMessage } from "../../shared/errors";
 import { memberKey, readGroups, skillMember } from "../extensions/pluginGroups";
+import { effectiveMode, managedPackageName, readRules, type Scope } from "../extensions/pluginPolicy";
 import type { SkillMention } from "../runtime/useAgentSession";
 import { builtins, localFolder, matchesSkillQuery, skillInfo } from "./skillCatalog";
 import "./CommandPanels.css";
 
 interface Props {
   codexHome: string;
+  scope?: Scope;
   selected: SkillMention[];
   revision: number;
   loadSkills: (forceReload?: boolean) => Promise<SkillMetadata[]>;
@@ -16,7 +18,7 @@ interface Props {
   onClose: () => void;
 }
 
-export function SkillPicker({ codexHome, selected, revision, loadSkills, onToggle, onClose }: Props) {
+export function SkillPicker({ codexHome, scope = {}, selected, revision, loadSkills, onToggle, onClose }: Props) {
   const [skills, setSkills] = useState<SkillMetadata[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -29,16 +31,30 @@ export function SkillPicker({ codexHome, selected, revision, loadSkills, onToggl
     return () => { active = false; };
   }, [loadSkills, revision]);
 
+  const { cwd, threadId } = scope;
+  const { selectable, policyError } = useMemo(() => {
+    const enabled = skills.filter(skill => skill.enabled);
+    const packages = new Set(enabled.map(skill => managedPackageName(skill.pluginId)).filter(name => name !== null));
+    if (!packages.size) return { selectable: enabled };
+    try {
+      const rules = readRules(codexHome);
+      const blocked = new Set([...packages].filter(name => effectiveMode(rules, name, { cwd, threadId }) === "off"));
+      return { selectable: enabled.filter(skill => !blocked.has(managedPackageName(skill.pluginId) ?? "")) };
+    } catch (value) {
+      return { selectable: enabled.filter(skill => !managedPackageName(skill.pluginId)), policyError: errorMessage(value) };
+    }
+  }, [codexHome, cwd, threadId, skills]);
+
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
-    return skills.filter(skill => skill.enabled).map(skill => {
+    return selectable.map(skill => {
       const folder = localFolder(skill, codexHome);
       const builtin = builtins.find(item => item.id === folder);
       return { skill, builtin, ...skillInfo(skill, builtin) };
     }).filter(row => matchesSkillQuery(normalized, row.skill, row.title, row.description, row.builtin?.title ?? ""));
-  }, [codexHome, query, skills]);
+  }, [codexHome, query, selectable]);
 
-  const enabled = new Map(skills.filter(item => item.enabled).map(item => [memberKey(skillMember(item)), item]));
+  const enabled = new Map(selectable.map(item => [memberKey(skillMember(item)), item]));
   const groupRows = groups.filter(group => group.name.toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="agent-command-panel skill-picker">
     <header><div><strong>Skills</strong><small>选择后会附加到下一条消息</small></div><button onClick={onClose} aria-label="关闭 Skills"><X aria-hidden="true" /></button></header>
@@ -46,6 +62,7 @@ export function SkillPicker({ codexHome, selected, revision, loadSkills, onToggl
     <div className="command-panel-list">
       {loading && <p>正在读取 Skills…</p>}{error && <p className="error">{error}</p>}
       {groupError && <p className="error" role="alert">{groupError}</p>}
+      {policyError && <p className="error" role="alert">{policyError}</p>}
       {!loading && !error && !groupRows.length && !filtered.length && <p>没有可用的 Skill。</p>}
       {!loading && !error && groupRows.map(group => {
         const refs = group.members.filter(item => item.type === "skill");

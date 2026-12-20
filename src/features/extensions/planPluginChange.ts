@@ -14,12 +14,15 @@ export type Proposal =
 interface Snapshot {
   packages: PersonalPackage[];
   groups: PluginGroup[];
-  skills: SkillMetadata[];
-  servers: string[];
+  skills: SkillMetadata[] | null;
+  servers: string[] | null;
 }
 
 export async function planPluginChange(ask: PluginAgent, signal: AbortSignal, prompt: string, data: Snapshot) {
-  const members: Member[] = [...data.skills.map(skillMember), ...data.servers.map(name => ({ type: "mcp" as const, name }))];
+  const skills = data.skills ?? [];
+  const members: Member[] = [...skills.map(skillMember), ...(data.servers ?? []).map(name => ({ type: "mcp" as const, name }))];
+  const unavailable = [...(data.skills ? [] : ["技能"]), ...(data.servers ? [] : ["MCP"])];
+  let listedMembers = false;
   let proposal: Proposal | undefined;
   const answer = await ask({
     signal, prompt,
@@ -33,8 +36,10 @@ export async function planPluginChange(ask: PluginAgent, signal: AbortSignal, pr
         if (kind === "packages") return JSON.stringify(data.packages.slice(offset, offset+30).map(({name,version}) => ({name,version})));
         if (kind === "groups") return JSON.stringify(data.groups.slice(offset,offset+30).map(g => g.name));
         if (kind !== "members") throw Error("未知类型");
-        return JSON.stringify(members.slice(offset,offset+30).map((ref,i) => ({ index: i + offset, type: ref.type, name: ref.name,
-          owner: ref.type === "skill" ? ref.pluginId || data.skills[i+offset].scope : "user" })));
+        listedMembers = true;
+        const items = members.slice(offset,offset+30).map((ref,i) => ({ index: i + offset, type: ref.type, name: ref.name,
+          owner: ref.type === "skill" ? ref.pluginId || skills[i+offset].scope : "user" }));
+        return JSON.stringify(unavailable.length ? { unavailable, items } : items);
       } },
       { name: "propose_change", description: "提议安装、更新、卸载、设置全局模式或新建组合，交给用户核对。", inputSchema: {
         type:"object", properties: { action: {type:"string",enum:["install","update","remove","configure","group"]},
@@ -63,5 +68,5 @@ export async function planPluginChange(ask: PluginAgent, signal: AbortSignal, pr
     ],
   });
   signal.throwIfAborted();
-  return { answer, proposal: proposal as Proposal | undefined };
+  return { answer, proposal: proposal as Proposal | undefined, missingMembers: listedMembers ? unavailable : [] };
 }
