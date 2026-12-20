@@ -4,13 +4,19 @@
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
 - 最近变更：更新入口移至[关于栖舟](../../src/features/preferences/AboutPreferences.tsx)，有提示时点击设置直达。检查、下载和重启安装分步操作，关闭设置或切换会话不取消下载。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
-- 最后更新：2026-12-19
+- 最后更新：2026-12-20
 
 ## 内置 UI 插件与桌宠
 
 - [插件宿主](../../src/plugins/host.tsx)按[注册表](../../src/plugins/registry.tsx)顺序接入可信编译期模块。主工作台和各插件平级，页面及挂件通过 Portal 挂载。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
 - [开发规范](../plugin-development.md)约定版本、挂载点、事件和原生权限。当前正式插件为[桌宠](../../src/features/desktopPet/README.md)；双插件夹具仅在测试中使用。
 - [桌宠管理页](../../src/features/desktopPet/PetPage.tsx)由宿主按需加载，播放器不直接引入编辑器。进入工坊后管理页的精灵图预览暂停绘制。宿主按插件请求保留编辑页；切到会话或技能时继续编排，隐藏期间不接收输入或播放工坊预览，明确退出后解除保留。主窗仅在窗口内播放或管理时持有精灵图，保存中离开会先完成写入与通知。[内置精选](../../src/features/desktopPet/README.md#精选清单)与本地原版包和自定义库合并展示，重复导入无新增时不刷新悬浮窗。日常播放只接收[阶段与事件名](../plugin-development.md#工作台事件)，不请求模型或下载表情；工坊按用户要求发起[插件对话](../plugin-development.md#插件对话)。[验证范围](testing-release-status.md#工作台与插件)。
+
+### 桌宠待修边界
+
+- **先保护草稿与素材关联**：[工坊](../../src/features/desktopPet/workshop/Workshop.tsx)并行读取草稿与启用方案，任一失败仍允许保存默认模板，可能覆盖有效草稿。读取报错时先退出重试，不要保存或启用。[管理页](../../src/features/desktopPet/PetPage.tsx)删除素材期间仍可打开时段选择器，删除完成后原下标可能失效或指向其他时段。
+- **编排与分享**：仅打开导出确认框也会中止进行中的 AI 编排；清空定时时间后切换为非定时触发，隐藏的空值仍阻止保存。分享文件可包含单轮超过 60 秒的外部 GIF，导回时会整包拒绝，停用的工作流也要检查。
+- **播放调度**：[工坊调度器](../../src/features/desktopPet/workshop/useWorkflow.ts)与[播放器](../../src/features/desktopPet/PetPlayer.tsx)未统一处理抢占。无单击绑定时点击能中断失败或循环工作链，后者不会自行恢复；无失败绑定时，首步直接播放的待机链可能遮住普通失败反馈。悬浮窗新增无关 GIF 后也会中断当前链、重置工坊空闲计时。[复测边界](testing-release-status.md#工作台与插件)。
 
 ## 窗口与设置
 
