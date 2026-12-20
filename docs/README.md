@@ -25,6 +25,14 @@
 | 桌宠等内置 UI 插件、窗口、设置、草图 | [桌面 UI 壳](status/ui-shell-status.md) |
 | 质量门禁、专项证据、未验收项、发布资产 | [测试与发布](status/testing-release-status.md) |
 
+## 架构图
+
+| 主题 | 预览 | 可编辑源图 | 设计依据 |
+| --- | --- | --- | --- |
+| 多模型对话：何时直连，何时转换协议？ | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-006](decisions/ADR-006-optional-model-bridge.md) |
+
+[图文件目录](diagrams/) · [维护约定](../AGENTS.md#动态更新触发矩阵) · [Archify 图库](https://archify.si/zh/gallery)
+
 ## 重要决策
 
 - [ADR-001：原版执行核心的选型背景](decisions/ADR-001-unmodified-codex-app-server.md)（历史决策，已由 ADR-003 替代；现行职责见[架构边界](../AGENTS.md#架构边界)）

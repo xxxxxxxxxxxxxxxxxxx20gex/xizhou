@@ -1,0 +1,427 @@
+{
+  "meta": {
+    "repository": {
+      "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
+      "revision": "45e06617628f847a083616dd092f72a095defe76"
+    },
+    "locale": "zh-CN",
+    "output": "model-routing.html",
+    "quality_profile": "showcase",
+    "title": "栖舟 · 多模型对话路由",
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "components": [
+    {
+      "id": "workbench",
+      "type": "frontend",
+      "label": "栖舟工作台",
+      "sublabel": "选择模型 · 发起对话",
+      "sources": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 45,
+          "end_line": 67
+        },
+        {
+          "path": "src/features/runtime/sessionInput.ts",
+          "line": 4,
+          "end_line": 11
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 425,
+          "end_line": 429
+        }
+      ],
+      "explanation": "在原会话的下一轮提交所选模型。"
+    },
+    {
+      "id": "host",
+      "type": "backend",
+      "icon": "server",
+      "label": "栖舟宿主",
+      "sublabel": "Tauri / Rust · 进程管理",
+      "sources": [
+        {
+          "path": "src-tauri/src/app_server/mod.rs",
+          "line": 113,
+          "end_line": 132
+        },
+        {
+          "path": "src-tauri/src/app_server/mod.rs",
+          "line": 154,
+          "end_line": 179
+        },
+        {
+          "path": "src-tauri/src/app_server/mod.rs",
+          "line": 215,
+          "end_line": 241
+        }
+      ],
+      "explanation": "读取当前激活渠道，选择 Core 连接的地址与凭据；仅在混合渠道启动本机组件。"
+    },
+    {
+      "id": "vault",
+      "type": "security",
+      "icon": "key",
+      "label": "Windows 凭据管理器",
+      "sublabel": "按渠道保管密钥",
+      "sources": [
+        {
+          "path": "src-tauri/Cargo.toml",
+          "line": 38,
+          "end_line": 38
+        },
+        {
+          "path": "src-tauri/src/credentials/mod.rs",
+          "line": 32,
+          "end_line": 62
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "type": "backend",
+      "icon": "brain",
+      "label": "Codex Core",
+      "sublabel": "会话 · 工具 · 审批",
+      "tag": "唯一执行核心",
+      "sources": [
+        {
+          "path": "src-tauri/src/app_server/mod.rs",
+          "line": 255,
+          "end_line": 293
+        },
+        {
+          "path": "tests/scripts/probe-model-bridge.mjs",
+          "line": 91,
+          "end_line": 124
+        },
+        {
+          "path": "src/features/models/useProviderSettingsSave.ts",
+          "line": 28,
+          "end_line": 51
+        }
+      ],
+      "explanation": "原版 codex app-server 负责智能体执行，模型通信只使用 Responses。混合渠道下，Core 只拿到本机临时令牌。"
+    },
+    {
+      "id": "bridge",
+      "type": "backend",
+      "icon": "sync",
+      "label": "xizhou-bridge",
+      "sublabel": "按模型 ID 选择协议",
+      "tag": "本机回环 · 临时令牌",
+      "sources": [
+        {
+          "path": "src-tauri/src/config/gateway.rs",
+          "line": 42,
+          "end_line": 53
+        },
+        {
+          "path": "bridge/main.go",
+          "line": 119,
+          "end_line": 145
+        },
+        {
+          "path": "bridge/forward.go",
+          "line": 46,
+          "end_line": 72
+        }
+      ],
+      "explanation": "激活渠道只要启用一个非 Responses 路由，整条渠道就经过这里。未启用的模型直接报错，不改投其他渠道。"
+    },
+    {
+      "id": "upstream",
+      "type": "external",
+      "icon": "gateway",
+      "label": "渠道服务端",
+      "sublabel": "用户配置的模型接口",
+      "sources": [
+        {
+          "path": "src-tauri/src/app_server/mod.rs",
+          "line": 262,
+          "end_line": 288
+        },
+        {
+          "path": "bridge/forward.go",
+          "line": 23,
+          "end_line": 42
+        },
+        {
+          "path": "bridge/forward.go",
+          "line": 72,
+          "end_line": 106
+        }
+      ],
+      "explanation": "同一渠道的请求发往同一站点。混合模式可透传 Responses，或转为 Chat Completions、Claude Messages、Gemini。"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "栖舟桌面端",
+      "wraps": [
+        "workbench",
+        "host",
+        "core",
+        "bridge"
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "启动时选路径",
+      "items": [
+        "渠道只用 Responses 时，Core 直连服务端。只要启用了其他协议，所有对话请求都经过本机兼容组件。",
+        "如果组件启动失败，栖舟会报错，不会自动转向其他渠道。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "每轮选模型",
+      "items": [
+        "同一渠道内可在下一轮切换已启用的模型。切换渠道或修改混合路由映射时，需要重启内核。",
+        "设置中的「测试连接并获取模型」只查询目录，不代表对话已验证。"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "submit",
+      "from": "workbench",
+      "to": "host",
+      "label": "提交回合",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src/features/runtime/appServerTransport.ts",
+          "line": 34,
+          "end_line": 36
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 425,
+          "end_line": 429
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 496,
+          "end_line": 498
+        }
+      ]
+    },
+    {
+      "id": "credentials",
+      "from": "host",
+      "to": "vault",
+      "label": "读取渠道密钥",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "src-tauri/src/config/channel_keys.rs",
+          "line": 17,
+          "end_line": 26
+        },
+        {
+          "path": "src-tauri/src/credentials/mod.rs",
+          "line": 57,
+          "end_line": 62
+        }
+      ]
+    },
+    {
+      "id": "rpc",
+      "from": "host",
+      "to": "core",
+      "label": "stdio · JSON-RPC",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src-tauri/src/app_server/mod.rs",
+          "line": 332,
+          "end_line": 347
+        },
+        {
+          "path": "src-tauri/src/app_server/mod.rs",
+          "line": 265,
+          "end_line": 268
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 496,
+          "end_line": 498
+        }
+      ]
+    },
+    {
+      "id": "direct",
+      "from": "core",
+      "to": "upstream",
+      "label": "纯 Responses 直连",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src-tauri/src/app_server/mod.rs",
+          "line": 262,
+          "end_line": 293
+        },
+        {
+          "path": "src-tauri/src/app_server/mod.rs",
+          "line": 156,
+          "end_line": 175
+        },
+        {
+          "path": "src-tauri/src/app_server/app_server_tests.rs",
+          "line": 84,
+          "end_line": 96
+        }
+      ]
+    },
+    {
+      "id": "local",
+      "from": "core",
+      "to": "bridge",
+      "label": "混合渠道 · Responses",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src-tauri/src/app_server/mod.rs",
+          "line": 156,
+          "end_line": 175
+        },
+        {
+          "path": "src-tauri/src/app_server/bridge.rs",
+          "line": 103,
+          "end_line": 109
+        },
+        {
+          "path": "bridge/main.go",
+          "line": 119,
+          "end_line": 125
+        }
+      ]
+    },
+    {
+      "id": "forward",
+      "from": "bridge",
+      "to": "upstream",
+      "label": "Responses 透传 · 其余转换",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "bridge/forward.go",
+          "line": 15,
+          "end_line": 42
+        },
+        {
+          "path": "bridge/forward.go",
+          "line": 56,
+          "end_line": 72
+        },
+        {
+          "path": "bridge/forward.go",
+          "line": 81,
+          "end_line": 106
+        }
+      ]
+    },
+    {
+      "id": "bootstrap",
+      "from": "host",
+      "to": "bridge",
+      "label": "混合渠道 · 管道传密钥",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "src-tauri/src/app_server/bridge.rs",
+          "line": 45,
+          "end_line": 57
+        },
+        {
+          "path": "src-tauri/src/app_server/bridge.rs",
+          "line": 83,
+          "end_line": 109
+        },
+        {
+          "path": "src-tauri/src/config/gateway.rs",
+          "line": 42,
+          "end_line": 53
+        }
+      ]
+    },
+    {
+      "id": "discovery",
+      "from": "host",
+      "to": "upstream",
+      "label": "手动测试 · GET /models",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "src/features/models/ProviderChannelsPanel.tsx",
+          "line": 120,
+          "end_line": 154
+        },
+        {
+          "path": "src-tauri/src/channel_probe.rs",
+          "line": 24,
+          "end_line": 33
+        },
+        {
+          "path": "src-tauri/src/channel_probe.rs",
+          "line": 76,
+          "end_line": 126
+        }
+      ]
+    },
+    {
+      "id": "events",
+      "from": "core",
+      "to": "host",
+      "label": "回合事件",
+      "citations": [
+        {
+          "path": "src-tauri/src/app_server/mod.rs",
+          "line": 223,
+          "end_line": 229
+        },
+        {
+          "path": "tests/scripts/probe-model-bridge.mjs",
+          "line": 91,
+          "end_line": 104
+        }
+      ]
+    },
+    {
+      "id": "display",
+      "from": "host",
+      "to": "workbench",
+      "label": "进度与结果",
+      "citations": [
+        {
+          "path": "src-tauri/src/app_server/mod.rs",
+          "line": 223,
+          "end_line": 229
+        },
+        {
+          "path": "src/features/runtime/appServerTransport.ts",
+          "line": 38,
+          "end_line": 40
+        },
+        {
+          "path": "src/App.tsx",
+          "line": 357,
+          "end_line": 360
+        }
+      ]
+    }
+  ],
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "layout": {
+    "mode": "auto"
+  }
+}
