@@ -4,6 +4,7 @@
 
 ## 从任务开始
 
+- 提交或复查改动：[提交粒度、标题与验证依据](../AGENTS.md#提交与复查) · [分支与发布](../AGENTS.md#分支与发布)。
 - 安装、配置或恢复数据：[快速开始](../README.md#快速开始) · [默认路径与隔离](../README.md#默认路径与隔离) · [Windows 安装兼容](../src-tauri/installer/README.md)。
 - 换机开发、更新内核或准备发布：[从源码运行](../README.md#从源码运行) · [升级内核](../README.md#升级内核) · [发布 Windows 安装包](../README.md#发布-windows-安装包)。
 - 接手跨模块工作：[项目总状态](status/PROJECT_STATUS.md)。核对某项能力是否已交付时，分开看[全量门禁结果](status/PROJECT_STATUS.md#完整验证基线)、[专项覆盖与限制](status/testing-release-status.md#专项覆盖与边界)和[发布记录](status/testing-release-status.md#最近发布)。

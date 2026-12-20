@@ -1,0 +1,33 @@
+#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+
+const message = readFileSync(process.argv[2], "utf8").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+const [title, separator] = message.split("\n", 2);
+
+// Preserve Git's generated merge, revert and autosquash subjects.
+if (/^(?:Merge (?:branch|branches|remote-tracking branch|tag|commit|pull request) |Revert ".+"$|(?:fixup|squash|amend)! .+)/.test(title)) {
+  process.exit(0);
+}
+
+const header = /^(feat|fix|perf|refactor|docs|test|style|build|ci|chore|release|revert)(?:\(([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\))?(!)?: \S.*$/u.exec(title);
+if (!header) {
+  reject("标题应为 type(scope): 描述，例如 fix(desktop-pet): 保留未保存的草稿");
+}
+const [, type, scope, breaking] = header;
+if (!scope && ["feat", "fix", "perf", "refactor"].includes(type)) {
+  reject(type + " 需要模块范围，例如 " + type + "(runtime): 描述");
+}
+if (scope === "pet") {
+  reject("桌宠范围统一使用 desktop-pet，便于检索同一模块");
+}
+if (separator?.trim() && !separator.startsWith("#")) {
+  reject("标题和正文之间需要空一行");
+}
+if (breaking && !/^BREAKING CHANGE: \S/mu.test(message)) {
+  reject("破坏性变更请补充 BREAKING CHANGE: 迁移或恢复办法");
+}
+
+function reject(reason) {
+  console.error("提交信息不符合 AGENTS.md「提交与复查」：" + reason);
+  process.exit(1);
+}

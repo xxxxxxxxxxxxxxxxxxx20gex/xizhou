@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint \"src/**/*.{ts,tsx}\" --max-warnings=0",
     "test": "vitest run",
+    "test:commit": "node --test tests/scripts/check-commit-message.mjs",
     "test:amap": "bun test ./tests/amap/cli.bun.ts ./tests/amap/commands.bun.ts ./tests/amap/http.bun.ts",
     "quality:knip": "knip --files --exports --dependencies --reporter compact",
     "runtime:stage": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stage-runtime.ps1",
