@@ -2,60 +2,80 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "ac3d769f441417d5f6fd9b0b9a702d8e3fea8309"
+      "revision": "4e826aebbfea4cc0635a13cdb7437a26d9a5e905"
     },
     "locale": "zh-CN",
     "output": "architecture.html",
     "quality_profile": "showcase",
-    "title": "栖舟 · 个人技能包的安装与选择"
+    "title": "栖舟 · 个人插件的安装授权与回合选择"
   },
   "components": [
     {
       "id": "ui",
       "type": "frontend",
-      "label": "插件助手",
-      "sublabel": "直接提供来源或由 AI 提议",
+      "label": "插件管理",
+      "sublabel": "粘贴来源或由 AI 提议",
       "sources": [
         {
-          "path": "src/features/commands/PluginAssistant.tsx",
-          "line": 54,
-          "end_line": 65
+          "path": "src/App.tsx",
+          "line": 362,
+          "end_line": 366
         },
         {
-          "path": "src/features/extensions/planPluginChange.ts",
-          "line": 39,
-          "end_line": 61
+          "path": "src/features/commands/PluginAssistant.tsx",
+          "line": 52,
+          "end_line": 76
+        },
+        {
+          "path": "src/features/commands/PluginAssistant.tsx",
+          "line": 199,
+          "end_line": 207
         }
       ]
     },
     {
       "id": "host",
-      "type": "security",
+      "type": "backend",
       "label": "本地包检查",
-      "sublabel": "暂存来源，核对内容摘要",
+      "sublabel": "服务未授权，不建索引",
       "sources": [
         {
           "path": "src-tauri/src/plugin_packages/mod.rs",
-          "line": 254,
-          "end_line": 273
+          "line": 198,
+          "end_line": 213
         },
         {
           "path": "src-tauri/src/plugin_packages/mod.rs",
-          "line": 328,
-          "end_line": 338
+          "line": 320,
+          "end_line": 341
+        },
+        {
+          "path": "src-tauri/src/plugin_packages/mod.rs",
+          "line": 396,
+          "end_line": 420
         }
       ]
     },
     {
       "id": "apply",
-      "type": "backend",
+      "type": "frontend",
       "label": "变更协调",
-      "sublabel": "拒绝重名或额外权限",
+      "sublabel": "另核对服务启动授权",
       "sources": [
         {
           "path": "src/features/extensions/pluginPackages.ts",
-          "line": 54,
-          "end_line": 67
+          "line": 62,
+          "end_line": 71
+        },
+        {
+          "path": "src/features/extensions/pluginPackages.ts",
+          "line": 76,
+          "end_line": 85
+        },
+        {
+          "path": "src/features/extensions/pluginPackages.ts",
+          "line": 32,
+          "end_line": 48
         }
       ]
     },
@@ -63,7 +83,7 @@
       "id": "core",
       "type": "external",
       "label": "原版内核",
-      "sublabel": "安装、卸载与回合执行",
+      "sublabel": "安装、卸载与执行",
       "sources": [
         {
           "path": "src/features/runtime/extensionClient.ts",
@@ -72,26 +92,49 @@
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 438,
-          "end_line": 444
+          "line": 441,
+          "end_line": 446
         }
       ]
     },
     {
       "id": "turn",
-      "type": "backend",
+      "type": "frontend",
       "label": "普通回合选择",
       "sublabel": "会话优先，其次项目与全局",
       "sources": [
         {
           "path": "src/features/extensions/pluginPolicy.ts",
-          "line": 46,
-          "end_line": 52
+          "line": 52,
+          "end_line": 58
         },
         {
           "path": "src/features/extensions/pluginPolicy.ts",
-          "line": 59,
-          "end_line": 72
+          "line": 65,
+          "end_line": 79
+        },
+        {
+          "path": "src/features/runtime/extensionClient.ts",
+          "line": 63,
+          "end_line": 78
+        }
+      ]
+    },
+    {
+      "id": "svc",
+      "type": "external",
+      "label": "本机 MCP 服务",
+      "sublabel": "可提前启动并后台驻留",
+      "sources": [
+        {
+          "path": "src/features/commands/PluginAssistant.tsx",
+          "line": 175,
+          "end_line": 184
+        },
+        {
+          "path": "tests/scripts/probe-plugins.mjs",
+          "line": 213,
+          "end_line": 250
         }
       ]
     }
@@ -104,13 +147,13 @@
       "citations": [
         {
           "path": "src/features/commands/PluginAssistant.tsx",
-          "line": 71,
-          "end_line": 75
+          "line": 82,
+          "end_line": 95
         },
         {
           "path": "src/features/extensions/pluginPackages.ts",
-          "line": 23,
-          "end_line": 25
+          "line": 28,
+          "end_line": 30
         }
       ],
       "id": "edge1"
@@ -118,17 +161,17 @@
     {
       "from": "host",
       "to": "ui",
-      "label": "预览与摘要",
+      "label": "返回清单与命令",
       "citations": [
         {
           "path": "src-tauri/src/plugin_packages/mod.rs",
-          "line": 263,
-          "end_line": 273
+          "line": 329,
+          "end_line": 340
         },
         {
           "path": "src/features/commands/PluginAssistant.tsx",
-          "line": 134,
-          "end_line": 142
+          "line": 164,
+          "end_line": 184
         }
       ],
       "id": "edge2"
@@ -136,18 +179,18 @@
     {
       "from": "ui",
       "to": "apply",
-      "label": "用户确认后",
+      "label": "确认变更",
       "variant": "emphasis",
       "citations": [
         {
           "path": "src/features/commands/PluginAssistant.tsx",
-          "line": 145,
-          "end_line": 153
+          "line": 175,
+          "end_line": 184
         },
         {
           "path": "src/features/commands/PluginAssistant.tsx",
-          "line": 96,
-          "end_line": 109
+          "line": 116,
+          "end_line": 130
         },
         {
           "path": "src/features/extensions/useExtensions.ts",
@@ -160,22 +203,22 @@
     {
       "from": "apply",
       "to": "host",
-      "label": "复核后提交副本",
+      "label": "复核授权与存档",
       "citations": [
         {
           "path": "src/features/extensions/pluginPackages.ts",
-          "line": 48,
-          "end_line": 54
+          "line": 62,
+          "end_line": 71
         },
         {
           "path": "src/features/extensions/pluginPackages.ts",
-          "line": 70,
-          "end_line": 76
+          "line": 90,
+          "end_line": 95
         },
         {
           "path": "src-tauri/src/plugin_packages/mod.rs",
-          "line": 328,
-          "end_line": 354
+          "line": 425,
+          "end_line": 451
         }
       ],
       "id": "edge4"
@@ -183,13 +226,18 @@
     {
       "from": "apply",
       "to": "core",
-      "label": "核对并装卸",
+      "label": "核对后装卸",
       "variant": "emphasis",
       "citations": [
         {
           "path": "src/features/extensions/pluginPackages.ts",
-          "line": 48,
-          "end_line": 76
+          "line": 76,
+          "end_line": 85
+        },
+        {
+          "path": "src/features/extensions/pluginPackages.ts",
+          "line": 90,
+          "end_line": 95
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
@@ -207,8 +255,8 @@
       "citations": [
         {
           "path": "src/features/extensions/pluginPackages.ts",
-          "line": 77,
-          "end_line": 86
+          "line": 96,
+          "end_line": 108
         }
       ],
       "id": "edge6"
@@ -220,13 +268,13 @@
       "citations": [
         {
           "path": "src/features/extensions/pluginPackages.ts",
-          "line": 88,
-          "end_line": 90
+          "line": 109,
+          "end_line": 113
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
           "line": 63,
-          "end_line": 77
+          "end_line": 78
         }
       ],
       "id": "edge7"
@@ -234,29 +282,49 @@
     {
       "from": "turn",
       "to": "core",
-      "label": "随消息传禁用列表",
+      "label": "只传回合禁用项",
       "variant": "emphasis",
       "citations": [
         {
           "path": "src/features/extensions/pluginPolicy.ts",
-          "line": 59,
-          "end_line": 72
+          "line": 65,
+          "end_line": 79
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 438,
-          "end_line": 444
+          "line": 430,
+          "end_line": 446
         }
       ],
       "id": "edge8"
+    },
+    {
+      "from": "core",
+      "to": "svc",
+      "label": "管理已授权服务",
+      "citations": [
+        {
+          "path": "tests/scripts/probe-plugins.mjs",
+          "line": 213,
+          "end_line": 250
+        },
+        {
+          "path": "src/features/commands/PluginAssistant.tsx",
+          "line": 175,
+          "end_line": 184
+        }
+      ],
+      "id": "edge9"
     }
   ],
   "cards": [
     {
       "dot": "amber",
-      "title": "回退不等于原子事务",
+      "title": "目录选择不是进程开关",
       "items": [
-        "新装失败尝试卸载；更新失败尝试重装旧版。无法核实恢复时，助手提示错误。"
+        "安装或更新含本机服务的包，需另行勾选启动授权。",
+        "服务可能在首条消息前启动。禁用包不保证立即停止进程。",
+        "安装失败时尝试卸载或重装旧版，不能撤回已执行的操作。"
       ]
     }
   ],

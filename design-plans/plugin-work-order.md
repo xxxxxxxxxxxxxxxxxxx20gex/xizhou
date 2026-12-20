@@ -1,6 +1,6 @@
 # 栖舟插件工作单（临时）
 
-> **接手点 · 2026-12-20**：V01–V06、G01、I01–I04 已完成，已覆盖 Debug 并打开新版插件页。**下一步 F01**：核查文档、分批暂存审查和提交推送，固定新代码提交重绘图并同步索引；复核后归档本单。
+> **接手点 · 2026-12-20**：V01–V06、G01、I01–I04、F01 验证和知识同步完成，无后续实现项。实现 `4e826ae` 已推送并覆盖 Debug。归档本单和导航后，按[个人插件](../docs/status/agent-capabilities-status.md#个人插件)、[内核专项](../docs/status/testing-release-status.md#内核与技能)和[架构图](../docs/README.md#架构图)接手。
 
 目标：用户可以安装很多插件，只在需要时选择少数能力。判断依据是模型实际收到什么、后台实际启动了什么，而不是管理页显示了几个开关。
 
@@ -48,5 +48,5 @@
 - [x] **I04 统一界面**：按[设计契约](../DESIGN.md)验收两个分类、查找、状态切换、独立项管理和失败恢复；回归主对话、侧聊、桌宠工坊及原有审批。
   **2026-12-20｜A** `test:soft-notebook-layout` 四尺寸双主题验证新的添加菜单与键盘、关闭取消、默认未授权、失败重试和恢复，`test:studio-workspace` 五尺寸双主题验收安装入口、返回焦点和会话草稿。独立 MCP、侧聊、桌宠工坊浏览器回归、原审批单测及四协议模拟审批通过。Windows Debug UI Automation 实测菜单四项、安装入口关闭、新建组合取消和返回。未将测试包安装在个人环境。
   **2026-12-20｜已验客户端入口** 已接入两个分类、组合、独立技能及 MCP 入口；Chrome `test:studio-workspace` 五尺寸双主题、`test:soft-notebook-layout` 四尺寸双主题通过。已验证模拟安装预览、取消不执行、分层覆盖及恢复、选择器禁用过滤和成员读取失败。Debug 原位构建并以 Windows UI Automation 验证插件助手打开、关闭、新建组合取消与返回，不在个人目录装包。
-- [ ] **F01 收尾**：按[项目门禁](../AGENTS.md)验证并同步受影响的使用说明、模块状态和测试边界。正式跨模块设计按规则补决策与架构图。确认无待办、必要结论已归档后，同步移除本临时单及[导航入口](../docs/README.md)，历史由 Git 保留。
-  **2026-12-20｜进行中** `pnpm test:quality` 重跑通过（前端 866、Rust 97 通过 3 忽略、高德 34 项、Go 与四协议、严格 Clippy、静态分析与构建），`pnpm test:protocol-surface` 通过。`pnpm desktop:build` 原位更新，Core 0.177.4 和配套程序及 57 项技能资源校验通过。待固定实现提交、重绘架构图与移除临时导航。
+- [x] **F01 收尾**：按[项目门禁](../AGENTS.md)验证并同步受影响的使用说明、模块状态和测试边界。正式跨模块设计按规则补决策与架构图。确认无待办、必要结论已归档后，同步移除本临时单及[导航入口](../docs/README.md)，历史由 Git 保留。
+  **2026-12-20｜完成** `pnpm test:quality` 重跑通过（前端 866、Rust 97 通过 3 忽略、高德 34 项、Go 与四协议、严格 Clippy、静态分析与构建），`pnpm test:protocol-surface` 通过。`pnpm desktop:build` 原位更新，Core 0.177.4 和配套程序及 57 项技能资源校验通过。实现 `4e826ae` 已同步远端 main；[架构图](../docs/diagrams/personal-plugins.svg)与[源图](../docs/diagrams/personal-plugins.architecture.json)对应这一提交，Archify 核对 36 处源码引用、浏览器校验通过，复看 760px 文档栏。使用说明、内置帮助、模块状态、[启动授权决策](../docs/decisions/ADR-008-plugin-service-consent.md)和文档索引已同步，复跑类型、构建、Cargo 检查通过。仅归档临时单及其导航，历史由 Git 保留。

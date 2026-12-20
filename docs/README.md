@@ -23,7 +23,7 @@
 | 项目分组、历史回执、队列、侧聊、文件预览 | [工作区与线程](status/workspace-thread-status.md) |
 | 消息顺序、编辑、问答、附件和文件统计 | [任务时间线](status/timeline-status.md) · [Diff 与文件变更](status/diff-status.md) |
 | 权限、审批、反向请求 | [审批](status/approvals-status.md) |
-| 斜杠命令、Skills 与 MCP | [智能体命令与扩展能力](status/agent-capabilities-status.md) |
+| 个人插件、斜杠命令、Skills 与 MCP | [智能体命令与扩展能力](status/agent-capabilities-status.md) |
 | 桌宠等内置 UI 插件、窗口、设置、草图 | [桌面 UI 壳](status/ui-shell-status.md) |
 | 质量门禁、专项证据、未验收项、发布资产 | [测试与发布](status/testing-release-status.md) |
 
@@ -32,7 +32,7 @@
 | 主题 | 预览 | 可编辑源图 | 设计依据 |
 | --- | --- | --- | --- |
 | 多模型对话：何时直连，何时转换协议？ | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-006](decisions/ADR-006-optional-model-bridge.md) |
-| 个人技能包：确认安装、失败回退与按回合选择 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) |
+| 个人插件：安装授权、失败回退与按回合选择 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
 
 [图文件目录](diagrams/) · [维护约定](../AGENTS.md#动态更新触发矩阵) · [Archify 图库](https://archify.si/zh/gallery)
 
