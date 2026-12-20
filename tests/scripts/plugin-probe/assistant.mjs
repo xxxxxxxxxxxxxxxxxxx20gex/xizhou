@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createInterface } from "node:readline";
+
+// Run the shipped TS client over the isolated Core's stdio instead of Tauri events.
+function transport(ctx) {
+  let server, receive, stopped;
+  const info = { generation: 1, personalPlugins: { Ok: [] } };
+  return {
+    async start() {
+      server = await ctx.launch();
+      info.processId = server.pid;
+      const exit = () => stopped?.(info);
+      server.on("exit", exit);
+      server.on("error", exit);
+      server.stdin.on("error", exit);
+      createInterface({ input: server.stdout }).on("line", line => receive?.({ ...info, line }));
+      return info;
+    },
+    stop: ctx.stop,
+    async send(line) { server.stdin.write(line + "\n"); },
+    async onMessage(handler) { receive = handler; return () => { receive = null; }; },
+    async onStopped(handler) { stopped = handler; return () => { stopped = null; }; },
+    async onLog() { return () => {}; },
+  };
+}
+
+async function ordinaryTurn(client, ctx, prompt, skill) {
+  const { thread } = await client.startThread({ cwd: ctx.cwd, approvalPolicy: "never", sandbox: "read-only" });
+  const input = [{ type: "text", text: prompt, text_elements: [] }];
+  if (skill) input.push({ type: "skill", name: skill.name, path: skill.path });
+  const done = Promise.withResolvers();
+  const off = client.onNotification("turn/completed", event => {
+    if (event.threadId === thread.id) done.resolve(event.turn);
+  });
+  const before = ctx.requests.length;
+  try {
+    const { turn } = await client.startTurn({ threadId: thread.id, input });
+    const timer = setTimeout(() => done.reject(Error("No turn/completed")), 12000);
+    const result = await done.promise.finally(() => clearTimeout(timer));
+    assert.equal(result.id, turn.id);
+    assert.equal(result.status, "completed");
+    assert.equal(ctx.requests.length, before + 1, "unexpected routing request");
+    const payload = ctx.requests[before].payload;
+    assert(!JSON.stringify(payload).includes("propose_change"), "assistant tools leaked into a user turn");
+    return JSON.stringify(payload.input);
+  } finally {
+    off();
+    await client.unsubscribeThread({ threadId: thread.id });
+  }
+}
+
+export async function checkAssistant(ctx, candidate, updated) {
+  const { createServer } = await import("vite");
+  const vite = await createServer({ configFile: false, envFile: false,
+    server: { middlewareMode: true, watch: null, ws: false, hmr: false }, optimizeDeps: { noDiscovery: true } });
+  let client;
+  const storage = new Map();
+  const globals = ["localStorage", "window"].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  try {
+    const load = module => vite.ssrLoadModule("/src/features/" + module + ".ts");
+    const { AppServerClient } = await load("runtime/appServerClient");
+    const { runPluginAgent, hasPluginTask } = await load("runtime/pluginAgent");
+    const { planPluginChange } = await load("extensions/planPluginChange");
+    const { applyPackage } = await load("extensions/pluginPackages");
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+      getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value),
+    } });
+    client = new AppServerClient(transport(ctx), 10000);
+    await client.start();
+    const home = client.serverInfo.codexHome;
+    assert.equal(home, ctx.home);
+    const { source, name: pluginName } = candidate.package;
+    const settings = { modelId: "gpt-6-sol", reasoningEffort: "medium", reasoningSummary: null, serviceTier: "default" };
+    const ask = request => runPluginAgent(client, settings, request);
+    const list = async () => {
+      const { data } = await client.listSkills({ cwds: [ctx.cwd], forceReload: true });
+      assert(data.length && data.every(row => !row.errors.length));
+      return data.flatMap(row => row.skills).filter(s => s.pluginId === pluginName + "@xizhou-local");
+    };
+    const propose = async (prompt, args) => {
+      const before = ctx.requests.length;
+      ctx.toolCalls.push({ name: "list_extensions", args: { kind: "packages" } }, { name: "propose_change", args });
+      const { proposal } = await planPluginChange(ask, AbortSignal.timeout(15000), prompt, {
+        packages: client.extensions.packages(), skills: await list(), servers: [], groups: [],
+      });
+      assert.equal(hasPluginTask(client), false);
+      assert.equal(ctx.requests.length, before + 3);
+      assert.equal(proposal?.action, args.action);
+      assert(!JSON.stringify(ctx.requests[before].payload.input).includes(pluginName + ":sample-skill:"));
+      assert.match(JSON.stringify(ctx.requests.at(-1).payload.input), /等待用户确认/);
+      return proposal;
+    };
+    const install = await propose("安装 " + source, { action: "install", source });
+    assert.equal(install.source, source);
+    assert.equal((await list()).length, 0);
+    let installed, rejectCommit = false;
+    const checks = [];
+    globalThis.window = { __TAURI_INTERNALS__: { async invoke(command, args) {
+      assert.equal(command, "check_plugin_change");
+      assert.equal(args.home, home);
+      checks.push(args.commit);
+      assert.equal(args.request.previous, installed?.digest);
+      if (!args.commit) return installed?.path ?? null;
+      if (rejectCommit) throw Error("模拟回执写入失败");
+      installed = args.request.candidate ? { path: args.request.marketplacePath, digest: args.request.candidate } : null;
+    } } };
+    await applyPackage(client, home, { candidate });
+    assert.deepEqual(checks, [false, true]);
+    assert.equal((await list()).length, 1);
+    const nextSource = updated.package.source;
+    const update = await propose("更新 " + pluginName + " " + nextSource, { action: "update", name: pluginName, source: nextSource });
+    assert.equal(update.source, nextSource);
+    const change = { previous: update.previous, candidate: updated };
+    const { plugin } = await client.extensions.readPlugin({ pluginName, marketplacePath: updated.marketplacePath });
+    assert.equal(plugin.summary.installed, true);
+    assert.equal(plugin.summary.localVersion, updated.package.version, "read reports the candidate, not the installed cache");
+    const cached = async () => readFile((await list())[0].path, "utf8");
+    assert.match(await cached(), /SKILL_BODY_987/);
+    rejectCommit = true;
+    await assert.rejects(applyPackage(client, home, change), /模拟回执写入失败.*已核对/);
+    assert.match(await cached(), /SKILL_BODY_987/);
+    assert.deepEqual(client.extensions.packages(), [candidate.package]);
+    rejectCommit = false;
+    await applyPackage(client, home, change);
+    assert.match(await cached(), /SKILL_BODY_234/);
+    const [skill] = await list();
+    assert(!(await ordinaryTurn(client, ctx, "hello")).includes(skill.name));
+    const discovered = await ordinaryTurn(client, ctx, pluginName);
+    assert(discovered.includes(skill.name) && !discovered.includes("SKILL_BODY_234"));
+    const explicit = await ordinaryTurn(client, ctx, "use selected", skill);
+    assert(explicit.includes("SKILL_BODY_234") && !explicit.includes("SKILL_BODY_987"));
+    const remove = await propose("卸载 " + pluginName, { action: "remove", name: pluginName });
+    assert.equal((await list()).length, 1);
+    await applyPackage(client, home, { previous: remove.previous });
+    assert.deepEqual(checks, [false, true, false, true, false, true, false, true]);
+    assert.equal((await list()).length, 0);
+    assert(!(await ordinaryTurn(client, ctx, pluginName)).includes(skill.name));
+    console.log("I02 client: tools, proposal, explicit install, rollback, retry, turn filtering and removal passed");
+  } finally {
+    await client?.stop();
+    for (const [key, descriptor] of globals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+    await vite.close();
+  }
+}

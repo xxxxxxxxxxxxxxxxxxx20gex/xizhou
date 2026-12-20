@@ -5,6 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { isolated } from "./plugin-probe/runtime.mjs";
+import { checkAssistant } from "./plugin-probe/assistant.mjs";
 
 const name = "probe-sample";
 const id = name + "@local-probe";
@@ -12,13 +13,13 @@ const phase = process.argv[2];
 assert(!phase || /^(V0[1-6]|G01|I02|I03)$/.test(phase), "Expected V01–V06, G01, I02 or I03");
 const check = (number, run) => (!phase || phase === number) ? isolated(run) : undefined;
 
-async function fixture({ cwd }, mcp = false, count = 1, directory) {
+async function fixture({ cwd }, mcp = false, count = 1, directory, market = "local-probe") {
   const pluginNames = Array.from({ length: count }, (_, i) => i === 0 ? name : "probe-pack-" + i);
   const marketplacePath = join(cwd, ".agents", "plugins", "marketplace.json");
   await mkdir(join(cwd, ".agents", "plugins"), { recursive: true });
   for (const pluginName of pluginNames) await writePackage(cwd, pluginName, mcp, directory);
   await writeFile(marketplacePath, JSON.stringify({
-    name: "local-probe", plugins: pluginNames.map(name => ({ name, source: { source: "local", path: "./plugins/" + (directory ?? name) },
+    name: market, plugins: pluginNames.map(name => ({ name, source: { source: "local", path: "./plugins/" + (directory ?? name) },
       policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" }, category: "Productivity" })),
   }));
   return { marketplacePath, pluginName: name };
@@ -73,30 +74,20 @@ await check("V01", async (ctx) => {
 });
 
 await check("I02", async ctx => {
-  const first = await fixture({ cwd: join(ctx.cwd, "one") }, false, 1, "package");
-  const second = await fixture({ cwd: join(ctx.cwd, "two") }, false, 1, "package");
-  const source = join(ctx.cwd, "two", "plugins", "package");
-  await writeFile(join(source, ".codex-plugin", "plugin.json"),
-    JSON.stringify({ name, version: "2.0.0", description: "second", skills: "./skills/" }));
-  const file = join(source, "skills", "sample-skill", "SKILL.md");
-  await writeFile(file, readFileSync(file, "utf8").replace("SKILL_BODY_987", "SKILL_BODY_234"));
-  const { rpc } = await ctx.connect();
-  const content = async () => readFileSync((await findSkill(rpc, ctx.cwd)).path, "utf8");
-  await rpc("plugin/install", first);
-  assert.match(await content(), /SKILL_BODY_987/);
-  const detail = (await rpc("plugin/read", second)).plugin;
-  assert.equal(detail.summary.installed, true);
-  assert.equal(detail.summary.enabled, true);
-  assert.equal(detail.skills[0].name, name + ":sample-skill");
-  assert.equal((await findSkill(rpc, ctx.cwd)).name, detail.skills[0].name);
-  console.log("I02 reading candidate while v1 installed", detail.summary.localVersion, detail.description);
-  await rpc("plugin/install", second);
-  assert.match(await content(), /SKILL_BODY_234/);
-  await rpc("plugin/install", first);
-  assert.match(await content(), /SKILL_BODY_987/);
-  await rpc("plugin/uninstall", { pluginId: id });
-  assert.equal(await findSkill(rpc, ctx.cwd), undefined);
-  console.log("I02 separate index, upgrade, rollback and uninstall passed");
+  const prepare = async (folder, version, body) => {
+    const cwd = join(ctx.cwd, folder);
+    const params = await fixture({ cwd }, false, 1, "package", "xizhou-local");
+    const source = join(cwd, "plugins", "package");
+    await writeFile(join(source, ".codex-plugin", "plugin.json"),
+      JSON.stringify({ name, version, skills: "./skills/" }));
+    const file = join(source, "skills", "sample-skill", "SKILL.md");
+    await writeFile(file, readFileSync(file, "utf8").replace("SKILL_BODY_987", body));
+    return { marketplacePath: params.marketplacePath, package: { name, version, source,
+      digest: "fixture-" + version, skills: ["sample-skill"], resources: 0 } };
+  };
+  const initial = await prepare("before", "1.0.0", "SKILL_BODY_987");
+  const updated = await prepare("after", "2.0.0", "SKILL_BODY_234");
+  await checkAssistant(ctx, initial, updated);
 });
 
 function markers(label, { payload, bytes }) {

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
+import { fixture } from "../bridge-fixtures.mjs";
 
 const runtime = resolve(import.meta.dirname, "../../../src-tauri/binaries/codex-x86_64-pc-windows-msvc.exe");
 
@@ -16,6 +17,7 @@ export async function isolated(run) {
   const home = join(root, "runtime");
   const cwd = join(root, "project");
   const requests = [];
+  const toolCalls = [];
   let hold;
   function holdNext() {
     assert(!hold);
@@ -44,6 +46,12 @@ export async function isolated(run) {
       if (res.destroyed) return;
     }
     const id = "local-" + requests.length;
+    const call = toolCalls.shift();
+    if (call) {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(fixture("responses", id, true, call.name, call.args));
+      return;
+    }
     const item = { id: id + "-msg", type: "message", role: "assistant", status: "completed",
       content: [{ type: "output_text", text: "Probe answer." }] };
     res.writeHead(200, { "content-type": "text/event-stream" });
@@ -64,7 +72,7 @@ export async function isolated(run) {
     try { await exited; } finally { clearTimeout(timeout); }
   }
 
-  async function connect() {
+  async function launch() {
     await stop();
     const args = [
       "features.code_mode_host=true", "features.background_paginated_rollout_migration=true",
@@ -82,6 +90,11 @@ export async function isolated(run) {
       cwd, env, windowsHide: true, stdio: ["pipe", "pipe", "ignore"],
     });
     child = server;
+    return server;
+  }
+
+  async function connect() {
+    const server = await launch();
     const pending = new Map();
     const completed = new Map();
     let seq = 0;
@@ -158,7 +171,7 @@ export async function isolated(run) {
     await mkdir(cwd);
     gateway.listen(0, "127.0.0.1");
     await once(gateway, "listening");
-    await run({ cwd, connect, holdNext, requests });
+    await run({ cwd, home, connect, launch, stop, holdNext, requests, toolCalls });
   } finally {
     await stop();
     gateway.closeAllConnections();
