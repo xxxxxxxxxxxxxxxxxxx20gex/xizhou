@@ -10,6 +10,7 @@
 - 接手跨模块工作：[项目总状态](status/PROJECT_STATUS.md)。核对某项能力是否已交付时，分开看[全量门禁结果](status/PROJECT_STATUS.md#完整验证基线)、[专项覆盖与限制](status/testing-release-status.md#专项覆盖与边界)和[发布记录](status/testing-release-status.md#最近发布)。
 - 修改界面：先读 [DESIGN.md](../DESIGN.md)，再查对应模块和[测试脚本](../tests/scripts/README.md)。设计方案不是验收记录。
 - 开发内置 UI 插件：[通用开发规范与接入示例](plugin-development.md) · [公共类型](../src/plugins/api/index.d.ts)。插件功能文档：[桌宠](../src/features/desktopPet/README.md)。
+- 续做插件包与按需加载：[临时工作单](../design-plans/plugin-work-order.md)。从接手点继续，每完成一项立即回写；计划不代表已交付。
 
 ## 当前状态
 
