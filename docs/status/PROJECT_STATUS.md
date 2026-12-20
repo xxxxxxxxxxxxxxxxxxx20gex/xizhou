@@ -12,7 +12,7 @@
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
 | 源码基线 | 0.5.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [v0.5.0 更新说明](../releases/v0.5.0.md)。 |
-| 最近发布 | v0.4.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.4.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
+| 最近发布 | v0.5.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.5.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
 
 - **执行与配置**：React / Tauri 通过 stdio JSON-RPC 连接唯一执行核心 `codex app-server`。主窗[收起到后台与重复启动](ui-shell-status.md#窗口与设置)保留原进程，主动退出和更新安装共用[核心清理](runtime-status.md)。所有会话共用一个[激活渠道](model-config-status.md)，换渠道时重启内核；同一已配置的混合渠道在回合间切换模型不重启，只有需要转换的渠道才启动[兼容组件](../decisions/ADR-006-optional-model-bridge.md)；[会话权限](approvals-status.md)以 Core 回执为准，切换模型不重置权限。
 - **会话与文件**：[项目与线程](workspace-thread-status.md)负责恢复、分叉、排队、临时只读侧聊和文件预览；[时间线](timeline-status.md)呈现消息、工具过程、审批和[文件变更摘要](diff-status.md)。
@@ -20,7 +20,7 @@
 
 ## 项目级风险
 
-- [多协议验证](testing-release-status.md#多协议验证)区分本机模拟和真实服务。切换模型可能将原历史交给另一上游，工具、图片与长上下文能力不保证等价；正式包需复核 10 MiB 压缩增量预算。
+- [多协议验证](testing-release-status.md#多协议验证)区分本机模拟和真实服务。切换模型可能将原历史交给另一上游，工具、图片与长上下文能力不保证等价；v0.5.0 整包增量见[发布验证](testing-release-status.md#最近发布)。
 - Core 可能后台迁移旧会话。升级前备份完整 `CODEX_HOME`，降级不保证能读取已迁移数据。隔离探针不能代表大型旧库、忙文件或损坏数据，见 [ADR-005](../decisions/ADR-005-native-history-migration.md)。
 - [客户端](app-server-client-status.md)隔离旧进程事件，但不会自动恢复崩溃时的任务。渠道配置和系统凭据跨存储写入只有失败补偿，不能保证崩溃原子性。
 - 文件大小未知或检查后变大时，预览仍可能完整传输；超长活动、大型变更及完整 WebView2 操作仍需验证。浏览器专项不等于真实桌面验收。

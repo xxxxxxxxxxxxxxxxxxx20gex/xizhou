@@ -1,7 +1,7 @@
 # 测试与发布状态
 
 - 模块职责：维护质量门禁、Runtime 兼容验证、Windows 发布证据及未覆盖边界；模块行为由对应状态文档维护，历史由 Git 保留。
-- 当前状态：[最近发布](#最近发布)仅记录已上传资产。源码版支持可选自动下载，安装需要用户确认；本地 Debug 验证不代表正式发布。
+- 当前状态：[最近发布](#最近发布)仅记录已上传资产。v0.5.0 支持可选自动下载，安装需要用户确认；本地 Debug 验证不代表正式发布。
 - 当前接口：`pnpm test:quality` 执行 TypeScript、ESLint、Vitest、高德离线测试、production build、Knip、兼容组件构建与 Go test/vet、四协议离线探针、Cargo check、Rust 单测、严格 Clippy 和 diff 检查。Rust 检查使用仓库内独立的 `.codex-shell-cargo-check/`，不与桌面构建共用产物。完整门禁不包含浏览器和原生界面专项；按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择[测试脚本](../../tests/scripts/README.md)和人工验证范围。
 - 已知问题：缺少 CI、Windows Authenticode 和超长活动虚拟化。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。
 - 下一步：优先验证干净 Windows 安装升级、真实凭据与多渠道对话，其余见[未覆盖范围](#未覆盖范围)。
@@ -25,7 +25,7 @@
 - **真实渠道**：用户授权的单一渠道返回 11 个 GPT 模型。通过 Rust 启动随包组件，Responses 和 Chat 各一次短文本，HTTP 200、流式完成且文本符合预期。目录无 Claude 或 Gemini 模型，未验证这两类真实上游、真实收费工具链或跨厂商长历史。
 - **隔离验证**：`bridge:probe` 在同进程同会话依次通过 Responses、Chat、Claude、Gemini 本机模拟上游；逐轮检查历史、动态工具结果、Core 命令审批、测试文件读取和最终文本，重启 Core 后核对四轮历史。另验未授权请求和 stdin 关闭退出。Go 测试覆盖取消、断流、重定向、无效返回与模型路径。Rust 测试覆盖纯原生无组件、混合启动失败不回退、目录校验与保存。
 - **回归**：`runtime:probe-protocol`、`runtime:probe-upgrade`（不含旧内核）、`test:protocol-surface` 和 `runtime:probe-tools` 通过。Chrome `test:channel-layout` 四尺寸双主题覆盖渠道获取、搜索、协议调整、默认模型和工具分组。未用 WebView2 改写个人渠道配置。
-- **开销**：一次四轮本地探针握手 39 ms，结束后组件工作集约 30 MiB，空闲 4 秒采样进程 CPU 时间未增长。并非长期稳定性指标。相同 NSIS `/SOLID lzma` 参数，改前 Debug 主程序负载 10,100,121 字节，改后含主程序、组件和许可 15,764,488 字节，增量 **5.40 MiB**。未生成正式包，发版仍需复核实际增量。
+- **开销**：一次四轮本地探针握手 39 ms，结束后组件工作集约 30 MiB，空闲 4 秒采样进程 CPU 时间未增长。并非长期稳定性指标。相同 NSIS `/SOLID lzma` 参数，改前 Debug 主程序负载 10,100,121 字节，改后含主程序、组件和许可 15,764,488 字节，增量 **5.40 MiB**。同样使用 NSIS `/SOLID lzma`，v0.5.0 比 v0.4.0 整包增加 **8.24 MiB**，包含桌宠等其他变化，未单独归因给兼容组件。
 
 ### 对话与输入
 
@@ -85,7 +85,7 @@
 | [宿主身份](workspace-thread-status.md#目录与历史) | 2026-12-17，Vitest、隔离 Core 0.177.4 与本地模拟网关 | 单测覆盖宿主说明、随包 `cs-docs` 元数据和自定义路径保留。显式调用更新后的技能时，实测请求中旧名仅出现在默认数据目录说明；未验证真实模型回答。 |
 | Windows 沙箱 | 2026-12-15，`runtime:probe-upgrade` 启用 MXC 和跨盘迁移专项、Vitest、Chrome | 真实 0.177.4 在新目录和迁移后的 `elevated` 目录均报告就绪，日志确认选中 MXC，配置内容不变。`command/exec` 在只读模式下无法创建目录、工作区写入模式下成功。单测覆盖迟到状态与失败清除，四尺寸双主题验证重试入口、键盘展开长错误和就绪状态。未验证不支持 MXC 的机器、实际提权或 WebView2。 |
 | Runtime 与历史迁移 | 2026-12-15，协议调用面与真实 Core 升级探针 | 当前调用面见[协议状态](protocol-status.md)。三档权限、设置通知、换模、首屏与冷恢复、隔离 0.160.1 默认与 legacy 历史、CLI／后台迁移、回退、分叉、归档、队列、侧聊、已读冲突、置顶、审查、模型目录及文件大小通过。仅本机模拟 Responses；不代表真实大型库或收费渠道。 |
-| 内置 Skill | 2026-12-16，`desktop:build`、`test:soft-notebook-layout`、[技能验证](agent-capabilities-status.md#风险与验证) | 增量构建曾漏掉新增技能目录；跟踪整个资源目录后，Debug 六个技能的资源校验通过。Chrome 四尺寸双主题覆盖新增安装入口及 360px 窄列按钮命中，未验收正式安装包。 |
+| 内置 Skill | 2026-12-16，`desktop:build`、`test:soft-notebook-layout`、[技能验证](agent-capabilities-status.md#风险与验证) | 增量构建曾漏掉新增技能目录；跟踪整个资源目录后，Debug 六个技能的资源校验通过。Chrome 四尺寸双主题覆盖新增安装入口及 360px 窄列按钮命中，正式包内的文件核验见[最近发布](#最近发布)。 |
 | 资源清理与高德绘图 | 2026-12-15，Debug 哈希、`test-amap-travel-map.py` | 拒绝脚本哈希差异，重建后清理模拟残留文件和空目录。高德地图离线绘图 6 项通过。 |
 | 生图 CLI 与预览 | 2026-12-15，`test_image_gen.py` 21 项、`test_image_preview.py` 4 项通过 | 模拟注册表及 HTTP，覆盖渠道隔离、旧配置、型号与协议分离、Chat 混合格式去重与多图拒绝、Images 参考图上传、下载跳转和遮罩拒绝。本地覆盖预览、抠图和防覆盖。未访问真实生图渠道。 |
 
@@ -100,8 +100,8 @@
 
 ## 最近发布
 
-2026-12-17 仓库更名为 `xizhou`，未替换发布资产。新旧地址实际返回的 `latest.json` 与 GitHub 资产 SHA-256 一致，两条安装器链接跟随跳转后 HEAD 均为 200。v0.4.0 清单内仍是原地址，旧版升级依赖 GitHub 重定向，勿复用原仓库名。Chrome 四尺寸、深浅主题验证“关于”跳转目标；未执行覆盖安装。
+[栖舟 v0.5.0](../releases/v0.5.0.md) · 2026-12-20 · Core 0.177.4。`release/v0.5.0` 与 `v0.5.0` 均指向 `3cb8fac`。[GitHub Release](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/tag/v0.5.0) 发布时已设为 Latest，安装器 `xizhou_0.5.0_x64-setup.exe`、同名 `.sig` 与 `latest.json` 三项 SHA-256 与本地一致。安装器 128,134,276 字节，SHA-256：`8dc26409e9388602beb1396df3e7d8c03567665302d64cf3a2e829facc994472`。
 
-[栖舟 v0.4.0](../releases/v0.4.0.md) · 2026-12-15 · Core 0.177.4。`release/v0.4.0` 与 `v0.4.0` 均指向 `f52a637`。GitHub Latest 的 `xizhou_0.4.0_x64-setup.exe`、同名 `.sig` 和 `latest.json` 的 SHA-256 均与本地一致。安装器 SHA-256：`e5af99505ea3ff349a2a3c5801c2ad596a2a4d25020ffbd4ca108025f682d5b0`。
+打包时使用与提交清单匹配的同源四件套，104 处协议调用与订阅、生成类型及打包后清单差异检查通过。`pnpm release:verify` 校验更新签名、清单及内核文件组。在不执行安装器的情况下读取 NSIS 压缩数据，核对主程序（仅 Tauri 的 `UNK` → `NSS` 标记不同）、内嵌 72 个 GIF、6 个配套程序、36 个技能文件及 7 个许可文件。正式构建目录下 `runtime:probe-tools` 及快捷方式迁移夹具通过。
 
-`pnpm release:verify` 已核验 Updater 签名、更新清单、内核与三个配套程序的哈希。通过 v0.3.2 的公开更新地址取回 v0.4.0 清单，内容与本地一致，安装器地址 HEAD 返回 200。未实测完整旧版覆盖安装、卸载和真实客户端升级。安装器无 Windows Authenticode 签名。
+新旧仓库的公开更新入口都返回 v0.5.0 清单，清单与签名回读一致。安装器首次下载超时，分段补齐后逐段核对 SHA-256，覆盖全部 128,134,276 字节。v0.4.0 依赖旧仓库重定向，勿复用原仓库名。未实测干净 Windows 安装、卸载或客户端覆盖升级。安装器无 Windows Authenticode 签名。
