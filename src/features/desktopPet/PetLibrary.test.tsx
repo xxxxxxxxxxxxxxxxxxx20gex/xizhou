@@ -197,6 +197,26 @@ it("uses saved bindings, retains them across rename, and only removes deleted re
   expect(screen.getByLabelText("发送消息").textContent).toBe("不触发");
 });
 
+it("locks the time slot picker until deletion has removed the matching slots", async () => {
+  const windows = [wave, nod].map(c => ({ from:"10:00", to:"11:00", clip:c.name }));
+  localStorage.setItem(rulesKey, JSON.stringify({ ...defaultRules(clips), initial: wave.name, windows }));
+  let finish!: (value: Clip[]) => void;
+  vi.mocked(invoke).mockResolvedValueOnce(clips).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  main();
+  await screen.findByLabelText("删除表情");
+  click("删除表情");
+  click("确认删除");
+  const slot = screen.getByLabelText<HTMLButtonElement>("时段 1 表情");
+  expect(slot.disabled).toBe(true);
+  fireEvent.click(slot);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await act(async () => finish([]));
+  expect(screen.queryByLabelText("时段 2 表情")).toBeNull();
+  expect(screen.getByLabelText("时段 1 表情").textContent).toContain(nod.label);
+  click("时段 1 表情");
+  expect(screen.getByRole("dialog")).toBeTruthy();
+});
+
 it("keeps the default and new time slots in the selected role when an asset disappears", async () => {
   const saved = JSON.stringify({ ...defaultRules(clips), initial: wave.name, role: "自定义" });
   localStorage.setItem(rulesKey, saved);

@@ -17,45 +17,57 @@ export function DesignChat({ ask, renderModelPicker, plan, index, items, selecte
   const [text, setText] = useState("");
   const [reply, setReply] = useState<{ flow: Flow; message: string }>();
   const [error, fail] = useState("");
-  const [pending, setPending] = useState(false);
+  const [proposal, setProposal] = useState<"running" | { flow: Flow; preview: boolean }>();
+  const pending = !!proposal;
   const input = useRef<HTMLTextAreaElement>(null);
   const active = useRef<AbortController | null>(null);
   const flow = plan.flows[index];
-  function cancel() {
-    active.current?.abort(); active.current = null;
-    setPending(false);
+  function finish() {
+    active.current = null;
+    setProposal(undefined);
     if (input.current?.form?.matches(":focus-within")) input.current.focus();
+  }
+  function cancel() {
+    active.current?.abort();
+    finish();
   }
   useLayoutEffect(() => {
     if (active.current) {
-      cancel();
+      finish();
       fail("画布已更改，已停止本次编排。可重新发送。");
     }
     return () => active.current?.abort();
-  }, [plan, index, items, blocked]);
+  }, [plan, index, items]);
+
+  // A confirmation or save owns its original snapshot until the editor unlocks.
+  useLayoutEffect(() => {
+    if (blocked || !proposal || proposal === "running" || !active.current) return;
+    finish();
+    apply(proposal.flow, proposal.preview);
+    setReply({ flow: proposal.flow, message: proposal.flow === flow ? "已开始试播" : "已更新 · 可撤销" });
+    setText("");
+  }, [blocked, proposal, flow, apply]);
 
   async function send() {
     if (!text.trim() || active.current || blocked) return;
     const request = new AbortController();
     active.current = request;
-    setPending(true); setReply(undefined); fail("");
+    setProposal("running"); setReply(undefined); fail("");
     try {
       const { tools, instructions, result } = designTools(flow, items, selected);
       const answer = await ask({ tools, instructions, prompt: text.trim(), signal: request.signal });
       if (request.signal.aborted) return;
       const next = result();
       if (next.flow === flow && !next.preview) {
+        finish();
         fail(`画布未修改。${answer.slice(0, 240) || "请提供具体的动作和触发方式。"}`);
         return;
       }
-      active.current = null;
-      apply(next.flow, next.preview);
-      setReply({ flow: next.flow, message: next.flow === flow ? "已开始试播" : "已更新 · 可撤销" });
-      setText("");
+      setProposal(next);
     } catch (e) {
-      if (!request.signal.aborted) fail(errorMessage(e).slice(0, 240));
-    } finally {
-      if (!request.signal.aborted) cancel();
+      if (request.signal.aborted) return;
+      finish();
+      fail(errorMessage(e).slice(0, 240));
     }
   }
   return <form className="pw-design" onSubmit={e => { e.preventDefault(); void send(); }} onKeyDown={e => {

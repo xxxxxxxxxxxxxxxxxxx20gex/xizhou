@@ -13,7 +13,7 @@ import type { Sprite } from "../sprite";
 import { phases } from "../petRules";
 import { maxFlows, maxSteps, sequence, start, triggers, validateFlow, validatePlan, type Flow, type Plan, type Step } from "./graph";
 import { library, sheet, type Motion } from "./library";
-import { initialPlan, openTemplate, templates } from "./templates";
+import { initialPlan, openTemplate } from "./templates";
 import { portable, readPlan, references, savePlan, unpack } from "./plans";
 import { arrange, create, insert, link, remove, type Link } from "./edit";
 import { Canvas, Poster, Stage } from "./Canvas";
@@ -23,38 +23,72 @@ import { Palette, type Drop } from "./Palette";
 import { Performance, type Run } from "./Performance";
 import "./workshop.css";
 
-type Props = Pick<PluginPageProps, "askAgent" | "renderModelPicker"> & { visible: boolean; pet: PetState; close: () => void; template?: Flow; sprite?: Sprite };
-export default function Workshop(props: Props) {
-  return <ReactFlowProvider><Editor {...props} /></ReactFlowProvider>;
-}
+type Props = Pick<PluginPageProps, "askAgent" | "renderModelPicker"> & {
+  visible: boolean;
+  pet: Pick<PetState, "clips" | "mode" | "editLibrary">;
+  close: () => void;
+  template?: Flow;
+  sprite?: Sprite;
+};
 type Snapshot = { plan: Plan; index: number };
-function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sprite }: Props) {
+type Session = Snapshot & { saved: Plan; active?: Plan };
+
+// An absent record is a first run. A failed read must never mount a writable default.
+export default function Workshop(props: Props) {
+  const [session, setSession] = useState<Session>();
+  const [error, setError] = useState("");
+  const [attempt, retry] = useState(0);
+  const { template, close } = props;
+  useEffect(() => {
+    let live = true;
+    void Promise.all([readPlan("draft"), readPlan("active")]).then(([draft, active]) => {
+      if (!live) return;
+      const saved = draft ?? active ?? initialPlan();
+      const current = template ? openTemplate(saved, template) : { plan: saved, index: 0 };
+      setSession({ ...current, saved, active });
+    }).catch(reason => { if (live) setError(errorMessage(reason) || "读取失败"); });
+    return () => { live = false; };
+  }, [attempt, template]);
+  if (error) return <div className="pet-empty">
+    <p role="alert">无法打开方案：{error}</p>
+    <div className="pet-options">
+      <button onClick={close}>返回桌宠</button>
+      <button className="pet-apply" onClick={() => { setError(""); retry(n => n + 1); }}>重试</button>
+    </div>
+  </div>;
+  if (!session) return <p role="status">正在打开工坊…</p>;
+  return <ReactFlowProvider><Editor {...props} initial={session} /></ReactFlowProvider>;
+}
+
+function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sprite, initial }: Props & { initial: Session }) {
   const graph = useReactFlow();
   const fitAfterEdit = useRef(false);
   const root = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const flowName = useRef<HTMLInputElement>(null);
-  const [plan, setPlan] = useState(templates);
-  const [active, setActive] = useState<Plan>();
-  const [index, choose] = useState(0);
-  const [selected, select] = useState<string>();
+  const [plan, setPlan] = useState(initial.plan);
+  const [active, setActive] = useState(initial.active);
+  const [index, choose] = useState(initial.index);
+  const [selected, select] = useState(() => template ? start(initial.plan.flows[initial.index]).id : undefined);
   const [drop, highlight] = useState<string>();
   const [run, play] = useState<Run & { singleNode: boolean }>();
   const [base, setBase] = useState<Awaited<ReturnType<typeof stageDog>>>();
   const [phase, simulate] = useState<WorkspacePhase>("idle");
   const [playing, focus] = useState<string>();
   const [detail, inspect] = useState<string>();
-  const [busy, setBusy] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [designing, design] = useState(true);
   const [libraryOpen, showLibrary] = useState(false);
   const designButton = useRef<HTMLButtonElement>(null);
-  const [saved, setSaved] = useState(plan);
+  const [saved, setSaved] = useState(initial.saved);
   const dirty = plan !== saved;
   const [message, status] = useState("");
   const [error, fail] = useState("");
   const [confirm, ask] = useState<"离开" | "恢复默认" | "删除工作流" | "导出分享" | "载入方案" | "替换触发">();
-  const history = useRef<{undo: Snapshot[]; redo: Snapshot[]}>({ undo: [], redo: [] });
+  const history = useRef<{undo: Snapshot[]; redo: Snapshot[]}>({
+    undo: initial.plan === initial.saved ? [] : [{ plan: initial.saved, index: 0 }], redo: [],
+  });
   const request = useRef<AbortController | null>(null);
   const flow = plan.flows[index];
   const node = flow.steps.find(s => s.id === selected);
@@ -88,23 +122,7 @@ function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sp
     });
     return () => { live = false; controller.abort(); };
   }, [sprite]);
-  useEffect(() => {
-    let live = true;
-    void Promise.all([readPlan("draft"), readPlan("active")]).then(([draft, applied]) => {
-      if (!live) return;
-      setActive(applied);
-      const current = draft ?? applied ?? initialPlan();
-      setPlan(current); setSaved(current);
-      if (template) {
-        const next = openTemplate(current, template);
-        if (next.plan !== current) history.current.undo.push({ plan: current, index: 0 });
-        setPlan(next.plan);
-        choose(next.index);
-        select(start(next.plan.flows[next.index]).id);
-      }
-    }).catch(reason => { if (live) fail(errorMessage(reason)); }).finally(() => { if (live) setBusy(false); });
-    return () => { live = false; request.current?.abort(); };
-  }, [template]);
+  useEffect(() => () => request.current?.abort(), []);
   async function task(job: (signal: AbortSignal) => Promise<void>) {
     if (busy) return;
     const controller = new AbortController();
@@ -243,8 +261,9 @@ function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sp
     if (confirm === "恢复默认") void task(async () => {
       await savePlan("active", null); setActive(undefined); status("已恢复默认行为，保留草稿");
     });
-    if (confirm === "导出分享") void task(async () => {
-      const blob = await portable(plan, items);
+    if (confirm === "导出分享") void task(async signal => {
+      const blob = await portable(plan, items, signal);
+      signal.throwIfAborted();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob); a.download = "xizhou-pet.json"; a.click();
       window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);

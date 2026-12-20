@@ -8,9 +8,9 @@ const signalName = "xizhou.desktop-pet.workflows";
 const limit = 48 * 1024 * 1024;
 
 export async function readPlan(slot: "draft" | "active") {
-  if (!window.indexedDB) return;
+  if (!window.indexedDB) throw Error("无法访问本地方案存储");
   const plan = await petRecord<Plan>(`workflow:${slot}`);
-  if (plan) validatePlan(plan, slot === "active");
+  if (plan !== undefined) validatePlan(plan, slot === "active");
   return plan;
 }
 
@@ -56,24 +56,30 @@ export function references(plan: Plan) {
 }
 
 // Portable copies never resolve custom:1 against a different computer's library.
-export async function portable(plan: Plan, items: Map<string, Motion>) {
+export async function portable(plan: Plan, items: Map<string, Motion>, signal: AbortSignal) {
   validatePlan(plan);
   const copy: Plan = { ...plan, media: {}, flows: structuredClone(plan.flows) };
   let size = 0;
   for (const id of references(plan).keys()) {
+    signal.throwIfAborted();
     const item = items.get(id);
     if (!item) throw Error("请先替换缺失的动作");
     if (item.local) throw Error("本地精灵图仅限本机使用，请先替换对应动作再分享");
     if (item.row !== undefined || (item.clip && curated.has(item.clip.name))) continue;
-    const bytes = new Uint8Array(await (await source(item)).arrayBuffer());
+    const file = await source(item);
+    const bytes = new Uint8Array(await file.arrayBuffer());
     const key = await assetId(bytes);
-    let binary = "";
-    for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    copy.media[key] = { gif: btoa(binary), label: item.label };
-    size += copy.media[key].gif.length;
-    if (size > limit) throw Error("方案超过 48 MiB，请减少外部动作");
+    if (!copy.media[key]) {
+      await sheet({ ...item, id: key }, signal, file);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      copy.media[key] = { gif: btoa(binary), label: item.label };
+      size += copy.media[key].gif.length;
+      if (size > limit) throw Error("方案超过 48 MiB，请减少外部动作");
+    }
     for (const flow of copy.flows) for (const s of flow.steps) if (s.kind === "play" && s.action === id) s.action = key;
   }
+  validatePlan(copy);
   const blob = new Blob([JSON.stringify(copy)], { type: "application/json" });
   if (blob.size > limit) throw Error("方案超过 48 MiB，请减少外部动作");
   return blob;
@@ -92,8 +98,9 @@ export async function unpack(file: Blob, clips: Clip[], signal: AbortSignal) {
   for (const id of Object.keys(plan.media)) {
     signal.throwIfAborted();
     const item = items.get(id)!;
-    if (!used.has(id) || await assetId(new Uint8Array(await (await source(item)).arrayBuffer())) !== id) throw Error("方案素材校验失败");
-    await sheet(item, signal);
+    const gif = await source(item);
+    if (!used.has(id) || await assetId(new Uint8Array(await gif.arrayBuffer())) !== id) throw Error("方案素材校验失败");
+    await sheet(item, signal, gif);
   }
   return plan;
 }

@@ -195,7 +195,7 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
   const [expanded, setExpanded] = useState(true);
   const [draft, setDraft] = useState(rules);
   const [error, setError] = useState("");
-  const [picker, setPicker] = useState<Action | number | null>(null);
+  const [picker, setPicker] = useState<Action | PetRules["windows"][number] | null>(null);
   const { initial: selected, pools, byName } = poolsFor(clips,draft);
   const otherRoles = typeof picker === "string" ? draft.bindings[picker]?.filter(id => !byName.has(id)) ?? [] : [];
   const custom = clips.filter(c => c.label).reverse();
@@ -253,16 +253,16 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
         return <div className="pet-slot" key={i}>
           <input type="time" aria-label={`时段 ${i+1} 开始`} value={slot.from} onChange={e=>edit("from",e.target.value)} />
           <span>至</span><input type="time" aria-label={`时段 ${i+1} 结束`} value={slot.to} onChange={e=>edit("to",e.target.value)} />
-          <button className="pet-slot-choice" aria-label={`时段 ${i+1} 表情`} onClick={()=>setPicker(i)}><span>{clipLabel(clip)}{!byName.has(slot.clip) ? " · 已跳过" : isMealPreset(slot,clip) ? " · 短播" : ""}</span><ChevronRight /></button>
+          <button className="pet-slot-choice" aria-label={`时段 ${i+1} 表情`} disabled={disabled} onClick={()=>setPicker(slot)}><span>{clipLabel(clip)}{!byName.has(slot.clip) ? " · 已跳过" : isMealPreset(slot,clip) ? " · 短播" : ""}</span><ChevronRight /></button>
           <button title="删除时段" aria-label={`删除时段 ${i+1}`} onClick={()=>change({windows:draft.windows.filter((_,j)=>j!==i)})}><Trash2 /></button>
         </div>;
       })}
     </>}
     {picker !== null && <PetPicker action={typeof picker === "string" ? picker : undefined}
-      clips={gallery} role={draft.role} reserved={otherRoles.length} value={typeof picker === "number" ? [draft.windows[picker].clip] : pools[picker].map(c=>c.name)}
+      clips={gallery} role={draft.role} reserved={otherRoles.length} value={typeof picker === "string" ? pools[picker].map(c=>c.name) : [picker.clip]}
       onCancel={()=>setPicker(null)} onSave={names=>{
-        if (typeof picker === "number") {
-          if (names?.length) change({windows:draft.windows.map((slot,i)=>i===picker ? {...slot,clip:names[0]} : slot)});
+        if (typeof picker !== "string") {
+          if (names?.length) change({windows:draft.windows.map(slot=>slot === picker ? {...slot,clip:names[0]} : slot)});
         } else {
           change(editBinding(draft, picker, names, otherRoles));
         }

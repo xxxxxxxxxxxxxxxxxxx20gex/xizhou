@@ -58,6 +58,17 @@ it("evaluates the current phase, weighted branches, waits and loop exits in play
   for (let i=0; i<300; i++) expect(forever.next().done).toBe(false);
 });
 
+it("requires a time only for clock triggers", () => {
+  const plan = templates();
+  const trigger = plan.flows[0].steps[0];
+  if (trigger.kind !== "start") throw Error("missing start");
+  trigger.event = "clock";
+  trigger.time = "";
+  expect(() => validatePlan(plan)).toThrow("触发");
+  trigger.event = "click";
+  validatePlan(plan, true);
+});
+
 it("rejects corrupted media, unknown trigger names and foreign device IDs without reading local media", async () => {
   const plan = templates();
   const signal = new AbortController().signal;

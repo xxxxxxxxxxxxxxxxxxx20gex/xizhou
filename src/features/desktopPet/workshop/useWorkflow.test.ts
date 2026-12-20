@@ -16,27 +16,49 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 function mount() {
-  return renderHook(({phase,reaction,typing,thinking,enabled}: Mood & { enabled?:boolean }) =>
-    useWorkflow(clips, enabled !== false, {phase, reaction, typing, thinking}), {initialProps:{phase:"working",reaction:null}});
+  return renderHook(({phase,reaction,typing,thinking,enabled,library}: Mood & { enabled?:boolean; library?: typeof clips }) =>
+    useWorkflow(library ?? clips, enabled !== false, {phase, reaction, typing, thinking}), {initialProps:{phase:"working",reaction:null}});
 }
 const tick = (ms:number) => act(()=>vi.advanceTimersByTime(ms));
+
+it("keeps a running snapshot on unrelated library changes and stops when its action disappears", () => {
+  plan.flows = [sequence("点击", "click", ["gif:test"])];
+  const { result, rerender } = mount();
+  act(() => { result.current.gesture("click"); });
+  const clicked = result.current.run;
+  expect(clicked?.event).toBe("click");
+  rerender({phase:"working", reaction:null, library:[...clips, {name:"new"}]});
+  expect(result.current.run).toBe(clicked);
+  rerender({phase:"working", reaction:null, library:[]});
+  expect(result.current.run).toBeUndefined();
+});
+
+it("retains the idle deadline when another GIF is added", () => {
+  plan.flows = [sequence("休息", "doze", ["gif:test"])];
+  const { result, rerender } = mount();
+  rerender({phase:"idle", reaction:null});
+  tick(599_000);
+  rerender({phase:"idle", reaction:null, library:[...clips, {name:"new"}]});
+  tick(1000);
+  expect(result.current.run?.event).toBe("doze");
+});
 
 it("resolves overlap by priority, lets a gesture interrupt work, then resumes the actual phase", () => {
   plan.flows.push(sequence("低优先级", "hover", ["sprite:0"], 1));
   const {result,rerender} = mount();
   tick(519); expect(result.current.run).toBeUndefined();
   tick(1); expect(result.current.run?.event).toBe("working");
-  act(()=> {result.current.trigger("hover");});
+  act(()=> {result.current.gesture("hover");});
   expect(result.current.run?.event).toBe("working");
-  act(()=> {result.current.trigger("click");});
+  act(()=> {result.current.gesture("click");});
   expect(result.current.run?.flow.name).toBe("打个招呼");
   const clicked = result.current.run;
-  act(()=> {result.current.trigger("click");});
+  act(()=> {result.current.gesture("click");});
   expect(result.current.run).toBe(clicked);
   act(()=>result.current.end());
   tick(520); expect(result.current.run?.event).toBe("working");
   rerender({phase:"idle",reaction:{kind:"turnFailed"}});
-  act(()=> {result.current.trigger("click");});
+  act(()=> {result.current.gesture("click");});
   expect(result.current.run?.event).toBe("turnFailed");
   rerender({phase:"waitingOnApproval",reaction:null});
   expect(result.current.run).toBeUndefined();

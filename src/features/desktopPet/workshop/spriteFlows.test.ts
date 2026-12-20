@@ -69,5 +69,5 @@ it("keeps local sheets separate from the dog and refuses a nonportable export", 
   expect(items.get("local:7:1")?.local).toBe(sprite);
   expect(library([], {}).has("local:7:1")).toBe(false);
   expect(items.has("local:13:1")).toBe(false);
-  await expect(portable({...templates(),flows:[flow]}, items)).rejects.toThrow("仅限本机");
+  await expect(portable({...templates(),flows:[flow]}, items, new AbortController().signal)).rejects.toThrow("仅限本机");
 });

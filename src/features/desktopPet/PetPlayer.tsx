@@ -66,7 +66,7 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     const fresh = choices.filter(c => !history.includes(c.name));
     return fresh[Math.floor(Math.random() * fresh.length)].name;
   }, []);
-  const workflow = useWorkflow(gif.clips, !hidden && !pinned, { phase, reaction: reaction ?? null, typing, thinking }, sprite);
+  const workflow = useWorkflow(gif.clips, !hidden && !pinned, { phase, reaction: reaction ?? null, typing, thinking }, sprite, !!cue);
   const event = automatic && reaction && reaction !== dismissed && reaction !== workflow.consumed ? reaction : null;
   const action = useMemo(() => {
     if (!event) return;
@@ -118,9 +118,7 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
   const canHover = !action && !rotation.active && !rotation.sleeping && !cue && (!linked || (!typing && rotation.pace === "auto"));
   function respond(kind: Gesture, fromMenu = false) {
     if (hidden || (kind === "hover" && !canHover)) return false;
-    if (fromMenu) workflow.stop();
-    else if (workflow.trigger(kind)) { clear(); return true; }
-    else if (workflow.run && kind === "click") workflow.stop();
+    if (workflow.gesture(kind, fromMenu)) { clear(); return true; }
     if (!automatic && kind !== "click") return false;
     // Don't restart an ongoing response on slower taps just outside the burst window.
     if (relaxed && !fromMenu && cue && cue.kind !== "hover" &&

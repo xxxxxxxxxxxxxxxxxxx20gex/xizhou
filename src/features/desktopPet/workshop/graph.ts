@@ -43,7 +43,10 @@ function valid(s: Step): boolean {
   if (s.next !== undefined && !text(s.next, 64)) return false;
   if ("alt" in s && (!fork(s) || (s.alt !== undefined && !text(s.alt, 64)))) return false;
   switch (s.kind) {
-    case "start": return typeof s.event === "string" && Object.prototype.hasOwnProperty.call(triggers, s.event) && typeof s.time === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s.time);
+    case "start":
+      if (typeof s.event !== "string" || !Object.prototype.hasOwnProperty.call(triggers, s.event) || typeof s.time !== "string") return false;
+      if (s.event !== "clock" && s.time === "") return true;
+      return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s.time);
     case "play": return text(s.action, 512) && number(s.repeat, 1, 30) && number(s.speed, 25, 300) && typeof s.direct === "boolean" && (s.hold === undefined || number(s.hold, 0, 60000));
     case "condition": return phases.includes(s.phase);
     case "random": return number(s.chance, 0, 100);

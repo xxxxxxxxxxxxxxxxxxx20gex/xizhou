@@ -41,7 +41,7 @@ export function source(motion: Motion) {
 // Keep at most 32 MiB of small decoded sheets. Larger sheets live only while playing.
 type Sheet = Pick<Sprite, "canvas" | "tracks" | "columns">;
 const cache = new Map<string, Sheet>();
-export async function sheet(motion: Motion, signal: AbortSignal): Promise<Sheet> {
+export async function sheet(motion: Motion, signal: AbortSignal, file?: Blob): Promise<Sheet> {
   signal.throwIfAborted();
   const old = cache.get(motion.id);
   if (old) return old;
@@ -49,7 +49,7 @@ export async function sheet(motion: Motion, signal: AbortSignal): Promise<Sheet>
     const { stageDog } = await import("../whiteDog");
     return stageDog(signal);
   }
-  const decoded = await decodeGifs([await source(motion)], signal, [motion.label], true);
+  const decoded = await decodeGifs([file ?? await source(motion)], signal, [motion.label], true);
   signal.throwIfAborted();
   const sprite = { ...decoded, columns };
   cache.set(motion.id, sprite);

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { dozeDelay, phases, type Clip } from "../petRules";
 import type { Sprite } from "../sprite";
+import type { Gesture } from "../usePetGestures";
 import type { Mood } from "../usePetReaction";
-import { critical, start, type Plan, type Trigger } from "./graph";
+import { critical, start, type Flow, type Plan, type Trigger } from "./graph";
 import { library } from "./library";
 import { watchPlan } from "./plans";
 import type { Run } from "./Performance";
@@ -11,7 +12,26 @@ type Live = Run & { event: Trigger };
 const sustained = new Set<Trigger>([...phases, "typing", "thinking"]);
 const outcomes = new Set<Trigger>(["turnCompleted", "turnInterrupted", "turnFailed"]);
 
-export function useWorkflow(clips: Clip[], enabled: boolean, { phase, reaction, typing, thinking }: Mood, sprite?: Sprite) {
+function bindings(plan: Plan, clips: Clip[], sprite?: Sprite) {
+  const items = library(clips, plan.media, sprite);
+  const events = new Map<Trigger, Flow>();
+  const clock = new Map<string, Flow>();
+  for (const flow of plan.flows) {
+    if (!flow.enabled || flow.steps.some(s => s.kind === "play" && !items.has(s.action))) continue;
+    const { event, time } = start(flow);
+    if (event === "clock") clock.set(time, flow);
+    else events.set(event, flow);
+  }
+  return { items, events, clock };
+}
+
+function mayReplace(old: Live, flow: Flow, event: Trigger) {
+  if (old.flow === flow) return false;
+  if (critical(event) || outcomes.has(event)) return true;
+  return !critical(old.event) && old.flow.priority <= flow.priority;
+}
+
+export function useWorkflow(clips: Clip[], enabled: boolean, { phase, reaction, typing, thinking }: Mood, sprite?: Sprite, interacting = false) {
   const [plan, setPlan] = useState<Plan>();
   const [run, show] = useState<Live>();
   const [visible, setVisible] = useState(false);
@@ -20,78 +40,97 @@ export function useWorkflow(clips: Clip[], enabled: boolean, { phase, reaction, 
   const [consumed, consume] = useState<Mood["reaction"]>(null);
   const [resume, refresh] = useState(0);
   useEffect(() => watchPlan(setPlan), []);
-  const configured = useMemo(() => {
-    if (!plan || !enabled) return;
-    const items = library(clips, plan.media, sprite);
-    const flows = plan.flows.filter(f => f.enabled && f.steps.every(s => s.kind !== "play" || items.has(s.action)));
-    return { items, flows, events: new Set(flows.map(f => start(f).event)) };
-  }, [plan, clips, enabled, sprite]);
+  const configured = useMemo(() => plan && enabled ? bindings(plan, clips, sprite) : undefined, [plan, clips, enabled, sprite]);
+  const events = configured?.events;
+  const failure = reaction?.kind === "turnFailed" && reaction !== consumed;
   const stop = useCallback(() => {
     current.current = undefined;
     show(undefined);
     setVisible(false);
   }, []);
-  const trigger = useCallback((event: Trigger, time?: string) => {
+  function trigger(event: Trigger, time?: string) {
     if (!configured || document.hidden) return false;
-    const flow = configured.flows.find(f => start(f).event === event && (!time || start(f).time === time));
-    if (!flow) return false;
-    const old = current.current;
-    if (old && (old.flow === flow || (!critical(event) && !outcomes.has(event) && (critical(old.event) || old.flow.priority > flow.priority)))) return true;
-    if (critical(phase) && !critical(event)) return false;
+    const flow = time ? configured.clock.get(time) : configured.events.get(event);
+    if (!flow || (!critical(event) && (critical(phase) || failure))) return false;
+    if (current.current && !mayReplace(current.current, flow, event)) return true;
     current.current = { flow, library: configured.items, event, base: sprite?.pack ? sprite : undefined };
     show(current.current);
     return true;
-  }, [configured, phase, sprite]);
+  }
+  function gesture(kind: Gesture, fromMenu = false) {
+    if (!fromMenu && trigger(kind)) return true;
+    const old = current.current;
+    if (!old) return false;
+    const canYield = !critical(old.event) && (sustained.has(old.event) || old.event === "doze");
+    if (!fromMenu && (kind !== "click" || !canYield)) return true;
+    stop();
+    refresh(n => n + 1);
+    return false;
+  }
+  const dispatch = useEffectEvent(trigger);
   const state = phase === "working" && thinking ? "thinking" : phase === "idle" && typing ? "typing" : phase;
-  useLayoutEffect(stop, [configured, stop]);
-  useEffect(() => {
-    if (!configured?.events.has("doze") || state !== "idle") return;
-    const timer = window.setTimeout(() => trigger("doze"), dozeDelay);
-    return () => window.clearTimeout(timer);
-  }, [configured, state, trigger]);
+  // A library refresh may change the next lookup without invalidating a live snapshot.
+  useLayoutEffect(stop, [plan, sprite, stop]);
+  useLayoutEffect(() => {
+    const old = current.current;
+    if (!old) return;
+    const binding = old.event === "clock" ? configured?.clock.get(start(old.flow).time) : events?.get(old.event);
+    if (binding !== old.flow) { stop(); refresh(n => n + 1); }
+  }, [configured, events, stop]);
   useLayoutEffect(() => {
     const old = current.current;
     if (!old || (outcomes.has(old.event) && phase === "idle")) return;
     if (old.event === "messageAccepted" && phase === "working") return;
     stop();
   }, [phase, stop]);
+  const active = !!configured;
   useEffect(() => {
-    if (!configured || !reaction || handled.current === reaction) return;
+    if (!active || !reaction || handled.current === reaction) return;
     handled.current = reaction;
-    if (trigger(reaction.kind)) consume(reaction);
+    if (dispatch(reaction.kind)) consume(reaction);
     else if (critical(reaction.kind) || outcomes.has(reaction.kind)) stop();
-  }, [reaction, trigger, stop, configured]);
+  }, [reaction, stop, active]);
+
+  const binding = events?.get(state) ?? events?.get(phase);
   useEffect(() => {
-    if (!configured) return;
     const old = current.current;
     if (old && ((old.event === "doze" && state !== "idle") ||
       ((old.event === "thinking" || old.event === "typing") && old.event !== state))) stop();
+    if (!binding || failure || (interacting && !critical(state))) return;
     const respond = () => {
       const playing = current.current;
-      if (playing && !sustained.has(playing.event)) return;
-      if (!trigger(state) && state !== phase) trigger(phase);
+      if (!playing || sustained.has(playing.event)) dispatch(start(binding).event);
     };
     if (critical(state)) { respond(); return; }
     const timer = window.setTimeout(respond, 520);
     return () => window.clearTimeout(timer);
-  }, [configured, state, phase, trigger, stop, resume]);
+  }, [binding, state, failure, interacting, stop, resume, sprite]);
+
+  const doze = events?.get("doze");
   useEffect(() => {
-    if (!configured?.flows.some(f => start(f).event === "clock")) return;
+    if (!doze || state !== "idle") return;
+    const timer = window.setTimeout(() => dispatch("doze"), dozeDelay);
+    return () => window.clearTimeout(timer);
+  }, [doze, state]);
+  const timed = !!configured?.clock.size;
+  useEffect(() => {
+    if (!timed) return;
     let timer: number;
     function schedule() {
       timer = window.setTimeout(() => {
         const now = new Date();
-        trigger("clock", `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
+        dispatch("clock", `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
         schedule();
       }, 60000 - Date.now() % 60000);
     }
     schedule();
     return () => window.clearTimeout(timer);
-  }, [configured, trigger]);
+  }, [timed]);
+
   function end() {
     const interrupted = current.current && !sustained.has(current.current.event);
     stop();
     if (interrupted) refresh(n => n + 1);
   }
-  return { run, trigger, events: configured?.events, stop, end, consumed, visible, ready: () => setVisible(true) };
+  return { run, gesture, events, end, consumed, visible, ready: () => setVisible(true) };
 }

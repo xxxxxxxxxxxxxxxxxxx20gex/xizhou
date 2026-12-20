@@ -77,6 +77,37 @@ async function checkTabs(page) {
   await page.setViewportSize({width:1280,height:780});
 }
 
+async function checkShare(page) {
+  const results = await page.evaluate(async () => {
+    const {sequence} = await import('../../src/features/desktopPet/workshop/graph.ts');
+    const {library} = await import('../../src/features/desktopPet/workshop/library.ts');
+    const {portable,unpack} = await import('../../src/features/desktopPet/workshop/plans.ts');
+    const signal = new AbortController().signal;
+    const results = [];
+    for (const delay of [100, 3100]) {
+      // Two visible 1px frames; GIF delays are in hundredths of a second.
+      const frame = [33,249,4,0,delay%256,Math.floor(delay/256),0,0,44,0,0,0,0,1,0,1,0,0,2,2,68,1,0];
+      const bytes = [71,73,70,56,57,97,1,0,1,0,128,0,0,0,0,0,255,255,255,...frame,...frame,59];
+      const clip = {name:'custom:'+delay, label:'分享测试', src:'data:image/gif;base64,'+btoa(String.fromCharCode(...bytes))};
+      const flow = sequence('分享','click',['gif:'+clip.name]);
+      flow.enabled = false;
+      window.clips.push(clip);
+      try {
+        const file = await portable({version:1,name:'分享',media:{},flows:[flow]},library([clip],{}),signal)
+          .catch(error => { results.push(error.message); });
+        if (!file) continue;
+        const plan = await unpack(file,[],signal);
+        results.push(Object.keys(plan.media).length);
+      } finally {
+        window.clips.pop();
+      }
+    }
+    return results;
+  });
+  assert.equal(results[0],1);
+  assert.match(results[1],/分享测试.*60 秒/);
+}
+
 export async function checkWorkshop(page, bundled, originals) {
   page.on('pageerror', e => console.error(e.message));
   page.on('console', e => {if(e.type()==='error') console.error(e.text().slice(0,400))});
@@ -115,6 +146,7 @@ export async function checkWorkshop(page, bundled, originals) {
   },{bundled,originals});
   assert.equal(count.count,72 + originals);
   console.log('Converted standalone actions',count);
+  await checkShare(page);
   await checkTabs(page);
   const open = async () => page.getByRole('button',{name:'桌宠工坊'}).click();
   await open();
