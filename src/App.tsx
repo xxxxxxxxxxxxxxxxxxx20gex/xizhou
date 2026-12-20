@@ -362,7 +362,7 @@ function App() {
           {page ? null : mainView === "skills" ? <>
             <SkillManagementPage key={session.codexHome} readConfig={session.extensions.readMcpConfig} loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged}
               catalog={{ listPackages: session.extensions.listPackages, scope: { cwd: currentProjectPath, threadId: session.thread?.id },
-                manage: name => setCommandPanel({ plugins: name ? "管理插件 " + name : "" }), mcp: () => setCommandPanel("mcp") }}
+                manage: pkg => setCommandPanel({ plugins: pkg ?? "" }), mcp: () => setCommandPanel("mcp") }}
               onClose={() => openPage("conversation")} />
             {mcpPanel}
           </> : <>

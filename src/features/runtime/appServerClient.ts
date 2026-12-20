@@ -431,10 +431,12 @@ export class AppServerClient {
     let unavailable: string[] | undefined;
     if (this.extensions.catalogUnavailable) {
       const generation = this.generation;
-      const {data} = await this.listSkills({ forceReload: true });
-      if (!data.length || data.some(row => row.errors.length) || this.generation !== generation)
+      // A service-only package has no skills. Read the registration without probing running services.
+      const {config} = await this.extensions.readConfig();
+      const plugins = config.plugins;
+      if ((plugins != null && (typeof plugins !== "object" || Array.isArray(plugins))) || this.generation !== generation)
         throw Error("无法核对个人插件，请检查插件记录。");
-      unavailable = data.flatMap(row => row.skills.flatMap(s => s.pluginId && managedPackageName(s.pluginId) ? [s.pluginId] : []));
+      unavailable = Object.keys(plugins ?? {}).filter(id => managedPackageName(id));
     }
     params = this.extensions.filterTurn(params, this.serverInfo?.codexHome, unavailable);
     const result = await this.request<TurnStartResponse>(

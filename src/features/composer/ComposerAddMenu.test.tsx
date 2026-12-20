@@ -30,7 +30,7 @@ describe("ComposerAddMenu", () => {
     expect(screen.getByRole("menuitem", { name: /添加文件和文件夹/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /技能/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /压缩上下文/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /插件助手/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /管理插件/ })).toBeTruthy();
     expect(screen.getAllByRole("menuitem")).toHaveLength(9);
   });
 

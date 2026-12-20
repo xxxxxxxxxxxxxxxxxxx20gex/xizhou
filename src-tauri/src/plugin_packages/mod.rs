@@ -1,3 +1,4 @@
+mod services;
 mod source;
 #[cfg(test)]
 mod tests;
@@ -8,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
@@ -26,6 +27,7 @@ pub struct Staging(Mutex<Option<Pending>>);
 struct Pending {
     dir: TempDir,
     package: Package,
+    services: BTreeMap<String, services::Launch>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -36,6 +38,8 @@ pub struct Package {
     digest: String,
     source: String,
     skills: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    mcp_servers: Vec<String>,
     resources: usize,
 }
 
@@ -44,6 +48,7 @@ pub struct Package {
 pub struct Prepared {
     package: Package,
     marketplace_path: String,
+    services: BTreeMap<String, services::Launch>,
 }
 
 fn valid_name(name: &str) -> bool {
@@ -54,7 +59,9 @@ fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"-_".contains(&c))
 }
 
-fn inspect(files: &source::Files, origin: String) -> Result<Package, String> {
+type Inspected = (Package, BTreeMap<String, services::Launch>);
+
+fn inspect(files: &source::Files, origin: String) -> Result<Inspected, String> {
     let manifest: Value = serde_json::from_slice(files.get(MANIFEST).ok_or("缺少插件清单")?)
         .map_err(|_| "插件清单不是有效 JSON")?;
     let name = manifest["name"]
@@ -70,6 +77,7 @@ fn inspect(files: &source::Files, origin: String) -> Result<Package, String> {
                     .all(|b| b.is_ascii_alphanumeric() || b".+-".contains(&b))
         })
         .ok_or("需要有效的插件版本号")?;
+    let services = services::inspect(&manifest, files)?;
     if manifest.as_object().ok_or("无效的清单")?.keys().any(|k| {
         !matches!(
             k.as_str(),
@@ -83,12 +91,19 @@ fn inspect(files: &source::Files, origin: String) -> Result<Package, String> {
                 | "repository"
                 | "interface"
                 | "skills"
+                | "mcpServers"
         )
-    }) || !matches!(
-        manifest["skills"].as_str(),
-        Some("skills" | "./skills" | "./skills/" | "skills/")
-    ) {
-        return Err("当前只能安装 skills/ 纯技能包；不接入 MCP、钩子、应用或其他扩展权限".into());
+    }) {
+        return Err("插件只能包含技能和 MCP 服务，不接入钩子、应用或其他扩展权限".into());
+    }
+    let declares_skills = manifest.get("skills").is_some();
+    if declares_skills
+        && !matches!(
+            manifest["skills"].as_str(),
+            Some("skills" | "./skills" | "./skills/" | "skills/")
+        )
+    {
+        return Err("插件技能必须位于 skills/ 目录".into());
     }
     let mut seen = HashSet::new();
     let mut directories = HashSet::new();
@@ -100,7 +115,9 @@ fn inspect(files: &source::Files, origin: String) -> Result<Package, String> {
             return Err("插件包含大小写重名文件".into());
         }
         let lower = path.to_ascii_lowercase();
-        if matches!(lower.as_str(), ".mcp.json" | "mcp.json")
+        if (lower == services::CONFIG && path != services::CONFIG)
+            || lower == "mcp.json"
+            || (!declares_skills && lower.starts_with("skills/"))
             || lower.starts_with("hooks/")
             || lower.ends_with("/.mcp.json")
             || lower.ends_with("/hooks.json")
@@ -109,7 +126,7 @@ fn inspect(files: &source::Files, origin: String) -> Result<Package, String> {
         {
             return Err("插件含独立工具、钩子或未验证的技能配置，未安装".into());
         }
-        if path != MANIFEST && !path.starts_with("skills/") {
+        if !included(path) {
             continue;
         }
         // ZIP files can omit directory records; count the paths we will actually create.
@@ -136,18 +153,26 @@ fn inspect(files: &source::Files, origin: String) -> Result<Package, String> {
         digest.update((data.len() as u64).to_le_bytes());
         digest.update(data);
     }
-    if skills.is_empty() || skills.len() > 100 {
-        return Err("每包必须含 1–100 个技能".into());
+    if skills.len() > 100 || (skills.is_empty() && (declares_skills || services.is_empty())) {
+        return Err("插件需要 MCP 服务或 1–100 个技能，已声明的技能目录不能为空".into());
     }
-    let resources = file_count - 1 - skills.len();
-    Ok(Package {
-        name: name.into(),
-        version: version.into(),
-        digest: format!("{:x}", digest.finalize()),
-        source: origin,
-        skills,
-        resources,
-    })
+    let resources = file_count - 1 - skills.len() - usize::from(!services.is_empty());
+    Ok((
+        Package {
+            name: name.into(),
+            version: version.into(),
+            digest: format!("{:x}", digest.finalize()),
+            source: origin,
+            skills,
+            mcp_servers: services.keys().cloned().collect(),
+            resources,
+        },
+        services,
+    ))
+}
+
+fn included(path: &str) -> bool {
+    matches!(path, MANIFEST | services::CONFIG) || path.starts_with("skills/")
 }
 
 fn index(name: &str) -> Value {
@@ -156,7 +181,7 @@ fn index(name: &str) -> Value {
 }
 
 fn stage(root: &Path, files: source::Files, origin: String) -> Result<Pending, String> {
-    let package = inspect(&files, origin)?;
+    let (package, services) = inspect(&files, origin)?;
     fs::create_dir_all(root).map_err(|e| e.to_string())?;
     plain_directory(root)?;
     let dir = tempfile::Builder::new()
@@ -169,16 +194,24 @@ fn stage(root: &Path, files: source::Files, origin: String) -> Result<Pending, S
         fs::write(target, data).map_err(|e| e.to_string())
     };
     for (path, data) in files {
-        if path == MANIFEST || path.starts_with("skills/") {
+        if included(&path) {
             write(&format!("plugins/package/{path}"), &data)?;
         }
     }
-    write(INDEX, index(&package.name).to_string().as_bytes())?;
+    if services.is_empty() {
+        write(INDEX, index(&package.name).to_string().as_bytes())?;
+    } else {
+        fs::create_dir_all(dir.path().join(".agents/plugins")).map_err(|e| e.to_string())?;
+    }
     write(
         METADATA,
         &serde_json::to_vec(&package).map_err(|e| e.to_string())?,
     )?;
-    Ok(Pending { dir, package })
+    Ok(Pending {
+        dir,
+        package,
+        services,
+    })
 }
 
 fn receipt(path: &Path) -> Result<Package, String> {
@@ -192,6 +225,8 @@ fn receipt(path: &Path) -> Result<Package, String> {
     if !valid_name(&record.name)
         || record.digest.len() != 64
         || record.skills.len() > 100
+        || record.mcp_servers.len() > services::LIMIT
+        || !record.mcp_servers.iter().all(|n| valid_name(n))
         || record.resources > MAX_SKILL_ENTRIES
     {
         return Err("无效的插件记录".into());
@@ -207,7 +242,10 @@ fn verify(dir: &Path, expected: &Package) -> Result<(), String> {
         (".agents", &["plugins"]),
         (".agents/plugins", &["marketplace.json"]),
         ("plugins", &["package"]),
-        ("plugins/package", &[".codex-plugin", "skills"]),
+        (
+            "plugins/package",
+            &[".codex-plugin", "skills", services::CONFIG],
+        ),
     ] {
         let path = dir.join(relative);
         plain_directory(&path)?;
@@ -227,8 +265,12 @@ fn verify(dir: &Path, expected: &Package) -> Result<(), String> {
         return Err(changed.into());
     }
     let files = source::local(&dir.join("plugins/package"))?;
-    if files.len() != expected.resources + expected.skills.len() + 1
-        || inspect(&files, expected.source.clone())? != *expected
+    if files.len()
+        != expected.resources
+            + expected.skills.len()
+            + 1
+            + usize::from(!expected.mcp_servers.is_empty())
+        || inspect(&files, expected.source.clone())?.0 != *expected
     {
         return Err(changed.into());
     }
@@ -287,10 +329,11 @@ pub async fn prepare_plugin_package(
     let files = source::read(source.clone()).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let _lock = lock_storage(&app)?;
-        let staged = stage(&root(&app, &home)?, files, source)?;
+        let mut staged = stage(&root(&app, &home)?, files, source)?;
         let prepared = Prepared {
             marketplace_path: display(&staged.dir.path().join(INDEX)),
             package: staged.package.clone(),
+            services: std::mem::take(&mut staged.services),
         };
         let state = app.state::<Staging>();
         *state.0.lock().map_err(|_| "插件预览状态异常")? = Some(staged);
@@ -320,6 +363,7 @@ pub struct Change {
     previous: Option<String>,
     candidate: Option<String>,
     marketplace_path: Option<String>,
+    approved_mcp_digest: Option<String>,
 }
 
 fn change(
@@ -357,6 +401,27 @@ fn change(
             || Some(display(&item.dir.path().join(INDEX))) != change.marketplace_path
         {
             return Err("待安装插件发生变化，请重新检查".into());
+        }
+        if !item.package.mcp_servers.is_empty() {
+            if change.approved_mcp_digest.as_ref() != Some(digest) {
+                return Err("请先核对并允许此版本的 MCP 服务启动".into());
+            }
+            // Keep service previews out of Core's install path until separate consent.
+            if !commit {
+                let dir = item.dir.path();
+                plain_directory(dir)?;
+                plain_directory(&dir.join(".agents"))?;
+                plain_directory(&dir.join(".agents/plugins"))?;
+                let index_path = dir.join(INDEX);
+                if !index_path.try_exists().map_err(|e| e.to_string())? {
+                    use std::io::Write;
+                    fs::File::create_new(index_path)
+                        .and_then(|mut f| {
+                            f.write_all(index(&item.package.name).to_string().as_bytes())
+                        })
+                        .map_err(|e| e.to_string())?;
+                }
+            }
         }
         verify(item.dir.path(), &item.package)?;
     }

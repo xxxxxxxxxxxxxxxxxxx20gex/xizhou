@@ -8,7 +8,7 @@ interface Props {
   packages: PersonalPackage[];
   home: string;
   scope: Scope;
-  onManage: (name: string) => void;
+  onManage: (pkg: PersonalPackage) => void;
 }
 
 export function PackageRows({ packages, home, scope, onManage }: Props) {
@@ -38,11 +38,13 @@ export function PackageRows({ packages, home, scope, onManage }: Props) {
     {packages.map(pkg => {
       const mode = rules.find(rule => rule.name === pkg.name && rule.scope === key)?.mode;
       return <div className="skill-management-card package-row" key={pkg.name}>
-        <button type="button" onClick={() => onManage(pkg.name)} className="skill-management-main">
+        <button type="button" onClick={() => onManage(pkg)} className="skill-management-main">
           <span className="skill-management-icon"><Package aria-hidden="true" /></span>
           <span className="skill-management-copy">
             <span className="skill-management-title"><strong>{pkg.name}</strong><em className="skill-scope-badge">{pkg.version}</em></span>
-            <span className="skill-management-description">当前{modeLabels[effectiveMode(rules, pkg.name, scope)]} · {pkg.skills.join("、")}</span>
+            <span className="skill-management-description">当前{modeLabels[effectiveMode(rules, pkg.name, scope)]}
+              {!!pkg.mcpServers?.length && " · MCP 已授权：" + pkg.mcpServers.join("、")}
+              {!!pkg.skills.length && " · " + pkg.skills.join("、")}</span>
           </span>
         </button>
         <select aria-label={pkg.name + " 使用方式"} value={mode ?? (key === "global" ? "auto" : "")} onChange={e => {

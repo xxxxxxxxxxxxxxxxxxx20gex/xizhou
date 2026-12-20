@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
+import type { PersonalPackage } from "../extensions/pluginPackages";
 import { errorMessage } from "../../shared/errors";
 import { parseSlashCommand, type SlashCommandId } from "../commands/slashCommands";
 import { sendOrQueue, type AgentSession } from "../runtime/useAgentSession";
@@ -21,7 +22,7 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
   const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills, clearSubmitted, restoreQueued } = composer;
   const [editingMessage, setEditingMessage] = useState<{ threadId: string; turnId: string } | null>(null);
   const [commandNotice, setCommandNotice] = useState("");
-  const [commandPanel, setCommandPanel] = useState<"skills" | "mcp" | "review" | { plugins: string } | null>(null);
+  const [commandPanel, setCommandPanel] = useState<"skills" | "mcp" | "review" | { plugins: string | PersonalPackage } | null>(null);
   const [composerIntent, setComposerIntent] = useState<ComposerIntent>("default");
   const editSubmittingRef = useRef(false);
   const composerRef = useRef<HTMLDivElement>(null);

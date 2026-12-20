@@ -59,7 +59,10 @@ const skills=['image-gen','amap','project-management-docs','cs-docs','code-revie
 skills.push({name:'project-skill-with-a-very-long-name-for-narrow-windows',description:'项目范围的工具。',path:'C:/project/skills/tool/SKILL.md',enabled:true,scope:'repo'});
 const loadSkills=async()=>skills;
 window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
-  if(command==='prepare_plugin_package')return {package:pkg,marketplacePath:'C:/stage'};
+  if(command==='prepare_plugin_package')return args.source.endsWith('service.zip')
+    ? {package:{...pkg,mcpServers:['docs-server']},marketplacePath:'C:/stage',
+       services:{'docs-server':{command:'node',args:['C:/fixture/'+'long-path-'.repeat(18)+'/server.js']}}}
+    : {package:pkg,marketplacePath:'C:/stage'};
   if(command==='discard_plugin_package'){window.discarded=true;return;}
   if(command==='storage_info'){
     if(window.deferUsage)await new Promise(resolve=>{window.loadUsage=()=>{window.deferUsage=false;resolve()};});
@@ -108,7 +111,10 @@ function Host({view}) {
      return result.items[0].name;
    },session:{codexHome:'C:/fixture',listSkills:loadSkills,extensions:{
      readMcpConfig:async()=>{throw Error('模拟读取失败')},
-     listPackages:async()=>[],changePackage:async()=>{window.installed=true}},extensionsChanged:noop},onClose:noop}));
+     listPackages:async()=>[],changePackage:async(home,op)=>{
+       if(op.approvedMcpDigest!==pkg.digest)throw Error('Missing approval');
+       if(!window.attempted){window.attempted=true;throw Error('模拟保存失败');}
+       window.installed=true}},extensionsChanged:noop},onClose:noop}));
  if(view==='picker')return h('div',{className:'composer',style:{position:'absolute',bottom:12,left:'25%',width:'50%'}},
    h(SkillPicker,{codexHome:'C:/fixture',scope:{cwd:'C:/work',threadId:'thread'},selected:[],revision:0,onToggle:noop,onClose:close,
      loadSkills:async()=>[skills[0],{...skills[4],pluginId:'example@xizhou-local',name:'example:find-docs'}]}));
@@ -231,8 +237,24 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await page.getByRole('dialog').waitFor();
           await page.mouse.click(2,2);
           await page.getByRole('dialog').waitFor({state:'detached'});
-          const create = page.getByRole("button", {name:"新建组合"});
+          const create = page.getByRole("button", {name:"添加",exact:true});
           await create.focus();
+          await page.keyboard.press("Enter");
+          const menu = page.getByRole("menu",{name:"添加与管理"});
+          await menu.waitFor();
+          assert(await menu.getByText("安装插件").evaluate(el=>el===document.activeElement));
+          await screenshot(page, `plugins-menu-${theme}-${width}.png`);
+          await page.keyboard.press("End");
+          assert(await menu.getByText("管理 MCP 服务").evaluate(el=>el===document.activeElement));
+          await page.keyboard.press("Escape");
+          await menu.waitFor({state:"detached"});
+          assert(await create.evaluate(el=>el===document.activeElement));
+          await create.click();
+          await page.mouse.click(2,2);
+          await menu.waitFor({state:"detached"});
+          await create.click();
+          await page.keyboard.press("ArrowDown");
+          await page.keyboard.press("ArrowDown");
           await page.keyboard.press("Enter");
           const group = page.getByRole("dialog", {name:"新建组合"});
           await group.getByRole("checkbox", {name:/docs MCP/}).waitFor();
@@ -395,10 +417,9 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
         }
       }
       await page.evaluate(() => {window.discarded=false;window.installed=false;window.show("plugins");});
-      const assistant = page.getByRole("dialog",{name:"插件助手"});
+      const assistant = page.getByRole("dialog");
       await assistant.getByLabel("插件需求").fill("C:/fixture/example.zip");
-      await assistant.getByText("继续").click();
-      await assistant.getByText("检查来源").click();
+      await assistant.getByRole("button",{name:"检查来源"}).click();
       await assistant.getByText("确认安装").waitFor();
       await assistant.locator("summary").click();
       assert(await assistant.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight));
@@ -407,9 +428,34 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
       await assistant.getByLabel("插件需求").waitFor();
       assert(await page.evaluate(()=>window.discarded && !window.installed));
       await assistant.getByLabel("插件需求").fill("查看成员");
-      await assistant.getByText("继续").click();
+      await assistant.getByText("询问 AI").click();
       await assistant.getByText("image-gen",{exact:true}).waitFor();
       await assistant.getByRole("alert").filter({hasText:"MCP"}).waitFor();
+      await page.evaluate(()=>{window.attempted=false;});
+      for (const cancel of [true,false]) {
+        await assistant.getByLabel("插件需求").fill("C:/fixture/service.zip");
+        await assistant.getByRole("button",{name:"检查来源"}).click();
+        const allow = assistant.getByRole("checkbox");
+        const confirm = assistant.getByText("确认安装");
+        await allow.waitFor();
+        assert(!await allow.isChecked() && await confirm.isDisabled());
+        assert(await assistant.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().top>=0));
+        await allow.focus();
+        await page.keyboard.press("Space");
+        assert(await confirm.isEnabled());
+        if(cancel) {
+          await screenshot(page,`plugin-service-${theme}-${width}.png`);
+          await assistant.getByText("取消").click();
+          assert(!await page.evaluate(()=>window.attempted));
+        } else {
+          await confirm.click();
+          await assistant.getByText("模拟保存失败").waitFor();
+          assert(!await page.evaluate(()=>window.installed));
+          await confirm.click();
+          await assistant.getByText("安装成功。").waitFor();
+          assert(await page.evaluate(()=>window.installed));
+        }
+      }
       assert(await assistant.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight));
       await page.keyboard.press("Escape");
       await page.getByLabel("设置范围").selectOption("project:c:/work");

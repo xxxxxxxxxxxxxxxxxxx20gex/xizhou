@@ -25,7 +25,7 @@ function transport(ctx) {
   };
 }
 
-async function ordinaryTurn(client, ctx, prompt, skill) {
+async function ordinaryTurn(client, ctx, prompt, skill, service) {
   const { thread } = await client.startThread({ cwd: ctx.cwd, approvalPolicy: "never", sandbox: "read-only" });
   const input = [{ type: "text", text: prompt, text_elements: [] }];
   if (skill) input.push({ type: "skill", name: skill.name, path: skill.path });
@@ -43,6 +43,15 @@ async function ordinaryTurn(client, ctx, prompt, skill) {
     assert.equal(ctx.requests.length, before + 1, "unexpected routing request");
     const payload = ctx.requests[before].payload;
     assert(!JSON.stringify(payload).includes("propose_change"), "assistant tools leaked into a user turn");
+    if (service !== undefined) {
+      const { data } = await client.listMcpServers({ threadId: thread.id });
+      const registered = data.filter(item => item.pluginId === "probe-sample@xizhou-local");
+      assert.equal(registered.length, service ? 1 : 0);
+      if (service) {
+        assert(registered[0].name.includes(service), registered[0].name);
+        assert(registered[0].tools.ping);
+      }
+    }
     return JSON.stringify(payload.input);
   } finally {
     off();
@@ -50,7 +59,7 @@ async function ordinaryTurn(client, ctx, prompt, skill) {
   }
 }
 
-export async function checkAssistant(ctx, candidate, updated) {
+export async function checkAssistant(ctx, candidate, updated, mixed, changed) {
   const { createServer } = await import("vite");
   const vite = await createServer({ configFile: false, envFile: false,
     server: { middlewareMode: true, watch: null, ws: false, hmr: false }, optimizeDeps: { noDiscovery: true } });
@@ -130,12 +139,28 @@ export async function checkAssistant(ctx, candidate, updated) {
     assert(discovered.includes(skill.name) && !discovered.includes("SKILL_BODY_234"));
     const explicit = await ordinaryTurn(client, ctx, "use selected", skill);
     assert(explicit.includes("SKILL_BODY_234") && !explicit.includes("SKILL_BODY_987"));
+    assert.deepEqual(checks, [false, true, false, true, false, true]);
+    const addService = {previous:updated.package, candidate:mixed};
+    await assert.rejects(applyPackage(client, home, addService), /允许/);
+    await applyPackage(client, home, {...addService, approvedMcpDigest:mixed.package.digest});
+    await ordinaryTurn(client, ctx, "hello", null, false);
+    await ordinaryTurn(client, ctx, "proof", null, "proof");
+    const changeService = {previous:mixed.package, candidate:changed};
+    await assert.rejects(applyPackage(client, home, {...changeService, approvedMcpDigest:mixed.package.digest}), /允许/);
+    const approved = {...changeService, approvedMcpDigest:changed.package.digest};
+    rejectCommit = true;
+    await assert.rejects(applyPackage(client, home, approved), /模拟回执写入失败.*已核对/);
+    await ordinaryTurn(client, ctx, pluginName, null, "proof");
+    rejectCommit = false;
+    await applyPackage(client, home, approved);
+    await ordinaryTurn(client, ctx, "proof", null, false);
+    await ordinaryTurn(client, ctx, pluginName, null, "replacement");
     const remove = await propose("卸载 " + pluginName, { action: "remove", name: pluginName });
     assert.equal((await list()).length, 1);
     await applyPackage(client, home, { previous: remove.previous });
-    assert.deepEqual(checks, [false, true, false, true, false, true, false, true]);
+    assert.deepEqual(checks, Array(7).fill([false,true]).flat());
     assert.equal((await list()).length, 0);
-    assert(!(await ordinaryTurn(client, ctx, pluginName)).includes(skill.name));
+    assert(!(await ordinaryTurn(client, ctx, pluginName, null, false)).includes(skill.name));
     console.log("I02 client: tools, proposal, explicit install, rollback, retry, turn filtering and removal passed");
   } finally {
     await client?.stop();

@@ -2,7 +2,7 @@
 
 - 模块职责：维护 app-server v2 调用面、生成类型和兼容门禁。
 - 当前状态：[生成类型](../../src/generated/app-server)与 `codex-cli 0.177.4` 的 `generate-ts --experimental` 对齐。初始化声明 `experimentalApi: true`，实验已读接口仅通过协议客户端调用。核对可用能力看源码实际调用和探针结果，不以生成文件数量判断；公开包见[测试与发布](testing-release-status.md#最近发布)。
-- 最近变更：[扩展客户端](../../src/features/runtime/extensionClient.ts)复用现有生成类型接入 `plugin/read`、`plugin/install`、`plugin/uninstall` 与 `turn/start.disabledPluginIds`，不提供市场。仅[临时插件对话](app-server-client-status.md#连接和消息归属)使用实验字段 `thread/start.dynamicTools` 和反向请求 `item/tool/call`，复用已有生成类型与初始化能力声明，不改 Core。动态工具列表不是内核全部工具的白名单。
+- 最近变更：[扩展客户端](../../src/features/runtime/extensionClient.ts)复用现有生成类型接入 `plugin/read`、`plugin/install`、`plugin/uninstall` 与 `turn/start.disabledPluginIds`，用既有 `config/read` 确认服务包注册，而非启动探活；`plugin/read` 返回的源版本不能证明已安装版本。不提供市场。仅[临时插件对话](app-server-client-status.md#连接和消息归属)使用实验字段 `thread/start.dynamicTools` 和反向请求 `item/tool/call`，复用已有生成类型与初始化能力声明，不改 Core。动态工具列表不是内核全部工具的白名单。
 - 权限与历史：通过 `permissionProfile/list`、`permissions`、`activePermissionProfile` 和 `thread/resume.initialTurnsPage` 同步。命名权限不能和 `sandbox` / `sandboxPolicy` 混传。见[审批](approvals-status.md)和[项目与线程](workspace-thread-status.md)。
 - 生成流程：`pnpm protocol:generate -Runtime <候选 exe>` 先在临时目录完整生成，再同步生成目录并移除候选已删除的生成文件；不替换 Runtime。完成适配及回归后，`pnpm runtime:stage -Source <同一候选 exe>` 检查源码实际调用／订阅及全部现有生成文件，不提供跳过门禁选项。
 - 历史语义：真实分页、回退、分叉与冷恢复已由隔离探针验证。`turn/start` 返回并不保证首轮已经持久化，探针需等待模拟网关收到请求后再验证运行中历史；此前将即时 `list_turns is not supported yet` 一概视为版本不支持分页的结论不再成立。Shell 只对明确的未持久化／历史不可读错误尝试原生读取或恢复，不把网络等任意失败隐藏成全量历史降级。

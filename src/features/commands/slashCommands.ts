@@ -23,7 +23,7 @@ export interface SlashCommandDefinition {
 
 const SLASH_COMMANDS: SlashCommandDefinition[] = [
   { id: "skills", label: "技能", description: "为下一条消息选择技能", icon: Sparkles },
-  { id: "plugins", label: "插件助手", description: "查询、安装插件或创建组合", icon: Package },
+  { id: "plugins", label: "管理插件", description: "查询、安装插件或创建组合", icon: Package },
   { id: "mcp", label: "MCP", description: "管理服务器和工具", icon: Plug },
   { id: "compact", label: "压缩上下文", description: "总结当前对话，释放上下文空间", icon: ListCollapse, requiresThread: true, blockedWhileRunning: true },
   { id: "plan", label: "计划模式", description: "先分析需求，制定执行计划", icon: ListChecks, blockedWhileRunning: true },

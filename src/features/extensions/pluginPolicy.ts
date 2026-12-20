@@ -72,7 +72,8 @@ export function disabledForTurn(packages: PersonalPackage[], rules: Rule[], thre
     const explicit = pkg.skills.some(skill => selected.has(pkg.name + ":" + skill));
     if (explicit && mode === "off") throw Error("插件「" + pkg.name + "」已禁用，请移除所选技能或调整插件设置。");
     if (thread.ephemeral || mode === "off" || (mode === "auto" && !explicit && !names.has(pkg.name)
-      && !pkg.skills.some(skill => names.has(skill)))) disabled.push(packageId(pkg.name));
+      && !pkg.skills.some(skill => names.has(skill))
+      && !pkg.mcpServers?.some(server => names.has(server)))) disabled.push(packageId(pkg.name));
   }
   return disabled;
 }

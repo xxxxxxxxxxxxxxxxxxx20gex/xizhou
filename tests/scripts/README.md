@@ -18,7 +18,7 @@
 | 命令 | 检查内容 |
 | --- | --- |
 | `pnpm runtime:probe-protocol` | 会话设置、队列增删和通知、分页历史、文件元数据。不能据此认定运行中切换模型可用。 |
-| `pnpm runtime:probe-plugins [编号]` | [本地样例包](probe-plugins.mjs)：V01 安装与卸载、V02 请求内容、V03 跨会话与冷恢复、V04 stdio 生命周期、V05 动态变更与历史、V06 纯技能包 0/10/100 对照、G01 会话配置与回合过滤、I02 [客户端与 Core 联测](plugin-probe/assistant.mjs)（模型与宿主回执模拟）：提案、确认装卸、更新回退与按需发送、I03 排队与引导。省略编号串行跑全部；固定样例进程只在临时目录记事件。时间和进程快照是观察值，不作性能阈值。 |
+| `pnpm runtime:probe-plugins [编号]` | [本地样例包](probe-plugins.mjs)：V01 安装与卸载、V02 请求内容、V03 跨会话与冷恢复、V04 stdio 生命周期、V05 动态变更与历史、V06 纯技能包 0/10/100 对照、G01 会话配置与回合过滤、I02 [客户端与 Core 联测](plugin-probe/assistant.mjs)（模型与宿主回执模拟）：提案、确认装卸、含服务的更新重新授权、回退与按需发送；MCP 纯服务预览、调用、卸载和旧线程；I03 排队与引导。省略编号串行跑全部；固定样例进程只在临时目录记事件。时间和进程快照是观察值，不作性能阈值。 |
 | `pnpm runtime:probe-goal` | 目标相关 RPC 和通知。 |
 | `pnpm runtime:probe-async-question [Runtime exe]` | 提问、答案封装、冷恢复与运行中引导。 |
 | `pnpm runtime:probe-upgrade [候选 exe] [旧版 exe]` | 权限、恢复、模型目录、审查、已读、分组、分叉、队列与侧聊等。提供旧版时生成隔离旧历史并验证 CLI 和后台迁移。 |

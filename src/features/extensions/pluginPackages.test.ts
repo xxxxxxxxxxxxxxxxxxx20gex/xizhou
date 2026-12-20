@@ -27,22 +27,22 @@ describe("package activation", () => {
     await opened;
     client.extensions.setPackages({Err:"damaged"});
     const turn = client.startTurn({threadId:"a",input:[text("hello")]});
-    expect(last().method).toBe("skills/list");
-    transport.emit({id:last().id,result:{data:[{errors:[],skills:[{pluginId:id},{pluginId:"unmanaged@other"}]}]}});
+    expect(last().method).toBe("config/read");
+    transport.emit({id:last().id,result:{config:{plugins:{[id]:{},[packageId("service")]:{}, "unmanaged@other":{}}}}});
     await Promise.resolve();
-    expect(last().params).toMatchObject({ disabledPluginIds:["foreign",id] });
+    expect(last().params).toMatchObject({ disabledPluginIds:["foreign",id,packageId("service")] });
     transport.emit({id:last().id,result:{}});
     await turn;
     client.extensions.setPackages({Ok:[pkg]});
     localStorage.setItem("xizhou.plugin-policy:c:/app/codex-home", "{");
     const safe = client.startTurn({threadId:"a",input:[text("docs")]});
-    expect(last().params).toMatchObject({ disabledPluginIds:["foreign",id] });
+    expect(last().params).toMatchObject({ disabledPluginIds:["foreign",id,packageId("service")] });
     transport.emit({id:last().id,result:{}});
     await safe;
     await client.stop();
   });
   it("keeps foreign exclusions, follows global/project/thread order and filters ephemeral turns", () => {
-    const other = { ...pkg, name: "other", skills: ["graphs"] };
+    const other = { ...pkg, name: "other", skills: [], mcpServers: ["graphs"] };
     const thread = { cwd: "C:\\repo", threadId: "t", disabledPluginIds: ["outside", id], ephemeral: false };
     const apply = (...input: (typeof skill | ReturnType<typeof text>)[]) => disabledForTurn([pkg, other], readRules(home), thread, input);
     expect(apply(text("docs2"))).toEqual(["outside", id, packageId("other")]);
@@ -104,6 +104,21 @@ async function fixture(installed = true) {
   vi.mocked(invoke).mockResolvedValue(installed ? "C:/old" : null);
   return {client,detail,actions};
 }
+
+it("never gives an unapproved or mismatched MCP candidate to Core", async () => {
+  const {client,detail,actions} = await fixture();
+  const update = { package: { ...candidate.package, mcpServers: ["proof"] },
+    marketplacePath: candidate.marketplacePath, services:{proof:{command:"node",args:["test.js"]}} };
+  const change = { previous:pkg, candidate:update };
+  await expect(applyPackage(client,home, change)).rejects.toThrow("允许");
+  await expect(applyPackage(client,home, {...change, approvedMcpDigest:pkg.digest})).rejects.toThrow("允许");
+  expect(actions).toEqual([]);
+  expect(invoke).not.toHaveBeenCalled();
+  detail.mcpServers.push("extra");
+  await expect(applyPackage(client,home, {...change, approvedMcpDigest:update.package.digest})).rejects.toThrow("能力");
+  expect(actions).toEqual(["plugin/readC:/stage/index"]);
+  await client.stop();
+});
 
 it("aborts when a reviewed package declares extra capabilities or a concurrent install won", async () => {
   const {client,detail,actions} = await fixture(false);

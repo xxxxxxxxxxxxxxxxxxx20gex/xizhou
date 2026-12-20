@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
-import { Layers, Plus, Search, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { FolderInput, Layers, Package, Plug, Plus, Search, Trash2 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { CompactIconButton } from "../../shared/CompactIconButton";
+import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
+import { moveMenuFocus } from "../../shared/menuNavigation";
 import { errorMessage } from "../../shared/errors";
 import type { UserMcpConfig } from "../extensions/mcpConfig";
 import { readGroups, saveGroups, type PluginGroup } from "../extensions/pluginGroups";
@@ -22,7 +24,7 @@ interface Props {
   readConfig: () => Promise<UserMcpConfig>;
   catalog: {
     listPackages: () => Promise<PersonalPackage[]>;
-    manage: (name?: string) => void;
+    manage: (pkg?: PersonalPackage) => void;
     mcp: () => void;
     scope: Scope;
   };
@@ -33,6 +35,38 @@ interface Props {
   onChanged: () => void;
   readSkillContent?: (path: string) => Promise<string>;
   onOpenSkillPath?: (path: string) => Promise<void>;
+}
+
+function AddMenu({ catalog, busy, allowGroup, createGroup, importSkill }: {
+  catalog: Props["catalog"]; busy: boolean; allowGroup: boolean; createGroup: () => void; importSkill: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const root = useDismissiblePopover<HTMLSpanElement>({ open, onClose: () => setOpen(false) });
+  useEffect(() => {
+    if (open) root.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+  }, [open, root]);
+  const actions = [
+    { label: "安装插件", Icon: Package, run: () => catalog.manage() },
+    { label: "导入技能", Icon: FolderInput, run: importSkill },
+    { label: "新建组合", Icon: Layers, run: createGroup, disabled: !allowGroup },
+    { label: "管理 MCP 服务", Icon: Plug, run: catalog.mcp },
+  ];
+  return <span ref={root} className="plugin-add">
+    <button ref={trigger} type="button" disabled={busy} aria-haspopup="menu" aria-expanded={open}
+      onClick={() => setOpen(!open)}><Plus aria-hidden="true" />添加</button>
+    {open && <span className="plugin-add-menu" role="menu" aria-label="添加与管理" onKeyDown={event => {
+      if (event.key === "Tab") setOpen(false);
+      else moveMenuFocus(event, event.currentTarget);
+    }}>
+      {actions.map(({ label, Icon, run, disabled }) => <button key={label} type="button" role="menuitem"
+        tabIndex={-1} disabled={disabled} onClick={() => {
+          trigger.current?.focus();
+          setOpen(false);
+          run();
+        }}><Icon aria-hidden="true" />{label}</button>)}
+    </span>}
+  </span>;
 }
 
 export function SkillManagementPage({ loadSkills, readConfig, catalog, revision, codexHome, setEnabled, onClose, onChanged, readSkillContent, onOpenSkillPath }: Props) {
@@ -152,7 +186,7 @@ export function SkillManagementPage({ loadSkills, readConfig, catalog, revision,
   }
   others.sort((a, b) => a.name.localeCompare(b.name, "zh-CN") || a.path.localeCompare(b.path, "en"));
   const normalized = query.trim().toLocaleLowerCase();
-  const visiblePackages = packages.filter(pkg => [pkg.name, ...pkg.skills].some(name => name.includes(normalized)));
+  const visiblePackages = packages.filter(pkg => [pkg.name, ...pkg.skills, ...pkg.mcpServers ?? []].some(name => name.includes(normalized)));
   const visibleGroups = groups.filter(group => [group.name, ...group.members.map(ref => ref.name)]
     .some(text => text.toLowerCase().includes(normalized)));
   const selectedState = skills.find(skill => skill.path === selected?.path) || selected;
@@ -169,10 +203,8 @@ export function SkillManagementPage({ loadSkills, readConfig, catalog, revision,
       <header className="skill-management-header">
         <h1>插件</h1>
         <div>
-          <button type="button" disabled={busy} onClick={() => catalog.manage()}>插件助手</button>
-          <button type="button" disabled={busy} onClick={catalog.mcp}>MCP</button>
-          <button type="button" disabled={!codexHome || !!groupError || busy} onClick={() => setEditing({ id: "", name: "", members: [] })}>新建组合</button>
-          <button type="button" disabled={busy} onClick={() => void install()}>导入技能</button>
+          <AddMenu catalog={catalog} busy={busy} allowGroup={!!codexHome && !groupError}
+            createGroup={() => setEditing({ id: "", name: "", members: [] })} importSkill={() => void install()} />
           <button type="button" onClick={onClose}>返回会话</button>
         </div>
       </header>

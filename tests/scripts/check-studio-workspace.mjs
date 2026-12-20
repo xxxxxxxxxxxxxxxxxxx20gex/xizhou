@@ -62,6 +62,17 @@ try {
       await page.keyboard.press('Enter');
       assert.equal(await skills.getAttribute('aria-current'),'page');
       await page.getByPlaceholder('搜索插件或技能').waitFor();
+      const add = page.locator('.skill-management-header').getByRole('button',{name:'添加',exact:true});
+      assert.equal(await page.locator('.skill-management-header button').count(),2);
+      await add.click();
+      await page.getByRole('menuitem',{name:'安装插件'}).click();
+      const install = page.getByRole('dialog',{name:'安装插件'});
+      await install.waitFor();
+      await install.getByRole('textbox').fill('C:/fixture/demo.zip');
+      await install.getByRole('button',{name:'检查来源'}).waitFor();
+      await page.keyboard.press('Escape');
+      await install.waitFor({state:'detached'});
+      assert(await add.evaluate(el=>el===document.activeElement));
       await page.getByRole('button',{name:'返回会话'}).click();
       assert.equal(await skills.getAttribute('aria-current'),null);
       assert.equal(await draft.inputValue(),'保留这份草稿');

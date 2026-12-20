@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { invoke } from "@tauri-apps/api/core";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { PluginAssistant } from "../commands/PluginAssistant";
 import { SkillManagementPage } from "../commands/SkillManagementPage";
@@ -42,7 +43,8 @@ it("stores only references and deletes just the chosen group without changing co
   await screen.findByText(/shared@fixture · 用户技能/);
   expect(screen.getAllByRole("switch", { name: "shared 启用状态" })).toHaveLength(1);
   expect(readConfig).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "新建组合" }));
+  fireEvent.click(screen.getByRole("button", { name: "添加" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "新建组合" }));
   const dialog = within(await screen.findByRole("dialog"));
   fireEvent.change(dialog.getByLabelText("组合名称"), { target: { value: "联合" } });
   fireEvent.click(dialog.getByRole("checkbox", { name: /skills\/local/ }));
@@ -90,6 +92,41 @@ it("uses the current package policy for both individual skills and group members
   screen.getByRole("button", { name: /Shared 组合 · 2\/2/ });
 });
 
+it("manages an installed service directly and resets consent when reopening an update", async () => {
+  const installed = { name:"docs", source:"C:/demo", version:"1", digest:"old", skills:[], resources:0, mcpServers:["old"] };
+  const candidate = { package:{ ...installed, version:"2", digest:"new", mcpServers:["lookup"] },
+    marketplacePath:"C:/preview", services:{ lookup:{command:"node",args:["demo.js"]} } };
+  const extensions = {
+    listPackages: async () => [installed], readMcpConfig:vi.fn(), writeMcpConfig:vi.fn(),
+    readSkillContent:vi.fn(), setSkillEnabled:vi.fn(), changePackage:vi.fn(),
+  };
+  const session = { codexHome: home, listSkills:props.loadSkills, extensions, extensionsChanged:vi.fn() };
+  const ask = vi.fn();
+  const preview = vi.mocked(invoke);
+  render(<PluginAssistant session={session} onClose={vi.fn()} initial={installed} ask={ask} />);
+  preview.mockResolvedValueOnce({ ...candidate, package:installed });
+  fireEvent.click(screen.getByText("检查更新"));
+  await screen.findByText("已是当前版本。");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    preview.mockResolvedValueOnce(candidate);
+    fireEvent.click(screen.getByText("检查更新"));
+    const submit = await screen.findByText("确认更新");
+    expect(submit.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText(/demo\.js/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(submit.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(screen.getByText("取消"));
+    await screen.findByText("检查更新");
+  }
+  fireEvent.click(screen.getByText("卸载"));
+  expect(screen.getByText(/撤销 old/)).toBeTruthy();
+  expect(extensions.changePackage).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("确认卸载"));
+  await screen.findByText("卸载成功。");
+  expect(extensions.changePackage).toHaveBeenCalledWith(home,{ previous:installed });
+  expect(ask).not.toHaveBeenCalled();
+});
+
 it("keeps package queries usable without an editable MCP layer and reports missing member data", async () => {
   const extensions = {
     listPackages: async () => [{ name: "docs", version: "1", source: "C:/docs", digest: "test", skills: ["find"], resources: 0 }],
@@ -103,7 +140,7 @@ it("keeps package queries usable without an editable MCP layer and reports missi
     const members = list.call({ kind: "members" });
     return packages[0].name + " · " + members;
   }} />);
-  fireEvent.click(screen.getByText("继续"));
+  fireEvent.click(screen.getByText("询问 AI"));
   const result = await screen.findByRole("status");
   expect(result.textContent).toContain("docs · ");
   expect(result.textContent).toContain("shared");

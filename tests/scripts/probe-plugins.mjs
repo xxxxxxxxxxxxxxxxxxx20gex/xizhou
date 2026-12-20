@@ -10,7 +10,7 @@ import { checkAssistant } from "./plugin-probe/assistant.mjs";
 const name = "probe-sample";
 const id = name + "@local-probe";
 const phase = process.argv[2];
-assert(!phase || /^(V0[1-6]|G01|I02|I03)$/.test(phase), "Expected V01–V06, G01, I02 or I03");
+assert(!phase || /^(V0[1-6]|G01|I02|I03|MCP)$/.test(phase), "Expected V01–V06, G01, I02, I03 or MCP");
 const check = (number, run) => (!phase || phase === number) ? isolated(run) : undefined;
 
 async function fixture({ cwd }, mcp = false, count = 1, directory, market = "local-probe") {
@@ -29,6 +29,7 @@ async function writePackage(cwd, name, mcp, directory) {
   const source = join(cwd, "plugins", directory ?? name);
   const skill = join(source, "skills", "sample-skill");
   await mkdir(join(source, ".codex-plugin"), { recursive: true });
+  if (mcp === "empty") return;
   await mkdir(skill, { recursive: true });
   await writeFile(join(source, ".codex-plugin", "plugin.json"), JSON.stringify({
     name, version: "1.0.0", description: "PKG_LABEL_987", skills: "./skills/",
@@ -36,7 +37,7 @@ async function writePackage(cwd, name, mcp, directory) {
   }));
   if (mcp) {
     await writeFile(join(source, ".mcp.json"), JSON.stringify({ mcpServers: {
-      proof: { command: process.execPath, args: [join(import.meta.dirname, "plugin-probe/mcp.mjs"), join(cwd, "events.jsonl")] },
+      proof: launch(cwd),
     } }));
   }
   await writeFile(join(skill, "SKILL.md"), "---\nname: sample-skill\ndescription: SKILL_LABEL_987\n---\nSKILL_BODY_987\n");
@@ -74,20 +75,24 @@ await check("V01", async (ctx) => {
 });
 
 await check("I02", async ctx => {
-  const prepare = async (folder, version, body) => {
+  const prepare = async (folder, version, body, server) => {
     const cwd = join(ctx.cwd, folder);
     const params = await fixture({ cwd }, false, 1, "package", "xizhou-local");
     const source = join(cwd, "plugins", "package");
+    const services = server ? { [server]: launch(ctx.cwd) } : {};
+    if (server) await writeFile(join(source, ".mcp.json"), JSON.stringify({ mcpServers: services }));
     await writeFile(join(source, ".codex-plugin", "plugin.json"),
-      JSON.stringify({ name, version, skills: "./skills/" }));
+      JSON.stringify({ name, version, skills: "./skills/", ...(server && {mcpServers:"./.mcp.json"}) }));
     const file = join(source, "skills", "sample-skill", "SKILL.md");
     await writeFile(file, readFileSync(file, "utf8").replace("SKILL_BODY_987", body));
-    return { marketplacePath: params.marketplacePath, package: { name, version, source,
+    return { marketplacePath: params.marketplacePath, services, package: { name, version, source, mcpServers:Object.keys(services),
       digest: "fixture-" + version, skills: ["sample-skill"], resources: 0 } };
   };
   const initial = await prepare("before", "1.0.0", "SKILL_BODY_987");
   const updated = await prepare("after", "2.0.0", "SKILL_BODY_234");
-  await checkAssistant(ctx, initial, updated);
+  const mixed = await prepare("mixed", "3.0.0", "SKILL_BODY_345", "proof");
+  const changed = await prepare("changed", "4.0.0", "SKILL_BODY_456", "replacement");
+  await checkAssistant(ctx, initial, updated, mixed, changed);
 });
 
 function markers(label, { payload, bytes }) {
@@ -121,6 +126,10 @@ await check("V02", async (ctx) => {
   assert(mentioned.catalog && !mentioned.body && used.body && used.skill);
   assert([initial, unused, mentioned, used].every(result => !result.mcp));
 });
+
+function launch(cwd) {
+  return { command: process.execPath, args: [join(import.meta.dirname, "plugin-probe/mcp.mjs"), join(cwd, "events.jsonl")] };
+}
 
 async function ping(client, threadId) {
   const { data } = await client.rpc("mcpServerStatus/list", { threadId });
@@ -168,6 +177,38 @@ function sample(cwd, label) {
   if (label) console.log(label, { started: pids.length, online: online.length, calls: events.filter(e => e.method === "tools/call").length });
   return online.length;
 }
+
+await check("MCP", async ctx => {
+  const client = await ctx.connect();
+  const a = await client.start();
+  const path = join(ctx.cwd, "mcp-only");
+  const params = await fixture({ cwd: path }, "empty", 1, "mcp");
+  const source = join(path, "plugins", "mcp");
+  await writeFile(join(source, ".codex-plugin", "plugin.json"), JSON.stringify({
+    name, version: "2.0.0", mcpServers: "./.mcp.json",
+  }));
+  await writeFile(join(source, ".mcp.json"), JSON.stringify({ mcpServers: {
+    proof: launch(ctx.cwd),
+  } }));
+  const { plugin } = await client.rpc("plugin/read", params);
+  assert.deepEqual(plugin.mcpServers, ["proof"]);
+  assert.equal(plugin.skills.length, 0);
+  await delay(300);
+  assert.equal(sample(ctx.cwd, "MCP read"), 0);
+  await client.rpc("plugin/install", params);
+  assert.equal((await client.rpc("config/read", {})).config.plugins[id].enabled, true);
+  await client.turn(a, [], { disabledPluginIds: [] });
+  assert.equal(await ping(client, a), "pong");
+  const b = await client.start();
+  assert.equal(await ping(client, b), "pong");
+  await client.rpc("plugin/uninstall",{pluginId:id});
+  await delay(500);
+  sample(ctx.cwd,"MCP removed");
+  await client.turn(a, [], { disabledPluginIds: [] });
+  assert.equal(await ping(client, a), "not listed");
+  assert.equal(await ping(client, await client.start()), "not listed");
+  assert.equal((await client.rpc("config/read", {})).config.plugins?.[id], undefined);
+});
 
 await check("V04", async (ctx) => {
   const params = await fixture(ctx, true);
