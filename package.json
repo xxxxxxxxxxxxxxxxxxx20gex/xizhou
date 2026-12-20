@@ -21,6 +21,7 @@
     "release:package": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1",
     "runtime:probe-goal": "node tests/scripts/probe-goal-runtime.mjs",
     "runtime:probe-protocol": "node tests/scripts/probe-protocol-runtime.mjs",
+    "runtime:probe-plugins": "node tests/scripts/probe-plugins.mjs",
     "runtime:probe-upgrade": "node tests/scripts/probe-runtime-upgrade.mjs",
     "runtime:probe-async-question": "node tests/scripts/probe-async-question-runtime.mjs",
     "release:verify": "node tests/scripts/verify-release-assets.mjs",
