@@ -1,4 +1,4 @@
-use crate::skill_files::{plain_directory, skill_entries};
+use crate::skill_files::{MAX_SKILL_BYTES, MAX_SKILL_ENTRIES, plain_directory, skill_entries};
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{Cursor, Read};
@@ -6,7 +6,6 @@ use std::path::Path;
 use std::time::Duration;
 
 pub(super) type Files = BTreeMap<String, Vec<u8>>;
-const LIMIT: usize = 20 * 1024 * 1024;
 const MANIFEST: &str = ".codex-plugin/plugin.json";
 
 fn read_limited(reader: impl Read, remaining: &mut usize) -> Result<Vec<u8>, String> {
@@ -51,10 +50,10 @@ fn check_path(path: &str) -> Result<(), String> {
 
 fn unzip(bytes: Vec<u8>) -> Result<Files, String> {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| "无法打开 ZIP 文件")?;
-    if archive.len() > 1000 {
+    if archive.len() > MAX_SKILL_ENTRIES {
         return Err("压缩包条目超过 1000 项".into());
     }
-    let mut remaining = LIMIT;
+    let mut remaining = MAX_SKILL_BYTES;
     let mut files = Files::new();
     for i in 0..archive.len() {
         let entry = archive
@@ -99,7 +98,7 @@ pub(super) fn local(path: &Path) -> Result<Files, String> {
         if !path.join(MANIFEST).is_file() {
             return Err("目录中没有 .codex-plugin/plugin.json".into());
         }
-        let mut remaining = LIMIT;
+        let mut remaining = MAX_SKILL_BYTES;
         let mut files = Files::new();
         for (relative, is_dir) in skill_entries(path)? {
             if is_dir || relative.starts_with(".git") {
@@ -122,7 +121,7 @@ pub(super) fn local(path: &Path) -> Result<Files, String> {
     {
         return Err("请选择 ZIP 或插件目录".into());
     }
-    let mut limit = LIMIT;
+    let mut limit = MAX_SKILL_BYTES;
     unzip(read_limited(
         File::open(path).map_err(|e| e.to_string())?,
         &mut limit,
@@ -180,7 +179,7 @@ pub(super) async fn read(source: String) -> Result<Files, String> {
     }
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|_| "下载中断")? {
-        if bytes.len() + chunk.len() > LIMIT {
+        if bytes.len() + chunk.len() > MAX_SKILL_BYTES {
             return Err("下载超过 20 MiB".into());
         }
         bytes.extend_from_slice(&chunk);

@@ -96,6 +96,34 @@ fn unexpected_files_or_permissions_block_changes_and_damaged_receipts_are_report
 }
 
 #[test]
+fn managed_index_and_receipt_do_not_reduce_the_package_byte_limit() {
+    let home = tempfile::tempdir().unwrap();
+    let root = home.path().join("xizhou-plugins");
+    let mut files = sample("1");
+    let room = 20 * 1024 * 1024 - files.values().map(Vec::len).sum::<usize>();
+    files.insert("skills/demo/data.bin".into(), vec![0; room]);
+    let item = stage(&root, files, String::new()).unwrap();
+    verify(item.dir.path(), &item.package).unwrap();
+    fs::write(item.dir.path().join(".agents/unexpected"), []).unwrap();
+    assert!(verify(item.dir.path(), &item.package).is_err());
+}
+
+#[test]
+fn expanded_entry_limit_includes_implicit_directories_but_not_host_files() {
+    let home = tempfile::tempdir().unwrap();
+    let root = home.path().join("xizhou-plugins");
+    let mut files = sample("1");
+    // Two files and the .codex-plugin, skills and skills/demo directories.
+    for i in 0..995 {
+        files.insert(format!("skills/demo/item-{i}"), vec![]);
+    }
+    let item = stage(&root, files.clone(), String::new()).unwrap();
+    verify(item.dir.path(), &item.package).unwrap();
+    files.insert("skills/demo/over".into(), vec![]);
+    assert!(inspect(&files, String::new()).is_err());
+}
+
+#[test]
 fn reads_single_zip_root_and_blocks_invalid_entries() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("sample.zip");

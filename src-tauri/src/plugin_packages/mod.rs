@@ -3,7 +3,7 @@ mod source;
 mod tests;
 
 use crate::codex_home::{display, lock_storage, resolve_codex_home};
-use crate::skill_files::plain_directory;
+use crate::skill_files::{MAX_SKILL_ENTRIES, plain_directory};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -91,6 +91,8 @@ fn inspect(files: &source::Files, origin: String) -> Result<Package, String> {
         return Err("当前只能安装 skills/ 纯技能包；不接入 MCP、钩子、应用或其他扩展权限".into());
     }
     let mut seen = HashSet::new();
+    let mut directories = HashSet::new();
+    let mut file_count = 0;
     let mut skills = Vec::new();
     let mut digest = Sha256::new();
     for (path, data) in files {
@@ -109,6 +111,12 @@ fn inspect(files: &source::Files, origin: String) -> Result<Package, String> {
         }
         if path != MANIFEST && !path.starts_with("skills/") {
             continue;
+        }
+        // ZIP files can omit directory records; count the paths we will actually create.
+        directories.extend(path.match_indices('/').map(|(i, _)| &path[..i]));
+        file_count += 1;
+        if file_count + directories.len() > MAX_SKILL_ENTRIES {
+            return Err("技能包展开后超过 1000 个文件或目录".into());
         }
         if let Some(skill) = path
             .strip_prefix("skills/")
@@ -131,11 +139,7 @@ fn inspect(files: &source::Files, origin: String) -> Result<Package, String> {
     if skills.is_empty() || skills.len() > 100 {
         return Err("每包必须含 1–100 个技能".into());
     }
-    let resources = files
-        .keys()
-        .filter(|path| path.starts_with("skills/"))
-        .count()
-        - skills.len();
+    let resources = file_count - 1 - skills.len();
     Ok(Package {
         name: name.into(),
         version: version.into(),
@@ -188,7 +192,7 @@ fn receipt(path: &Path) -> Result<Package, String> {
     if !valid_name(&record.name)
         || record.digest.len() != 64
         || record.skills.len() > 100
-        || record.resources > 1000
+        || record.resources > MAX_SKILL_ENTRIES
     {
         return Err("无效的插件记录".into());
     }
@@ -196,17 +200,37 @@ fn receipt(path: &Path) -> Result<Package, String> {
 }
 
 fn verify(dir: &Path, expected: &Package) -> Result<(), String> {
-    let files = crate::skill_files::skill_entries(dir)?;
-    if files.iter().filter(|(_, d)| !d).count() != expected.resources + expected.skills.len() + 3
+    // Check the fixed wrapper separately: its index and receipt are not part of the user's quota.
+    let changed = "本地插件文件已变化，操作已停止";
+    for (relative, allowed) in [
+        ("", &[".agents", "plugins", METADATA][..]),
+        (".agents", &["plugins"]),
+        (".agents/plugins", &["marketplace.json"]),
+        ("plugins", &["package"]),
+        ("plugins/package", &[".codex-plugin", "skills"]),
+    ] {
+        let path = dir.join(relative);
+        plain_directory(&path)?;
+        for entry in fs::read_dir(path).map_err(|e| e.to_string())? {
+            let name = entry.map_err(|e| e.to_string())?.file_name();
+            if !allowed.iter().any(|part| name == *part) {
+                return Err(changed.into());
+            }
+        }
+    }
+    let index_path = dir.join(INDEX);
+    let index_data = index(&expected.name).to_string();
+    if crate::skill_files::plain_metadata(&index_path)?.len() != index_data.len() as u64
+        || fs::read(index_path).map_err(|e| e.to_string())? != index_data.as_bytes()
         || receipt(dir)? != *expected
-        || fs::read(dir.join(INDEX)).map_err(|e| e.to_string())?
-            != index(&expected.name).to_string().as_bytes()
-        || inspect(
-            &source::local(&dir.join("plugins/package"))?,
-            expected.source.clone(),
-        )? != *expected
     {
-        return Err("本地插件文件已变化，操作已停止".into());
+        return Err(changed.into());
+    }
+    let files = source::local(&dir.join("plugins/package"))?;
+    if files.len() != expected.resources + expected.skills.len() + 1
+        || inspect(&files, expected.source.clone())? != *expected
+    {
+        return Err(changed.into());
     }
     Ok(())
 }

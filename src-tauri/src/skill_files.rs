@@ -2,6 +2,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::AppHandle;
 
+pub(crate) const MAX_SKILL_ENTRIES: usize = 1000;
+pub(crate) const MAX_SKILL_BYTES: usize = 20 * 1024 * 1024;
+
 pub(crate) fn plain_metadata(path: &Path) -> Result<fs::Metadata, String> {
     let metadata = fs::symlink_metadata(path).map_err(|e| format!("无法读取技能文件信息：{e}"))?;
     #[cfg(windows)]
@@ -35,11 +38,11 @@ pub(crate) fn skill_entries(source: &Path) -> Result<Vec<(PathBuf, bool)>, Strin
     plain_directory(source)?;
     let mut entries = Vec::new();
     let mut directories = vec![PathBuf::new()];
-    let mut bytes_left = 20 * 1024 * 1024u64;
+    let mut bytes_left = MAX_SKILL_BYTES as u64;
     while let Some(dir) = directories.pop() {
         for item in fs::read_dir(source.join(&dir)).map_err(|e| e.to_string())? {
             let item = item.map_err(|e| e.to_string())?;
-            if entries.len() >= 1000 { return Err("技能目录超过 1000 个文件或目录".into()); }
+            if entries.len() >= MAX_SKILL_ENTRIES { return Err("技能目录超过 1000 个文件或目录".into()); }
             let relative = dir.join(item.file_name());
             let metadata = plain_metadata(&item.path())?;
             if metadata.is_dir() {
