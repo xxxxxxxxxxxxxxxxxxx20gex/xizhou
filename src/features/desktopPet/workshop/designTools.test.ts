@@ -1,7 +1,18 @@
 import { expect, it } from "vitest";
-import { designTools } from "./designTools";
+import { applyDesign, designChanged, designTools } from "./designTools";
 import { execute, sequence } from "./graph";
 import { library } from "./library";
+
+it("keeps manual positions and scheduling without treating layout as a content conflict", () => {
+  const base = sequence("工作", "working", ["sprite:1"]);
+  const current = { ...base, enabled: false, steps: base.steps.map(s => ({ ...s, x: s.x + 50 })) };
+  expect(designChanged(base, current)).toBe(false);
+  const updated = applyDesign(base, current, { ...base, name: "一起工作" });
+  expect(updated).toEqual({ ...current, name: "一起工作" });
+  expect(applyDesign(base, current, base)).toBe(current);
+  expect(designChanged(base, { ...current, steps: current.steps.map(s => ({ ...s, next: undefined })) })).toBe(true);
+  expect(designChanged(base, sequence("工作", "working", ["sprite:2"]))).toBe(true);
+});
 
 it("edits a private flow using opaque motion ids and keeps custom positions on a follow-up", () => {
   const items = library([{name:"local-id",label:"抬头"}], { sample:{label:"打盹",gif:"hidden-bytes"} });

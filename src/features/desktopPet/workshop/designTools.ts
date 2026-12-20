@@ -15,6 +15,26 @@ const node = {
   },
 };
 const empty = { type: "object", properties: {}, additionalProperties: false };
+
+// Layout and the scheduling switch belong to the editor, not the model.
+export function designChanged(base: Flow, current: Flow) {
+  const content = (flow: Flow) => JSON.stringify([flow.name, flow.priority, flow.steps],
+    (key, value) => key === "x" || key === "y" ? undefined : value);
+  return base !== current && content(base) !== content(current);
+}
+
+export function applyDesign(base: Flow, current: Flow, proposed: Flow): Flow {
+  if (proposed === base) return current; // Preview only.
+  if (current === base) return proposed;
+  const steps = proposed.steps.map(step => {
+    const before = base.steps.find(s => s.id === step.id);
+    const now = current.steps.find(s => s.id === step.id);
+    if (!before || !now || (now.x === before.x && now.y === before.y)) return step;
+    return { ...step, x: now.x, y: now.y };
+  });
+  return { ...proposed, enabled: current.enabled, steps };
+}
+
 function fields(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("参数需要是对象");
   return value as Record<string, unknown>;

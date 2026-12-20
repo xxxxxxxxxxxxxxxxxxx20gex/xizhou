@@ -68,6 +68,14 @@ function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sp
   const search = useRef<HTMLInputElement>(null);
   const flowName = useRef<HTMLInputElement>(null);
   const [plan, setPlan] = useState(initial.plan);
+  // Track revisions across undo/redo without persisting editor IDs. A copy or
+  // an imported flow starts a new lineage even when its name and steps match.
+  const [origins] = useState(() => new WeakMap<Flow, Flow>());
+  function origin(flow: Flow) { return origins.get(flow) ?? flow; }
+  function revise(previous: Flow, next: Flow) {
+    origins.set(next, origin(previous));
+    return next;
+  }
   const [active, setActive] = useState(initial.active);
   const [index, choose] = useState(initial.index);
   const [selected, select] = useState(() => template ? start(initial.plan.flows[initial.index]).id : undefined);
@@ -151,7 +159,7 @@ function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sp
     switchFlow(previous.index); setPlan(previous.plan); status("");
   }
   function update(next: Flow) {
-    edit({ ...plan, flows: plan.flows.map((f, i) => i === index ? next : f) });
+    edit({ ...plan, flows: plan.flows.map((f, i) => i === index ? revise(f, next) : f) });
   }
   function change(s: Step) { update({ ...flow, steps: flow.steps.map(prev => prev.id === s.id ? s : prev) }); }
   function connect(edge: Link, target?: string) {
@@ -240,7 +248,7 @@ function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sp
   function confirmAction() {
     ask(undefined);
     if (confirm === "替换触发") edit({ ...plan, flows: plan.flows.map(f =>
-      f === conflict ? { ...f, enabled: false } : f === flow ? { ...f, enabled: true } : f) });
+      f === conflict || f === flow ? revise(f, { ...f, enabled: f === flow }) : f) });
     if (confirm === "离开") close();
     if (confirm === "载入方案") input.current?.click();
     if (confirm === "删除工作流") {
@@ -390,7 +398,8 @@ function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sp
           </div>}
         </Canvas>
         {askAgent && designing && <DesignChat ask={askAgent} renderModelPicker={visible ? renderModelPicker : undefined} plan={plan} index={index} selected={selected} items={items}
-          blocked={busy || !!confirm} close={() => { design(false); designButton.current?.focus(); }} apply={(next, playNow) => {
+          origin={origin} switchFlow={switchFlow} blocked={busy || !!confirm}
+          close={() => { design(false); designButton.current?.focus(); }} apply={(next, playNow) => {
             inspect(undefined); select(undefined);
             if (next !== flow) {
               fitAfterEdit.current = true;

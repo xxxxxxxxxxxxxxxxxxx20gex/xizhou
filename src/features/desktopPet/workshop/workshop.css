@@ -29,6 +29,12 @@
   border-radius: var(--radius-composer); box-shadow: var(--shadow-composer);
 }
 .pw-design:focus-within { border-color: var(--border-composer-focus); }
+.pw-decision {
+  flex-basis: 100%; display: flex; align-items: center; gap: var(--space-1);
+  padding-bottom: var(--space-2); margin-bottom: var(--space-1); border-bottom: 1px solid var(--border-subtle);
+}
+.pw-decision > span { flex: 1; overflow-wrap: anywhere; color: var(--text-secondary); font-size: var(--text-label); }
+.pw-decision button { flex: none; }
 .pw-design > svg { align-self: flex-start; height: var(--control-height-compact); color: var(--accent-action); }
 .pw-design textarea {
   flex: 1; min-width: 0; field-sizing: content; min-height: var(--control-height-compact); max-height: 88px;

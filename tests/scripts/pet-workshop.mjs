@@ -236,10 +236,30 @@ export async function checkWorkshop(page, bundled, originals) {
   await button('停止编排').waitFor();
   assert.deepEqual(await page.evaluate(()=>window.sentModel),{modelId:'main-model',reasoningEffort:'low',serviceTier:'priority'});
   await button('等待').click();
-  await root.getByText(/画布已更改/).waitFor();
+  assert(!await page.evaluate(()=>window.designSignal.aborted));
+  await button('停止编排').click();
   await waitCount(4);
   await button('撤销').click();
   await waitCount(3);
+  for (const choice of ['保留当前画布','应用 AI 方案']) {
+    await send('插入等待');
+    await button('停止编排').waitFor();
+    await button('等待').click();
+    await navigate('会话 A');
+    assert(await page.evaluate(()=>window.finishDesign()));
+    await navigate('桌宠');
+    await button(choice).waitFor();
+    await cards.getByText('1 秒').waitFor();
+    assert.equal(await cards.getByText('2 秒').count(),0);
+    await button(choice).press('Enter');
+    if (choice==='应用 AI 方案') {
+      await cards.getByText('2 秒').waitFor();
+      await button('撤销').click();
+    } else assert.equal(await prompt.inputValue(),'插入等待');
+    await cards.getByText('1 秒').waitFor();
+    await button('撤销').click();
+    await waitCount(3);
+  }
   await send('插入等待');
   await button('停止编排').waitFor();
   await navigate('会话 A');

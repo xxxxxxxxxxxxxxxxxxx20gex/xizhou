@@ -42,12 +42,12 @@ it.each(["active", "draft"])("does not offer a writable fallback after a failed 
   expect(savePlan).toHaveBeenCalledWith("draft", draft);
 });
 
-it("keeps AI work through export confirmation and saving, but cancels on a real edit", async () => {
+it("keeps AI work through confirmation, saving, renaming and library refresh; stops on explicit cancellation", async () => {
   const ask = vi.fn<PluginAgent>(({ signal }) => new Promise(resolve => {
     signal.addEventListener("abort", () => resolve(""), { once: true });
   }));
   vi.mocked(readPlan).mockResolvedValue(templates());
-  render(<Workshop visible pet={pet} close={vi.fn()} askAgent={ask} />);
+  const view = render(<Workshop visible pet={pet} close={vi.fn()} askAgent={ask} />);
   const input = await screen.findByLabelText<HTMLTextAreaElement>("AI 编排要求");
   fireEvent.change(input, { target: { value: "加一个等待" } });
   fireEvent.submit(input.form!);
@@ -57,8 +57,67 @@ it("keeps AI work through export confirmation and saving, but cancels on a real 
   await act(async () => fireEvent.click(screen.getByText("保存草稿")));
   expect(signal.aborted).toBe(false);
   fireEvent.change(screen.getByLabelText("方案名称"), { target: { value: "手改" } });
+  view.rerender(<Workshop visible pet={{ ...pet, clips: [{name:"extra"}] }} close={vi.fn()} askAgent={ask} />);
+  expect(signal.aborted).toBe(false);
+  fireEvent.click(screen.getByLabelText("停止编排"));
   expect(signal.aborted).toBe(true);
   expect(input.value).toBe("加一个等待");
+});
+
+async function startDesign() {
+  let finish!: () => void;
+  const ask = vi.fn<PluginAgent>(async ({ tools }) => {
+    const { steps } = JSON.parse(await tools.find(t => t.name === "pet_read_canvas")!.call({}));
+    await tools.find(t => t.name === "pet_edit_canvas")!.call({ steps, name: "新问候" });
+    await new Promise<void>(resolve => { finish = resolve; });
+    return "完成";
+  });
+  vi.mocked(readPlan).mockResolvedValue(templates());
+  render(<Workshop visible pet={pet} close={vi.fn()} askAgent={ask} />);
+  const input = await screen.findByLabelText<HTMLTextAreaElement>("AI 编排要求");
+  fireEvent.change(input, { target: { value: "修改问候" } });
+  await act(async () => fireEvent.submit(input.form!));
+  return { ask, input, signal: ask.mock.calls[0][0].signal, complete: () => act(async () => finish()) };
+}
+
+it("only applies to the original flow, never a copy, even if navigation happens before completion", async () => {
+  const { complete, signal } = await startDesign();
+  fireEvent.click(screen.getByLabelText("复制工作流"));
+  await complete();
+  expect(signal.aborted).toBe(false);
+  expect(screen.queryByText("新问候")).toBeNull();
+  fireEvent.click(screen.getByText("返回原工作流"));
+  expect(screen.getByText("新问候")).toBeTruthy();
+  expect(screen.getByText(/副本/)).toBeTruthy();
+  expect(screen.getByLabelText<HTMLSelectElement>("选择工作流").value).toBe("0");
+});
+
+it("aborts a deleted target even when the next flow takes its index", async () => {
+  const { complete, signal } = await startDesign();
+  fireEvent.click(screen.getByLabelText("删除工作流"));
+  fireEvent.click(screen.getByText("确认删除工作流"));
+  expect(signal.aborted).toBe(true);
+  await complete();
+  expect(screen.queryByText("新问候")).toBeNull();
+  expect(screen.getByText("陪伴工作")).toBeTruthy();
+});
+
+it.each(["应用 AI 方案", "保留当前画布"])("resolves concurrent edits once: %s", async choice => {
+  const { complete, ask, input, signal } = await startDesign();
+  const priority = screen.getByLabelText<HTMLSelectElement>("优先级");
+  fireEvent.change(priority, { target: { value: "1" } });
+  await complete();
+  expect(signal.aborted).toBe(false);
+  expect(screen.queryByText("新问候")).toBeNull();
+  fireEvent.change(priority, { target: { value: "2" } });
+  fireEvent.click(screen.getByText(choice));
+  if (choice === "应用 AI 方案") {
+    expect(screen.getByText("新问候")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("撤销"));
+  } else expect(input.value).toBe("修改问候");
+  expect(screen.getByText("打个招呼")).toBeTruthy();
+  expect(priority.value).toBe("2");
+  expect(ask).toHaveBeenCalledTimes(1);
 });
 
 it("applies an AI reply only after the user finishes the pending confirmation", async () => {
