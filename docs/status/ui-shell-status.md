@@ -16,6 +16,7 @@
 
 - [工坊](../../src/features/desktopPet/workshop/Workshop.tsx)仅在两份方案读取成功后开放编辑。保存和确认期间暂缓应用编排结果；画布改变时丢弃过期结果。时段选取按具体时段匹配，删除素材期间禁用。定时必填有效时间，非定时允许清空。分享范围及限制见[插件说明](../../src/features/desktopPet/README.md#桌宠工坊)。
 - [工坊调度器](../../src/features/desktopPet/workshop/useWorkflow.ts)统一处理手势、任务反馈和工作流优先级。[播放器](../../src/features/desktopPet/PetPlayer.tsx)负责未绑定的手势反馈。播放使用启动时的动作快照；无关素材刷新不打断当前链，移除依赖、切换方案或隐藏时停止。[复测边界](testing-release-status.md#工作台与插件)。
+- [手势候选](../../src/features/desktopPet/dogLife.ts)与动作说明共用双狗选图规则；[轮换](../../src/features/desktopPet/usePetRotation.ts)分离任务阶段和日常计时。[启用与分享](../../src/features/desktopPet/workshop/plans.ts)复用引用表，前者只检查参与调度的链，后者检查全部链。播放器仍协调多种反馈和优先显示顺序，改动时需同时复测 GIF、精灵图和工坊绑定。
 
 ## 窗口与设置
 

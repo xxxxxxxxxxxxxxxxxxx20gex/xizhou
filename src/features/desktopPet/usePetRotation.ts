@@ -11,25 +11,30 @@ import type { Sprite } from "./sprite";
 const phaseSeconds = { working: 20, waitingOnApproval: 90, waitingOnUserInput: 18 };
 const workCycle = 45_000;
 
-export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetRules, phase: WorkspacePhase,
-  paused: boolean, typing: boolean, pick: (clips: Clip[]) => string, lastMeal: RefObject<string>, companion?: Sprite, customDoze = false) {
-  const { pools, initial, byName, idle, calm, themed } = library;
+type RotationOptions = {
+  library: ReturnType<typeof poolsFor>;
+  rules: PetRules;
+  phase: WorkspacePhase;
+  paused: boolean;
+  typing: boolean;
+  pick: (clips: Clip[]) => string;
+  lastMeal: RefObject<string>;
+  companion?: Sprite;
+  customDoze?: boolean;
+};
+
+function usePhaseRotation({ library, rules, phase, paused, typing, pick, companion }: RotationOptions,
+  { play, clear }: ReturnType<typeof usePetCue>, scene: RefObject<number>) {
+  const { pools, byName, calm } = library;
   const friends = companion?.pack === "friends-v1";
-  const scene = useRef(0);
   const shift = useRef(0);
   const workLeft = useRef(workCycle);
   const listening = rules.automatic && phase === "idle" && typing && !!pools.typing.length;
   const persistent = !rules.automatic ? undefined : listening ? pools.typing :
     phase !== "idle" && pools[phase].length ? pools[phase] : undefined;
   const approval = phase === "waitingOnApproval" && !!persistent && !!calm.length && (!companion || friends);
-  const { cue, play, clear } = usePetCue(paused, !!companion?.pack);
   const [phaseName, setPhaseName] = useState("");
   const recent = useRef(new Map<WorkspacePhase, string[]>());
-  const [fixed, setFixed] = useState<string>();
-  const [resting, setResting] = useState("");
-  const briefInitial = rules.automatic && !!calm.length && !!initial.tag && curated.has(initial.tag) && !calm.includes(initial);
-  const [name, setName] = useState(briefInitial ? calm[0].name : initial.name);
-  const first = useRef(true);
 
   // Draw once per phase entry, not on each render or when a short reaction ends.
   const drawPhase = useCallback((starting = false) => {
@@ -51,7 +56,7 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
       setPhaseName((friends && row !== undefined ? sameCast(calm, row) : calm)[0].name);
       play("approval", next);
     } else setPhaseName(next);
-  }, [persistent, phase, approval, play, pick, friends, byName, calm]);
+  }, [persistent, phase, approval, play, pick, friends, byName, calm, scene]);
 
   useLayoutEffect(() => {
     workLeft.current = workCycle;
@@ -94,7 +99,25 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
     return () => window.clearInterval(timer);
   }, [companion, paused, phase, play, friends, byName, phaseName]);
 
-  const daily = rules.automatic && !paused && !persistent;
+  return persistent ? phaseName : undefined;
+}
+
+export function usePetRotation(options: RotationOptions) {
+  const { library, rules, phase, paused, pick, lastMeal, companion, customDoze } = options;
+  const { pools, initial, byName, idle, calm, themed } = library;
+  const friends = companion?.pack === "friends-v1";
+  const scene = useRef(0);
+  const feedback = usePetCue(paused, !!companion?.pack);
+  const { cue, play, clear } = feedback;
+  const phaseClip = usePhaseRotation(options, feedback, scene);
+  const active = phaseClip !== undefined;
+  const [fixed, setFixed] = useState<string>();
+  const [resting, setResting] = useState("");
+  const briefInitial = rules.automatic && !!calm.length && !!initial.tag && curated.has(initial.tag) && !calm.includes(initial);
+  const [name, setName] = useState(briefInitial ? calm[0].name : initial.name);
+  const first = useRef(true);
+
+  const daily = rules.automatic && !paused && !active;
   useLayoutEffect(() => {
     if (!daily) return;
     let timer: number;
@@ -195,8 +218,8 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
     return () => { window.clearTimeout(timer); window.clearInterval(rotate); transitions.forEach(id => window.clearTimeout(id)); };
   }, [customDoze, daily, fixed, phase, pools.doze, library, themed, play, pick, clear, companion, friends, nextScene]);
 
-  const current = persistent ? phaseName : fixed ?? (resting || name);
+  const current = phaseClip ?? fixed ?? (resting || name);
   const story = cue ? cue.kind === "break" : !!resting && !pools.doze.some(c => c.name === resting);
   const pace: Pace = cue?.kind === "visit" ? "visit" : story ? "story" : "auto";
-  return { active: !!persistent, sleeping: !!resting, pace, clip: byName.get(cue?.name ?? current) ?? initial, ready: cue?.ready, setName };
+  return { active, sleeping: !!resting, pace, clip: byName.get(cue?.name ?? current) ?? initial, ready: cue?.ready, setName };
 }

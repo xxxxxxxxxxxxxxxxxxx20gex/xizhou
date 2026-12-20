@@ -3,9 +3,9 @@ import { afterEach, expect, it } from "vitest";
 import { curated } from "../petCatalog";
 import { atlasClips } from "../dogAtlas";
 import type { Sprite } from "../sprite";
-import { execute, maxFlows, start, validateFlow } from "./graph";
+import { execute, maxFlows, sequence, start, validateFlow } from "./graph";
 import { library } from "./library";
-import { portable } from "./plans";
+import { checkActivation, portable } from "./plans";
 import { spriteFlows } from "./spriteFlows";
 import { initialPlan, openTemplate, templates } from "./templates";
 
@@ -70,4 +70,17 @@ it("keeps local sheets separate from the dog and refuses a nonportable export", 
   expect(library([], {}).has("local:7:1")).toBe(false);
   expect(items.has("local:13:1")).toBe(false);
   await expect(portable({...templates(),flows:[flow]}, items, new AbortController().signal)).rejects.toThrow("仅限本机");
+});
+
+it("checks only active owners on activation but all references on export", async () => {
+  const plan = templates();
+  const missing = sequence("缺少动作", "hover", ["gif:missing"]);
+  missing.enabled = false;
+  plan.flows.unshift(missing);
+  const items = library([], {});
+  const signal = new AbortController().signal;
+  await expect(checkActivation(plan, items, signal)).resolves.toBeUndefined();
+  await expect(portable(plan, items, signal)).rejects.toThrow("缺失的动作");
+  plan.flows.push(sequence("长按", "hold", ["gif:missing"]));
+  await expect(checkActivation(plan, items, signal)).rejects.toThrow("「长按」缺少动作");
 });

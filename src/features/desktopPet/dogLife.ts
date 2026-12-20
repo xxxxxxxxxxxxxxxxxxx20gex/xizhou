@@ -1,7 +1,8 @@
 import { atDesk, role, roleCount } from "./companion";
 import { actorOf, atlasClips, dog } from "./dogAtlas";
-import { defaultRules, type Clip, type PetRules } from "./petRules";
+import { defaultRules, type Clip, type PetRules, type poolsFor } from "./petRules";
 import { companionPack, sleepPack, sleepRow, spritePack, whitePack, type Sprite } from "./sprite";
+import { picks } from "./petCatalog";
 import type { Gesture } from "./usePetGestures";
 
 const clips = [...companionPack.clips, ...atlasClips];
@@ -58,9 +59,18 @@ export function thinkingRow(row: number) {
   return actor === "小黄" ? dog.idea : actor === "双狗" ? dog.pairRest : role.wait;
 }
 
-export function friendsGesture(kind: Gesture, row: number, working: boolean, candidates: Clip[]) {
+type Library = ReturnType<typeof poolsFor>;
+type GestureContext = {
+  library: Library;
+  visible: Clip;
+  rotation: { sleeping: boolean; clip: Clip };
+  working: boolean;
+  sprite?: Sprite;
+};
+
+export function friendsGesture(kind: Gesture, row: number, working: boolean, pools: Library["pools"]) {
   const actor = actorOf(row);
-  if (kind === "drag") return candidates;
+  if (kind === "drag") return pools.drag;
   if (working && atDesk(row)) return [clips[role.reply]];
   if (kind === "click") {
     const taps = actor === "小白" ? [role.wave, role.done, dog.friends] :
@@ -71,5 +81,43 @@ export function friendsGesture(kind: Gesture, row: number, working: boolean, can
   if ((kind === "hover" || kind === "hold") && actor !== "小黄") {
     return [clips[actor === "小白" ? (kind === "hold" ? dog.question : role.wait) : (kind === "hold" ? dog.poke : dog.cheek)]];
   }
-  return sameCast(candidates, row);
+  return sameCast(pools[kind], row);
+}
+
+function companionGesture(kind: Gesture, { library, visible, rotation, working, sprite }: GestureContext) {
+  const { pools } = library;
+  const pack = sprite?.pack;
+  if (pack === "friends-v1") {
+    const row = visible.row ?? role.idle;
+    if (rotation.sleeping && kind !== "drag") return sameCast(pools.wake, row);
+    return friendsGesture(kind, row, working, pools);
+  }
+  if (pack && !working) {
+    if (rotation.clip.row === role.sleep && kind !== "drag") {
+      return kind === "stroke" ? [whitePack.clips[dog.listening]] : pools.wake;
+    }
+    if (kind !== "click" && kind !== "hover") return pools[kind === "puzzled" ? "hold" : kind];
+  }
+  if (kind !== "hover") {
+    const friendly = working ? role.reply : kind === "repeatedClick" || kind === "puzzled" ? role.done : role.wave;
+    return [companionPack.clips[friendly]];
+  }
+}
+
+// Candidate selection is independent from gesture timing and workflow priority.
+export function gestureChoices(kind: Gesture, context: GestureContext): Clip[] {
+  const { library, visible, rotation, sprite } = context;
+  const { pools, themed, manual, customized, initial } = library;
+  if ((kind === "hold" || kind === "stroke") && !pools[kind].length) return [];
+  if (sprite?.tracks.length === roleCount) {
+    const choices = companionGesture(kind, context);
+    if (choices) return choices;
+  }
+  if (rotation.sleeping && kind !== "drag") return pools.wake.length ? pools.wake : [initial];
+  if (kind === "click") {
+    const taps = sprite ? [...pools.stroke, ...pools.repeatedClick] : themed(picks.tap);
+    return taps.some(c => c !== visible) ? taps : manual;
+  }
+  if (kind === "puzzled") return customized("repeatedClick") ? pools.repeatedClick : themed(picks.puzzled);
+  return pools[kind];
 }

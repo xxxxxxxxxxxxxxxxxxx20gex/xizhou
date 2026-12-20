@@ -54,7 +54,7 @@ it("routes every action through live events, gestures, meals or scenes, without 
       reachable.add(row);
     }
     for (const kind of ["click", "stroke", "hover", "hold", "repeatedClick", "puzzled", "drag"] as const) {
-      include(friendsGesture(kind, rest, false, kind === "click" || kind === "puzzled" ? [] : pools[kind]));
+      include(friendsGesture(kind, rest, false, pools));
     }
     for (const key of ["typing", "wake", "doze"] as const) {
       expect(sameCast(pools[key], rest).every(clip => actorOf(clip.row!) === actorOf(rest))).toBe(true);
@@ -64,7 +64,7 @@ it("routes every action through live events, gestures, meals or scenes, without 
   for (const row of workShifts.flat()) {
     reachable.add(row);
     reachable.add(thinkingRow(row));
-    include(friendsGesture("click", row, true, []));
+    include(friendsGesture("click", row, true, pools));
   }
   include(themed(picks.celebrate)); include(themed(picks.comfort));
   for (const slot of rules.windows) {

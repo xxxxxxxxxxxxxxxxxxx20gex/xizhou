@@ -55,6 +55,19 @@ export function references(plan: Plan) {
   return used;
 }
 
+// Check each referenced action once, before writing either record. Disabled
+// drafts may depend on missing clips, but a portable copy must include them.
+export async function checkActivation(plan: Plan, items: Map<string, Motion>, signal: AbortSignal) {
+  validatePlan(plan, true);
+  for (const [id, owners] of references(plan)) {
+    const index = [...owners].find(i => plan.flows[i].enabled);
+    if (index === undefined) continue;
+    const motion = items.get(id);
+    if (!motion) throw Error(`「${plan.flows[index].name}」缺少动作，请重新选择`);
+    if (motion.row === undefined) await sheet(motion, signal);
+  }
+}
+
 // Portable copies never resolve custom:1 against a different computer's library.
 export async function portable(plan: Plan, items: Map<string, Motion>, signal: AbortSignal) {
   validatePlan(plan);

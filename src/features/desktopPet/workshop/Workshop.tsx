@@ -11,10 +11,10 @@ import { useDropPaths } from "../../../shared/useDropPaths";
 import type { PetState } from "../petController";
 import type { Sprite } from "../sprite";
 import { phases } from "../petRules";
-import { maxFlows, maxSteps, sequence, start, triggers, validateFlow, validatePlan, type Flow, type Plan, type Step } from "./graph";
+import { maxFlows, maxSteps, sequence, start, triggers, validateFlow, type Flow, type Plan, type Step } from "./graph";
 import { library, sheet, type Motion } from "./library";
 import { initialPlan, openTemplate } from "./templates";
-import { portable, readPlan, references, savePlan, unpack } from "./plans";
+import { checkActivation, portable, readPlan, references, savePlan, unpack } from "./plans";
 import { arrange, create, insert, link, remove, type Link } from "./edit";
 import { Canvas, Poster, Stage } from "./Canvas";
 import { stageDog } from "../whiteDog";
@@ -230,17 +230,7 @@ function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sp
   useDropPaths(root, paths => importGifs(false, paths), fail);
   function save(enable: boolean) {
     void task(async signal => {
-      validatePlan(plan, enable);
-      if (enable) {
-        const checked = new Set<string>();
-        for (const f of plan.flows) if (f.enabled) for (const s of f.steps) {
-          if (s.kind !== "play" || checked.has(s.action)) continue;
-          const m = items.get(s.action);
-          if (!m) throw Error(`「${f.name}」缺少动作，请重新选择`);
-          if (m.row === undefined) await sheet(m, signal);
-          checked.add(s.action);
-        }
-      }
+      if (enable) await checkActivation(plan, items, signal);
       await savePlan("draft", plan);
       setSaved(plan);
       if (enable) { await savePlan("active", plan); setActive(plan); }

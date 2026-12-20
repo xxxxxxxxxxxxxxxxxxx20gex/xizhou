@@ -35,7 +35,7 @@ export function spriteGuide(count: number, pack?: SpritePack) {
       for (const key of ["click", "puzzled", "hover", "hold", "stroke", "repeatedClick", "drag"] as const) {
         const special = key === "click" || key === "puzzled";
         mark(special ? key === "click" ? "点击" : "连续多次点击" : actions[key][0],
-          friendsGesture(key, rest, false, special ? [] : pools[key]));
+          friendsGesture(key, rest, false, pools));
       }
     }
   }
@@ -43,7 +43,7 @@ export function spriteGuide(count: number, pack?: SpritePack) {
     for (const row of workShifts.flat()) {
       usage[row].add("工作接力");
       usage[thinkingRow(row)].add("思考");
-      mark("工作时点击", friendsGesture("click", row, true, []));
+      mark("工作时点击", friendsGesture("click", row, true, pools));
     }
     for (const slot of rules.windows) mark(`${slot.from}–${slot.to}`, [byName.get(slot.clip)!]);
     mark("连续完成", themed(picks.celebrate));
