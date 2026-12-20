@@ -182,6 +182,9 @@ await check("V04", async (ctx) => {
     sample(ctx.cwd, threadId === a ? "V04 A closed" : "V04 last closed");
     if (threadId === a) assert.equal(await ping(client, b), "pong");
   }
+  const retired = performance.now();
+  while (sample(ctx.cwd) && performance.now() - retired < 15000) await delay(250);
+  sample(ctx.cwd, "V04 unsubscribe after " + Math.round(performance.now() - retired) + " ms");
   assert.equal(await ping(client, await client.start()), "pong");
   await client.disconnect();
   for (let i = 0; i < 30 && sample(ctx.cwd); i++) await delay(100);
@@ -269,4 +272,9 @@ for (const mode of ["thread", "turn", "config"]) await check("G01", async (ctx) 
   await client.rpc("thread/settings/update", { threadId, disabledPluginIds: [id] });
   await delay(500);
   sample(ctx.cwd, "G01 after disable");
+  if (mode === "turn") {
+    await client.turn(threadId);
+    await delay(500);
+    sample(ctx.cwd, "G01 next turn");
+  }
 });
