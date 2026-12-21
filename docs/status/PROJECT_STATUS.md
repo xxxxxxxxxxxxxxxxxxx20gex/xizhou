@@ -5,13 +5,13 @@
 
 ## 跨模块当前快照
 
-应用版本号不能单独用来判断内核和功能。公开安装包以对应发布标签的清单和更新说明为准。
+安装版与开发版可能显示相同版本号。v0.5.0 安装版左栏为「技能」，主分支已改为「插件」。判断功能以对应标签的源码和发布说明为准，实际运行的内核另查[启动来源](runtime-status.md#内核来源)。
 
 公开仓库为 [栖舟（xizhou）](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)。旧客户端仍使用改名前的更新地址，需保留旧路径的重定向，见[更新验证](testing-release-status.md#最近发布)。
 
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
-| 源码基线 | 0.5.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [v0.5.0 更新说明](../releases/v0.5.0.md)。 |
+| `main` 开发版 | 0.5.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)和[开发版指南](../../README.md)。 |
 | 最近发布 | v0.5.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.5.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
 
 - **执行与配置**：React / Tauri 通过 stdio JSON-RPC 连接唯一执行核心 `codex app-server`。主窗[收起到后台与重复启动](ui-shell-status.md#窗口与设置)保留原进程，主动退出和更新安装共用[核心清理](runtime-status.md)。所有会话共用一个[激活渠道](model-config-status.md)，换渠道时重启内核；同一已配置的混合渠道在回合间切换模型不重启，只有需要转换的渠道才启动[兼容组件](../decisions/ADR-006-optional-model-bridge.md)；[会话权限](approvals-status.md)以 Core 回执为准，切换模型不重置权限。

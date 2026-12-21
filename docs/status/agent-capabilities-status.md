@@ -10,20 +10,21 @@
 
 [刷新路径图](../diagrams/extension-refresh.svg) · [Archify 源图](../diagrams/extension-refresh.architecture.json) · [回归验证](testing-release-status.md#工作台与插件)
 
-- [管理页](../../src/features/commands/SkillManagementPage.tsx)协调标签、搜索、包选择和焦点恢复。[技能读写](../../src/features/commands/useManagedSkills.ts)负责列表、安装、更新和卸载，独立技能和包内成员共用[列表与开关](../../src/features/commands/SkillRows.tsx)。启停统一通过 `useAgentCommands` 写入，已移除 `useExtensions` 中未使用的重复实现。
+- [管理页](../../src/features/commands/SkillManagementPage.tsx)协调标签、搜索、包选择和焦点恢复。[技能读写](../../src/features/commands/useManagedSkills.ts)负责列表、安装、更新和卸载。独立技能和包内成员共用[列表与开关](../../src/features/commands/SkillRows.tsx)，启停统一通过 [useAgentCommands](../../src/features/runtime/useAgentCommands.ts) 写入。
 - [会话](../../src/features/runtime/useAgentSession.ts)分发目录和服务两类刷新信号。[个人插件操作](../../src/features/commands/PluginAssistant.tsx)提交成功时同时通知两者，当前视图只读取所需数据。MCP 通知不会重查已选技能。
 
 ## 个人插件
 
 - [主输入框](../../src/features/composer/ComposerMentionMenu.tsx)在打开 `@` 时读取技能目录与个人安装记录，后续输入就地过滤，文件搜索独立防抖。候选包含已启用技能所属的插件和带本机服务的托管包，按会话、项目、全局过滤禁用项。栖舟办公二次选择一个启用的技能。个人组合仍走 `/skills`，独立 MCP 不参与引用。未读取任何服务状态来生成候选。
-- [提交](../../src/features/runtime/sessionInput.ts)使用 `mention` 和完整 `plugin://包名@来源`，显式选包不逐个附加技能正文。托管包在发送时复核，缺失、禁用或无法验证时拒绝提交。排队、引导不能临时打开本轮被排除的包。文件与插件共用一个候选菜单，原文件专用组件及控制器的重复清理逻辑已移除。
+- [提交](../../src/features/runtime/sessionInput.ts)使用 `mention` 和完整 `plugin://包名@来源`，显式选包不逐个附加技能正文。托管包在发送时复核，缺失、禁用或无法验证时拒绝提交。[历史编辑](timeline-status.md#输入确认与历史编辑)按新回合校验。[排队、引导](workspace-thread-status.md#排队引导与临时侧聊)不能临时打开本轮被排除的包。
 
 - [插件目录](../../src/features/commands/PluginCatalog.tsx)默认打开「系统内置」。个人标签按插件 ID 合并安装记录和内核返回的技能，也列出其他来源插件和个人组合。点击包名查看成员，托管包通过「管理插件」检查更新或卸载。刷新时按 ID 保留详情，确认卸载后回到列表。个人包目录读取失败时，详情提供重试，重新获取记录前不展示旧服务清单或管理入口。
 - 个人插件可包含技能、本机 MCP 或两者。安装和更新含服务的包必须另行确认启动。目录选择不保证进程按需启动或停止，见 [ADR-008](../decisions/ADR-008-plugin-service-consent.md)。
-- [使用方法](../../README.md#个人插件) · [管理对话](../../src/features/commands/PluginAssistant.tsx)只用临时插件对话生成提案。工具按页返回摘要，不传递服务器配置。技能或 MCP 读取失败时包查询仍可用；查成员时标明缺失类别，不把错误详情交给模型。用户输入的请求本身会发给当前模型；直接粘贴来源可跳过模型。直接提供来源只检查；AI 提议的来源先由用户确认检查。装卸须另行确认。
+- [管理窗口](../../src/features/commands/PluginAssistant.tsx)根据输入开头区分直接来源与自然语言。直接来源只检查包，`询问 AI` 通过临时对话生成提案，用户确认后才能检查提议的来源或执行变更。[目录工具](../../src/features/extensions/planPluginChange.ts)每页最多返回 30 项。技能或 MCP 读取失败时仍可查询包，成员查询标明缺失类别，不向模型返回错误详情。见[操作说明](../../README.md#个人插件)和[数据传输范围](../../README.md#隐私与数据传输)。
 - [宿主](../../src-tauri/src/plugin_packages/mod.rs)仅从本机目录、ZIP 或公开仓库默认分支生成私有索引。名称限 1–64 位小写字母、数字、短横线或下划线，以字母或数字开头；技能目录须与技能名相符。仅支持清单中声明的 `skills/` 和根目录 `.mcp.json`，不接入钩子、额外技能配置或外部 UI。用户原始文件不修改。最多保留 200 个个人包，单包最多 100 个技能和 8 个本机 stdio 服务。栖舟生成的索引、回执和外层目录单独核对，不计入技能包容量；预览时计入 ZIP 未显式列出的技能目录。
 - [变更协调](../../src/features/extensions/pluginPackages.ts)先核对目录、原记录、来源摘要、同名与权限，再调用内核；含服务的包必须携带用户允许的内容摘要，才会生成索引。核对内核声明、刷新技能列表，涉及服务时额外核对包注册再提交副本。检查不主动探活。提交失败尝试卸掉新包或重装旧副本，不能确认恢复时显示失败。不是跨进程原子事务；如中途断电或记录损坏，先保留原数据目录并核对内核与 `xizhou-plugins` 的差异，不直接删除缓存。
-- [选择规则](../../src/features/extensions/pluginPolicy.ts)仅处理宿主管理的包；按本机数据目录存储，最多 2,000 条。`/skills` 单项和组合均跳过当前范围禁用的包；规则损坏时保留记录、暂不提供这些包，独立技能仍可选。自动发现按包名、技能或服务标识匹配，不作语义推理。临时线程的普通发送排除这些包，不撤销继承的历史。独立 Skill 和 MCP 不支持逐线程过滤；见[内核专项](testing-release-status.md#内核与技能)。
+- [选择规则](../../src/features/extensions/pluginPolicy.ts)仅处理宿主管理的包，按本机数据目录存储，最多 2,000 条。自动发现按包名、技能或服务标识匹配，不作语义推理。`/skills` 单项和组合均跳过当前范围禁用的包。临时线程的普通发送排除托管包，不撤销继承的历史。独立 Skill 和 MCP 不支持逐线程过滤。
+- [发送前检查](../../src/features/runtime/appServerClient.ts)遇到安装记录不可读时，从内核配置识别并排除托管包，含纯服务包。选择规则损坏时保留记录、排除全部已知托管包，独立技能仍可选。无法安全核对目录时停止提交。
 
 ## 技能来源与能力边界
 
@@ -53,6 +54,4 @@
 
 - 已知问题：Images 编辑与多参考图未完成真实服务验收。高德账号权限、配额与干净机器上的外部依赖也未验收。
 - 下一步：核验第三方 MCP OAuth 与系统凭据写入，验证干净 Windows 的随包技能安装。
-- 验证证据：[插件管理与办公技能](testing-release-status.md#工作台与插件)记录界面和选择器验证，[内核与技能](testing-release-status.md#内核与技能)记录隔离环境的启停与冷恢复。安装记录不可读时尝试从内核注册配置识别并排除托管包（含纯服务包）。选择设置损坏时排除全部已知托管包，无法安全核对目录时停止提交。
-- 2026-12-16，Vitest 验证两项文档技能的安装、默认关闭、启停、卸载和固定顺序。隔离 Core 0.177.4 从 Debug 资源识别六个技能，分别用 `skills/config/write` 关闭、开启两项文档技能及凭证管理，强制刷新 `skills/list` 核对三者互不影响。未调用模型或修改用户技能。
-- 2026-12-15，原有技能回归覆盖旧副本确认、更新拒绝后重查、修改保护、备份和失败回移；隔离 Core 验证原路径替换后启停状态保持。打包和界面验证见[测试与发布](testing-release-status.md#内核与技能)。
+- 验证证据：[工作台与插件](testing-release-status.md#工作台与插件)记录界面与选择器覆盖，[内核与技能](testing-release-status.md#内核与技能)记录真实内核的启停、查询与冷恢复。2026-12-16，隔离 Core 0.177.4 识别 Debug 六个随包技能。两项文档技能和凭证管理分别启停，刷新目录后互不影响。2026-12-15 的更新回归覆盖旧副本确认、本地修改保护、拒绝后重查、备份、失败回移和原路径替换后的启停状态保留。
