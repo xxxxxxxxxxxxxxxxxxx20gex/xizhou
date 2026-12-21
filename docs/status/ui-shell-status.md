@@ -2,9 +2,9 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：左栏「插件」顶部仅保留「添加」「返回会话」。添加菜单提供安装插件、导入技能、新建组合和管理 MCP 服务。点包名直接检查更新或卸载；输入框 `+`、`/plugins` 仍可打开[插件管理](agent-capabilities-status.md#个人插件)。
+- 最近变更：左栏「插件」内的「插件」「MCP」「技能」分别搜索和管理，插件包再按内置和个人划分。左右方向键、Home 和 End 切换标签。点[栖舟办公](agent-capabilities-status.md#技能来源与能力边界)查看成员，Esc 逐层返回并恢复焦点。「添加」只提供安装插件和新建组合，导入技能和添加服务器位于各自标签。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
-- 最后更新：2026-12-20
+- 最后更新：2026-12-21
 
 ## 内置 UI 插件与桌宠
 

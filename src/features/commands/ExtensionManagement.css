@@ -2,14 +2,15 @@
 .skill-management-header { flex-wrap: wrap; gap: var(--space-3); }
 .extension-catalog .skill-management-header { align-items: center; }
 .plugin-add { position: relative; }
-.extension-catalog .plugin-add > button {
+.extension-catalog .skill-management-header .skill-import,
+.extension-catalog .skill-management-header .plugin-add > button {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   color: var(--text-primary);
   background: var(--surface-raised);
 }
-.plugin-add svg { width: var(--icon-size); height: var(--icon-size); stroke-width: 1.75; }
+.skill-import svg, .plugin-add svg { width: var(--icon-size); height: var(--icon-size); stroke-width: 1.75; }
 .plugin-add-menu {
   position: absolute;
   z-index: 2;
@@ -78,7 +79,7 @@
 .skill-enable-switch[aria-checked="true"] { background: var(--surface-accent); }
 .extension-page .skill-enable-switch[aria-checked="true"] { background: var(--surface-accent); }
 .skill-enable-switch[aria-checked="true"] > span { transform: translateX(var(--space-3)); background: var(--surface-panel); }
-.skill-enable-switch:disabled { opacity: .5; cursor: default; }
+.skill-enable-switch:disabled, .skill-enable-switch[aria-disabled="true"] { opacity: .5; cursor: default; }
 .extension-page .skill-enable-switch:hover:enabled { background: var(--surface-selected); }
 .extension-page .skill-enable-switch[aria-checked="true"]:hover:enabled { background: var(--surface-accent); }
 .plugin-skill-dialog { box-sizing: border-box; width: min(760px, calc(100vw - 48px)); max-height: calc(100vh - 48px); padding: var(--space-6); border: 1px solid var(--border-subtle); border-radius: var(--radius-dialog); background: var(--surface-panel); color: var(--text-primary); box-shadow: var(--shadow-popover); }
@@ -165,15 +166,113 @@
 .mcp-panel .command-panel-list { min-height: 0; }
 .mcp-config-form fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mcp-config-form fieldset label:nth-child(3), .mcp-config-form fieldset label:nth-child(4), .mcp-config-form fieldset label:nth-child(5), .mcp-config-form fieldset .extension-actions { grid-column: 1 / -1; }
-@media (max-width: 640px) { .mcp-panel { width: calc(100vw - 24px); } .mcp-config-form fieldset { grid-template-columns: 1fr; } .mcp-config-form fieldset label, .mcp-config-form fieldset .extension-actions { grid-column: 1; } }
-.skill-management-search { border-radius: var(--radius-control); }
-.skill-management-search input { min-width: 0; }
-.skill-management-section h2 {
-  margin: var(--space-2) 0;
+@media (max-width: 640px) { .agent-command-panel.mcp-panel { width: calc(100vw - 24px); } .mcp-config-form fieldset { grid-template-columns: 1fr; } .mcp-config-form fieldset label, .mcp-config-form fieldset .extension-actions { grid-column: 1; } }
+.extension-catalog .workspace-page-content { container-type: inline-size; }
+.catalog-overview:not([hidden]) { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+.plugin-source-toolbar {
+  display: flex;
+  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.plugin-source-toolbar [role="tablist"] { display: flex; gap: var(--space-5); }
+.plugin-source-toolbar button {
+  padding: var(--space-2) 0;
+  border: 0;
+  color: var(--text-muted);
+  background: transparent;
   font-size: var(--text-label);
-  font-weight: 500;
+  cursor: pointer;
+}
+.plugin-source-toolbar button:hover { color: var(--text-primary); }
+.plugin-source-toolbar [aria-selected="true"] {
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: inset 0 -2px var(--accent-action);
+}
+.plugin-catalog-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block: var(--space-2);
+}
+.plugin-catalog-toolbar [role="tablist"] { display: flex; gap: var(--space-1); }
+.plugin-catalog-toolbar button, .package-back {
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  font-size: var(--text-ui);
+  color: var(--text-secondary);
+}
+.plugin-catalog-toolbar button:hover:enabled, .package-back:hover { background: var(--surface-raised); }
+.plugin-catalog-toolbar [aria-selected="true"] {
+  color: var(--text-primary);
+  font-weight: 600;
+  background: var(--surface-selected);
+}
+.skill-management-search {
+  display: flex;
+  align-items: center;
+  flex: 1 1 208px;
+  max-width: 280px;
+  min-height: var(--control-height);
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--surface-input);
   color: var(--text-muted);
 }
+.skill-management-search:focus-within { outline: 2px solid var(--accent-info); outline-offset: 2px; }
+.skill-management-search input:focus-visible { outline: none; }
+@container (max-width: 400px) {
+  .skill-management-search { flex-basis: 100%; max-width: none; }
+}
+.skill-management-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--text-primary);
+  font-size: var(--text-ui);
+  background: transparent;
+}
+.skill-management-search input::placeholder { color: var(--text-muted); }
+.catalog-empty, .package-members > p { font-size: var(--text-ui); color: var(--text-muted); text-align: center; }
+.package-entry {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.package-back, .package-heading, .package-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.package-back { align-self: flex-start; padding-inline: var(--space-2); }
+.package-heading { padding: var(--space-2); gap: var(--space-3); }
+.package-services { color: var(--text-muted); overflow-wrap: anywhere; font-size: var(--text-ui); }
+.package-heading h1 { flex: 1; min-width: 0; overflow-wrap: anywhere; margin: 0; font-size: var(--text-page-title); font-weight: 600; }
+.package-heading span, .package-status {
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.package-heading svg, .package-back svg, .package-status svg, .package-members .skill-management-main > svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  stroke-width: 1.75;
+  color: var(--text-muted);
+}
+.package-members .skill-management-main { grid-template-columns: var(--icon-size) minmax(0, 1fr) auto; }
+.package-members article { border-radius: 0; }
+.package-members article + article { border-top: 1px solid var(--border-subtle); }
 .skill-management-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

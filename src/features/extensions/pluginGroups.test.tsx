@@ -18,7 +18,8 @@ const local: SkillMetadata = {
 };
 const packaged = { ...local, path: home + "/plugins/skills/shared/SKILL.md", pluginId: "shared@fixture" };
 const disabled = { ...local, name: "off", path: "C:/fixture/skills/off/SKILL.md", enabled: false };
-const props = { catalog: { listPackages: async () => [], manage: vi.fn(), mcp: vi.fn(), scope: {} }, codexHome: home, revision: 0, onClose: vi.fn(), loadSkills: async () => [local, packaged, disabled] };
+const props = { catalog: { listPackages: async () => [], manage: vi.fn(), scope: {} }, codexHome: home, revision: 0, onClose: vi.fn(), loadSkills: async () => [local, packaged, disabled] };
+const mcp = { loadServers: vi.fn(), loginServer: vi.fn(), reloadServers: vi.fn(), readResource: vi.fn(), writeConfig: vi.fn() };
 const group: PluginGroup = { id: "a", name: "Shared", members: [skillMember(local), { type: "mcp", name: "docs" }] };
 
 it("separates data roots and rejects conflicts, corrupt records and stale writes", () => {
@@ -39,10 +40,15 @@ it("stores only references and deletes just the chosen group without changing co
   const setEnabled = vi.fn();
   const readConfig = vi.fn(async () => ({ version: "v", servers: { docs: { enabled: false, command: "not-for-storage" } } }));
   saveGroups(home, [], [group]);
-  render(<SkillManagementPage {...props} setEnabled={setEnabled} onChanged={vi.fn()} readConfig={readConfig} />);
-  await screen.findByText(/shared@fixture · 用户技能/);
+  render(<SkillManagementPage {...props} setEnabled={setEnabled} onChanged={vi.fn()} mcp={{ ...mcp, readConfig }} />);
+  fireEvent.click(screen.getByRole("tab", { name: "个人插件" }));
+  await screen.findByText("shared@fixture");
+  expect(screen.queryByRole("switch")).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "技能" }));
   expect(screen.getAllByRole("switch", { name: "shared 启用状态" })).toHaveLength(1);
+  fireEvent.click(screen.getByRole("tab", { name: "插件" }));
   expect(readConfig).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("tab", { name: "内置插件" }));
   fireEvent.click(screen.getByRole("button", { name: "添加" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "新建组合" }));
   const dialog = within(await screen.findByRole("dialog"));
@@ -59,6 +65,7 @@ it("stores only references and deletes just the chosen group without changing co
   fireEvent.click(screen.getByText("确认删除"));
   expect(readGroups(home).groups).toEqual([group]);
   expect(setEnabled).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("tab", { name: "技能" }));
   expect(screen.getByRole("switch", { name: "off 启用状态" }).getAttribute("aria-checked")).toBe("false");
 });
 
@@ -166,7 +173,8 @@ it("keeps independent and unrelated skills selectable when package rules cannot 
 it("retains an unavailable reference and the edited name when saving fails, then retries", async () => {
   saveGroups(home, [], [group]);
   render(<SkillManagementPage {...props} setEnabled={vi.fn()} onChanged={vi.fn()}
-    readConfig={async () => { throw new Error("离线"); }} />);
+    mcp={{ ...mcp, readConfig: async () => { throw new Error("离线"); } }} />);
+  fireEvent.click(screen.getByRole("tab", { name: "个人插件" }));
   fireEvent.click(await screen.findByRole("button", { name: "编辑组合 Shared" }));
   await screen.findByText(/无法读取 MCP 配置/);
   const input = screen.getByLabelText("组合名称") as HTMLInputElement;

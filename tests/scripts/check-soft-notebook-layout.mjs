@@ -57,6 +57,14 @@ const h=React.createElement, noop=()=>{}, root=ReactDOM.createRoot(document.getE
 const skills=['image-gen','amap','project-management-docs','cs-docs','code-review'].map((name,i)=>({name,description:'提供清楚的操作说明，保持控件与文档一致。',path:'C:/fixture/skills/'+name+'/SKILL.md',enabled:i!==1,scope:'user'}));
 ['Image Gen - Tuzi','高德地图','项目文档管理','栖舟文档'].forEach((displayName,i)=>{skills[i].interface={displayName}});
 skills.push({name:'project-skill-with-a-very-long-name-for-narrow-windows',description:'项目范围的工具。',path:'C:/project/skills/tool/SKILL.md',enabled:true,scope:'repo'});
+for (const [plugin, member, title] of [
+  ['documents','documents','Documents'], ['spreadsheets','Spreadsheets','Spreadsheets'],
+  ['spreadsheets','excel-live-control','Excel Live Control'], ['pdf','pdf','PDF'],
+  ['presentations','Presentations','Presentations'], ['template-creator','template-creator','Template Creator'],
+]) skills.push({name:plugin+':'+member,pluginId:plugin+'@openai-primary-runtime',scope:'user',enabled:member!=='excel-live-control',
+  path:'C:/fixture/plugins/'+plugin+'/skills/'+member+'/SKILL.md',interface:{displayName:title},description:title+' tools'});
+for (const member of pkg.skills) skills.push({name:pkg.name+':'+member,pluginId:pkg.name+'@xizhou-local',
+  description:'管理文档。',path:'C:/fixture/plugins/example/skills/'+member+'/SKILL.md',enabled:true,scope:'user'});
 const loadSkills=async()=>skills;
 window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
   if(command==='prepare_plugin_package')return args.source.endsWith('service.zip')
@@ -104,7 +112,7 @@ function Host({view}) {
  if(closed)return h('button',{id:'reopen',onClick:()=>setClosed(false)},'重新打开');
  const close=()=>{window.closedCount=(window.closedCount||0)+1;setClosed(true)};
  if(view==='plugins')return h('div',{style:{margin:40}},
-   h(PackageRows,{packages:[pkg],scope:{cwd:'C:/work',threadId:'thread'},home:'C:/fixture',onManage:noop}),
+   h(PackageRows,{packages:[pkg],revision:0,scope:{cwd:'C:/work',threadId:'thread'},home:'C:/fixture',onManage:noop}),
    h(PluginAssistant,{ask:async({prompt,tools})=>{
      if(prompt!=='查看成员')throw Error('unexpected AI');
      const result=JSON.parse(tools[0].call({kind:'members'}));
@@ -117,8 +125,12 @@ function Host({view}) {
        window.installed=true}},extensionsChanged:noop},onClose:noop}));
  if(view==='picker')return h('div',{className:'composer',style:{position:'absolute',bottom:12,left:'25%',width:'50%'}},
    h(SkillPicker,{codexHome:'C:/fixture',scope:{cwd:'C:/work',threadId:'thread'},selected:[],revision:0,onToggle:noop,onClose:close,
-     loadSkills:async()=>[skills[0],{...skills[4],pluginId:'example@xizhou-local',name:'example:find-docs'}]}));
- if(view==='skills')return h('div',{style:{height:'100%',display:'grid',gridTemplateRows:'0 minmax(0,1fr) 0',gridTemplateColumns:'minmax(0,1fr)'}},h(SkillManagementPage,{catalog:{listPackages:async()=>[],manage:noop,mcp:noop,scope:{}},readConfig:async()=>({version:"1",servers:{docs:{enabled:false}}}),loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async()=>true,onChanged:noop,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
+     loadSkills:async()=>[skills[0],...skills.filter(skill=>skill.pluginId)]}));
+ if(view==='skills')return h('div',{style:{height:'100%',display:'grid',gridTemplateRows:'0 minmax(0,1fr) 0',gridTemplateColumns:'minmax(0,1fr)'}},h(SkillManagementPage,{catalog:{listPackages:async()=>[pkg],manage:item=>{window.managed=item.name},scope:{}},
+   mcp:{readConfig:async()=>({version:"1",servers:{docs:{enabled:false},browser:{command:"npx"}}}),
+     loadServers:async()=>[{name:"browser",runtimeStatus:"connected",authStatus:"unsupported",tools:{navigate:{},screenshot:{}},resources:[]}],
+     reloadServers:async()=>{},writeConfig:async()=>{},loginServer:noop,readResource:noop},
+   loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async(_path,enabled)=>enabled,onChanged:noop,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
  if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
  if(view==='empty')return h(EmptyWorkspace);
  if(view==='context')return h(React.Fragment,null,h('button',{id:'anchor'},'操作'),h(ContextMenu,{label:'测试菜单',anchor:document.body,x:80,y:80,actions:[{label:'复制',icon:h(Copy),run:noop}],onClose:close,onError:noop}));
@@ -179,7 +191,116 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await page.locator('.pet-player').count(), 0, 'no placeholder without local assets');
         }
         if (view === "skills") {
+          const plugins = locator.getByRole("tab", { name: "插件", exact: true });
+          const mcp = locator.getByRole("tab", { name: "MCP" });
+          const skills = locator.getByRole("tab", { name: "技能", exact: true });
+          const builtinTab = locator.getByRole("tab", { name: "内置插件" });
+          const personalTab = locator.getByRole("tab", { name: "个人插件" });
+          const office = locator.getByRole("button",{name:/^栖舟办公/});
+          await office.waitFor();
+          await screenshot(page, `catalog-${theme}-${width}.png`);
+          assert.match(await office.textContent(), /已启用 5 \/ 6/);
+          await builtinTab.focus();
+          await page.keyboard.press("ArrowRight");
+          await locator.getByRole("tabpanel", { name: "个人插件" }).getByText("example", {exact:true}).waitFor();
+          assert.equal(await page.getByText("code-review").count(), 0);
+          assert(await personalTab.evaluate(el=>el===document.activeElement && el.matches(":focus-visible")));
+          assert.equal(await office.count(), 0);
+          assert.equal(await page.getByText(/openai-primary-runtime/).count(), 0);
+          await screenshot(page, `personal-${theme}-${width}.png`);
+          const installed = locator.getByRole("button", {name:/^example /});
+          await installed.click();
+          const members = locator.getByRole("region",{name:"包内技能"});
+          await members.getByText("example:find-docs").waitFor();
+          assert.equal(await members.getByText("由插件管理").count(), 2);
+          assert.equal(await members.getByRole("switch").count(), 0);
+          assert.equal(await members.getByRole("button",{name:/卸载/}).count(), 0);
+          await locator.getByRole("button", {name:"管理插件"}).click();
+          assert.equal(await page.evaluate(()=>window.managed), "example");
+          await page.keyboard.press("Escape");
+          assert(await installed.evaluate(el=>el===document.activeElement));
+          await personalTab.focus();
+          await page.keyboard.press("Home");
+          const search = locator.getByRole("searchbox");
+          const content = locator.locator('.workspace-page-content');
+          await content.evaluate(el => el.style.width = "360px");
+          assert(await locator.locator(".plugin-catalog-toolbar").evaluate(toolbar => {
+            const [tabs, search] = toolbar.children;
+            return toolbar.scrollWidth <= toolbar.clientWidth && search.clientWidth === toolbar.clientWidth &&
+              tabs.getBoundingClientRect().bottom <= search.getBoundingClientRect().top;
+          }), "narrow search fills a separate row below tabs");
+          assert(await office.evaluate(el => el.scrollWidth <= el.clientWidth));
+          await content.evaluate(el => el.style.removeProperty("width"));
+          await search.fill("PPT");
+          assert(await search.evaluate(el => getComputedStyle(el).outlineStyle === "none" &&
+            getComputedStyle(el.parentElement).outlineStyle === "solid"), "search has a single focus ring");
+          await office.focus();
+          await page.keyboard.press("Enter");
+          const back = locator.getByRole("button",{name:"返回内置插件"});
+          await back.waitFor();
+          assert(await back.evaluate(el=>el===document.activeElement));
+          const member = locator.getByRole("button", {name:/^Excel 表格/});
+          assert.equal(await locator.getByRole("switch").count(),6);
+          await screenshot(page, `office-${theme}-${width}.png`);
+          await content.evaluate(el => el.style.width = "360px");
+          assert(await locator.locator(".package-members article").evaluateAll(rows => rows.every(row => {
+            const toggle = row.querySelector('[role="switch"]');
+            const bounds = toggle.getBoundingClientRect();
+            return row.scrollWidth <= row.clientWidth && [-13.5, 13.5].every(offset => toggle.contains(
+              document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2 + offset)));
+          })), "office switches have a 28px hit area in a narrow pane");
+          const live = locator.getByRole("switch", { name: "Excel 实时控制 启用状态" });
+          await live.focus();
+          await page.keyboard.press("Space");
+          await locator.locator(".package-heading").getByText("已启用 6 / 6").waitFor();
+          assert(await live.evaluate(el => document.activeElement === el));
+          await page.keyboard.press("Space");
+          await locator.locator(".package-heading").getByText("已启用 5 / 6").waitFor();
+          await content.evaluate(el => el.style.removeProperty("width"));
+          await member.click();
+          const skillDialog = page.getByRole("dialog");
+          await skillDialog.getByRole("switch", {name:"Excel 表格 启用状态"}).waitFor();
+          await page.keyboard.press("Escape");
+          await skillDialog.waitFor({state:"detached"});
+          assert(await member.evaluate(el=>el===document.activeElement));
+          await page.keyboard.press("Escape");
+          await office.waitFor();
+          assert(await office.evaluate(el=>el===document.activeElement));
+          assert.equal(await search.inputValue(),"PPT");
+          await plugins.focus();
+          await page.keyboard.press("ArrowRight");
+          await locator.getByRole("region", { name: "MCP 服务器" }).waitFor();
+          assert(await mcp.evaluate(el => el === document.activeElement));
+          assert.equal(await page.getByRole("dialog").count(), 0);
+          assert.equal(await search.inputValue(), "");
+          await locator.getByRole("button", { name: "编辑 browser" }).waitFor();
+          assert.equal(await locator.locator('.mcp-connection-state[data-state="disabled"]').count(), 1);
+          await screenshot(page, `mcp-${theme}-${width}.png`);
+          await search.fill("BRow");
+          assert.equal(await locator.getByRole("switch").count(), 1);
+          await content.evaluate(el => el.style.width = "360px");
+          assert(await locator.locator(".mcp-workspace").evaluate(el => el.scrollWidth <= el.clientWidth));
+          await locator.getByRole("button", { name: "编辑 browser" }).click();
+          await page.getByLabel("可执行命令").fill("uvx");
+          assert(await locator.locator(".mcp-config-form").evaluate(el => el.scrollWidth <= el.clientWidth));
+          await content.evaluate(el => el.style.removeProperty("width"));
+          await skills.click();
           await page.getByText("Image Gen - Tuzi", { exact: true }).waitFor();
+          assert.equal(await search.inputValue(), "");
+          assert.equal(await office.count(),0);
+          assert.equal(await locator.getByRole("region", { name:"MCP 服务器" }).count(),0);
+          assert.equal(await page.getByText("code-review").count(),1);
+          assert.equal(await page.getByText("example:find-docs").count(),0);
+          await mcp.click();
+          assert(await search.isDisabled());
+          assert.equal(await search.inputValue(), "BRow");
+          assert.equal(await page.getByLabel("可执行命令").inputValue(), "uvx");
+          await locator.getByRole("button", { name: "取消", exact: true }).click();
+          assert(await search.isEnabled());
+          await plugins.click();
+          assert.equal(await search.inputValue(), "PPT");
+          await search.fill("");
+          await skills.click();
           const update = locator.getByRole('button',{name:'更新为通用生图'});
           await update.waitFor();
           await locator.getByText('本地已修改').waitFor();
@@ -193,7 +314,6 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert(await legacy.evaluate(el => el === document.activeElement));
           assert.equal(await page.locator('.skill-management-icon svg').first().evaluate(el => el.getBoundingClientRect().width), 16);
           assert.equal(await page.locator('.skill-management-card').first().evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
-          const content = locator.locator('.workspace-page-content');
           for (const size of ['', '360px']) {
             await content.evaluate((el, size) => el.style.width = size, size);
             const rows = await locator.locator('article').evaluateAll(cards => cards.map(card => {
@@ -211,9 +331,9 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
             assert.equal(new Set(rows.map(row => row.x)).size, 1, 'installed and available titles align');
             assert.equal(new Set(rows.map(row => row.right)).size, 1, 'switch and install right edges align');
             assert(rows.every(row => row.fits && !row.overlap && row.centered), 'skill actions fit');
-            const builtins = locator.getByRole('region', {name: '内置插件'});
+            const builtins = locator.getByRole('tabpanel', {name: '技能'});
             assert.equal(await builtins.getByRole('button', {name: '安装项目文档质量治理规范'}).count(), 1);
-            assert(rows.slice(0, await builtins.locator('article').count()).every(row => row.hit), 'builtin controls have a 28px hit area');
+            assert(rows.slice(0, 6).every(row => row.hit), 'builtin controls have a 28px hit area');
           }
           await content.evaluate(el => el.style.removeProperty('width'));
           const first = locator.locator('article').first();
@@ -237,6 +357,8 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await page.getByRole('dialog').waitFor();
           await page.mouse.click(2,2);
           await page.getByRole('dialog').waitFor({state:'detached'});
+          await screenshot(page, `independent-skills-${theme}-${width}.png`);
+          await plugins.click();
           const create = page.getByRole("button", {name:"添加",exact:true});
           await create.focus();
           await page.keyboard.press("Enter");
@@ -245,7 +367,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert(await menu.getByText("安装插件").evaluate(el=>el===document.activeElement));
           await screenshot(page, `plugins-menu-${theme}-${width}.png`);
           await page.keyboard.press("End");
-          assert(await menu.getByText("管理 MCP 服务").evaluate(el=>el===document.activeElement));
+          assert(await menu.getByText("新建组合").evaluate(el=>el===document.activeElement));
           await page.keyboard.press("Escape");
           await menu.waitFor({state:"detached"});
           assert(await create.evaluate(el=>el===document.activeElement));
@@ -253,7 +375,6 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await page.mouse.click(2,2);
           await menu.waitFor({state:"detached"});
           await create.click();
-          await page.keyboard.press("ArrowDown");
           await page.keyboard.press("ArrowDown");
           await page.keyboard.press("Enter");
           const group = page.getByRole("dialog", {name:"新建组合"});
@@ -470,6 +591,9 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
       await page.evaluate(() => window.show("picker"));
       await page.getByText("Image Gen - Tuzi").waitFor();
       assert.equal(await page.getByText("example:find-docs").count(),0);
+      await page.getByPlaceholder("搜索 Skills…").fill("栖舟办公");
+      assert.equal(await page.locator(".skill-picker .command-panel-list button").count(), 5);
+      assert.equal(await page.getByText("Excel 实时控制").count(), 0);
     }
     await page.evaluate(()=>document.documentElement.dataset.theme='system');
     await page.emulateMedia({colorScheme:'dark'});

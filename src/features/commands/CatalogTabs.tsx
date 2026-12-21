@@ -1,0 +1,37 @@
+import { useId, type ReactNode } from "react";
+
+interface Props<T extends string> {
+  label: string;
+  tabs: readonly T[];
+  value: T;
+  onSelect: (value: T) => void;
+  disabled?: boolean;
+  search?: ReactNode;
+  children: ReactNode;
+}
+
+export function CatalogTabs<T extends string>({ label, tabs, value, onSelect, disabled, search, children }: Props<T>) {
+  const id = useId();
+  return <>
+    <div className={search ? "plugin-catalog-toolbar" : "plugin-source-toolbar"}>
+      <div role="tablist" aria-label={label}>
+        {tabs.map((name, index) => <button key={name} type="button" role="tab" id={id + "-" + index}
+          aria-selected={value === name} tabIndex={value === name ? 0 : -1} aria-controls={id} disabled={disabled}
+          onClick={() => onSelect(name)} onKeyDown={event => {
+            const last = tabs.length - 1;
+            const target = event.key === "Home" ? 0 : event.key === "End" ? last
+              : event.key === "ArrowLeft" ? (index + last) % tabs.length
+              : event.key === "ArrowRight" ? (index + 1) % tabs.length : -1;
+            if (target < 0) return;
+            event.preventDefault();
+            onSelect(tabs[target]);
+            document.getElementById(id + "-" + target)?.focus();
+          }}>{name}</button>)}
+      </div>
+      {search}
+    </div>
+    <section id={id} role="tabpanel" aria-labelledby={id + "-" + tabs.indexOf(value)} tabIndex={0}>
+      {children}
+    </section>
+  </>;
+}

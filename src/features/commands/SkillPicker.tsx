@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Layers, Search, Sparkles, X } from "lucide-react";
+import { Check, Layers, Search, X } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { errorMessage } from "../../shared/errors";
 import { memberKey, readGroups, skillMember } from "../extensions/pluginGroups";
@@ -51,7 +51,8 @@ export function SkillPicker({ codexHome, scope = {}, selected, revision, loadSki
       const folder = localFolder(skill, codexHome);
       const builtin = builtins.find(item => item.id === folder);
       return { skill, builtin, ...skillInfo(skill, builtin) };
-    }).filter(row => matchesSkillQuery(normalized, row.skill, row.title, row.description, row.builtin?.title ?? ""));
+    }).filter(row => matchesSkillQuery(normalized, row.skill, row.title, row.description, row.builtin?.title ?? "",
+      "aliases" in row ? row.aliases : ""));
   }, [codexHome, query, selectable]);
 
   const enabled = new Map(selectable.map(item => [memberKey(skillMember(item)), item]));
@@ -77,10 +78,10 @@ export function SkillPicker({ codexHome, scope = {}, selected, revision, loadSki
           <em>{missing.length ? "添加" : available.length ? "已添加" : "无可添加项"}</em>
         </button>;
       })}
-      {filtered.map(({ skill, title, description }) => {
+      {filtered.map(({ skill, title, description, source, Icon }) => {
         const active = selected.some((item) => item.path === skill.path);
         return <button key={skill.path} className={active ? "active" : ""} onClick={() => onToggle({ name: skill.name, path: skill.path })}>
-          <i><Sparkles aria-hidden="true" /></i><span><strong>{title}</strong><small>{skill.pluginId ? `${skill.pluginId.split("@")[0]} · ` : ""}{description}</small></span><em>{active ? <Check aria-label="已选择" /> : "可用"}</em>
+          <i><Icon aria-hidden="true" /></i><span><strong>{title}</strong><small>{source && source + " · "}{description}</small></span><em>{active ? <Check aria-label="已选择" /> : "可用"}</em>
         </button>;
       })}
     </div>

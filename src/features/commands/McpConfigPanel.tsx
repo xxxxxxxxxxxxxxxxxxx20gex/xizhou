@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { errorMessage } from "../../shared/errors";
@@ -10,14 +10,17 @@ interface Props {
   read: () => Promise<UserMcpConfig>;
   write: (name: string, value: McpConfig | null, version: string) => Promise<void | { warning: string | null }>;
   reload: () => Promise<void>;
-  onBusyChange: (busy: boolean) => void;
+  onFormChange: (busy: boolean, editing: boolean) => void;
+  onAdded?: () => void;
   onChanged?: () => void;
   serverNames: string[];
   refreshRevision: number;
-  renderServer: (name: string, actions?: ReactNode, endpoint?: string) => ReactNode;
+  query?: string;
+  refreshButton?: ReactNode;
+  renderServer: (name: string, actions?: ReactNode, endpoint?: string, disabled?: boolean) => ReactNode;
 }
 
-export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, serverNames, renderServer, refreshRevision }: Props) {
+export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, onAdded, serverNames, renderServer, refreshRevision, query = "", refreshButton }: Props) {
   const [config, setConfig] = useState<UserMcpConfig | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -39,7 +42,7 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
   const addButton = useRef<HTMLButtonElement>(null);
   const saving = useRef(false);
 
-  useEffect(() => { onBusyChange(busy); }, [busy, onBusyChange]);
+  useLayoutEffect(() => { onFormChange(busy, editorOpen); }, [busy, editorOpen, onFormChange]);
 
   useEffect(() => {
     if (confirmDelete) deleteDialog.current?.showModal();
@@ -117,7 +120,10 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
       setError(configSaved ? "配置已保存，但凭据保存失败。请重新编辑并输入 Token。" : errorMessage(value));
     } finally {
       if (tokenRef.current) tokenRef.current.value = "";
-      if (configSaved) onChanged?.();
+      if (configSaved) {
+        if (!editing) onAdded?.();
+        onChanged?.();
+      }
       if (writeAttempted) setRevision((value) => value + 1);
       setBusy(false); saving.current = false;
     }
@@ -142,8 +148,20 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
     finally { if (saved) onChanged?.(); setRevision((current) => current + 1); setBusy(false); saving.current = false; }
   }
 
+  const names = [...new Set([...Object.keys(config?.servers ?? {}), ...serverNames])];
+  const visible = names.filter(name => name.toLowerCase().includes(query)).sort((a, b) => a.localeCompare(b));
   return <section className="mcp-config-panel">
-    <header className="mcp-config-toolbar">{editorOpen ? <><button type="button" disabled={busy} onClick={closeEditor}><ArrowLeft aria-hidden="true" />返回列表</button><strong>{editing ? `编辑 ${editing}` : "添加服务器"}</strong></> : <button ref={addButton} className="mcp-primary" type="button" disabled={busy || !config} onClick={() => edit(null)}><Plus aria-hidden="true" />添加服务器</button>}</header>
+    <header className="mcp-config-toolbar">
+      {editorOpen ? <>
+        <button type="button" disabled={busy} onClick={closeEditor}><ArrowLeft aria-hidden="true" />返回列表</button>
+        <strong>{editing ? `编辑 ${editing}` : "添加服务器"}</strong>
+        {refreshButton}
+      </> : <>
+        {refreshButton && <strong>服务器</strong>}
+        {refreshButton}
+        <button ref={addButton} className="mcp-primary" type="button" disabled={busy || !config} onClick={() => edit(null)}><Plus aria-hidden="true" />添加服务器</button>
+      </>}
+    </header>
     {editorOpen && <form className="mcp-config-form" onChange={() => setError("")} onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <fieldset disabled={busy || !config}>
         <label>服务器名称<input autoFocus={editing === null} required value={name} disabled={editing !== null} placeholder="例如：browser-tools" onChange={(event) => setName(event.target.value)} /></label>
@@ -165,13 +183,13 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
       {!config && !readError && <p role="status">正在读取配置…</p>}
       {readError && <p className="error" role="alert">{readError} <button type="button" disabled={busy} onClick={() => setRevision((value) => value + 1)}>重新读取配置</button></p>}
     </>}
-    {!editorOpen && [...new Set([...Object.keys(config?.servers ?? {}), ...serverNames])].sort((a, b) => a.localeCompare(b)).map((server) => {
+    {!editorOpen && visible.map(server => {
       const value = config?.servers[server];
       return <div key={server} className="mcp-managed-server">{renderServer(server, value && <div className="mcp-row-actions">
         <button type="button" title="编辑" aria-label={`编辑 ${server}`} disabled={busy} onClick={() => edit(server)}><Pencil aria-hidden="true" /></button>
         <button type="button" title="删除" aria-label={`删除 ${server}`} disabled={busy} onClick={() => setConfirmDelete(server)}><Trash2 aria-hidden="true" /></button>
         <button className="skill-enable-switch" type="button" role="switch" aria-label={`启用 ${server}`} aria-checked={value.enabled !== false} disabled={busy} onClick={() => void change(server, { ...value, enabled: value.enabled === false })}><span /></button>
-      </div>, value ? (value.enabled === false ? "已禁用 · " : "") + (value.url ? "HTTP" : "本地命令") : undefined)}
+      </div>, value ? value.url ? "HTTP" : "本地命令" : undefined, value?.enabled === false)}
       </div>;
     })}
     <dialog ref={deleteDialog} className="mcp-delete-confirm" aria-labelledby="mcp-delete-title" onKeyDown={(event) => event.stopPropagation()} onCancel={(event) => { event.preventDefault(); if (!busy) setConfirmDelete(null); }}>
@@ -179,6 +197,8 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
       {error && <p className="error" role="alert">{error}</p>}
       <footer><button autoFocus disabled={busy} onClick={() => setConfirmDelete(null)}>取消</button><button className="mcp-delete-action" disabled={busy} onClick={() => { if (confirmDelete) void change(confirmDelete, null); }}>确认删除</button></footer>
     </dialog>
-    {!editorOpen && config && Object.keys(config.servers).length === 0 && serverNames.length === 0 && <div className="mcp-empty">尚未添加服务器。点击“添加服务器”连接本地工具或 HTTP 服务。</div>}
+    {!editorOpen && config && !readError && !visible.length && <div className="mcp-empty">
+      {names.length ? "没有匹配的 MCP 服务器" : "尚未添加服务器。点击“添加服务器”连接本地工具或 HTTP 服务。"}
+    </div>}
   </section>;
 }

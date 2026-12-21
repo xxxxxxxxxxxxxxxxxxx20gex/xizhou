@@ -43,13 +43,16 @@ async function writePackage(cwd, name, mcp, directory) {
   await writeFile(join(skill, "SKILL.md"), "---\nname: sample-skill\ndescription: SKILL_LABEL_987\n---\nSKILL_BODY_987\n");
 }
 
-async function findSkill(rpc, cwd) {
+async function findSkill(rpc, cwd, member = "sample-skill") {
   const { data } = await rpc("skills/list", { cwds: [cwd], forceReload: true });
-  return data.flatMap((entry) => entry.skills).find((s) => s.pluginId === id);
+  return data.flatMap((entry) => entry.skills).find(s => s.pluginId === id && s.name === name + ":" + member);
 }
 
 await check("V01", async (ctx) => {
   const params = await fixture(ctx);
+  const sibling = join(ctx.cwd, "plugins", name, "skills", "second-skill");
+  await mkdir(sibling);
+  await writeFile(join(sibling, "SKILL.md"), "---\nname: second-skill\ndescription: Second Skill\n---\nIndependent member.\n");
   let { rpc } = await ctx.connect();
   const catalog = await rpc("plugin/list", { cwds: [ctx.cwd], marketplaceKinds: ["local"] });
   const record = catalog.marketplaces.flatMap((m) => m.plugins).find((p) => p.id === id);
@@ -58,20 +61,28 @@ await check("V01", async (ctx) => {
   assert.equal(await findSkill(rpc, ctx.cwd), undefined);
   const detail = (await rpc("plugin/read", params)).plugin;
   assert.equal(detail.summary.id, id);
-  assert.equal(detail.skills.length, 1);
+  assert.equal(detail.skills.length, 2);
   await assert.rejects(rpc("plugin/install", { ...params, marketplacePath: join(ctx.cwd, "plugins", name) }),
     /failed to read marketplace file/);
   await rpc("plugin/install", params);
   const entry = await findSkill(rpc, ctx.cwd);
   assert(entry?.enabled, "no enabled plugin skill after install");
+  const { path } = entry;
+  assert.equal((await rpc("skills/config/write", { path, enabled: false })).effectiveEnabled, false);
   ({ rpc } = await ctx.connect());
-  assert.equal((await findSkill(rpc, ctx.cwd))?.path, entry.path);
+  const restored = await findSkill(rpc, ctx.cwd);
+  assert.equal(restored?.path, path);
+  assert.equal(restored.enabled, false);
+  assert.equal((await findSkill(rpc, ctx.cwd, "second-skill"))?.enabled, true);
+  assert.equal((await rpc("skills/config/write", { path, enabled: true })).effectiveEnabled, true);
+  assert.equal((await findSkill(rpc, ctx.cwd))?.enabled, true);
   await rpc("plugin/uninstall", { pluginId: id });
   assert.equal(await findSkill(rpc, ctx.cwd), undefined);
+  assert.equal(await findSkill(rpc, ctx.cwd, "second-skill"), undefined);
   assert.equal((await rpc("plugin/read", params)).plugin.summary.installed, false);
   assert(existsSync(join(ctx.cwd, "plugins", name, "skills", "sample-skill", "SKILL.md")));
   assert(!existsSync(entry.path));
-  console.log("V01: list/read/install/restart/uninstall; cached skill remains:", existsSync(entry.path));
+  console.log("V01: list/read/install/disable/restart/enable/uninstall; cached skill remains:", existsSync(entry.path));
 });
 
 await check("I02", async ctx => {

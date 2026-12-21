@@ -61,7 +61,7 @@ try {
       await skills.focus();
       await page.keyboard.press('Enter');
       assert.equal(await skills.getAttribute('aria-current'),'page');
-      await page.getByPlaceholder('搜索插件或技能').waitFor();
+      await page.getByPlaceholder('搜索插件').waitFor();
       const add = page.locator('.skill-management-header').getByRole('button',{name:'添加',exact:true});
       assert.equal(await page.locator('.skill-management-header button').count(),2);
       await add.click();

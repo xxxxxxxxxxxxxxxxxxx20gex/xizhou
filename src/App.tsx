@@ -256,7 +256,10 @@ function App() {
     setModelPickerOpen(false);
   }
 
-  const mcpPanel = commandPanel === "mcp" && <McpStatusPanel key={session.thread?.id} loadServers={session.listMcpServers} loginServer={session.loginMcpServer} reloadServers={session.reloadMcpServers} readResource={session.readMcpResource} readConfig={session.extensions.readMcpConfig} writeConfig={session.extensions.writeMcpConfig} revision={session.skillsRevision} onChanged={session.extensionsChanged} onClose={() => setCommandPanel(null)} />;
+  const mcp = {
+    loadServers: session.listMcpServers, loginServer: session.loginMcpServer, reloadServers: session.reloadMcpServers,
+    readResource: session.readMcpResource, readConfig: session.extensions.readMcpConfig, writeConfig: session.extensions.writeMcpConfig,
+  };
 
   return (
     <ImageAnnotationContext.Provider value={(image, text) => {
@@ -359,13 +362,12 @@ function App() {
           {pluginPages.map(({ id, Panel }) => <AgentPluginPage key={id} Panel={Panel} active={mainView === id} askAgent={session.askPluginAgent}
             channelId={settings.activeChannelId} settings={conversation} loadModels={loadModels}
             onClose={() => setMainView("conversation")} />)}
-          {page ? null : mainView === "skills" ? <>
-            <SkillManagementPage key={session.codexHome} readConfig={session.extensions.readMcpConfig} loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged}
+          {page ? null : mainView === "skills" ?
+            <SkillManagementPage key={session.codexHome} mcp={mcp} loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged}
               catalog={{ listPackages: session.extensions.listPackages, scope: { cwd: currentProjectPath, threadId: session.thread?.id },
-                manage: pkg => setCommandPanel({ plugins: pkg ?? "" }), mcp: () => setCommandPanel("mcp") }}
+                manage: pkg => setCommandPanel({ plugins: pkg ?? "" }) }}
               onClose={() => openPage("conversation")} />
-            {mcpPanel}
-          </> : <>
+          : <>
           {session.turns.length > 0 ? (
             <ConversationTimeline
               key={session.thread?.id ?? "new"}
@@ -442,7 +444,8 @@ function App() {
               {commandPanel === "skills" && <SkillPicker key={session.codexHome} codexHome={session.codexHome}
                 scope={{ cwd: currentProjectPath, threadId: session.thread?.id }} selected={skills} revision={session.skillsRevision}
                 loadSkills={session.listSkills} onToggle={toggleSkill} onClose={() => setCommandPanel(null)} />}
-              {mcpPanel}
+              {commandPanel === "mcp" && <McpStatusPanel key={session.thread?.id} {...mcp} revision={session.skillsRevision}
+                onChanged={session.extensionsChanged} onClose={() => setCommandPanel(null)} />}
               {commandPanel === "review" && <ReviewPanel startReview={session.startReview} onStarted={() => { setCommandPanel(null); setCommandNotice("已在当前会话启动代码审查。"); }} onClose={() => setCommandPanel(null)} />}
               <div className="composer-toolbar">
                 <div className="composer-tools">

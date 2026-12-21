@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
 import { useState, type ComponentProps } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -29,12 +30,16 @@ const skill = (overrides: Partial<SkillMetadata> = {}): SkillMetadata => ({
 });
 const defaults = () => ({
   codexHome: "C:/cs-home", onClose: vi.fn(),
-  catalog: { listPackages: async () => [], manage: vi.fn(), mcp: vi.fn(), scope: {} },
-  readConfig: vi.fn(async () => ({ version: "1", servers: {} })),
+  catalog: { listPackages: async () => [], manage: vi.fn(), scope: {} },
+  mcp: {
+    readConfig: vi.fn(async () => ({ version: "1", servers: {} })), writeConfig: vi.fn(),
+    loadServers: vi.fn(async () => []), loginServer: vi.fn(), reloadServers: vi.fn(), readResource: vi.fn(),
+  },
   loadSkills: vi.fn(async (): Promise<SkillMetadata[]> => []),
   setEnabled: vi.fn(async (_path: string, enabled: boolean) => enabled),
 });
-const titles = () => Array.from(screen.getByRole("region", { name: "内置插件" }).querySelectorAll("strong"), (node) => node.textContent);
+const selectTab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
+const titles = () => Array.from(screen.getByRole("tabpanel", { name: "技能" }).querySelectorAll("strong"), node => node.textContent);
 const installButton = () => within(screen.getByText("项目文档管理").closest("article")!).getByRole("button", { name: "安装项目文档管理" });
 
 it("finds enabled skills by the displayed title, summary or ID and submits the original identity", async () => {
@@ -68,6 +73,7 @@ it("shows the installed skill in both views and searches by its update target wi
   props.loadSkills.mockResolvedValue([old]);
   vi.mocked(invoke).mockResolvedValue({ "image-gen": { state: "untracked", installed: "a", bundled: "b" } });
   const view = render(<SkillManagementPage {...props} readSkillContent={async () => "旧版"} />);
+  selectTab("技能");
   await screen.findByText("Image Gen - Tuzi");
   expect(screen.queryByText(/通过自选渠道/)).toBeNull();
   screen.getByRole("button", { name: "更新为通用生图" });
@@ -90,6 +96,7 @@ it("installs credential instructions disabled in a stable slot and keeps the pla
     return credentialPath;
   });
   render(<SkillManagementPage {...props} readSkillContent={async () => "# Credentials"} />);
+  selectTab("技能");
   const initial = titles();
   fireEvent.click(within(screen.getByText("凭证管理").closest("article")!).getByRole("button", { name: "安装凭证管理" }));
   const toggle = await screen.findByRole("switch", { name: "local-credential-memory 启用状态" });
@@ -117,6 +124,7 @@ it.each([
     return installedPath;
   });
   render(<SkillManagementPage {...props} />);
+  selectTab("技能");
   await waitFor(() => expect(props.loadSkills).toHaveBeenCalled());
   const initial = titles();
   expect(initial).toEqual(["通用生图", "高德地图", "项目文档管理", "项目文档质量治理规范", "凭证管理", "栖舟文档"]);
@@ -143,6 +151,7 @@ it.each([true, false])("updates at the same path without resetting enabled=%s", 
   vi.mocked(invoke).mockResolvedValueOnce({ "project-management-docs": expected })
     .mockResolvedValueOnce(undefined).mockResolvedValue({ "project-management-docs": { state: "current" } });
   render(<SkillManagementPage {...props} onChanged={onChanged} />);
+  selectTab("技能");
   fireEvent.click(await screen.findByRole("button", { name: "更新项目文档管理" }));
   await screen.findByText("已更新");
   expect(invoke).toHaveBeenCalledWith("update_builtin_skill", { codexHome: props.codexHome, name: "project-management-docs", expected });
@@ -158,6 +167,7 @@ it("requires legacy confirmation and rechecks after a rejected update", async ()
   vi.mocked(invoke).mockResolvedValueOnce({ "project-management-docs": { state: "untracked", installed: "old", bundled: "new" } })
     .mockRejectedValueOnce(new Error("内容已变化")).mockResolvedValue({ "project-management-docs": { state: "modified" } });
   render(<SkillManagementPage {...props} />);
+  selectTab("技能");
   const button = await screen.findByRole("button", { name: "更新项目文档管理" });
   fireEvent.click(button);
   fireEvent.click(within(screen.getByRole("dialog")).getByText("取消"));
@@ -176,6 +186,7 @@ it.each(["reject", "policy"])("reports an unsuccessful default disable: %s", asy
   if (failure === "reject") props.setEnabled.mockRejectedValue(new Error("write failed"));
   else props.setEnabled.mockResolvedValue(true);
   render(<SkillManagementPage {...props} />);
+  selectTab("技能");
   fireEvent.click(installButton());
   expect((await screen.findByRole("alert")).textContent).toContain(failure === "reject" ? "默认关闭失败" : "有效状态仍为启用");
   await waitFor(() => expect(props.loadSkills).toHaveBeenCalledTimes(2));
@@ -189,6 +200,7 @@ it.each(["reject", "policy"])("shows detail toggle failures in the modal and cle
   else props.setEnabled.mockResolvedValueOnce(false);
   props.setEnabled.mockImplementation(async (_path, next) => { enabled = next; return next; });
   render(<SkillManagementPage {...props} readSkillContent={async () => "# Skill"} />);
+  selectTab("技能");
   await screen.findByRole("switch");
   fireEvent.click(screen.getByText("项目文档管理"));
   const dialog = await screen.findByRole("dialog");
@@ -210,14 +222,223 @@ it("does not treat a same-name skill outside the CS user directory as bundled", 
     skill({ name: "policy", interface: metadata("管理员策略"), path: "C:/cs-home/skills/policy/SKILL.md", scope: "admin" }),
   ]);
   render(<SkillManagementPage {...props} />);
-  const personal = await screen.findByRole("region", { name: "个人插件" });
-  expect(within(personal).queryByRole("button", { name: /^卸载/ })).toBeNull();
+  selectTab("技能");
+  await screen.findByRole("button", { name: "卸载高德地图" });
   expect(screen.getAllByRole("button", { name: /^卸载/ })).toEqual([screen.getByRole("button", { name: "卸载高德地图" })]);
-  expect(titles()).toEqual(["通用生图", "高德地图", "项目文档管理", "项目文档质量治理规范", "凭证管理", "栖舟文档", "管理员策略"]);
-  fireEvent.change(screen.getByPlaceholderText("搜索插件或技能"), { target: { value: "信息漂移" } });
+  expect(titles().slice(0, 6)).toEqual(["通用生图", "高德地图", "项目文档管理", "项目文档质量治理规范", "凭证管理", "栖舟文档"]);
+  expect(titles()).toContain("管理员策略");
+  fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "信息漂移" } });
   expect(titles()).toEqual(["项目文档质量治理规范"]);
-  fireEvent.change(screen.getByPlaceholderText("搜索插件或技能"), { target: { value: "测量距离" } });
+  fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "测量距离" } });
   expect(titles()).toEqual(["高德地图"]);
-  fireEvent.change(screen.getByPlaceholderText("搜索插件或技能"), { target: { value: "project-management-docs" } });
-  expect(titles()).toEqual(["项目文档管理"]);
+  fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "project-management-docs" } });
+  expect(titles()).toEqual(["项目文档管理", "项目文档管理"]);
+});
+
+const spreadsheet = skill({
+  name: "spreadsheets:Spreadsheets", pluginId: "spreadsheets@openai-primary-runtime",
+  interface: metadata("Spreadsheets"), description: "表格", enabled: true, path: "C:/plugins/sheet/SKILL.md",
+});
+const live = { ...spreadsheet, name: "spreadsheets:excel-live-control", interface: metadata("Excel Live Control"),
+  path: "C:/plugins/live/SKILL.md", enabled: false };
+
+it("groups only active runtime office entries; tabs and search preserve the original skill identities", async () => {
+  const props = defaults();
+  const personal = { ...spreadsheet, pluginId: "spreadsheets@xizhou-local", path: "C:/other/SKILL.md" };
+  props.loadSkills.mockResolvedValue([personal, live, spreadsheet]);
+  const readSkillContent = vi.fn(async () => "# 使用说明");
+  render(<SkillManagementPage {...props} readSkillContent={readSkillContent} />);
+  const office = await screen.findByRole("button", { name: /^栖舟办公/ });
+  expect(office.textContent).toContain("已启用 1 / 2");
+  expect(screen.queryByText("Spreadsheets")).toBeNull();
+  const search = screen.getByRole("searchbox");
+  for (const value of [" XLSX ", "Excel", "实时控制", "spreadsheets", "office"]) {
+    fireEvent.change(search, { target: { value } });
+    expect(screen.getByRole("button", { name: /^栖舟办公/ })).toBeTruthy();
+  }
+  fireEvent.change(search, { target: { value: "Spreadsheets" } });
+  fireEvent.click(screen.getByRole("tab", { name: "个人插件" }));
+  expect(screen.queryByText("栖舟办公")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^spreadsheets / }));
+  expect(screen.getByText("Spreadsheets")).toBeTruthy();
+  expect(screen.queryByRole("switch")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "返回个人插件" }));
+  selectTab("内置插件");
+  fireEvent.click(screen.getByRole("button", { name: /^栖舟办公/ }));
+  expect(screen.queryByRole("button", { name: /卸载/ })).toBeNull();
+  expect(screen.getAllByRole("switch")).toHaveLength(2);
+  expect(screen.getAllByRole("switch").map(button => button.getAttribute("aria-label")))
+    .toEqual(["Excel 表格 启用状态", "Excel 实时控制 启用状态"]);
+  fireEvent.click(screen.getByText("Excel 实时控制"));
+  const dialog = within(screen.getByRole("dialog"));
+  await dialog.findByText("使用说明");
+  expect(readSkillContent).toHaveBeenCalledWith(live.path);
+  fireEvent.click(dialog.getByRole("switch"));
+  await waitFor(() => expect(dialog.getByRole("switch").getAttribute("aria-checked")).toBe("true"));
+  expect(props.setEnabled).toHaveBeenCalledWith(live.path, true);
+  expect(props.setEnabled).toHaveBeenCalledOnce();
+  expect(props.loadSkills).toHaveBeenCalledOnce();
+  expect(screen.getByRole("heading", { name: "栖舟办公" }).parentElement?.textContent).toContain("已启用 2 / 2");
+});
+
+it("searches the office package in the picker but attaches only the selected enabled member", async () => {
+  const props = defaults();
+  const onToggle = vi.fn();
+  props.loadSkills.mockResolvedValue([spreadsheet, live, skill({ enabled: true })]);
+  render(<SkillPicker {...props} revision={0} selected={[]} onToggle={onToggle} />);
+  await screen.findByText("项目文档管理");
+  for (const value of ["栖舟办公", "Office", "xlsx"]) {
+    fireEvent.change(screen.getByRole("textbox"), { target: { value } });
+    expect(screen.queryByText("项目文档管理")).toBeNull();
+    expect(screen.queryByText("Excel 实时控制")).toBeNull();
+    expect(screen.getByText(/^栖舟办公 · /)).toBeTruthy();
+  }
+  fireEvent.click(screen.getByText("Excel 表格"));
+  expect(onToggle).toHaveBeenCalledOnce();
+  expect(onToggle).toHaveBeenCalledWith({ name: spreadsheet.name, path: spreadsheet.path });
+});
+
+it("keeps the empty state and retry local to the personal tab, without creating an empty office package", async () => {
+  const props = defaults();
+  props.catalog.listPackages = vi.fn().mockRejectedValueOnce(new Error("目录读取失败")).mockResolvedValue([]);
+  render(<SkillManagementPage {...props} />);
+  const home = screen.getByRole("tab", { name: "内置插件" });
+  fireEvent.keyDown(home, { key: "End" });
+  await screen.findByText("目录读取失败");
+  fireEvent.keyDown(screen.getByRole("tab", { name: "个人插件" }), { key: "ArrowLeft" });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText("栖舟办公")).toBeNull();
+  fireEvent.keyDown(home, { key: "ArrowRight" });
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  await screen.findByText(/暂无个人插件/);
+  expect(props.catalog.listPackages).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the tab and query on import cancellation, then reveals successfully imported skills", async () => {
+  const props = defaults();
+  const local = skill({ name: "notes", path: "C:/cs-home/skills/notes/SKILL.md", interface: metadata("我的笔记") });
+  props.loadSkills.mockResolvedValueOnce([]).mockResolvedValue([local]);
+  vi.mocked(open).mockResolvedValueOnce(null).mockResolvedValueOnce("C:/notes");
+  render(<SkillManagementPage {...props} />);
+  selectTab("技能");
+  const search = screen.getByRole("searchbox") as HTMLInputElement;
+  fireEvent.change(search, { target: { value: "高德" } });
+  const add = screen.getByRole("button", { name: "导入技能" }) as HTMLButtonElement;
+  const importSkill = () => fireEvent.click(add);
+  importSkill();
+  await waitFor(() => expect(add.disabled).toBe(false));
+  expect(titles()).toEqual(["高德地图"]);
+  expect(search.value).toBe("高德");
+  importSkill();
+  await screen.findByText("我的笔记");
+  expect(search.value).toBe("");
+  expect(screen.getByRole("tabpanel", { name: "技能" })).toBeTruthy();
+});
+
+it("stays on built-ins on first load, then reveals a newly installed personal package on refresh", async () => {
+  const props = defaults();
+  const pkg = { name: "notes", version: "1", source: "C:/notes", digest: "old", skills: ["read"], resources: 0 };
+  const listPackages = vi.fn().mockResolvedValueOnce([pkg]).mockResolvedValue([pkg, { ...pkg, name: "calendar" }]);
+  const catalog = { ...props.catalog, listPackages };
+  const view = render(<Page {...props} catalog={catalog} revision={0} onChanged={vi.fn()} />);
+  fireEvent.click(screen.getByRole("tab", { name: "个人插件" }));
+  await screen.findByText("notes");
+  fireEvent.click(screen.getByRole("tab", { name: "内置插件" }));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "高德" } });
+  view.rerender(<Page {...props} catalog={catalog} revision={1} onChanged={vi.fn()} />);
+  await screen.findByText("calendar");
+  expect(screen.getByRole("tabpanel", { name: "个人插件" })).toBeTruthy();
+});
+
+it("keeps the managed package open on status updates, uses the new record and returns only on removal", async () => {
+  const props = defaults();
+  const pkg = { name: "notes", version: "1", source: "C:/notes", digest: "old", skills: ["read"], resources: 0 };
+  const update = { ...pkg, version: "2", digest: "new", mcpServers: ["preview"] };
+  const listPackages = vi.fn().mockResolvedValueOnce([pkg]).mockResolvedValueOnce([update]).mockResolvedValue([]);
+  const catalog = { ...props.catalog, listPackages, scope: { threadId: "here" } };
+  const member = skill({ name: "notes:read", pluginId: "notes@xizhou-local", interface: metadata("查看笔记") });
+  props.loadSkills.mockResolvedValueOnce([member]).mockResolvedValueOnce([member]).mockResolvedValue([]);
+  const page = (revision: number) => <Page {...props} catalog={catalog} revision={revision} onChanged={vi.fn()} />;
+  const view = render(page(0));
+  selectTab("个人插件");
+  await screen.findByText("notes");
+  fireEvent.change(screen.getByLabelText("设置范围"), { target: { value: "thread:here" } });
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "查看笔记" } });
+  fireEvent.click(screen.getByRole("button", { name: /^notes / }));
+  expect(screen.getAllByText("查看笔记")).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: /^卸载/ })).toBeNull();
+  expect(screen.queryByRole("switch")).toBeNull();
+  view.rerender(page(1));
+  await screen.findByText("MCP 服务 · preview");
+  fireEvent.click(screen.getByRole("button", { name: "管理插件" }));
+  expect(catalog.manage).toHaveBeenCalledWith(update);
+  fireEvent.click(screen.getByRole("button", { name: "返回个人插件" }));
+  const button = screen.getByRole("button", { name: /^notes / });
+  expect(document.activeElement).toBe(button);
+  expect(screen.getByLabelText("设置范围")).toHaveProperty("value", "thread:here");
+  fireEvent.click(button);
+  view.rerender(page(2));
+  await screen.findByRole("tabpanel", { name: "个人插件" });
+  expect(screen.queryByRole("button", { name: "管理插件" })).toBeNull();
+});
+
+it("loads MCP on demand and keeps search and unsaved changes local across tabs and a failed save", async () => {
+  const props = defaults();
+  const readConfig = vi.fn(async () => ({ version: "1", servers: {
+    notes: { command: "old" }, disabled: { command: "notes", enabled: false },
+  } }));
+  props.mcp.writeConfig.mockRejectedValueOnce(new Error("写入失败")).mockResolvedValue(undefined);
+  render(<SkillManagementPage {...props} mcp={{ ...props.mcp, readConfig }} />);
+  expect(props.mcp.loadServers).not.toHaveBeenCalled();
+  expect(readConfig).not.toHaveBeenCalled();
+  selectTab("MCP");
+  const panel = within(await screen.findByRole("region", { name: "MCP 服务器" }));
+  await panel.findByText("已禁用");
+  expect(panel.getAllByText("未启动")).toHaveLength(1);
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: " NoTes " } });
+  expect(panel.queryByText("disabled")).toBeNull();
+  fireEvent.click(panel.getByRole("button", { name: "编辑 notes" }));
+  fireEvent.change(panel.getByLabelText("可执行命令"), { target: { value: "draft" } });
+  fireEvent.pointerDown(document.body);
+  expect(props.onClose).not.toHaveBeenCalled();
+  selectTab("技能");
+  expect(screen.getByRole("searchbox")).toHaveProperty("value", "");
+  expect(screen.queryByRole("region", { name: "MCP 服务器" })).toBeNull();
+  selectTab("MCP");
+  expect(screen.getByRole("searchbox")).toHaveProperty("value", " NoTes ");
+  fireEvent.click(panel.getByRole("button", { name: "保存修改" }));
+  expect(await panel.findByRole("alert")).toHaveProperty("textContent", "写入失败");
+  expect(panel.getByLabelText("可执行命令")).toHaveProperty("value", "draft");
+  expect(props.mcp.reloadServers).not.toHaveBeenCalled();
+  fireEvent.click(panel.getByRole("button", { name: "保存修改" }));
+  await panel.findByRole("button", { name: "编辑 notes" });
+  expect(props.mcp.writeConfig).toHaveBeenLastCalledWith("notes", expect.objectContaining({ command: "draft" }), "1");
+  expect(props.mcp.reloadServers).toHaveBeenCalledOnce();
+});
+
+it("blocks switching while MCP saves, then shows the new service outside the old filter", async () => {
+  const props = defaults();
+  const servers: Record<string, { command: string }> = { first: { command: "node" } };
+  let complete!: () => void;
+  const readConfig = async () => ({ version: "1", servers: { ...servers } });
+  props.mcp.writeConfig.mockImplementation(() => new Promise<void>(resolve => {
+    complete = () => { servers.second = { command: "other" }; resolve(); };
+  }));
+  render(<SkillManagementPage {...props} mcp={{ ...props.mcp, readConfig }} />);
+  selectTab("MCP");
+  await screen.findByRole("button", { name: "编辑 first" });
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "first" } });
+  fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
+  fireEvent.change(screen.getByLabelText("服务器名称"), { target: { value: "second" } });
+  fireEvent.change(screen.getByLabelText("可执行命令"), { target: { value: "other" } });
+  fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
+  expect(screen.getByRole("button", { name: "返回会话" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("tab", { name: "技能" })).toHaveProperty("disabled", true);
+  complete();
+  await screen.findByRole("button", { name: "编辑 second" });
+  expect(screen.getByRole("searchbox")).toHaveProperty("value", "");
+  expect(screen.getByRole("tab", { name: "技能" })).toHaveProperty("disabled", false);
+  expect(props.loadSkills).toHaveBeenCalledOnce();
+  selectTab("技能");
+  await waitFor(() => expect(props.loadSkills).toHaveBeenCalledTimes(2));
 });

@@ -51,3 +51,19 @@
 .mcp-empty { padding: var(--space-6) 0; color: var(--text-muted); }
 .mcp-panel :focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
 .mcp-panel .error { color: var(--accent-danger); }
+.mcp-workspace { font: var(--text-ui)/1.5 var(--font-ui); }
+.mcp-workspace .command-panel-list { padding: 0; overflow: visible; }
+.mcp-workspace .mcp-config-toolbar { padding-top: 0; }
+.mcp-workspace .mcp-config-toolbar strong { min-width: 0; margin-right: auto; }
+.mcp-workspace .mcp-config-toolbar button { flex: none; margin-left: 0; font-size: var(--text-label); }
+.mcp-workspace .mcp-managed-server { border-top: 1px solid var(--border-subtle); }
+.mcp-workspace .mcp-server-entry { padding: var(--space-3) var(--space-2); }
+.mcp-workspace .mcp-server-details { margin-top: var(--space-2); }
+.mcp-workspace .mcp-config-form .extension-actions { background: var(--surface-canvas); }
+.mcp-workspace .mcp-row-actions [role="switch"] { position: relative; }
+.mcp-workspace .mcp-row-actions [role="switch"]::after { content: ""; position: absolute; inset: calc(-1 * var(--space-1)) 0; }
+@container (max-width: 480px) {
+  .mcp-workspace .mcp-server-heading, .mcp-workspace .mcp-row-actions { gap: var(--space-1); }
+  .mcp-workspace .mcp-config-form fieldset { grid-template-columns: minmax(0, 1fr); }
+  .mcp-workspace .mcp-server-details summary { flex-wrap: wrap; }
+}

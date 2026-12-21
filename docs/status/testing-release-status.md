@@ -5,7 +5,7 @@
 - 当前接口：`pnpm test:quality` 执行 TypeScript、ESLint、Vitest、高德离线测试、production build、Knip、兼容组件构建与 Go test/vet、四协议离线探针、Cargo check、Rust 单测、严格 Clippy 和 diff 检查。Rust 检查使用仓库内独立的 `.codex-shell-cargo-check/`，不与桌面构建共用产物。完整门禁不包含浏览器和原生界面专项；按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择[测试脚本](../../tests/scripts/README.md)和人工验证范围。
 - 已知问题：缺少 CI、Windows Authenticode 和超长活动虚拟化。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。
 - 下一步：优先验证干净 Windows 安装升级、真实凭据与多渠道对话，其余见[未覆盖范围](#未覆盖范围)。
-- 最后更新：2026-12-20
+- 最后更新：2026-12-21
 
 ## 当前验证基线
 
@@ -47,6 +47,11 @@
 
 ### 工作台与插件
 
+2026-12-21，Windows `pnpm desktop:build` 原位覆盖 Debug 后，用 UI Automation 验证插件、MCP、技能三个视图，打开添加服务器表单、跨标签返回后取消，逐一打开「栖舟办公」六项详情并返回。个人插件和独立技能列表无重复办公项。保留本机开关与服务器配置，未发起真实 OAuth、写入系统凭据或调用模型制作文件。
+
+- `pnpm test --maxWorkers=2` 通过 104 个文件、874 项测试。定向覆盖来源隔离、部分成员、个人包更新与卸载、刷新保留详情和设置范围、MCP 保存失败后重试与忙态保护。TypeScript、ESLint、Knip、前端构建与 Cargo check 通过，仍有既有的主包体积提示。
+- Chrome `test:soft-notebook-layout` 与 `test:mcp-layout` 四尺寸双主题通过，覆盖独立搜索、逐层 Esc、焦点恢复、360px 窄列、模拟启停和 MCP 表单。另用 `test:studio-workspace` 五尺寸双主题验证导航和草稿。
+
 2026-12-20，[个人组合](agent-capabilities-status.md#技能来源与能力边界)：Vitest 覆盖重名、共享项、损坏记录、过期写入、保存失败后重试及按原始身份添加、切换会话和包规则损坏时仍可选独立项。Chrome 四尺寸浅深主题运行 `test:soft-notebook-layout`，验证打开、选择、取消、焦点恢复与原有技能操作。Chrome 还验证添加菜单键盘与外部关闭、模拟包来源检查、单独授权、取消后授权重置、提交失败重试、成员读取失败时仍能查询可用项、全局／项目／会话覆盖与恢复、禁用包不出现在选择器；`test:studio-workspace` 五尺寸双主题验证安装窗口退出后焦点及主会话草稿。独立 MCP、侧聊和桌宠工坊浏览器专项通过。Windows Debug 用 UI Automation 验证「添加」四项、安装窗口关闭、新建组合取消和返回，不改个人安装配置。
 
 - 2026-12-20，`pluginPackages.test.ts` 模拟工具与 RPC 验证 AI 提议、来源绑定、拒绝额外权限、装卸、更新失败补偿、分层选择及损坏记录下的保守过滤。Rust `plugin_packages` 验证目录快照、ZIP、权限边界和过期提交、预览授权摘要与未声明服务拒绝。健康审查保留单一暂存和既有回合策略，无新服务进程管理器；复用菜单键盘与关闭处理，取消释放预览。未验证公网下载、真实供应商提案或中途断电恢复。
@@ -83,6 +88,8 @@
 | 历史排序与 Steer | 2026-12-14，`test:history-order-layout`；2026-10-14 Steer | 排序的持久化、分组、存储失败／上限、指针／键盘、取消和边缘滚动有单测与四尺寸证据；真实 Core＋本机模拟网关确认 steer 客户端 ID 经事件与历史回传。未使用收费模型。 |
 
 ### 内核与技能
+
+2026-12-21，隔离 Core 0.177.4 运行 `runtime:probe-plugins V01`，本地双技能样例包按路径关闭一项后冷重启，另一项仍启用，再开启并卸载通过。复测共用样例查找逻辑的 V02、V03、V05 和 I03 通过。未对用户办公插件写入配置。
 
 2026-12-20，[插件专项](../../tests/scripts/README.md#runtime-专项)在 Windows 上使用 Core 0.177.4、临时本地索引与模拟网关，`pnpm runtime:probe-plugins` 通过。下列为内核实测；客户端行为见[个人插件](agent-capabilities-status.md#个人插件)：
 

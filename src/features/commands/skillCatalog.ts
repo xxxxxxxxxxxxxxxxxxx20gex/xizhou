@@ -1,4 +1,4 @@
-import { BookOpen, FileSearch, KeyRound, MapPin, Sparkles } from "lucide-react";
+import { BookOpen, FileSearch, FileText, Files, KeyRound, LayoutTemplate, MapPin, MonitorCog, Presentation, Sheet, Sparkles } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 
 export const builtins = [
@@ -18,6 +18,23 @@ export const builtins = [
 
 export type Builtin = typeof builtins[number];
 
+// Only group the runtime's office plugins. A user package can have the same skill names.
+const officeMembers = [
+  { owner: "documents", name: "documents", title: "Word 文档", description: "撰写、编辑和审阅文档", Icon: FileText, aliases: "docx" },
+  { owner: "spreadsheets", name: "spreadsheets", title: "Excel 表格", description: "整理数据、编写公式和制作图表", Icon: Sheet, aliases: "xlsx csv 电子表格" },
+  { owner: "presentations", name: "presentations", title: "演示文稿", description: "制作和编辑 PowerPoint 幻灯片", Icon: Presentation, aliases: "ppt pptx" },
+  { owner: "pdf", name: "pdf", title: "PDF", description: "阅读、制作和检查 PDF 文件", Icon: Files, aliases: "" },
+  { owner: "template-creator", name: "template-creator", title: "模板制作", description: "将常用版式保存为可复用的模板", Icon: LayoutTemplate, aliases: "" },
+  { owner: "spreadsheets", name: "excel-live-control", title: "Excel 实时控制", description: "操作已打开的工作簿，需要先连接 Excel", Icon: MonitorCog, aliases: "" },
+].map((item, order) => ({ ...item, order, source: "栖舟办公", aliases: "栖舟办公 xizhou office " + item.aliases }));
+
+export function officeMember(skill: SkillMetadata) {
+  if (!skill.pluginId) return;
+  const name = skill.name.toLowerCase();
+  return officeMembers.find(item => skill.pluginId === item.owner + "@openai-primary-runtime"
+    && (name === item.name || name === item.owner + ":" + item.name));
+}
+
 export function localFolder(skill: SkillMetadata, home: string) {
   if (!home || skill.pluginId || skill.scope !== "user") return null;
   const normalize = (value: string) => value.replace(/^\\\\\?\\/, "").replace(/\\/g, "/").toLowerCase();
@@ -26,16 +43,47 @@ export function localFolder(skill: SkillMetadata, home: string) {
   return path.startsWith(root) ? /^([^/.][^/]*)\/skill\.md$/.exec(path.slice(root.length))?.[1] : null;
 }
 
+export const officeId = Symbol("栖舟办公");
+export type CatalogId = string | typeof officeId;
+
+export function classifySkills(skills: SkillMetadata[], home: string) {
+  const installed = new Map<string, SkillMetadata>();
+  const members = new Map<CatalogId, SkillMetadata[]>();
+  const office: { order: number; skill: SkillMetadata }[] = [];
+  const others: SkillMetadata[] = [];
+  for (const skill of skills) {
+    if (skill.pluginId) {
+      const member = officeMember(skill);
+      if (member) office.push({ order: member.order, skill });
+      else {
+        const group = members.get(skill.pluginId) ?? [];
+        group.push(skill);
+        members.set(skill.pluginId, group);
+      }
+      continue;
+    }
+    const folder = localFolder(skill, home);
+    if (folder && builtins.some(item => item.id === folder)) installed.set(folder, skill);
+    else others.push(skill);
+  }
+  if (office.length) members.set(officeId, office.sort((a, b) => a.order - b.order).map(item => item.skill));
+  others.sort((a, b) => a.name.localeCompare(b.name, "zh-CN") || a.path.localeCompare(b.path, "en"));
+  return { installed, members, others };
+}
+
 export function skillInfo(skill: SkillMetadata, builtin?: Builtin) {
+  const member = officeMember(skill);
+  if (member) return member;
+  const source = skill.pluginId?.split("@")[0];
   if (skill.name === "openai-docs" && !builtin) {
-    return { title: "OpenAI 官方文档", description: "查询官方 OpenAI、Codex 和 API 文档，不代表栖舟当前实现。", Icon: BookOpen };
+    return { title: "OpenAI 官方文档", description: "查询官方 OpenAI、Codex 和 API 文档，不代表栖舟当前实现。", Icon: BookOpen, source };
   }
   const title = skill.interface?.displayName || skill.name;
   let description = skill.interface?.shortDescription || skill.shortDescription || skill.description;
   if (builtin?.id === "local-credential-memory" && !description.includes("明文")) {
     description = `使用独立的明文凭证文件。${description}`;
   }
-  return { title, description, Icon: builtin?.Icon ?? Sparkles };
+  return { title, description, Icon: builtin?.Icon ?? Sparkles, source };
 }
 
 export function matchesSkillQuery(query: string, skill: SkillMetadata | undefined, ...catalogLabels: string[]) {
