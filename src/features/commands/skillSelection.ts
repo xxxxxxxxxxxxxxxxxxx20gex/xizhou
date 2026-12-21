@@ -32,6 +32,7 @@ export function skillOption(skill: SkillMetadata, home: string) {
   const builtin = builtins.find(item => item.id === folder);
   const info = skillInfo(skill, builtin);
   const aliases = "aliases" in info ? info.aliases : builtin?.aliases ?? "";
-  return { skill, ...info, matches: (term: string) =>
+  const reference = { name: skill.name, path: skill.path, ...(info.title !== skill.name && { label: info.title }) };
+  return { skill, reference, ...info, matches: (term: string) =>
     matchesSkillQuery(term, skill, info.title, info.description, builtin?.title ?? "", aliases) };
 }

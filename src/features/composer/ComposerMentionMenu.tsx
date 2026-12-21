@@ -9,7 +9,7 @@ import { selectableSkills, skillOption } from "../commands/skillSelection";
 import { managedPackageName, packageId, type Scope } from "../extensions/pluginPolicy";
 import type { ExtensionMention } from "../runtime/sessionInput";
 
-export type MentionKeyHandler = (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
+export type MentionKeyHandler = (event: KeyboardEvent<HTMLElement>) => boolean;
 interface Props {
   ref?: Ref<MentionKeyHandler>;
   query: string;
@@ -72,13 +72,13 @@ function extensionChoices(
 
   const candidates = showOffice ? office : groupOffice ? options : [...office, ...options];
   let standalone = 0;
-  for (const { skill, title, description, Icon, source, matches } of candidates) {
+  for (const { skill, reference, title, description, Icon, source, matches } of candidates) {
     if (!showOffice && !term && skill.pluginId) continue;
     if (!showOffice && !matches(term)) continue;
     const names = [title, skill.name, skill.name.slice(skill.name.lastIndexOf(":") + 1)].map(name => name.toLocaleLowerCase());
     const rank = names.includes(term) ? 0 : names.some(name => name.includes(term)) ? 1 : 2;
     rows.push({ key: skill.path, Icon, title, subtitle: source ? source + " · " + description : description,
-      rank: showOffice ? 0 : rank, choose: () => onExtension({ name: skill.name, path: skill.path }) });
+      rank: showOffice ? 0 : rank, choose: () => onExtension(reference) });
     if (!term && !showOffice && ++standalone >= 4) break;
   }
   return rows.sort((a, b) => a.rank - b.rank).slice(0, 12);
@@ -169,7 +169,7 @@ export function ComposerMentionMenu(props: Props): ReactElement {
   });
   useEffect(() => {
     const selected = list.current?.querySelector('[aria-selected="true"]');
-    const input = list.current?.parentElement?.querySelector("textarea");
+    const input = list.current?.parentElement?.querySelector(".composer-input");
     if (!selected) return;
     if (index === 0) list.current!.scrollTop = 0;
     else selected.scrollIntoView({ block: "nearest" });

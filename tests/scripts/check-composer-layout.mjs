@@ -29,6 +29,15 @@ try {
     const {RuntimeNoticeStore} = await import("/src/features/runtime/runtimeNoticeStore.ts");
     const {TransientNotice} = await import("/src/shared/TransientNotice.tsx");
     const {QueuedMessageList} = await import("/src/features/composer/QueuedMessageList.tsx");
+    const {ComposerInput} = await import("/src/features/composer/ComposerInput.tsx");
+    function DraftText({inputRef}) {
+      const [text,setText] = React.useState("");
+      const [skills,setSkills] = React.useState([]);
+      window.insertSkill = () => setSkills([{name:"audit",label:"项目文档质量治理规范",path:"audit",offset:text.length}]);
+      window.currentDraft = text;
+      return React.createElement(ComposerInput,{inputRef,value:text,skills,placeholder:"输入下一条消息，当前回答完成后发送…",
+        onChange:(value,items)=>{setText(value);if(items)setSkills(items)},onKeyDown:()=>{}});
+    }
     const {ComposerAddMenu} = await import("/src/features/composer/ComposerAddMenu.tsx");
     const {PermissionModeSelector} = await import("/src/features/approvals/PermissionModeSelector.tsx");
     const {SendModeControl} = await import("/src/features/composer/SendModeControl.tsx");
@@ -68,7 +77,7 @@ try {
       React.createElement("div",{className:"composer"},
         React.createElement(ComposerResizeHandle,{inputRef}),
         React.createElement(DraftAttachments),
-        React.createElement("textarea",{ref:inputRef,placeholder:"输入下一条消息，当前回答完成后发送…"}),
+        React.createElement(DraftText,{inputRef}),
         React.createElement("div",{className:"composer-toolbar"},
           React.createElement("div",{className:"composer-tools"},
             React.createElement(ComposerAddMenu,{hasThread:true,running:true,onSelectPaths:()=>{},onCommand:()=>{},onError:()=>{},onOpen:()=>{}}),
@@ -235,6 +244,23 @@ try {
       await remove.last().press('Enter');
       assert.equal(await gallery.count(),0);
       assert.equal(await page.locator('.attachment-preview-dialog').count(),0);
+
+      await input.fill("请用");
+      await input.focus();
+      await page.evaluate(()=>window.insertSkill());
+      const token = page.getByRole("button",{name:"移除技能 项目文档质量治理规范"});
+      await token.waitFor({timeout:2500});
+      await page.keyboard.insertText("你好");
+      assert.equal(await page.evaluate(()=>window.currentDraft),"请用你好");
+      const editor = page.getByRole("textbox",{name:"任务内容"});
+      assert(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await page.keyboard.press("ArrowLeft");
+      await page.keyboard.press("ArrowLeft");
+      await page.keyboard.press("Backspace");
+      assert.equal(await token.count(),0);
+      assert.equal(await input.inputValue(),"请用你好");
+      assert.equal(await input.evaluate(el=>el.selectionStart),2);
+      await input.fill("");
     }
     assert.deepEqual(errors, []);
     console.log(`${width}x${height} passed`);

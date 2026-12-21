@@ -238,7 +238,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       setCommandPanel(null);
     },
     isInside: (target) => target instanceof Element && Boolean(target.closest(".slash-command-menu, .agent-command-panel, .composer-add-menu, .file-mention-menu")
-      || (mentionQuery !== null && target.closest(".composer textarea"))),
+      || (mentionQuery !== null && target.closest(".composer-input"))),
   });
 
   function startNewTask() {
@@ -296,8 +296,10 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   }
 
   function selectExtension(item: ExtensionMention) {
-    setSkills(current => current.some(row => row.path === item.path) ? current : [...current, item]);
-    setDraft(current => replaceActiveMention(current, ""));
+    const text = replaceActiveMention(draft, "");
+    const selected = item.type === "mention" ? item : { ...item, offset: text.length };
+    setSkills(current => current.some(row => row.path === item.path) ? current : [...current, selected]);
+    setDraft(text);
   }
 
   function addImages(paths: string[]) {
@@ -305,7 +307,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     setUiError("");
   }
 
-  async function handleComposerPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+  async function handleComposerPaste(event: ClipboardEvent<HTMLElement>) {
     const item = Array.from(event.clipboardData.items).find((entry) => entry.type.startsWith("image/"));
     const file = item?.getAsFile();
     if (!file) return;
@@ -358,7 +360,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
 
   useDropPaths(composerRef, addDroppedPaths, setUiError);
 
-  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+  function handleComposerKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.nativeEvent.isComposing) return;
     if (event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "u") {
       event.preventDefault();
@@ -457,6 +459,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     images,
     setImages,
     skills,
+    setSkills,
     uiError,
     setUiError,
     ...submission,

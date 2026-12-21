@@ -8,7 +8,6 @@ import {
   PanelLeft,
   PanelRight,
   Settings,
-  Sparkles,
   Boxes,
   X,
 } from "lucide-react";
@@ -56,6 +55,7 @@ import { useComposerActivity } from "./plugins/workspaceActivity";
 import { CompactIconButton } from "./shared/CompactIconButton";
 import { TransientNotice } from "./shared/TransientNotice";
 import { QueuedMessageList } from "./features/composer/QueuedMessageList";
+import { ComposerInput } from "./features/composer/ComposerInput";
 import { ComposerResizeHandle } from "./features/composer/ComposerResizeHandle";
 import { errorMessage } from "./shared/errors";
 import { isPathWithinRoot, resolveLinkedProjectPath } from "./features/workspaces/workspaceState";
@@ -63,7 +63,7 @@ import { defaultInspectorWidth, PANEL_LIMITS, type InspectorView } from "./featu
 
 function App() {
   const updateNotice = useUpdateNotice();
-  const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const composerInputRef = useRef<HTMLElement | null>(null);
   const mentionKey = useRef<MentionKeyHandler>(null);
   const [sketchOpen, setSketchOpen] = useState(false);
   const [inspectorView, setInspectorView] = useState<InspectorView>("home");
@@ -119,7 +119,7 @@ function App() {
     setMentions,
     images,
     setImages,
-    skills,
+    skills, setSkills,
     uiError,
     setUiError,
     commandNotice,
@@ -156,6 +156,7 @@ function App() {
     setSkillEnabled,
     clearActiveGoal,
   } = useAppController({ onOpenSketch: () => setSketchOpen(true) });
+  const plugins = skills.filter(item => item.type === "mention");
   const typing = useComposerActivity(session.thread?.id, mainView === "conversation" && !!draft);
 
   useLayoutEffect(() => {
@@ -173,15 +174,6 @@ function App() {
     return () => root.removeAttribute("data-animations-off");
   }, [personalization.uiAnimations]);
   const openSideChat = session.sideChat.openChat;
-
-  useLayoutEffect(() => {
-    const input = composerInputRef.current;
-    if (!input) return;
-    if (draft && input.dataset.manualHeight) return;
-    delete input.dataset.manualHeight;
-    input.style.height = "auto";
-    input.style.height = `${Math.min(input.scrollHeight, 320)}px`;
-  }, [draft]);
 
   useEffect(() => {
     setInspectorWidth(defaultInspectorWidth(inspectorView));
@@ -420,11 +412,11 @@ function App() {
             {composerIntent === "default" && session.threadGoal && <ComposerGoalStatus goal={session.threadGoal} onClear={() => void clearActiveGoal()} />}
             <div ref={composerRef} className="composer">
               <ComposerResizeHandle inputRef={composerInputRef} />
-              {skills.length > 0 && <div className="mention-chips">
-                {skills.map((skill) => <span className="skill-chip" key={skill.path} title={`${skill.name}\n${skill.path}`}>
-                  {skill.type === "mention" ? <Boxes aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
+              {plugins.length > 0 && <div className="mention-chips">
+                {plugins.map((skill) => <span className="skill-chip" key={skill.path} title={`${skill.name}\n${skill.path}`}>
+                  <Boxes aria-hidden="true" />
                   <span>{skill.name}</span>
-                  <CompactIconButton className="inline-remove" label={`移除 ${skill.type === "mention" ? "插件" : "Skill"} ${skill.name}`} icon={<X aria-hidden="true" />} onClick={() => toggleSkill(skill)} />
+                  <CompactIconButton className="inline-remove" label={`移除 插件 ${skill.name}`} icon={<X aria-hidden="true" />} onClick={() => toggleSkill(skill)} />
                 </span>)}
               </div>}
               <AttachmentGallery
@@ -436,11 +428,14 @@ function App() {
                 onRemoveFile={(path) => setMentions((current) => current.filter((item) => item.path !== path))}
                 onRemoveImage={(index) => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}
               />
-              <textarea aria-label="任务内容" aria-controls={mentionQuery !== null ? "composer-mentions" : undefined}
-                ref={composerInputRef} value={draft} onChange={(event) => {
-                if (event.target.value) typing.input(); else typing.stop();
-                setDraft(event.target.value); setUiError(""); setCommandNotice(""); setSlashMenuDismissed(false);
-              }} onBlur={typing.stop} onPaste={(event) => void handleComposerPaste(event)}
+              <ComposerInput inputRef={composerInputRef} value={draft} skills={skills}
+                controls={mentionQuery !== null ? "composer-mentions" : undefined}
+                onChange={(text, next) => {
+                  if (text) typing.input(); else typing.stop();
+                  setDraft(text);
+                  if (next) setSkills(next);
+                  setUiError(""); setCommandNotice(""); setSlashMenuDismissed(false);
+                }} onBlur={typing.stop} onPaste={event => void handleComposerPaste(event)}
                 onKeyDown={event => { if (!mentionKey.current?.(event)) handleComposerKeyDown(event); }}
                 placeholder={session.running ? "输入下一条消息，当前回答完成后发送…"
                   : !currentProjectPath && defaultProjectDirectory?.error ? "工作目录不可用，请选择项目或在运行环境中更改位置"

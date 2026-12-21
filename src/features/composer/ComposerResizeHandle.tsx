@@ -3,7 +3,7 @@ import { GripHorizontal } from "lucide-react";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 
 interface Props {
-  inputRef: RefObject<HTMLTextAreaElement | null>;
+  inputRef: RefObject<HTMLElement | null>;
   variant?: "grip" | "edge";
 }
 

@@ -330,7 +330,8 @@ it.each(["queue", "steer"] as const)("preserves newer text and attachments after
 it("keeps both messages if typing begins during withdrawal", async () => {
   const { result } = renderHook(useAppController);
   act(() => result.current.setSettings(channelSettings));
-  const queued = { id: "queued", text: "original", mentions: [], images: [], skills: [], collaborationMode: "default" as const,
+  const queued = { id: "queued", text: "original", mentions: [], images: [],
+    skills: [{ name: "check", path: "check", label: "检查", offset: 2 }], collaborationMode: "default" as const,
     settings: { ...channelSettings.channels[0].conversation, modelId: "old" }, permissionMode: "read" as const, approvalReviewer: "user" as const };
   await act(async () => {
     const done = result.current.editQueuedTurn(queued);
@@ -338,6 +339,7 @@ it("keeps both messages if typing begins during withdrawal", async () => {
     await done;
   });
   expect(result.current.draft).toContain("original");
+  expect(result.current.skills).toEqual([{ ...queued.skills[0], offset: result.current.draft.indexOf("original") + 2 }]);
   expect(result.current.draft).toContain("new");
   expect(result.current.conversation.modelId).toBe("gpt-test");
   expect(session.updateThreadSettings).not.toHaveBeenCalled();
@@ -412,4 +414,13 @@ it("opens attachments with Ctrl+U and consumes only a bare @ after successful se
   act(() => result.current.attachSelection(["D:/b.png"], false));
   expect(result.current.images).toHaveLength(1);
   expect(result.current.draft).toBe("@word");
+});
+
+it("places an inline skill where the mention was typed, leaving surrounding text intact", () => {
+  const { result } = renderHook(useAppController);
+  const skill = { name: "project-doc-audit", label: "项目文档质量治理规范", path: "audit" };
+  act(() => result.current.setDraft("请用@文档"));
+  act(() => result.current.selectExtension(skill));
+  expect(result.current.draft).toBe("请用");
+  expect(result.current.skills).toEqual([{ ...skill, offset: 2 }]);
 });

@@ -64,7 +64,7 @@ it("finds enabled skills by the displayed title, summary or ID and submits the o
   }
   fireEvent.change(input, { target: { value: "凭证管理" } });
   fireEvent.click(screen.getByText("凭证管理"));
-  expect(onToggle).toHaveBeenCalledWith({ name: credentials.name, path: credentials.path });
+  expect(onToggle).toHaveBeenCalledWith({ name: credentials.name, path: credentials.path, label: "凭证管理" });
 });
 
 it("shows the installed skill in both views and searches by its update target without claiming new capabilities", async () => {
@@ -309,7 +309,7 @@ it("searches the office package in the picker but attaches only the selected ena
   }
   fireEvent.click(screen.getByText("Excel 表格"));
   expect(onToggle).toHaveBeenCalledOnce();
-  expect(onToggle).toHaveBeenCalledWith({ name: spreadsheet.name, path: spreadsheet.path });
+  expect(onToggle).toHaveBeenCalledWith({ name: spreadsheet.name, path: spreadsheet.path, label: "Excel 表格" });
 });
 
 it("keeps the empty state and retry local to the personal tab, without creating an empty office package", async () => {

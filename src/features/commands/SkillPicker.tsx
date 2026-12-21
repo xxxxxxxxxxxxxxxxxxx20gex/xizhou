@@ -38,7 +38,7 @@ export function SkillPicker({ codexHome, scope = {}, selected, revision, loadSki
   const term = query.trim().toLocaleLowerCase();
   const filtered = options.filter(option => option.matches(term));
 
-  const enabled = new Map(selectable.map(item => [memberKey(skillMember(item)), item]));
+  const enabled = new Map(options.map(({ skill, reference }) => [memberKey(skillMember(skill)), reference]));
   const groupRows = groups.filter(group => group.name.toLowerCase().includes(term));
   return <div className="agent-command-panel skill-picker">
     <header><div><strong>Skills</strong><small>选择后会附加到下一条消息</small></div><button onClick={onClose} aria-label="关闭 Skills"><X aria-hidden="true" /></button></header>
@@ -54,16 +54,16 @@ export function SkillPicker({ codexHome, scope = {}, selected, revision, loadSki
         const missing = available.filter(skill => !selected.some(item => item.path === skill.path));
         const mcp = group.members.length - refs.length;
         return <button key={group.id} disabled={!missing.length} onClick={() => {
-          for (const { name, path } of missing) onToggle({ name, path });
+          for (const reference of missing) onToggle(reference);
         }}>
           <i><Layers aria-hidden="true" /></i>
           <span><strong>{group.name}</strong><small>组合 · {available.length}/{refs.length} 个技能可用{mcp > 0 && " · MCP 沿用原配置"}</small></span>
           <em>{missing.length ? "添加" : available.length ? "已添加" : "无可添加项"}</em>
         </button>;
       })}
-      {filtered.map(({ skill, title, description, source, Icon }) => {
+      {filtered.map(({ skill, reference, title, description, source, Icon }) => {
         const active = selected.some((item) => item.path === skill.path);
-        return <button key={skill.path} className={active ? "active" : ""} onClick={() => onToggle({ name: skill.name, path: skill.path })}>
+        return <button key={skill.path} className={active ? "active" : ""} onClick={() => onToggle(reference)}>
           <i><Icon aria-hidden="true" /></i><span><strong>{title}</strong><small>{source && source + " · "}{description}</small></span><em>{active ? <Check aria-label="已选择" /> : "可用"}</em>
         </button>;
       })}

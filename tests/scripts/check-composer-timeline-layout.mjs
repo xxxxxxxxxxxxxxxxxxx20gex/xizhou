@@ -26,7 +26,7 @@ try {
     return {nav:rect('.user-message-navigation'),scroll:rect('.timeline'),composer:rect('.composer'),last:rect('.conversation-turn-frame.last'),input:rect('textarea'),top:el.scrollTop,sh:el.scrollHeight,ch:el.clientHeight,pad:el.style.paddingBottom};
   });
   for(const [width,height] of [[1920,1080],[1440,900],[1280,780],[1024,720],[900,700]]) {
-    await page.setViewportSize({width,height});await page.goto('http://localhost:1436/composer-timeline-check');
+    await page.setViewportSize({width,height});await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1436}/composer-timeline-check`);
     await page.locator('.user-message-navigation').waitFor();
     await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-(innerWidth>=1180?536:248))+'px');
     await page.waitForFunction(()=>parseFloat(document.querySelector('.timeline').style.getPropertyValue('--composer-clearance'))>0);

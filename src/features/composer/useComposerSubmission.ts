@@ -222,7 +222,7 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
     setMentions(message.files);
     setImages(message.images);
     setSkills(extensionMentions(item.content));
-    composerRef.current?.querySelector("textarea")?.focus();
+    composerRef.current?.querySelector<HTMLElement>(".composer-input")?.focus();
   }
 
   return {

@@ -1,0 +1,31 @@
+.composer div.composer-input {
+  padding: 2px var(--control-height-compact) 2px 2px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.composer-skill {
+  display: inline-flex;
+  vertical-align: bottom;
+  align-items: center;
+  max-width: 100%;
+  margin-inline-end: 0.32em;
+  gap: 0.26em;
+  color: var(--accent-info);
+  font-weight: 600;
+  line-height: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.composer-skill::before {
+  content: "";
+  flex: none;
+  width: 1em;
+  height: 1em;
+  background-color: currentColor;
+  mask: url("./skill.svg") center / contain no-repeat;
+}
+.composer-skill:hover {
+  background: var(--surface-selected);
+}

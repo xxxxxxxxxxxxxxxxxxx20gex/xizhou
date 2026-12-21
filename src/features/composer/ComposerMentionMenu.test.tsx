@@ -58,7 +58,7 @@ it("offers one office entry and selects only the requested enabled skill", async
   fireEvent.click(await screen.findByText("栖舟办公"));
   expect(screen.queryByText("PDF")).toBeNull();
   fireEvent.click(screen.getByText("Word 文档"));
-  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({ name: "documents:documents", path: "C:/sample/word" });
+  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({ name: "documents:documents", path: "C:/sample/word", label: "Word 文档" });
 });
 
 it("keeps file search available when the plugin catalog fails and discards stale results", async () => {
@@ -87,7 +87,7 @@ it("ranks direct skill matches above descriptions and passes the actual name and
   expect(screen.getAllByRole("option")[0].textContent).toContain("代码审查");
   view.rerender(<ComposerMentionMenu {...props} listSkills={listSkills} query="CODE-REVIEW" />);
   fireEvent.click(screen.getByText("代码审查"));
-  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({ name: skill.name, path: skill.path });
+  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({ name: skill.name, path: skill.path, label: "代码审查" });
   expect(listSkills).toHaveBeenCalledOnce();
 });
 
@@ -104,7 +104,7 @@ it("finds builtin aliases, office members and allowed package skills independent
   expect(screen.getByText("Word 文档")).toBeTruthy();
   view.rerender(menu("paint"));
   fireEvent.click(screen.getByText("画画"));
-  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({ name: "tools:paint", path: "tools" });
+  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({ name: "tools:paint", path: "tools", label: "画画" });
 });
 
 it("keeps standalone skills available when plugin policy cannot be read", async () => {
