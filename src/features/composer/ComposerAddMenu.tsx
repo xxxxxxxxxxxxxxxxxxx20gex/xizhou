@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Paperclip, Plus } from "lucide-react";
+import { Folder, Paperclip, Plus } from "lucide-react";
 import { commandDisabled } from "../commands/SlashCommandMenu";
 import { matchingSlashCommands, type SlashCommandId } from "../commands/slashCommands";
 import { errorMessage } from "../../shared/errors";
@@ -11,10 +11,57 @@ import { moveMenuFocus } from "../../shared/menuNavigation";
 interface Props {
   hasThread: boolean;
   running: boolean;
-  onSelectPaths: (paths: string[]) => void;
+  onSelectPaths: (paths: string[], directory: boolean) => void;
   onCommand: (id: SlashCommandId) => void;
   onError: (message: string) => void;
   onOpen: () => void;
+}
+
+type AttachmentProps = Pick<Props, "onSelectPaths" | "onError"> & { onClose: () => void };
+
+function AttachmentActions({ onSelectPaths, onError, onClose }: AttachmentProps) {
+  const picking = useRef(false);
+  useEffect(() => () => { picking.current = false; }, []);
+
+  async function choose(directory: boolean) {
+    if (picking.current) return;
+    picking.current = true;
+    try {
+      const selected = await open({ multiple: true, directory, title: directory ? "添加文件夹" : "添加文件" });
+      if (!picking.current) return;
+      const paths = typeof selected === "string" ? [selected] : selected;
+      if (paths?.length) onSelectPaths(paths, directory);
+      onClose();
+    } catch (error) {
+      if (picking.current) {
+        onClose();
+        onError(errorMessage(error));
+      }
+    } finally {
+      picking.current = false;
+    }
+  }
+
+  return <>
+    <button type="button" role="menuitem" onClick={() => void choose(false)}>
+      <Paperclip aria-hidden="true" /><span>添加文件</span>
+    </button>
+    <button type="button" role="menuitem" onClick={() => void choose(true)}>
+      <Folder aria-hidden="true" /><span>添加文件夹</span>
+    </button>
+  </>;
+}
+
+export function ComposerAttachmentMenu(props: AttachmentProps) {
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => { menu.current?.querySelector("button")?.focus(); }, []);
+  return <div className="composer-add-menu composer-attachment-menu" ref={menu} role="menu" aria-label="文件和文件夹"
+    onKeyDown={event => {
+      if (event.key === "Escape" || event.key === "Tab") props.onClose();
+      else moveMenuFocus(event, event.currentTarget);
+    }}>
+    <AttachmentActions {...props} />
+  </div>;
 }
 
 export function ComposerAddMenu({ hasThread, running, onSelectPaths, onCommand, onError, onOpen }: Props) {
@@ -35,17 +82,6 @@ export function ComposerAddMenu({ hasThread, running, onSelectPaths, onCommand, 
     setOpenState(false);
   }
 
-  async function choosePaths() {
-    try {
-      const selected = await open({ multiple: true, directory: false, title: "添加文件" });
-      if (Array.isArray(selected)) onSelectPaths(selected);
-      else if (typeof selected === "string") onSelectPaths([selected]);
-      closeAndRestoreFocus();
-    } catch (error) {
-      onError(errorMessage(error));
-    }
-  }
-
   function toggleMenu() {
     if (!openState) onOpen();
     setOpenState(!openState);
@@ -63,12 +99,9 @@ export function ComposerAddMenu({ hasThread, running, onSelectPaths, onCommand, 
 
   return (
     <div ref={rootRef} className="composer-add-menu-anchor">
-      <CompactIconButton className={`composer-add-button${openState ? " active" : ""}`} label="添加与命令" title="添加文件或使用 Codex 命令" icon={<Plus aria-hidden="true" />} onClick={toggleMenu} aria-expanded={openState} aria-haspopup="menu" />
+      <CompactIconButton className={`composer-add-button${openState ? " active" : ""}`} label="添加与命令" title="添加文件、文件夹或使用命令" icon={<Plus aria-hidden="true" />} onClick={toggleMenu} aria-expanded={openState} aria-haspopup="menu" />
       {openState && <div ref={menuRef} className="composer-add-menu" role="menu" aria-label="添加与命令" onKeyDown={handleMenuKeyDown}>
-        <button type="button" role="menuitem" onClick={() => void choosePaths()}>
-          <Paperclip aria-hidden="true" />
-          <span>添加文件</span><small>文件夹可拖入</small>
-        </button>
+        <AttachmentActions onSelectPaths={onSelectPaths} onError={onError} onClose={closeAndRestoreFocus} />
         <hr />
         {commands.map((command) => {
           const disabled = commandDisabled(command, hasThread, running);

@@ -144,3 +144,13 @@ describe("AttachmentGallery", () => {
     await waitFor(() => expect(onOpenPath).toHaveBeenCalledWith("C:\\work\\translated.svg"));
   });
 });
+
+it("reveals a selected folder without reading it as a regular file", () => {
+  const readFile = vi.fn();
+  const reveal = vi.fn();
+  render(<AttachmentGallery files={[{ name: "icons", path: "D:/icons", directory: true }]} images={[]}
+    readFile={readFile} onRevealFolder={reveal} />);
+  fireEvent.click(screen.getByText("文件夹"));
+  expect(reveal).toHaveBeenCalledWith("D:/icons");
+  expect(readFile).not.toHaveBeenCalled();
+});

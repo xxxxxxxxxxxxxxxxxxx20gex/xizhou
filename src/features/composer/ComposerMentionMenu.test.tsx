@@ -14,7 +14,7 @@ function fixture() {
   const skill = { name: "documents:documents", pluginId: "documents@openai-primary-runtime", enabled: true,
     path: "C:/sample/word", scope: "user" as const, description: "word" };
   const props = {
-    ref: createRef<MentionKeyHandler>(), scope, home, query: "", onFile: vi.fn(), onExtension: vi.fn(),
+    ref: createRef<MentionKeyHandler>(), scope, home, query: "", onFile: vi.fn(), onAttachments: vi.fn(), onExtension: vi.fn(),
     listPackages: vi.fn(async () => [pkg, { ...pkg, name: "disabled" }]),
     listSkills: vi.fn(async () => [skill, { ...skill, name: "other", pluginId: "tools@other" },
       { ...skill, name: "pdf:pdf", pluginId: "pdf@openai-primary-runtime", enabled: false }]),
@@ -24,6 +24,20 @@ function fixture() {
   writeRule(home, "disabled", scopeKey(scope), "off");
   return props;
 }
+
+it("keeps the attachment action first only while browsing, before async results arrive", async () => {
+  const props = fixture();
+  const view = render(<ComposerMentionMenu {...props} />);
+  const first = screen.getByRole("option", { name: /文件和文件夹/ });
+  expect(first.getAttribute("aria-selected")).toBe("true");
+  await screen.findByText("test.txt");
+  expect(screen.getAllByRole("option")[0]).toBe(first);
+  fireEvent.click(first);
+  expect(props.onAttachments).toHaveBeenCalledOnce();
+  view.rerender(<ComposerMentionMenu {...props} query="docx" />);
+  expect(screen.queryByText("文件和文件夹")).toBeNull();
+  expect(screen.getByText("Word 文档")).toBeTruthy();
+});
 
 it("uses full plugin identities, filters disabled packages and loads the catalog once while typing", async () => {
   const props = fixture();

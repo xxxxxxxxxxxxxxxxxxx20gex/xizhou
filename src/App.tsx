@@ -24,7 +24,7 @@ import { SkillPicker } from "./features/commands/SkillPicker";
 import { PluginAssistant } from "./features/commands/PluginAssistant";
 import { SkillManagementPage } from "./features/commands/SkillManagementPage";
 import { SendModeControl } from "./features/composer/SendModeControl";
-import { ComposerAddMenu } from "./features/composer/ComposerAddMenu";
+import { ComposerAddMenu, ComposerAttachmentMenu } from "./features/composer/ComposerAddMenu";
 import { ComposerIntentControl } from "./features/composer/ComposerIntentControl";
 import { ComposerGoalStatus } from "./features/composer/ComposerGoalStatus";
 import { SlashCommandMenu } from "./features/commands/SlashCommandMenu";
@@ -148,6 +148,8 @@ function App() {
     selectMention,
     selectExtension,
     addDroppedPaths,
+    openAttachments,
+    attachSelection,
     handleComposerPaste,
     handleComposerKeyDown,
     toggleSkill,
@@ -430,6 +432,7 @@ function App() {
                 images={images}
                 readFile={session.readWorkspaceFile}
                 onOpenPath={openConversationPath}
+                onRevealFolder={path => void openResourceInExplorer(path).catch(error => setUiError(errorMessage(error)))}
                 onRemoveFile={(path) => setMentions((current) => current.filter((item) => item.path !== path))}
                 onRemoveImage={(index) => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}
               />
@@ -448,7 +451,10 @@ function App() {
                 key={JSON.stringify([session.codexHome, currentProjectPath, session.thread?.id, session.skillsRevision])}
                 home={session.codexHome} scope={{ cwd: currentProjectPath, threadId: session.thread?.id }}
                 searchFiles={session.searchFiles} listSkills={session.listSkills} listPackages={session.extensions.listPackages}
-                onFile={selectMention} onExtension={selectExtension} />}
+                onFile={selectMention} onExtension={selectExtension} onAttachments={openAttachments} />}
+              {commandPanel === "attachments" && <ComposerAttachmentMenu onSelectPaths={attachSelection}
+                onError={message => { setSlashMenuDismissed(true); setUiError(message); }}
+                onClose={() => { setCommandPanel(null); composerInputRef.current?.focus(); }} />}
               {slashMenuVisible && <SlashCommandMenu query={slashQuery ?? ""} selectedIndex={slashSelectedIndex} hasThread={Boolean(session.thread)} running={session.running} onSelect={(id) => void runSlashCommand(id)} />}
               {commandPanel === "skills" && <SkillPicker key={session.codexHome} codexHome={session.codexHome}
                 scope={{ cwd: currentProjectPath, threadId: session.thread?.id }} selected={skills} revision={session.skillsRevision}
@@ -460,7 +466,7 @@ function App() {
                   <ComposerAddMenu
                     hasThread={Boolean(session.thread)}
                     running={session.running}
-                    onSelectPaths={addDroppedPaths}
+                    onSelectPaths={attachSelection}
                     onCommand={(id) => void runSlashCommand(id, "", false)}
                     onError={setUiError}
                     onOpen={() => { setModelPickerOpen(false); setCommandPanel(null); setSlashMenuDismissed(true); }}

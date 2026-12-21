@@ -17,6 +17,7 @@ interface Props {
   files: FileMention[];
   images: ImageAttachment[];
   readFile: ReadFile;
+  onRevealFolder?: (path: string) => void;
   onRemoveFile?: (path: string) => void;
   onRemoveImage?: (index: number) => void;
   onOpenPath?: (path: string) => void | Promise<void>;
@@ -203,6 +204,7 @@ export function AttachmentGallery({
   files,
   images,
   readFile,
+  onRevealFolder,
   onRemoveFile,
   onRemoveImage,
   onOpenPath,
@@ -226,10 +228,14 @@ export function AttachmentGallery({
         ))}
         {files.map((file) => (
           <div className="attachment-file-card" key={file.path}>
-            <button type="button" className="attachment-file-preview" data-local-path={file.path} onClick={() => setPreviewTarget({ kind: "file", ...file })} title={file.path}>
+            {file.directory ? <button type="button" className="attachment-file-preview" title={file.path}
+              disabled={!onRevealFolder} onClick={() => onRevealFolder?.(file.path)}>
+              <FolderOpen className="attachment-file-icon" aria-hidden="true" />
+              <span><strong>{file.name}</strong><small>文件夹</small></span>
+            </button> : <button type="button" className="attachment-file-preview" data-local-path={file.path} onClick={() => setPreviewTarget({ kind: "file", ...file })} title={file.path}>
               <File className="attachment-file-icon" aria-hidden="true" />
               <span><strong>{file.name}</strong><small>{fileKind(file.name)}</small></span>
-            </button>
+            </button>}
             {onRemoveFile && <CompactIconButton className="inline-remove attachment-remove" onClick={() => onRemoveFile(file.path)} label={`移除 ${file.name}`} icon={<X aria-hidden="true" />} />}
           </div>
         ))}

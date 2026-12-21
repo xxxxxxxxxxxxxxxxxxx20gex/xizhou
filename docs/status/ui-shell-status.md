@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：主对话 `@` 候选与输入框等宽，名称和说明同排。`+` 菜单保留添加文件和八条命令，快捷指令靠右。文件夹可拖入输入框。
+- 最近变更：主对话 `@` 首项和输入框 `Ctrl+U` 打开附件菜单。`+` 中直接选择文件或文件夹。两个入口共用系统多选窗口。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-21
 
@@ -39,6 +39,7 @@
 
 ## 输入、反馈与文件操作
 
+- [附件菜单](../../src/features/composer/ComposerAddMenu.tsx)选取成功才清除末尾单独的 `@`，取消保留原文。选择器明确返回的目录按路径引用，不按后缀识别成图片。草稿中的文件夹可定位到资源管理器。目录标记仅用于界面，提交沿用原有附件路径格式。
 - 主对话在草稿末尾识别 `@`，可紧跟中文或空白。鼠标和方向键共用高亮项，Enter 或 Tab 选择，Esc 关闭并保留文字。候选来源见[扩展能力](agent-capabilities-status.md)。
 - 任务运行且有草稿时，点击停止键左侧的时钟箭头或按 Enter 排队。悬停箭头或聚焦后按上下键可在输入框上方选择排队或立即引导。方向键跳过禁用项，Escape 或外部点击关闭。
 - 已建会话的工具栏显示上下文占比，悬停或键盘聚焦可查看用量与会话累计。空闲时点击可请求压缩，运行中与请求未完成时仅可查看。

@@ -14,6 +14,7 @@ export function turnModelParams(settings: ModelSettings) {
 export const ATTACHED_FILES_HEADING = "Attached files:";
 
 export interface FileMention {
+  directory?: boolean;
   name: string;
   path: string;
 }

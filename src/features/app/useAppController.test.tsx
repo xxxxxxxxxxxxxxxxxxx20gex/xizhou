@@ -393,3 +393,23 @@ it("does not clear identical text retyped while the first send is pending", asyn
   });
   expect(result.current.draft).toBe("same");
 });
+
+it("opens attachments with Ctrl+U and consumes only a bare @ after successful selection", () => {
+  const { result } = renderHook(useAppController);
+  const shortcut = (isComposing: boolean) => result.current.handleComposerKeyDown({
+    key: "u", ctrlKey: true, nativeEvent: { isComposing }, preventDefault: vi.fn(),
+  } as unknown as KeyboardEvent<HTMLTextAreaElement>);
+  act(() => { result.current.setDraft("看一下@"); shortcut(true); });
+  expect(result.current.commandPanel).toBeNull();
+  act(() => shortcut(false));
+  expect(result.current.commandPanel).toBe("attachments");
+  expect(result.current.draft).toBe("看一下@");
+  act(() => result.current.attachSelection(["D:/a.png", "D:/a.png"], true));
+  expect(result.current.images).toEqual([]);
+  expect(result.current.mentions).toEqual([{ name: "a.png", path: "D:/a.png", directory: true }]);
+  expect(result.current.draft).toBe("看一下");
+  act(() => result.current.setDraft("@word"));
+  act(() => result.current.attachSelection(["D:/b.png"], false));
+  expect(result.current.images).toHaveLength(1);
+  expect(result.current.draft).toBe("@word");
+});

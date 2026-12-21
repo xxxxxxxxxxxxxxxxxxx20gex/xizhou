@@ -329,22 +329,42 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     }
   }
 
-  function addFiles(paths: string[]) {
-    setMentions((current) => [...current, ...paths.filter((path) => !current.some((item) => item.path === path)).map((path) => ({ name: path.split(/[\\/]/).pop() || path, path }))]);
+  function addDroppedPaths(paths: string[], directory = false) {
+    const files: string[] = [];
+    const images: string[] = [];
+    for (const path of new Set(paths)) {
+      if (!directory && /\.(avif|png|jpe?g|gif|webp|bmp)$/i.test(path)) images.push(path);
+      else files.push(path);
+    }
+    if (images.length) addImages(images);
+    if (files.length) setMentions(current => [
+      ...current,
+      ...files.filter(path => !current.some(item => item.path === path)).map(path => ({
+        name: path.split(/[\\/]/).pop() || path, path, ...(directory && { directory: true }),
+      })),
+    ]);
     setUiError("");
   }
 
-  function addDroppedPaths(paths: string[]) {
-    const imagePaths = paths.filter((path) => /\.(avif|png|jpe?g|gif|webp|bmp)$/i.test(path));
-    const filePaths = paths.filter((path) => !imagePaths.includes(path));
-    addImages(imagePaths);
-    addFiles(filePaths);
+  function openAttachments() {
+    setModelPickerOpen(false);
+    setCommandPanel("attachments");
+  }
+
+  function attachSelection(paths: string[], directory: boolean) {
+    addDroppedPaths(paths, directory);
+    if (activeFileMentionQuery(draft) === "") setDraft(current => current === draft ? replaceActiveMention(current, "") : current);
   }
 
   useDropPaths(composerRef, addDroppedPaths, setUiError);
 
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.nativeEvent.isComposing) return;
+    if (event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "u") {
+      event.preventDefault();
+      if (!event.repeat) openAttachments();
+      return;
+    }
     if (slashMenuVisible && slashCommands.length > 0) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
@@ -454,6 +474,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     selectMention,
     selectExtension,
     addDroppedPaths,
+    openAttachments,
+    attachSelection,
     handleComposerPaste,
     handleComposerKeyDown,
     toggleSkill,

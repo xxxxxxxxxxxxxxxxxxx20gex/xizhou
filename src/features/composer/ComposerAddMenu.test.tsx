@@ -27,11 +27,11 @@ describe("ComposerAddMenu", () => {
   it("combines file attachment and slash-command capabilities in the plus menu", () => {
     renderMenu();
     fireEvent.click(screen.getByRole("button", { name: "添加与命令" }));
-    expect(screen.getByRole("menuitem", { name: /添加文件/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^添加文件$/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /技能/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /压缩上下文/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /管理插件/ })).toBeTruthy();
-    expect(screen.getAllByRole("menuitem")).toHaveLength(9);
+    expect(screen.getAllByRole("menuitem")).toHaveLength(10);
   });
 
   it("runs a command from the plus menu and closes it", () => {
@@ -97,13 +97,31 @@ describe("ComposerAddMenu", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it("opens a native directory picker, keeps cancel inert and reports picker errors", async () => {
+    const { props } = renderMenu();
+    const trigger = screen.getByRole("button", { name: "添加与命令" });
+    const choose = () => fireEvent.click(screen.getByRole("menuitem", { name: "添加文件夹" }));
+    vi.mocked(open).mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("无法打开")).mockResolvedValueOnce(["D:/art.png"]);
+    fireEvent.click(trigger);
+    choose();
+    await vi.waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(props.onSelectPaths).not.toHaveBeenCalled();
+    fireEvent.click(trigger);
+    choose();
+    await vi.waitFor(() => expect(props.onError).toHaveBeenCalledWith("无法打开"));
+    fireEvent.click(trigger);
+    choose();
+    await vi.waitFor(() => expect(props.onSelectPaths).toHaveBeenCalledWith(["D:/art.png"], true));
+    expect(open).toHaveBeenCalledWith({ directory: true, multiple: true, title: "添加文件夹" });
+  });
+
   it("routes every selected path through the unified callback", async () => {
     vi.mocked(open).mockResolvedValue(["C:\\work\\screen.png"]);
     const onSelectPaths = vi.fn();
     renderMenu({ onSelectPaths });
     fireEvent.click(screen.getByRole("button", { name: "添加与命令" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /添加文件/ }));
-    await vi.waitFor(() => expect(onSelectPaths).toHaveBeenCalledWith(["C:\\work\\screen.png"]));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^添加文件$/ }));
+    await vi.waitFor(() => expect(onSelectPaths).toHaveBeenCalledWith(["C:\\work\\screen.png"], false));
     expect(open).toHaveBeenCalledWith({ multiple: true, directory: false, title: "添加文件" });
   });
 });
