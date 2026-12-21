@@ -1,0 +1,94 @@
+.composer-add-menu,
+.file-mention-menu {
+  position: absolute;
+  z-index: 18;
+  left: 0;
+  bottom: calc(100% + var(--space-2));
+  width: 252px;
+  max-height: var(--command-room, 70vh);
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-panel);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-popover);
+}
+
+.file-mention-menu {
+  inset-inline: -1px;
+  bottom: calc(100% + 6px);
+  width: auto;
+  max-height: min(286px, var(--mention-room, 34vh));
+  border-radius: var(--radius-composer);
+}
+
+.composer-add-menu > hr {
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  border: 0;
+  background: var(--border-subtle);
+}
+
+.composer-add-menu button,
+.file-mention-menu button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  gap: var(--space-2);
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font: 500 var(--text-title)/20px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.file-mention-menu button { border-radius: var(--radius-panel); }
+.composer-add-menu button:hover:not(:disabled),
+.composer-add-menu button:focus-visible,
+.file-mention-menu button[aria-selected="true"] { background: var(--surface-selected); }
+.composer-add-menu button:focus-visible { outline: 2px solid var(--accent-info); outline-offset: -2px; }
+.composer-add-menu button:disabled { color: var(--text-disabled); cursor: not-allowed; }
+
+.composer-add-menu svg,
+.file-mention-menu svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
+  color: var(--text-secondary);
+}
+.file-mention-menu button[aria-selected="true"] svg { color: inherit; }
+.composer-add-menu button:disabled > * { color: inherit; }
+
+.composer-add-menu kbd,
+.composer-add-menu small {
+  margin-left: auto;
+  color: var(--text-muted);
+  font: 400 var(--text-label)/16px var(--font-ui);
+}
+.composer-add-menu kbd { font-family: var(--font-mono); }
+
+.file-mention-menu button > span {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.file-mention-menu strong,
+.file-mention-menu small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-mention-menu strong { flex: none; max-width: 75%; font-weight: 500; }
+.file-mention-menu small,
+.file-mention-menu > p {
+  color: var(--text-muted);
+  font: 400 var(--text-ui)/20px var(--font-ui);
+}
+.file-mention-menu > p { margin: 0; padding: 7px 10px; overflow-wrap: anywhere; }

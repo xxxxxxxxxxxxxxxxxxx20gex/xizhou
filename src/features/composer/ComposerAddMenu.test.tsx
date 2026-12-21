@@ -27,7 +27,7 @@ describe("ComposerAddMenu", () => {
   it("combines file attachment and slash-command capabilities in the plus menu", () => {
     renderMenu();
     fireEvent.click(screen.getByRole("button", { name: "添加与命令" }));
-    expect(screen.getByRole("menuitem", { name: /添加文件和文件夹/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /添加文件/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /技能/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /压缩上下文/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /管理插件/ })).toBeTruthy();
@@ -102,8 +102,8 @@ describe("ComposerAddMenu", () => {
     const onSelectPaths = vi.fn();
     renderMenu({ onSelectPaths });
     fireEvent.click(screen.getByRole("button", { name: "添加与命令" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /添加文件和文件夹/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /添加文件/ }));
     await vi.waitFor(() => expect(onSelectPaths).toHaveBeenCalledWith(["C:\\work\\screen.png"]));
-    expect(open).toHaveBeenCalledWith({ multiple: true, directory: false, title: "添加文件和文件夹" });
+    expect(open).toHaveBeenCalledWith({ multiple: true, directory: false, title: "添加文件" });
   });
 });

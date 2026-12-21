@@ -3,9 +3,9 @@ import { Check, Layers, Search, X } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { errorMessage } from "../../shared/errors";
 import { memberKey, readGroups, skillMember } from "../extensions/pluginGroups";
-import { effectiveMode, managedPackageName, readRules, type Scope } from "../extensions/pluginPolicy";
+import type { Scope } from "../extensions/pluginPolicy";
 import type { ExtensionMention } from "../runtime/useAgentSession";
-import { builtins, localFolder, matchesSkillQuery, skillInfo } from "./skillCatalog";
+import { selectableSkills, skillOption } from "./skillSelection";
 import "./CommandPanels.css";
 
 interface Props {
@@ -32,31 +32,14 @@ export function SkillPicker({ codexHome, scope = {}, selected, revision, loadSki
   }, [loadSkills, revision]);
 
   const { cwd, threadId } = scope;
-  const { selectable, policyError } = useMemo(() => {
-    const enabled = skills.filter(skill => skill.enabled);
-    const packages = new Set(enabled.map(skill => managedPackageName(skill.pluginId)).filter(name => name !== null));
-    if (!packages.size) return { selectable: enabled };
-    try {
-      const rules = readRules(codexHome);
-      const blocked = new Set([...packages].filter(name => effectiveMode(rules, name, { cwd, threadId }) === "off"));
-      return { selectable: enabled.filter(skill => !blocked.has(managedPackageName(skill.pluginId) ?? "")) };
-    } catch (value) {
-      return { selectable: enabled.filter(skill => !managedPackageName(skill.pluginId)), policyError: errorMessage(value) };
-    }
-  }, [codexHome, cwd, threadId, skills]);
-
-  const filtered = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase();
-    return selectable.map(skill => {
-      const folder = localFolder(skill, codexHome);
-      const builtin = builtins.find(item => item.id === folder);
-      return { skill, builtin, ...skillInfo(skill, builtin) };
-    }).filter(row => matchesSkillQuery(normalized, row.skill, row.title, row.description, row.builtin?.title ?? "",
-      "aliases" in row ? row.aliases : ""));
-  }, [codexHome, query, selectable]);
+  const { selectable, policyError } = useMemo(() => selectableSkills(codexHome, { cwd, threadId }, skills),
+    [codexHome, cwd, threadId, skills]);
+  const options = useMemo(() => selectable.map(skill => skillOption(skill, codexHome)), [codexHome, selectable]);
+  const term = query.trim().toLocaleLowerCase();
+  const filtered = options.filter(option => option.matches(term));
 
   const enabled = new Map(selectable.map(item => [memberKey(skillMember(item)), item]));
-  const groupRows = groups.filter(group => group.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const groupRows = groups.filter(group => group.name.toLowerCase().includes(term));
   return <div className="agent-command-panel skill-picker">
     <header><div><strong>Skills</strong><small>选择后会附加到下一条消息</small></div><button onClick={onClose} aria-label="关闭 Skills"><X aria-hidden="true" /></button></header>
     <div className="command-filter"><Search aria-hidden="true" /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索 Skills…" /></div>

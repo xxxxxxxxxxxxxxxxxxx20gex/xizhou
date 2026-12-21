@@ -58,3 +58,62 @@ it("keeps file search available when the plugin catalog fails and discards stale
   fireEvent.click(await screen.findByText("next"));
   expect(props.onFile).toHaveBeenCalledWith(expect.objectContaining({ path: "next" }));
 });
+
+it("ranks direct skill matches above descriptions and passes the actual name and path", async () => {
+  const props = fixture();
+  const skill = { pluginId: null, name: "code-review", interface: { iconSmallUrl: null, iconLargeUrl: null, displayName: "代码审查", shortDescription: "查找风险" },
+    description: "review", enabled: true, path: "C:/demo/skills/review/SKILL.md", scope: "user" as const };
+  const listSkills = vi.fn(async () => [
+    ...Array.from({ length: 12 }, (_, i) => ({ ...skill, name: "notes" + i, path: "notes" + i,
+      interface: { iconSmallUrl: null, iconLargeUrl: null, displayName: "笔记" + i, shortDescription: "整理代码" } })),
+    skill, { ...skill, name: "hidden", path: "hidden", enabled: false },
+  ]);
+  const view = render(<ComposerMentionMenu {...props} listSkills={listSkills} query="代码" />);
+  await screen.findByText("代码审查");
+  expect(screen.getAllByRole("option")[0].textContent).toContain("代码审查");
+  view.rerender(<ComposerMentionMenu {...props} listSkills={listSkills} query="CODE-REVIEW" />);
+  fireEvent.click(screen.getByText("代码审查"));
+  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({ name: skill.name, path: skill.path });
+  expect(listSkills).toHaveBeenCalledOnce();
+});
+
+it("finds builtin aliases, office members and allowed package skills independently of the package", async () => {
+  const props = fixture();
+  const skill = { pluginId: null, name: "image-gen", scope: "user" as const, path: "C:/demo/skills/image-gen/SKILL.md",
+    description: "Generate images", enabled: true };
+  const listSkills = async () => [...await props.listSkills(), skill, ...["tools", "disabled", "missing"].map(name =>
+    ({ ...skill, pluginId: name + "@xizhou-local", name: name + ":paint", path: name, interface: { iconSmallUrl: null, iconLargeUrl: null, displayName: "画画" } }))];
+  const menu = (query: string) => <ComposerMentionMenu {...props} listSkills={listSkills} query={query} />;
+  const view = render(menu("文生图"));
+  await screen.findByText("image-gen");
+  view.rerender(menu("docx"));
+  expect(screen.getByText("Word 文档")).toBeTruthy();
+  view.rerender(menu("paint"));
+  fireEvent.click(screen.getByText("画画"));
+  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({ name: "tools:paint", path: "tools" });
+});
+
+it("keeps standalone skills available when plugin policy cannot be read", async () => {
+  const props = fixture();
+  localStorage.setItem(localStorage.key(0)!, "invalid");
+  const skill = { pluginId: null, name: "review", scope: "user" as const, path: "local", description: "审查", enabled: true };
+  const listSkills = async () => [skill, { ...skill, pluginId: "tools@xizhou-local", name: "tools:review", path: "managed" }];
+  render(<ComposerMentionMenu {...props} listSkills={listSkills} />);
+  await screen.findByRole("alert");
+  expect(screen.getByText("review")).toBeTruthy();
+  expect(screen.queryByText("tools:review")).toBeNull();
+  expect(screen.queryByText("tools")).toBeNull();
+});
+
+it("places an exact filename before incidental skill description matches", async () => {
+  const props = fixture();
+  const listSkills = async () => [{ name: "documentation", pluginId: null, path: "docs",
+    description: "Write README.md", enabled: true, scope: "user" as const }];
+  render(<ComposerMentionMenu {...props} listSkills={listSkills} query="README.md" />);
+  await screen.findByText("documentation");
+  const file = await screen.findByText("README.md");
+  expect(file.closest("button")?.getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(file);
+  expect(props.onFile).toHaveBeenCalledOnce();
+  expect(props.onExtension).not.toHaveBeenCalled();
+});

@@ -24,7 +24,7 @@ import { type ExtensionMention, useAgentSession } from "../runtime/useAgentSessi
 import {
   activeFileMentionQuery,
   type DefaultProjectDirectory,
-  replaceActiveFileMention,
+  replaceActiveMention,
   resolveFileSearchPath,
 } from "../workspaces/workspaceState";
 import { errorMessage } from "../../shared/errors";
@@ -287,17 +287,17 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   function selectMention(result: FuzzyFileSearchResult) {
     if (result.match_type === "directory") {
       const directoryQuery = result.path.replace(/\\/g, "/").replace(/\/$/, "");
-      setDraft((current) => current.replace(/(^|\s)@[^\s@]*$/, `$1@${directoryQuery}/`));
+      setDraft((current) => replaceActiveMention(current, `@${directoryQuery}/`));
       return;
     }
     const mention = { name: result.file_name, path: resolveFileSearchPath(result) };
     setMentions((current) => current.some((item) => item.path === mention.path) ? current : [...current, mention]);
-    setDraft((current) => replaceActiveFileMention(current, result.file_name));
+    setDraft((current) => replaceActiveMention(current, "@" + result.file_name + " "));
   }
 
   function selectExtension(item: ExtensionMention) {
     setSkills(current => current.some(row => row.path === item.path) ? current : [...current, item]);
-    setDraft(current => current.replace(/(^|\s)@[^\s@]*$/, "$1"));
+    setDraft(current => replaceActiveMention(current, ""));
   }
 
   function addImages(paths: string[]) {

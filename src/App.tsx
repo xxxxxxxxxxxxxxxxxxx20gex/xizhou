@@ -443,7 +443,7 @@ function App() {
                   : !currentProjectPath && defaultProjectDirectory?.error ? "工作目录不可用，请选择项目或在运行环境中更改位置"
                   : composerIntent === "goal" ? "描述你的目标，最好包含可衡量的结果…"
                   : composerIntent === "plan" ? "描述需要分析和规划的任务…"
-                  : currentProjectPath ? "描述任务，输入 / 使用命令或 @ 选择插件和文件…" : "正在准备默认项目目录…"} />
+                  : currentProjectPath ? "描述任务，输入 @ 搜索技能、插件或文件，/ 使用命令…" : "正在准备默认项目目录…"} />
               {mentionQuery !== null && <ComposerMentionMenu ref={mentionKey} query={mentionQuery}
                 key={JSON.stringify([session.codexHome, currentProjectPath, session.thread?.id, session.skillsRevision])}
                 home={session.codexHome} scope={{ cwd: currentProjectPath, threadId: session.thread?.id }}

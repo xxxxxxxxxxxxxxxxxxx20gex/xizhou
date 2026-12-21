@@ -92,13 +92,14 @@ export function projectRelativePath(root: string, path: string) {
   return path;
 }
 
+const activeMention = /(?<=^|[\s\p{Script=Han}，。！？、：（【「“])@([^\s@]*)$/u;
+
 export function activeFileMentionQuery(text: string) {
-  const match = /(?:^|\s)@([^\s@]*)$/.exec(text);
-  return match ? match[1] : null;
+  return activeMention.exec(text)?.[1] ?? null;
 }
 
-export function replaceActiveFileMention(text: string, fileName: string) {
-  return text.replace(/(^|\s)@[^\s@]*$/, `$1@${fileName} `);
+export function replaceActiveMention(text: string, replacement: string) {
+  return text.replace(activeMention, () => replacement);
 }
 
 export function resolveFileSearchPath(result: FuzzyFileSearchResult) {

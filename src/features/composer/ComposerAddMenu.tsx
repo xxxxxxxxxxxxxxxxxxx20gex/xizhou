@@ -37,7 +37,7 @@ export function ComposerAddMenu({ hasThread, running, onSelectPaths, onCommand, 
 
   async function choosePaths() {
     try {
-      const selected = await open({ multiple: true, directory: false, title: "添加文件和文件夹" });
+      const selected = await open({ multiple: true, directory: false, title: "添加文件" });
       if (Array.isArray(selected)) onSelectPaths(selected);
       else if (typeof selected === "string") onSelectPaths([selected]);
       closeAndRestoreFocus();
@@ -65,19 +65,17 @@ export function ComposerAddMenu({ hasThread, running, onSelectPaths, onCommand, 
     <div ref={rootRef} className="composer-add-menu-anchor">
       <CompactIconButton className={`composer-add-button${openState ? " active" : ""}`} label="添加与命令" title="添加文件或使用 Codex 命令" icon={<Plus aria-hidden="true" />} onClick={toggleMenu} aria-expanded={openState} aria-haspopup="menu" />
       {openState && <div ref={menuRef} className="composer-add-menu" role="menu" aria-label="添加与命令" onKeyDown={handleMenuKeyDown}>
-        <strong>添加</strong>
         <button type="button" role="menuitem" onClick={() => void choosePaths()}>
-          <i><Paperclip aria-hidden="true" /></i>
-          <span><b>添加文件和文件夹</b><small>图片、文件；文件夹可直接拖入</small></span>
+          <Paperclip aria-hidden="true" />
+          <span>添加文件</span><small>文件夹可拖入</small>
         </button>
         <hr />
-        <strong>Codex</strong>
         {commands.map((command) => {
           const disabled = commandDisabled(command, hasThread, running);
           const Icon = command.icon;
-          return <button key={command.id} type="button" role="menuitem" disabled={disabled} onClick={() => selectCommand(command.id)}>
-            <i><Icon aria-hidden="true" /></i>
-            <span><b>{command.label}</b><small>{command.description}</small></span>
+          return <button key={command.id} type="button" role="menuitem" title={command.description} disabled={disabled} onClick={() => selectCommand(command.id)}>
+            <Icon aria-hidden="true" />
+            <span>{command.label}</span>
             <kbd>/{command.id}</kbd>
           </button>;
         })}

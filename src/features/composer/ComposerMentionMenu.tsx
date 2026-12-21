@@ -5,7 +5,8 @@ import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata"
 import { errorMessage } from "../../shared/errors";
 import { classifySkills, officeId, officeMember } from "../commands/skillCatalog";
 import type { PersonalPackage } from "../extensions/pluginPackages";
-import { effectiveMode, managedPackageName, packageId, readRules, type Scope } from "../extensions/pluginPolicy";
+import { selectableSkills, skillOption } from "../commands/skillSelection";
+import { managedPackageName, packageId, type Scope } from "../extensions/pluginPolicy";
 import type { ExtensionMention } from "../runtime/sessionInput";
 
 export type MentionKeyHandler = (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
@@ -23,74 +24,66 @@ interface Props {
 
 interface Choice {
   key: string;
+  rank: number;
   Icon: LucideIcon;
   title: string;
   subtitle: string;
   choose: () => void;
 }
 
-interface PluginCatalog {
-  office: SkillMetadata[];
-  ids: string[];
-  error?: string;
-}
-
-function pluginCatalog(home: string, scope: Scope, skills: SkillMetadata[], packages: PersonalPackage[]): PluginCatalog {
-  const { members } = classifySkills(skills.filter(skill => skill.enabled && skill.pluginId), home);
-  const office = members.get(officeId) ?? [];
-  const ids: string[] = [];
-  for (const id of members.keys()) {
-    if (id !== officeId && !managedPackageName(id)) ids.push(id);
-  }
-  if (!packages.length) return { office, ids };
-  let rules;
-  try { rules = readRules(home); }
-  catch (error) { return { office, ids, error: errorMessage(error) }; }
+function mentionCatalog(home: string, scope: Scope, skills: SkillMetadata[], packages: PersonalPackage[]) {
+  const { selectable, allowed, policyError } = selectableSkills(home, scope, skills, packages);
+  const { members } = classifySkills(selectable, home);
+  const office = (members.get(officeId) ?? []).map(skill => skillOption(skill, home));
+  const ids = new Set([...members.keys()].filter(id => id !== officeId));
   for (const pkg of packages) {
-    if (effectiveMode(rules, pkg.name, scope) === "off") continue;
-    const id = packageId(pkg.name);
-    if (members.has(id) || pkg.mcpServers?.length) ids.push(id);
+    if (allowed.has(pkg.name) && pkg.mcpServers?.length) ids.add(packageId(pkg.name));
   }
-  return { office, ids };
+  const options = selectable.filter(skill => !officeMember(skill)).map(skill => skillOption(skill, home));
+  return { office, ids, options, policyError };
 }
 
 function extensionChoices(
-  { office, ids }: PluginCatalog,
-  { query, onExtension }: Props,
+  { office, ids, options }: ReturnType<typeof mentionCatalog>,
+  query: string,
+  onExtension: Props["onExtension"],
   showOffice: boolean,
   openOffice: () => void,
 ): Choice[] {
-  const term = query.toLowerCase();
-  const choices: Choice[] = [];
-  if (!showOffice && office.length && ("栖舟办公".includes(term) || "office".startsWith(term))) {
-    choices.push({ key: "office", Icon: BriefcaseBusiness, title: "栖舟办公", subtitle: "选择办公技能", choose: openOffice });
-  } else {
-    for (const skill of office) {
-      const info = officeMember(skill)!;
-      if (!showOffice && ![info.title, info.aliases, skill.name].join(" ").toLowerCase().includes(term)) continue;
-      choices.push({ key: skill.path, Icon: info.Icon, title: info.title, subtitle: "栖舟办公",
-        choose: () => onExtension({ name: skill.name, path: skill.path }) });
+  const term = query.toLocaleLowerCase();
+  const rows: Choice[] = [];
+  const groupOffice = !showOffice && ("栖舟办公".includes(term) || "office".startsWith(term));
+  if (groupOffice && office.length) {
+    rows.push({ key: "office", Icon: BriefcaseBusiness, title: "栖舟办公", subtitle: "选择办公技能", rank: 0, choose: openOffice });
+  }
+  if (!showOffice) {
+    for (const id of ids) {
+      const [name, source] = id.split("@");
+      const normalized = name.toLocaleLowerCase();
+      if (!normalized.includes(term)) continue;
+      const subtitle = managedPackageName(id) ? "个人插件" : source ? "插件 · " + source : "插件";
+      rows.push({ key: id, Icon: Package, title: name, subtitle, rank: normalized === term ? 0 : 1,
+        choose: () => onExtension({ type: "mention", name, path: "plugin://" + id }) });
+      if (!term && rows.length >= 4) break;
     }
   }
-  if (showOffice) return choices;
-  for (const id of ids) {
-    const [name, source] = id.split("@");
-    const normalized = name.toLowerCase();
-    const exact = term === normalized;
-    if (!exact && (choices.length >= 8 || !normalized.includes(term))) continue;
-    let subtitle = "插件";
-    if (managedPackageName(id)) subtitle = "个人插件";
-    else if (source) subtitle += " · " + source;
-    const choice = { key: id, Icon: Package, title: name, subtitle,
-      choose: () => onExtension({ type: "mention", name, path: "plugin://" + id }) };
-    if (exact) choices.unshift(choice);
-    else choices.push(choice);
+
+  const candidates = showOffice ? office : groupOffice ? options : [...office, ...options];
+  let standalone = 0;
+  for (const { skill, title, description, Icon, source, matches } of candidates) {
+    if (!showOffice && !term && skill.pluginId) continue;
+    if (!showOffice && !matches(term)) continue;
+    const names = [title, skill.name, skill.name.slice(skill.name.lastIndexOf(":") + 1)].map(name => name.toLocaleLowerCase());
+    const rank = names.includes(term) ? 0 : names.some(name => name.includes(term)) ? 1 : 2;
+    rows.push({ key: skill.path, Icon, title, subtitle: source ? source + " · " + description : description,
+      rank: showOffice ? 0 : rank, choose: () => onExtension({ name: skill.name, path: skill.path }) });
+    if (!term && !showOffice && ++standalone >= 4) break;
   }
-  return choices;
+  return rows.sort((a, b) => a.rank - b.rank).slice(0, 12);
 }
 
 export function ComposerMentionMenu(props: Props): ReactElement {
-  const { query, searchFiles, listSkills, listPackages, onFile, home, scope: { cwd, threadId } } = props;
+  const { query, searchFiles, listSkills, listPackages, onFile, onExtension, home, scope: { cwd, threadId } } = props;
   const [catalog, setCatalog] = useState<{ skills: SkillMetadata[]; packages: PersonalPackage[]; errors: string[] }>();
   const [files, setFiles] = useState<{ query: string; results: FuzzyFileSearchResult[]; error?: string }>();
   const [officeQuery, setOfficeQuery] = useState<string | null>(null);
@@ -139,17 +132,18 @@ export function ComposerMentionMenu(props: Props): ReactElement {
   }, [query, searchFiles]);
 
   const matches = files?.query === query ? files : undefined;
-  const plugins = useMemo(() => pluginCatalog(home, { cwd, threadId }, catalog?.skills ?? [], catalog?.packages ?? []),
+  const directory = useMemo(() => mentionCatalog(home, { cwd, threadId }, catalog?.skills ?? [], catalog?.packages ?? []),
     [catalog, home, cwd, threadId]);
-  const choices = extensionChoices(plugins, props, showOffice, () => {
+  const choices = useMemo(() => extensionChoices(directory, query, onExtension, showOffice, () => {
     setOfficeQuery(query);
     setSelection(undefined);
-  });
+  }), [directory, query, onExtension, showOffice]);
   const results: Choice[] = showOffice ? [] : (matches?.results ?? []).map(file => ({
+    rank: query && file.file_name.toLocaleLowerCase() === query.toLocaleLowerCase() ? 0 : 3,
     key: file.root + ":" + file.path, Icon: file.match_type === "directory" ? Folder : File, title: file.file_name,
     subtitle: file.match_type === "directory" ? "目录" : file.file_name === file.path ? "文件" : file.path, choose: () => onFile(file),
   }));
-  const items = [...choices, ...results];
+  const items = [...choices, ...results].sort((a, b) => a.rank - b.rank);
   const index = Math.max(0, items.findIndex(row => row.key === selection));
   const loading = !catalog || (!showOffice && !matches);
   useImperativeHandle(props.ref, () => event => {
@@ -173,15 +167,15 @@ export function ComposerMentionMenu(props: Props): ReactElement {
     return () => input?.removeAttribute("aria-activedescendant");
   }, [index, query, showOffice, items.length]);
 
-  return <div ref={list} className="file-mention-menu" role="listbox" id="composer-mentions" aria-label="插件与项目文件">
-    <header><span>{showOffice ? "栖舟办公" : "插件与项目文件"}</span>{loading && <small>搜索中…</small>}</header>
+  return <div ref={list} className="file-mention-menu" role="listbox" id="composer-mentions" aria-label={showOffice ? "栖舟办公" : "技能、插件与项目文件"}>
     {items.map(({ key, Icon, title, subtitle, choose }, i) =>
       <button key={key} type="button" role="option" id={`mention-option-${i}`} aria-selected={i === index} tabIndex={-1}
-        title={title + " · " + subtitle} onMouseDown={event => event.preventDefault()} onClick={choose}>
+        title={title + " · " + subtitle} onMouseMove={() => { if (i !== index) setSelection(key); }}
+        onMouseDown={event => event.preventDefault()} onClick={choose}>
         <Icon aria-hidden="true" /><span><strong>{title}</strong><small>{subtitle}</small></span>
       </button>)}
-    {!loading && !items.length && <p>没有匹配的插件或文件。</p>}
-    {[...new Set([...(catalog?.errors ?? []), plugins.error, matches?.error])].map(error =>
+    {!items.length && <p role="status">{loading ? "搜索中…" : "没有匹配的技能、插件或文件"}</p>}
+    {[...new Set([...(catalog?.errors ?? []), directory.policyError, matches?.error])].map(error =>
       error && <p key={error} role="alert">{error}</p>)}
   </div>;
 }

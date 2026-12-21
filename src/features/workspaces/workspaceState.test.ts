@@ -4,7 +4,7 @@ import {
   isPathWithinRoot,
   isDefaultProjectPath,
   joinProjectPath,
-  replaceActiveFileMention,
+  replaceActiveMention,
   resolveFileSearchPath,
   resolveAbsoluteLinkedPath,
   resolveLinkedProjectPath,
@@ -15,9 +15,14 @@ import {
 describe("workspace composer helpers", () => {
   it("extracts and replaces the active mention token", () => {
     expect(activeFileMentionQuery("检查一下 @App")).toBe("App");
+    expect(activeFileMentionQuery("请用@代码")).toBe("代码");
+    expect(activeFileMentionQuery("请用：@")).toBe("");
+    expect(activeFileMentionQuery("a@example.com")).toBeNull();
+    expect(activeFileMentionQuery("@@代码")).toBeNull();
+    expect(replaceActiveMention("检查@App", "@$&.tsx ")).toBe("检查@$&.tsx ");
     expect(activeFileMentionQuery("@src/")).toBe("src/");
     expect(activeFileMentionQuery("普通消息")).toBeNull();
-    expect(replaceActiveFileMention("检查 @App", "App.tsx")).toBe("检查 @App.tsx ");
+    expect(replaceActiveMention("检查 @App", "@App.tsx ")).toBe("检查 @App.tsx ");
   });
 
   it("resolves relative search results with the root separator", () => {
