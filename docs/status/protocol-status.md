@@ -2,7 +2,9 @@
 
 - 模块职责：维护 app-server v2 调用面、生成类型和兼容门禁。
 - 当前状态：[生成类型](../../src/generated/app-server)与 `codex-cli 0.177.4` 的 `generate-ts --experimental` 对齐。初始化声明 `experimentalApi: true`，实验已读接口仅通过协议客户端调用。核对可用能力看源码实际调用和探针结果，不以生成文件数量判断；公开包见[测试与发布](testing-release-status.md#最近发布)。
-- 最近变更：主对话通过 `plugin/list` 查询本地目录，限定 `marketplaceKinds: ["local"]`，[输入序列化](../../src/features/runtime/sessionInput.ts)将栖舟办公作为一条 v2 `UserInput.mention` 提交，路径为 `plugin://xizhou-office@xizhou-builtin`，不传草稿位置和显示名。`mcpServerStatus/list` 区分[列表与单项查询](agent-capabilities-status.md#mcp-配置与运行状态)。
+- 最近变更：[MCP 配置](agent-capabilities-status.md#mcp-配置与运行状态)沿用 `config/read` 和 `config/batchWrite`，未扩展 app-server 调用面。MCP 版本由 Core 与服务决定，不由 app-server v2 版本或界面标签决定。
+- MCP 兼容性：0.177.4 的[本地 STDIO 策略](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/rmcp-client/src/protocol_mode.rs)支持对符合条件的服务先尝试新版发现。流式 HTTP 默认仍使用旧握手。栖舟未开启开发中的 [mcp_2026_07_28](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/features/src/lib.rs#L1960-L1964)，升级前用[隔离探针](testing-release-status.md#内核与技能)复核两种传输。
+- 插件引用：主对话通过 `plugin/list` 查询本地目录，限定 `marketplaceKinds: ["local"]`，[输入序列化](../../src/features/runtime/sessionInput.ts)将栖舟办公作为一条 v2 `UserInput.mention` 提交，路径为 `plugin://xizhou-office@xizhou-builtin`，不传草稿位置和显示名。`mcpServerStatus/list` 区分[列表与单项查询](agent-capabilities-status.md#mcp-配置与运行状态)。
 - 当前接口：[扩展客户端](../../src/features/runtime/extensionClient.ts)复用 `plugin/read`、`plugin/install`、`plugin/uninstall` 与 `turn/start.disabledPluginIds`。用 `config/read` 核对服务包注册，不主动探活。`plugin/read` 返回的来源版本不能证明已安装版本。
 - 仅[临时插件对话](app-server-client-status.md#连接和消息归属)使用实验字段 `thread/start.dynamicTools` 和反向请求 `item/tool/call`。动态工具列表不能限制内核的全部工具。
 - 权限与历史：通过 `permissionProfile/list`、`permissions`、`activePermissionProfile` 和 `thread/resume.initialTurnsPage` 同步。命名权限不能和 `sandbox` / `sandboxPolicy` 混传。见[审批](approvals-status.md)和[项目与线程](workspace-thread-status.md)。

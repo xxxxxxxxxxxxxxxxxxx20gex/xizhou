@@ -11,7 +11,7 @@ import { fixture } from "../bridge-fixtures.mjs";
 
 const runtime = resolve(import.meta.dirname, "../../../src-tauri/binaries/codex-x86_64-pc-windows-msvc.exe");
 
-export async function isolated(run) {
+export async function isolated(run, executable = runtime) {
   const parent = await realpath(tmpdir());
   const root = await mkdtemp(join(parent, "xizhou-plugins-"));
   const home = join(root, "runtime");
@@ -83,10 +83,11 @@ export async function isolated(run) {
       "model_providers.probe.request_max_retries=0", "model_providers.probe.stream_max_retries=0",
     ];
     const env = { CODEX_HOME: home, OPENAI_API_KEY: "local-test-only", USERPROFILE: root, TEMP: root, TMP: root };
+    env.MCP_FIXTURE_VALUE = "fixture-only";
     for (const key of ["SystemRoot", "Path", "ComSpec", "PATHEXT", "ProgramFiles"]) {
       if (process.env[key]) env[key] = process.env[key];
     }
-    const server = spawn(runtime, ["app-server", "--stdio", ...args.flatMap((arg) => ["-c", arg])], {
+    const server = spawn(executable, ["app-server", "--stdio", ...args.flatMap((arg) => ["-c", arg])], {
       cwd, env, windowsHide: true, stdio: ["pipe", "pipe", "ignore"],
     });
     child = server;

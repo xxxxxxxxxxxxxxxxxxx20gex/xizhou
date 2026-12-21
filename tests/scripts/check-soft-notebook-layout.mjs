@@ -301,6 +301,14 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           }), "MCP source tabs leave room for refresh and add");
           await locator.getByRole("button", { name: "编辑 browser" }).click();
           await page.getByLabel("可执行命令").fill("uvx");
+          await page.getByRole("button", {name:"添加环境变量"}).click();
+          await page.getByLabel("环境变量 1 变量名").fill("MODE");
+          await page.getByLabel("环境变量 1 值").fill("local");
+          await page.getByRole("button",{name:"流式 HTTP"}).click();
+          await page.getByRole("button",{name:"添加请求头"}).click();
+          assert(await locator.locator(".mcp-config-form").evaluate(el => el.scrollWidth <= el.clientWidth));
+          await page.getByRole("button",{name:"STDIO"}).click();
+          assert.equal(await page.getByLabel("环境变量 1 值").inputValue(),"local");
           assert(await locator.locator(".mcp-config-form").evaluate(el => el.scrollWidth <= el.clientWidth));
           await content.evaluate(el => el.style.removeProperty("width"));
           await skills.click();

@@ -26,7 +26,7 @@ interface Props {
 function sourceLabel(pluginId: string | null, config?: McpConfig): string {
   if (pluginId) return "插件 · " + pluginId.split("@")[0];
   if (!config) return "独立 · 其他配置";
-  return config.url ? "独立 · HTTP" : "独立 · 本地命令";
+  return config.url ? "独立 · 流式 HTTP" : "独立 · 本地命令";
 }
 
 export function McpServerRow({ registration, actions, config, loadServers, busy, loggingIn, login, preview }: Props) {

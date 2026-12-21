@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { errorMessage } from "../../shared/errors";
-import { bearerEnv, mcpHttpUrl, mcpKey, type McpConfig, type McpRegistration, type UserMcpConfig } from "../extensions/mcpConfig";
+import { McpConnectionFields } from "./McpConnectionFields";
+import { buildMcpConfig, mcpDraft, type McpDraft } from "../extensions/mcpDraft";
+import { mcpKey, type McpConfig, type McpRegistration, type UserMcpConfig } from "../extensions/mcpConfig";
 import { CatalogTabs, catalogSources, type CatalogSource } from "./CatalogTabs";
 
 const tokenRestartHint = "新 Token 需重启栖舟。请等任务结束后，右键托盘图标选择「退出栖舟」，再重新打开。";
@@ -62,15 +64,10 @@ function serverRows(config: UserMcpConfig | null, groups: Map<string, McpRegistr
 
 export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, onAdded, registrations, renderServer, refreshRevision, workspace }: Props) {
   const [config, setConfig] = useState<UserMcpConfig | null>(null);
-  const [editor, setEditor] = useState<{ server: string | null; snapshot: UserMcpConfig } | null>(null);
+  const [editor, setEditor] = useState<{ server: string | null; snapshot: UserMcpConfig; draft: McpDraft } | null>(null);
   const editorOpen = editor !== null;
   const editing = editor?.server ?? null;
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [transport, setTransport] = useState("stdio");
-  const [endpoint, setEndpoint] = useState("");
-  const [args, setArgs] = useState("[]");
-  const [envVars, setEnvVars] = useState("");
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
   const [failedReload, setFailedReload] = useState<number | null>(null);
@@ -109,50 +106,28 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
 
   function edit(server: string | null) {
     if (!config) return;
-    setEditor({ server, snapshot: config });
-    setError(""); setNotice(""); setConfirmDelete(null);
-    const value = server ? config.servers[server] : undefined;
-    setName(server ?? "");
-    setTransport(value?.url ? "http" : "stdio");
-    setEndpoint(String(value?.url ?? value?.command ?? ""));
-    setArgs(JSON.stringify(value?.args ?? []));
-    setEnvVars(Array.isArray(value?.env_vars) ? value.env_vars.join(", ") : "");
-    if (tokenRef.current) tokenRef.current.value = "";
-  }
-
-  function buildConfig(server: string, original: McpConfig, newToken: boolean): McpConfig {
-    const value = { ...original };
-    delete value.command; delete value.args; delete value.url;
-    if (transport === "http") {
-      value.url = mcpHttpUrl(endpoint);
-      delete value.env_vars; delete value.env; delete value.cwd;
-      if (newToken) value.bearer_token_env_var = bearerEnv(server);
-    } else {
-      const parsed: unknown = JSON.parse(args);
-      if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === "string")) throw new Error("参数必须是 JSON 字符串数组。");
-      const variables = envVars.split(",").map((item) => item.trim()).filter(Boolean);
-      if (variables.some((item) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(item))) throw new Error("环境变量名格式无效；请使用逗号分隔。");
-      value.command = endpoint.trim(); value.args = parsed; value.env_vars = variables;
-      delete value.bearer_token_env_var; delete value.http_headers; delete value.env_http_headers;
-    }
-    return value;
+    try {
+      const draft = mcpDraft(server ?? "", server ? config.servers[server] : {});
+      setEditor({ server, snapshot: config, draft });
+      setError(""); setNotice(""); setConfirmDelete(null);
+    } catch (failure) { setError(errorMessage(failure)); }
   }
 
   async function save() {
     if (!config || !editor || saving.current) return;
     saving.current = true;
-    const secret = transport === "http" ? tokenRef.current?.value : undefined;
+    const { draft } = editor;
+    const secret = draft.transport === "http" && draft.auth === "vault" ? tokenRef.current?.value : undefined;
     setBusy(true); setError(""); setNotice("");
     let configSaved = false;
     let writeAttempted = false;
     try {
-      const server = name.trim();
+      const server = draft.name.trim();
       mcpKey(server);
       if (!editing && Object.prototype.hasOwnProperty.call(config.servers, server)) throw new Error("同名服务器已存在，请点击编辑。");
-      if (!endpoint.trim()) throw new Error("请输入命令或 HTTP 地址。");
       if (secret && /[\r\n\0]/.test(secret)) throw new Error("Token 不能包含换行符或空字符。");
       const original = editing ? editor.snapshot.servers[editing] : { enabled: true };
-      const value = buildConfig(server, original, !!secret);
+      const value = buildMcpConfig(draft, original, !!secret);
       writeAttempted = true;
       const result = await write(server, value, editor.snapshot.version);
       configSaved = true;
@@ -166,7 +141,7 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
       if (configSaved) setEditor(null);
       setError(configSaved ? "配置已保存，但凭据保存失败。请重新编辑并输入 Token。" : errorMessage(value));
     } finally {
-      if (tokenRef.current) tokenRef.current.value = "";
+      if (configSaved && tokenRef.current) tokenRef.current.value = "";
       if (configSaved) {
         if (!editing) onAdded?.();
         onChanged();
@@ -232,16 +207,11 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
     {editorOpen && <header className="mcp-config-toolbar">
       <button type="button" disabled={busy} onClick={closeEditor}><ArrowLeft aria-hidden="true" />返回列表</button>
       <strong>{editing ? `编辑 ${editing}` : "添加服务器"}</strong>
-      {workspace?.refreshButton}
     </header>}
-    {editorOpen && workspace?.feedback}
     {editorOpen && <form className="mcp-config-form" onChange={() => setError("")} onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <fieldset disabled={busy || !config}>
-        <label>服务器名称<input autoFocus={editing === null} required value={name} disabled={editing !== null} placeholder="例如：browser-tools" onChange={(event) => setName(event.target.value)} /></label>
-        <label>连接方式<select value={transport} onChange={(event) => { setTransport(event.target.value); setEndpoint(""); }}><option value="stdio">本地命令（stdio）</option><option value="http">HTTP</option></select></label>
-        <label>{transport === "http" ? "HTTP 地址" : "可执行命令"}<input autoFocus={editing !== null} required value={endpoint} placeholder={transport === "http" ? "https://example.com/mcp" : "例如：npx、uvx 或程序完整路径"} onChange={(event) => setEndpoint(event.target.value)} /></label>
-        {transport === "stdio" ? <><label>参数（JSON 数组）<input value={args} onChange={(event) => setArgs(event.target.value)} /></label><label>传入的环境变量名（逗号分隔）<input value={envVars} onChange={(event) => setEnvVars(event.target.value)} /></label></> : <label>Bearer Token（留空保留现有凭据）<input type="password" ref={tokenRef} autoComplete="new-password" /></label>}
-        <p className="mcp-form-hint">{transport === "http" ? "Token 存入 Windows 凭据管理器，留空保留现有凭据。" : "参数使用 JSON 字符串数组；环境变量填写名称，不在这里输入密钥。"}</p>
+        <McpConnectionFields draft={editor.draft} editing={editing !== null} tokenRef={tokenRef}
+          update={patch => setEditor(current => current && { ...current, draft: { ...current.draft, ...patch } })} />
       </fieldset>
       <div className="extension-actions">
         {(error || readError) && <span className="error" role="alert">{error || readError}</span>}

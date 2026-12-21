@@ -2,7 +2,7 @@
 
 - 模块职责：把 app-server 的 Skill、MCP、上下文压缩、目标、计划和 Review 映射为 Composer `+` 菜单与 `/` 快捷命令体验。
 - 当前状态：工作台管理独立 Skill、用户级 MCP 和经确认安装的个人插件包，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：栖舟办公使用原生插件身份，主对话支持整包引用与单项选择。
+- 最近变更：[MCP 配置](#mcp-配置与运行状态)支持逐行编辑本地命令参数、环境变量和流式 HTTP 请求头。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
 - 最后更新：2026-12-21
 
@@ -46,6 +46,7 @@
 ## MCP 配置与运行状态
 
 - 「插件 → MCP」与 `/mcp` 浮窗共用服务器状态和配置表单。MCP 启动状态、OAuth 结果及本地 MCP 配置写入只更新 `mcpRevision`。进入 MCP 标签时读取服务器，按名称过滤。切换标签保留编辑草稿及原始版本，隐藏期间暂停自动刷新状态。取消编辑时释放原始配置快照。退出管理页或切换会话不保留未提交的表单。
+- [连接表单](../../src/features/commands/McpConnectionFields.tsx)使用[配置草稿](../../src/features/extensions/mcpDraft.ts)。STDIO 编辑命令、逐项参数、固定和传递环境变量、工作目录。流式 HTTP 编辑地址、Bearer 来源、固定和引用变量的请求头。切换连接方式保留普通草稿，保存仅提交选定方式的连接字段和原有通用策略。协议版本由[内核协商](protocol-status.md)，独立配置不放宽个人插件的服务限制。
 - [状态读取](../../src/features/runtime/useAgentCommands.ts)在无会话时跳过自动探测，仅显示有效配置层中的名称、用户配置和可读取的托管包服务声明。此列表可能缺少只在运行时注册的服务。手动刷新会重新加载配置并主动发现服务。有会话时用 `mcpServerStatus/list` 的 `toolsAndAuthOnly` 列表，展开时才按名称和当前环境请求 `full`，不为查看列表新建会话。
 - 无会话时，[服务行](../../src/features/commands/McpServerRow.tsx)展开只按名称查询。托管包声明没有环境，按服务名和完整插件 ID [匹配唯一注册](../../src/features/extensions/mcpConfig.ts)。列表已指定环境时必须同时匹配该环境。未匹配或结果含糊时提示刷新。OAuth 与资源读取沿用匹配到的 `environmentId`。
 - 只以 `runtimeStatus` 判断连接。未探测的声明显示配置状态，探测无运行状态显示「状态未知」。搜索可匹配服务名和所属插件名。

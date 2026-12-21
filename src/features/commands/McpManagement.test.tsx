@@ -30,7 +30,7 @@ async function addHttp(url: string) {
   await waitFor(() => expect(screen.getByRole("button", { name: "添加服务器" }).hasAttribute("disabled")).toBe(false));
   fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
   fireEvent.change(screen.getByLabelText("服务器名称"), { target: { value: "test" } });
-  fireEvent.change(screen.getByLabelText("连接方式"), { target: { value: "http" } });
+  fireEvent.click(screen.getByRole("button", { name: "流式 HTTP" }));
   fireEvent.change(screen.getByLabelText("HTTP 地址"), { target: { value: url } });
   fireEvent.change(screen.getByLabelText(/Bearer Token/), { target: { value: "dummy-token" } });
 }
@@ -50,6 +50,52 @@ it("distinguishes active system MCP names from overlapping project and user conf
 });
 
 describe("MCP mutation boundaries", () => {
+  it("keeps both drafts and submits only Streamable HTTP fields without storing a token", async () => {
+    const props = defaults();
+    render(<McpStatusPanel {...props} />);
+    await addHttp("https://example.com/mcp");
+    const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    change("认证方式", "variable");
+    change("Bearer 令牌环境变量", "TOOLS_BEARER");
+    click("添加请求头");
+    change("请求头 1 请求头名称", "X-Workspace");
+    change("请求头 1 值", "qa");
+    click("添加变量");
+    change("来自环境变量的请求头 1 请求头名称", "X-Api-Key");
+    change("来自环境变量的请求头 1 环境变量名", "TOOLS_KEY");
+    click("STDIO");
+    change("可执行命令", "node");
+    click("添加参数");
+    change("参数 1 参数值", "team notes");
+    click("流式 HTTP");
+    expect(screen.getByLabelText("请求头 1 值")).toHaveProperty("value", "qa");
+    click("添加服务器");
+    await waitFor(() => expect(props.writeConfig).toHaveBeenCalledWith("test", {
+      enabled: true, url: "https://example.com/mcp", bearer_token_env_var: "TOOLS_BEARER",
+      http_headers: { "X-Workspace": "qa" }, env_http_headers: { "X-Api-Key": "TOOLS_KEY" },
+    }, "v1"));
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("edits STDIO by row, retaining argument boundaries, environment sources and unrelated policies", async () => {
+    const props = defaults();
+    const config = { command: "node", args: ["script.js", "old"], env: { MODE: "qa" },
+      env_vars: [{ name: "FROM_HOST", source: "local" }], cwd: "D:/work", enabled: false, tool_timeout_sec: 45 };
+    render(<McpStatusPanel {...props} readConfig={async () => ({ version: "v3", servers: { test: config } })} />);
+    fireEvent.click(await screen.findByRole("button", { name: "编辑 test" }));
+    fireEvent.click(screen.getByRole("button", { name: "删除参数 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "添加参数" }));
+    fireEvent.change(screen.getByLabelText("参数 2 参数值"), { target: { value: "a b,c" } });
+    fireEvent.change(screen.getByLabelText("环境变量 1 值"), { target: { value: "local" } });
+    fireEvent.click(screen.getByRole("button", { name: "流式 HTTP" }));
+    fireEvent.click(screen.getByRole("button", { name: "STDIO" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
+    await waitFor(() => expect(props.writeConfig).toHaveBeenCalledWith("test", {
+      ...config, args: ["script.js", "a b,c"], env: { MODE: "local" },
+    }, "v3"));
+  });
+
   it.each(["http://example.com/mcp", "http://192.168.1.8/mcp", "http://localhost.evil.test/mcp"])("rejects remote plaintext endpoint %s before persistence", async (url) => {
     const props = defaults(); render(<McpStatusPanel {...props} />);
     await addHttp(url); fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
