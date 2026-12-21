@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type Ref } from "react";
 import { BriefcaseBusiness, File, Folder, Package, type LucideIcon } from "lucide-react";
 import type { FuzzyFileSearchResult } from "../../generated/app-server/FuzzyFileSearchResult";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
@@ -29,28 +29,68 @@ interface Choice {
   choose: () => void;
 }
 
-function pluginCatalog(home: string, scope: Scope, skills: SkillMetadata[], packages: PersonalPackage[]) {
+interface PluginCatalog {
+  office: SkillMetadata[];
+  ids: string[];
+  error?: string;
+}
+
+function pluginCatalog(home: string, scope: Scope, skills: SkillMetadata[], packages: PersonalPackage[]): PluginCatalog {
   const { members } = classifySkills(skills.filter(skill => skill.enabled && skill.pluginId), home);
   const office = members.get(officeId) ?? [];
   const ids: string[] = [];
   for (const id of members.keys()) {
     if (id !== officeId && !managedPackageName(id)) ids.push(id);
   }
-  if (packages.length) {
-    try {
-      const rules = readRules(home);
-      for (const pkg of packages) {
-        if (effectiveMode(rules, pkg.name, scope) === "off") continue;
-        const id = packageId(pkg.name);
-        if (members.has(id) || pkg.mcpServers?.length) ids.push(id);
-      }
-    } catch (error) { return { office, ids, error: errorMessage(error) }; }
+  if (!packages.length) return { office, ids };
+  let rules;
+  try { rules = readRules(home); }
+  catch (error) { return { office, ids, error: errorMessage(error) }; }
+  for (const pkg of packages) {
+    if (effectiveMode(rules, pkg.name, scope) === "off") continue;
+    const id = packageId(pkg.name);
+    if (members.has(id) || pkg.mcpServers?.length) ids.push(id);
   }
   return { office, ids };
 }
 
-export function ComposerMentionMenu(props: Props) {
-  const { query, searchFiles, listSkills, listPackages, onFile, onExtension, home, scope: { cwd, threadId } } = props;
+function extensionChoices(
+  { office, ids }: PluginCatalog,
+  { query, onExtension }: Props,
+  showOffice: boolean,
+  openOffice: () => void,
+): Choice[] {
+  const term = query.toLowerCase();
+  const choices: Choice[] = [];
+  if (!showOffice && office.length && ("栖舟办公".includes(term) || "office".startsWith(term))) {
+    choices.push({ key: "office", Icon: BriefcaseBusiness, title: "栖舟办公", subtitle: "选择办公技能", choose: openOffice });
+  } else {
+    for (const skill of office) {
+      const info = officeMember(skill)!;
+      if (!showOffice && ![info.title, info.aliases, skill.name].join(" ").toLowerCase().includes(term)) continue;
+      choices.push({ key: skill.path, Icon: info.Icon, title: info.title, subtitle: "栖舟办公",
+        choose: () => onExtension({ name: skill.name, path: skill.path }) });
+    }
+  }
+  if (showOffice) return choices;
+  for (const id of ids) {
+    const [name, source] = id.split("@");
+    const normalized = name.toLowerCase();
+    const exact = term === normalized;
+    if (!exact && (choices.length >= 8 || !normalized.includes(term))) continue;
+    let subtitle = "插件";
+    if (managedPackageName(id)) subtitle = "个人插件";
+    else if (source) subtitle += " · " + source;
+    const choice = { key: id, Icon: Package, title: name, subtitle,
+      choose: () => onExtension({ type: "mention", name, path: "plugin://" + id }) };
+    if (exact) choices.unshift(choice);
+    else choices.push(choice);
+  }
+  return choices;
+}
+
+export function ComposerMentionMenu(props: Props): ReactElement {
+  const { query, searchFiles, listSkills, listPackages, onFile, home, scope: { cwd, threadId } } = props;
   const [catalog, setCatalog] = useState<{ skills: SkillMetadata[]; packages: PersonalPackage[]; errors: string[] }>();
   const [files, setFiles] = useState<{ query: string; results: FuzzyFileSearchResult[]; error?: string }>();
   const [officeQuery, setOfficeQuery] = useState<string | null>(null);
@@ -101,31 +141,10 @@ export function ComposerMentionMenu(props: Props) {
   const matches = files?.query === query ? files : undefined;
   const plugins = useMemo(() => pluginCatalog(home, { cwd, threadId }, catalog?.skills ?? [], catalog?.packages ?? []),
     [catalog, home, cwd, threadId]);
-  const term = query.toLowerCase();
-  const choices: Choice[] = [];
-  if (plugins.office.length && !showOffice && ("栖舟办公".includes(term) || "office".startsWith(term))) {
-    choices.push({ key: "office", Icon: BriefcaseBusiness, title: "栖舟办公", subtitle: "选择办公技能",
-      choose: () => { setOfficeQuery(query); setSelection(undefined); } });
-  } else {
-    for (const skill of plugins.office) {
-      const info = officeMember(skill)!;
-      if (!showOffice && ![info.title, info.aliases, skill.name].join(" ").toLowerCase().includes(term)) continue;
-      choices.push({ key: skill.path, Icon: info.Icon, title: info.title, subtitle: "栖舟办公",
-        choose: () => onExtension({ name: skill.name, path: skill.path }) });
-    }
-  }
-  if (!showOffice) {
-    for (const id of plugins.ids) {
-      const [name, source] = id.split("@");
-      const exact = term === name.toLowerCase();
-      if (!exact && (choices.length >= 8 || !name.toLowerCase().includes(term))) continue;
-      const subtitle = managedPackageName(id) ? "个人插件" : source ? "插件 · " + source : "插件";
-      const choice = { key: id, Icon: Package, title: name, subtitle,
-        choose: () => onExtension({ type: "mention", name, path: "plugin://" + id }) };
-      if (exact) choices.unshift(choice);
-      else choices.push(choice);
-    }
-  }
+  const choices = extensionChoices(plugins, props, showOffice, () => {
+    setOfficeQuery(query);
+    setSelection(undefined);
+  });
   const results: Choice[] = showOffice ? [] : (matches?.results ?? []).map(file => ({
     key: file.root + ":" + file.path, Icon: file.match_type === "directory" ? Folder : File, title: file.file_name,
     subtitle: file.match_type === "directory" ? "目录" : file.file_name === file.path ? "文件" : file.path, choose: () => onFile(file),
