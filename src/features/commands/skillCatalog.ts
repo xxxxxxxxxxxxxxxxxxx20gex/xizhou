@@ -1,3 +1,4 @@
+import { isOfficeGuide, officeId, officeReference } from "../extensions/officePlugin";
 import { BookOpen, FileSearch, FileText, Files, KeyRound, LayoutTemplate, MapPin, MonitorCog, Presentation, Sheet, Sparkles } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 
@@ -26,9 +27,13 @@ const officeMembers = [
   { owner: "pdf", name: "pdf", title: "PDF", description: "阅读、制作和检查 PDF 文件", Icon: Files, aliases: "" },
   { owner: "template-creator", name: "template-creator", title: "模板制作", description: "将常用版式保存为可复用的模板", Icon: LayoutTemplate, aliases: "" },
   { owner: "spreadsheets", name: "excel-live-control", title: "Excel 实时控制", description: "操作已打开的工作簿，需要先连接 Excel", Icon: MonitorCog, aliases: "" },
-].map((item, order) => ({ ...item, order, source: "栖舟办公", aliases: "栖舟办公 xizhou office " + item.aliases }));
+].map((item, order) => ({ ...item, order, source: officeReference.label, aliases: officeId + " 栖舟办公 xizhou office " + item.aliases }));
+
+const guide = { title: "办公协作", description: "按任务选用当前可用的办公技能", Icon: Sparkles,
+  order: -1, source: officeReference.label, aliases: officeId + " 栖舟办公 office" };
 
 export function officeMember(skill: SkillMetadata) {
+  if (isOfficeGuide(skill)) return guide;
   if (!skill.pluginId) return;
   const name = skill.name.toLowerCase();
   return officeMembers.find(item => skill.pluginId === item.owner + "@openai-primary-runtime"
@@ -43,8 +48,7 @@ export function localFolder(skill: SkillMetadata, home: string) {
   return path.startsWith(root) ? /^([^/.][^/]*)\/skill\.md$/.exec(path.slice(root.length))?.[1] : null;
 }
 
-export const officeId = Symbol("栖舟办公");
-export type CatalogId = string | typeof officeId;
+export type CatalogId = string;
 
 export function classifySkills(skills: SkillMetadata[], home: string) {
   const installed = new Map<string, SkillMetadata>();
@@ -66,7 +70,9 @@ export function classifySkills(skills: SkillMetadata[], home: string) {
     if (folder && builtins.some(item => item.id === folder)) installed.set(folder, skill);
     else others.push(skill);
   }
-  if (office.length) members.set(officeId, office.sort((a, b) => a.order - b.order).map(item => item.skill));
+  if (office.length) members.set(officeId, [
+    ...office.sort((a, b) => a.order - b.order).map(item => item.skill), ...members.get(officeId) ?? [],
+  ]);
   others.sort((a, b) => a.name.localeCompare(b.name, "zh-CN") || a.path.localeCompare(b.path, "en"));
   return { installed, members, others };
 }

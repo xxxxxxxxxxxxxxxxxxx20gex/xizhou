@@ -2,18 +2,11 @@ import { describe, expect, it } from "vitest";
 import { buildUserInput, extensionMentions } from "./sessionInput";
 
 describe("buildUserInput", () => {
-  it("expands the office draft once per full plugin ID while preserving explicit skills and other sources", () => {
-    const docs = { type: "mention" as const, name: "documents", path: "plugin://documents@openai-primary-runtime" };
-    const other = { ...docs, path: "plugin://documents@other" };
-    const group = { type: "pluginGroup", name: "栖舟办公", path: "group:office", offset: 2,
-      pluginIds: ["documents@openai-primary-runtime", "spreadsheets@openai-primary-runtime"] } as const;
-    const skill = { name: "documents:documents", path: "C:/word" };
-    const sheet = { type: "mention", name: "spreadsheets", path: "plugin://spreadsheets@openai-primary-runtime" };
-    for (const items of [[docs, group], [group, docs]]) {
-      const input = buildUserInput("请用", [], [...items, other, skill]);
-      expect(input.slice(1)).toEqual([docs, sheet, other, { type: "skill", ...skill }]);
-      expect(extensionMentions(input)).toEqual([docs, sheet, other, skill]);
-    }
+  it("sends the office ID once and restores its label from native history", () => {
+    const item = { type: "mention" as const, name: "xizhou-office", path: "plugin://xizhou-office@xizhou-builtin" };
+    const input = buildUserInput("请用", [], [{ ...item, label: "栖舟办公", offset: 2 }]);
+    expect(input.slice(1)).toEqual([item]);
+    expect(extensionMentions(input)).toEqual([{ ...item, label: "栖舟办公" }]);
   });
 
   it("preserves plugin references through native input and editing without treating files as extensions", () => {

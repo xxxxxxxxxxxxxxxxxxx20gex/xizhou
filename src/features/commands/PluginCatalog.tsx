@@ -5,8 +5,9 @@ import type { PluginGroup } from "../extensions/pluginGroups";
 import type { PersonalPackage } from "../extensions/pluginPackages";
 import { packageId, type Scope } from "../extensions/pluginPolicy";
 import { CatalogError, type CatalogSource } from "./CatalogTabs";
+import { officeId, officeReference } from "../extensions/officePlugin";
 import { PackageRows } from "./PackageRows";
-import { matchesSkillQuery, officeId, skillInfo, type CatalogId } from "./skillCatalog";
+import { matchesSkillQuery, skillInfo, type CatalogId } from "./skillCatalog";
 
 export interface PackageCatalog {
   listPackages: () => Promise<PersonalPackage[]>;
@@ -73,7 +74,7 @@ function packageSummary(id: CatalogId, skills: SkillMetadata[]) {
   const office = id === officeId;
   return {
     Icon: office ? BriefcaseBusiness : Package,
-    title: office ? "栖舟办公" : id.split("@")[0],
+    title: office ? officeReference.label : id.split("@")[0],
     status: `已启用 ${skills.filter(skill => skill.enabled).length} / ${skills.length}`,
   };
 }
@@ -101,6 +102,7 @@ export function PackageDetail({ id, members, record, manage, loadError, packageE
       {id === officeId && <span>{status}</span>}
       {current && <button type="button" className="skill-management-install" onClick={() => manage(current)}>管理插件</button>}
     </header>
+    {id === officeId && <p className="package-services">{officeId}</p>}
     <CatalogError message={error} retry={retry} />
     {services.length > 0 && <p className="package-services">MCP 服务 · {services.join("、")}</p>}
     <section className="package-members" aria-label="包内技能">

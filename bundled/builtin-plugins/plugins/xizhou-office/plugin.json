@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "xizhou-office",
+  "version": "1.0.0",
+  "description": "根据交付目标选用当前可用的文档、表格、演示、PDF 和模板技能。",
+  "extensions": {
+    "com.openai": {
+      "interface": { "displayName": "栖舟办公" }
+    }
+  }
+}

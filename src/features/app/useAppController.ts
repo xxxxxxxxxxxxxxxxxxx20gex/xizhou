@@ -9,6 +9,7 @@ import {
   type PermissionMode,
 } from "../approvals/permissionModes";
 import { commandDisabled } from "../commands/SlashCommandMenu";
+import { officeReference } from "../extensions/officePlugin";
 import { refreshSelectedSkills } from "../commands/skillSelection";
 import { activeSlashCommandQuery, matchingSlashCommands } from "../commands/slashCommands";
 import { composerSubmitAction } from "../composer/SendModeControl";
@@ -93,7 +94,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const { commandPanel, setCommandPanel, setCommandNotice, setComposerIntent, composerRef, runSlashCommand, submitWithMode } = submission;
   const sidebarProjects = useSidebarProjects(session.codexHome ?? "");
   const listAvailableSkills = session.listSkills;
-  const hasSelectedSkills = useEffectEvent(() => skills.some(item => item.type !== "mention"));
+  const hasSelectedSkills = useEffectEvent(() => skills.some(item => item.type !== "mention" || item.path === officeReference.path));
   useEffect(() => {
     if (!session.codexHome || !hasSelectedSkills()) return;
     let active = true;
@@ -413,7 +414,10 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
 
   async function setSkillEnabled(path: string, enabled: boolean) {
     const effectiveEnabled = await session.setSkillEnabled(path, enabled);
-    if (!effectiveEnabled) setSkills((selected) => selected.filter((item) => item.path !== path));
+    if (!effectiveEnabled) {
+      setSkills(selected => selected.filter(item => item.path !== path));
+      if (skills.some(item => item.path === officeReference.path)) session.skillsChanged();
+    }
     return effectiveEnabled;
   }
 

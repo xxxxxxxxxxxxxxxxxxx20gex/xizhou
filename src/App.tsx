@@ -434,7 +434,8 @@ function App() {
                   : composerIntent === "plan" ? "描述需要分析和规划的任务…"
                   : currentProjectPath ? "描述任务，输入 @ 搜索技能、插件或文件，/ 使用命令…" : "正在准备默认项目目录…"} />
               {mentionQuery !== null && <ComposerMentionMenu ref={mentionKey} query={mentionQuery}
-                key={JSON.stringify([session.codexHome, currentProjectPath, session.thread?.id, session.skillsRevision])}
+                key={JSON.stringify([session.codexHome, currentProjectPath, session.thread?.id])}
+                revision={session.skillsRevision} installOffice={session.installOffice}
                 home={session.codexHome} scope={{ cwd: currentProjectPath, threadId: session.thread?.id }}
                 searchFiles={session.searchFiles} listSkills={session.listSkills} listPackages={session.extensions.listPackages}
                 listLocalPlugins={session.extensions.listLocalPlugins}

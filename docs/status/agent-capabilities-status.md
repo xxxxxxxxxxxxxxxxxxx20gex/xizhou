@@ -2,7 +2,7 @@
 
 - 模块职责：把 app-server 的 Skill、MCP、上下文压缩、目标、计划和 Review 映射为 Composer `+` 菜单与 `/` 快捷命令体验。
 - 当前状态：工作台管理独立 Skill、用户级 MCP 和经确认安装的个人插件包，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：主对话支持直接引用「栖舟办公」或单选其中的技能。
+- 最近变更：栖舟办公使用原生插件身份，主对话支持整包引用与单项选择。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
 - 最后更新：2026-12-21
 
@@ -36,8 +36,9 @@
 - 独立技能装卸、更新和 `skills/changed` 通知更新 `skillsRevision`，用于刷新当前的插件或技能视图、选择器以及复核已选技能。随包技能新装后请求默认关闭；启停写入 `skills/config/write`，以 `effectiveEnabled` 为准。管理页另查内置别名，选择器仅列启用项，提交使用 Core 返回的名称与路径。
 - `builtin_skill_updates` 仅在「插件 → 技能」视图检查当前数据目录下、列入随包清单的用户副本。新装和更新时在目录内记录 `.xizhou-builtin.sha256`，用相对路径和内容判定变化。没有基线且内容不同须确认；本地已修改或校验失败不提供覆盖。`update_builtin_skill` 暂存随包副本，核对数据目录和两侧指纹，备份后复核，再原位替换；失败尝试回移，恢复失败提示备份路径。断电可能中断两次移动，恢复见[技能说明](../../README.md#技能)。不修改官方系统技能或其他目录。
 - [技能目录](../../src/features/commands/skillCatalog.ts)默认打开「系统内置」，先按固定顺序展示随包项，再列系统和管理员技能。「个人」列其他用户技能和项目技能。包内成员只在所属包中展示。随包副本按当前用户技能目录的直接子目录名识别，显示副本名称与说明，支持按随包名称搜索旧副本。导入成功时定位对应来源并清空搜索，失败或取消保留原筛选。项目、系统与管理员技能不提供卸载。
-- 「栖舟办公」只聚合 `skills/list` 实际返回且插件 ID 与技能名均匹配的 `openai-primary-runtime` 成员，列在内置标签首位，无成员时隐藏。管理页与 `/skills` 共用中文名称和搜索别名。五个来源包保留原安装与权限边界，开关只写单个技能路径，不迁移文件或新增整包授权。其他来源同名技能沿用原管理规则。
-- `@办公` 与 `@office` 在草稿中插入一个组合。仅纳入有可选成员的来源包，Excel 两项共用一个包。技能目录刷新时只保留原选择中仍有启用成员的来源包，全部失效则移除组合。[提交时](../../src/features/runtime/sessionInput.ts)与单独选择的插件按完整 ID 去重，显式选定的技能仍独立提交。
+- [栖舟办公](../../bundled/builtin-plugins/plugins/xizhou-office/plugin.json)使用 Agent Plugins 1.0 根清单，ID 为 `xizhou-office@xizhou-builtin`。包内只有[办公协作](../../bundled/builtin-plugins/plugins/xizhou-office/skills/office/SKILL.md)。管理页在同一详情展示 `skills/list` 返回且插件 ID 与技能名均匹配的六项 `openai-primary-runtime` 技能，Excel 两项共用一个来源包。管理页与 `/skills` 共用中文名称和搜索别名。五个来源包保留原安装与权限边界，开关只写单个技能路径，不迁移文件或新增整包授权。其他来源同名技能沿用原管理规则。
+- 有可选来源技能时显示 `@办公`。首次引用经确认后，[安装逻辑](../../src/features/extensions/installOffice.ts)使用[随包本地索引](../../bundled/builtin-plugins/.agents/plugins/marketplace.json)读取清单，核对身份和能力，调用 `plugin/install`，刷新技能列表。已安装的同 ID 包不会被覆盖。安装成功后校验失败且仍在同一运行环境时尝试卸载。关闭办公协作后入口只选单项，不自动启用。技能目录刷新时，办公协作或所有来源技能失效则移除草稿中的办公引用。
+- 办公包引用只向模型提示本包能力，不保证模型一定读取协作指南或调用具体技能。必须指定某项时单选该技能。个人包安装器仍按原有清单与权限规则检查，随包入口不接受外部路径。
 - `cs-docs` 区分安装版与源码。`project-management-docs` 侧重导航与交接；`project-doc-audit` 侧重核实已有记录，未要求修改时只读。两者均为技能指令，不改变会话权限。`local-credential-memory` 的授权边界见[凭据安全](credentials-status.md)。
 - 高德支持地点分页、路线消歧、途经点、避收费及真实底图行程图，不自动核实班次、价格或房态。
 - [通用生图](../../bundled/skills/image-gen/SKILL.md)：命名渠道与默认配置独立，配置不完整不借用其他组或对话密钥。仅无新默认配置且未指定渠道时兼容旧环境变量及其型号路由。普通任务直接交付 PNG，视觉检查按需使用预览，失败不自动重发。支持范围见[调用指南](../../bundled/skills/image-gen/references/cli.md)。

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { createRef, type ComponentProps } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { scopeKey, writeRule } from "../extensions/pluginPolicy";
 import { ComposerMentionMenu, type MentionKeyHandler } from "./ComposerMentionMenu";
@@ -15,6 +15,7 @@ function fixture() {
     path: "C:/sample/word", scope: "user" as const, description: "word" };
   const props = {
     ref: createRef<MentionKeyHandler>(), scope, home, query: "", onFile: vi.fn(), onAttachments: vi.fn(), onExtension: vi.fn(),
+    installOffice: vi.fn(async () => {}),
     listLocalPlugins: vi.fn(async () => []),
     listPackages: vi.fn(async () => [pkg, { ...pkg, name: "disabled" }]),
     listSkills: vi.fn(async () => [skill, { ...skill, name: "other", pluginId: "tools@other" },
@@ -53,24 +54,66 @@ it("uses full plugin identities, filters disabled packages and loads the catalog
   expect(props.listSkills).toHaveBeenCalledOnce();
 });
 
-it.each(["办公", "栖舟办公", "办公插件", "Office"])("selects office directly for @%s with distinct enabled sources", async query => {
+const guide = { name: "xizhou-office:office", pluginId: "xizhou-office@xizhou-builtin", enabled: true,
+  path: "guide", scope: "user" as const, description: "办公协作" };
+const nativeOffice = { type: "mention", name: "xizhou-office", label: "栖舟办公", path: "plugin://xizhou-office@xizhou-builtin" };
+
+it.each(["办公", "栖舟办公", "办公插件", "Office", "xizhou-office", guide.pluginId])("selects the installed native office plugin for @%s", async query => {
   const props = fixture();
   const [word, , pdf] = await props.listSkills();
   const sheet = { ...word, name: "spreadsheets:spreadsheets", path: "sheet", pluginId: "spreadsheets@openai-primary-runtime" };
-  const listSkills = async () => [word, sheet, { ...sheet, path: "live", name: "spreadsheets:excel-live-control" },
+  const listSkills = async () => [guide, word, sheet, { ...sheet, path: "live", name: "spreadsheets:excel-live-control" },
     pdf, { ...word, pluginId: "documents@other" }, { ...word, name: "presentations", pluginId: "presentations@openai-primary-runtime" }];
-  const listLocalPlugins = async () => [{ id: "presentations@openai-primary-runtime", title: "Slides", enabled: false }];
+  const listLocalPlugins = async () => [{ id: guide.pluginId, title: "栖舟办公", enabled: true }, { id: "presentations@openai-primary-runtime", title: "Slides", enabled: false }];
   render(<ComposerMentionMenu {...props} listSkills={listSkills} listLocalPlugins={listLocalPlugins} query={query} />);
   const row = await screen.findByText("栖舟办公");
   expect(screen.getAllByRole("option")[0].contains(row)).toBe(true);
   fireEvent.click(row);
-  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({ type: "pluginGroup", name: "栖舟办公",
-    path: "group:office", pluginIds: [word.pluginId, sheet.pluginId] });
+  expect(row.closest("button")?.textContent).toBe("栖舟办公Word 文档、Excel 表格、Excel 实时控制");
+  expect(props.installOffice).not.toHaveBeenCalled();
+  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith(nativeOffice);
+});
+
+it("requires confirmation, allows cancel, and keeps the draft available for retry after a failed install", async () => {
+  const props = fixture();
+  props.installOffice.mockRejectedValueOnce(Error("安装失败"));
+  render(<ComposerMentionMenu {...props} query="办公" />);
+  fireEvent.click(await screen.findByText("栖舟办公"));
+  fireEvent.click(screen.getByText("返回"));
+  expect(props.installOffice).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("栖舟办公"));
+  fireEvent.click(screen.getByText("安装并引用栖舟办公"));
+  await screen.findByText("安装失败");
+  expect(props.onExtension).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("安装并引用栖舟办公"));
+  await waitFor(() => expect(props.onExtension).toHaveBeenCalledExactlyOnceWith(nativeOffice));
+  expect(props.installOffice).toHaveBeenLastCalledWith(props.home);
+});
+
+it("does not insert a delayed install into a different query", async () => {
+  const props = fixture();
+  let finish!: () => void;
+  props.installOffice.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+  const view = render(<ComposerMentionMenu {...props} query="办公" />);
+  fireEvent.click(await screen.findByText("栖舟办公"));
+  fireEvent.click(screen.getByText("安装并引用栖舟办公"));
+  view.rerender(<ComposerMentionMenu {...props} query="docx" />);
+  await act(async () => finish());
+  expect(props.onExtension).not.toHaveBeenCalled();
+});
+
+it("offers members without installing or re-enabling a disabled guide", async () => {
+  const props = fixture();
+  render(<ComposerMentionMenu {...props} query="办公" listSkills={async () => [...await props.listSkills(), { ...guide, enabled: false }]} />);
+  fireEvent.click(await screen.findByText("栖舟办公"));
+  expect(screen.getByText("Word 文档")).toBeTruthy();
+  expect(props.installOffice).not.toHaveBeenCalled();
+  expect(props.onExtension).not.toHaveBeenCalled();
 });
 
 it("moves between the office group and its skills without submitting the draft", async () => {
   const props = fixture();
-  render(<><input onKeyDown={event => props.ref.current?.(event)} /><ComposerMentionMenu {...props} query="办公" /></>);
+  render(<><input onKeyDown={event => props.ref.current?.(event)} /><ComposerMentionMenu {...props} query="办公" listSkills={async () => [...await props.listSkills(), guide]} /></>);
   const input = screen.getByRole("textbox");
   await screen.findByText("栖舟办公");
   expect(fireEvent.keyDown(input, { key: "ArrowRight" })).toBe(false);
@@ -78,7 +121,7 @@ it("moves between the office group and its skills without submitting the draft",
   expect(fireEvent.keyDown(input, { key: "ArrowLeft" })).toBe(false);
   expect(props.onExtension).not.toHaveBeenCalled();
   expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
-  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: "pluginGroup" }));
+  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith(nativeOffice);
 });
 
 it("hides the office group when no enabled office member is available", async () => {

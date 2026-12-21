@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type Ref } from "react";
-import { BriefcaseBusiness, File, Folder, Package, Paperclip, ChevronRight, type LucideIcon } from "lucide-react";
+import { BriefcaseBusiness, File, Folder, Package, Paperclip, ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import type { FuzzyFileSearchResult } from "../../generated/app-server/FuzzyFileSearchResult";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { errorMessage } from "../../shared/errors";
-import { classifySkills, officeId, officeMember } from "../commands/skillCatalog";
+import { classifySkills, officeMember } from "../commands/skillCatalog";
+import { isOfficeGuide, officeId, officeReference } from "../extensions/officePlugin";
 import type { PersonalPackage } from "../extensions/pluginPackages";
 import { selectableSkills, skillOption } from "../commands/skillSelection";
 import { managedPackageName, packageId, type Scope } from "../extensions/pluginPolicy";
@@ -20,6 +21,8 @@ interface Props {
   listPackages: () => Promise<PersonalPackage[]>;
   listLocalPlugins: ExtensionClient["listLocalPlugins"];
   listSkills: () => Promise<SkillMetadata[]>;
+  revision?: number;
+  installOffice: (home: string) => Promise<void>;
   onFile: (file: FuzzyFileSearchResult) => void;
   onAttachments: () => void;
   onExtension: (item: ExtensionMention) => void;
@@ -44,7 +47,9 @@ function mentionCatalog(home: string, scope: Scope, skills: SkillMetadata[], pac
   const { selectable, allowed, policyError } = selectableSkills(home, scope,
     skills.filter(skill => !skill.pluginId || !disabled.has(skill.pluginId)), packages);
   const { members } = classifySkills(selectable, home);
-  const office = (members.get(officeId) ?? []).map(skill => skillOption(skill, home));
+  const office = (members.get(officeId) ?? []).filter(skill => !isOfficeGuide(skill)).map(skill => skillOption(skill, home));
+  const guide = skills.find(isOfficeGuide);
+  const officeState = disabled.has(officeId) || guide?.enabled === false ? "disabled" : guide ? "ready" : "install";
   const ids = new Set<string>();
   for (const id of titles.keys()) {
     const name = managedPackageName(id);
@@ -58,23 +63,26 @@ function mentionCatalog(home: string, scope: Scope, skills: SkillMetadata[], pac
   }
   const officeIds = new Set(office.flatMap(row => row.skill.pluginId ?? []));
   const options = selectable.filter(skill => !officeMember(skill)).map(skill => skillOption(skill, home));
-  return { office, officeIds, ids, titles, options, policyError };
+  ids.delete(officeId);
+  return { officeState, office, officeIds, ids, titles, options, policyError };
 }
 
 function extensionChoices(
-  { office, officeIds, ids, titles, options }: ReturnType<typeof mentionCatalog>,
+  { officeState, office, officeIds, ids, titles, options }: ReturnType<typeof mentionCatalog>,
   query: string,
   onExtension: Props["onExtension"],
   showOffice: boolean,
   openOffice: () => void,
+  offerInstall: () => void,
 ): Choice[] {
   const term = query.toLocaleLowerCase();
   const rows: Choice[] = [];
-  const groupOffice = !showOffice && ("栖舟办公".includes(term) || "office".startsWith(term) || ["办公插件", "栖舟办公插件"].includes(term));
-  if (groupOffice && officeIds.size) {
-    rows.push({ key: "office", Icon: BriefcaseBusiness, title: "栖舟办公", subtitle: office.map(item => item.title).join("、"),
-      rank: 0, expand: openOffice,
-      choose: () => onExtension({ type: "pluginGroup", name: "栖舟办公", path: "group:office", pluginIds: [...officeIds] }) });
+  const groupOffice = !showOffice && (officeReference.label.includes(term) || officeId.includes(term)
+    || ["办公插件", "栖舟办公插件"].includes(term));
+  if (groupOffice && office.length) {
+    const subtitle = officeState === "disabled" ? "办公协作已关闭 · 选择单项技能" : office.map(item => item.title).join("、");
+    rows.push({ key: officeId, Icon: BriefcaseBusiness, title: officeReference.label, subtitle, rank: 0, expand: openOffice,
+      choose: officeState === "disabled" ? openOffice : officeState === "install" ? offerInstall : () => onExtension(officeReference) });
   }
   if (!showOffice) {
     for (const id of ids) {
@@ -109,6 +117,31 @@ export function ComposerMentionMenu(props: Props): ReactElement {
   const [catalog, setCatalog] = useState<{ skills: SkillMetadata[]; packages: PersonalPackage[]; local: LocalPlugins; errors: string[] }>();
   const [files, setFiles] = useState<{ query: string; results: FuzzyFileSearchResult[]; error?: string }>();
   const [officeQuery, setOfficeQuery] = useState<string | null>(null);
+  const [install, setInstall] = useState<"confirm" | "busy" | null>(null);
+  const [installError, setInstallError] = useState("");
+  const request = useRef<symbol | null>(null);
+  useLayoutEffect(() => {
+    setInstall(null);
+    setInstallError("");
+    return () => { request.current = null; };
+  }, [query]);
+  async function confirmInstall() {
+    if (request.current) return;
+    const token = Symbol();
+    request.current = token;
+    setInstall("busy");
+    setInstallError("");
+    try {
+      await props.installOffice(home);
+      if (request.current === token) onExtension(officeReference);
+    } catch (error) {
+      if (request.current !== token) return;
+      setInstallError(errorMessage(error));
+      setInstall("confirm");
+    } finally {
+      if (request.current === token) request.current = null;
+    }
+  }
   const [selection, setSelection] = useState<string>();
   const list = useRef<HTMLDivElement>(null);
   const showOffice = officeQuery === query;
@@ -138,7 +171,7 @@ export function ComposerMentionMenu(props: Props): ReactElement {
       });
     });
     return () => { active = false; };
-  }, [listSkills, listPackages, listLocalPlugins, cwd]);
+  }, [listSkills, listPackages, listLocalPlugins, cwd, props.revision]);
   useEffect(() => {
     let active = true;
     setSelection(undefined);
@@ -160,15 +193,20 @@ export function ComposerMentionMenu(props: Props): ReactElement {
   const choices = useMemo(() => extensionChoices(directory, query, onExtension, showOffice, () => {
     setOfficeQuery(query);
     setSelection(undefined);
-  }), [directory, query, onExtension, showOffice]);
+  }, () => setInstall("confirm")), [directory, query, onExtension, showOffice]);
   const results: Choice[] = showOffice ? [] : (matches?.results ?? []).map(file => ({
     rank: query && file.file_name.toLocaleLowerCase() === query.toLocaleLowerCase() ? 0 : 3,
     key: file.root + ":" + file.path, Icon: file.match_type === "directory" ? Folder : File, title: file.file_name,
     subtitle: file.match_type === "directory" ? "目录" : file.file_name === file.path ? "文件" : file.path, choose: () => onFile(file),
   }));
   const browse = !query && !showOffice;
-  const items = [...choices, ...results].sort((a, b) => a.rank - b.rank);
-  if (browse) {
+  const items: Choice[] = install ? [
+    { key: "install", Icon: BriefcaseBusiness, title: install === "busy" ? "正在安装…" : "安装并引用栖舟办公",
+      subtitle: "仅添加办公协作技能", rank: 0, choose: () => void confirmInstall() },
+  ] : [...choices, ...results].sort((a, b) => a.rank - b.rank);
+  if (install === "confirm") items.push({ key: "cancel", Icon: ChevronLeft, title: "返回", subtitle: "", rank: 0,
+    choose: () => { setInstall(null); setSelection(officeId); setInstallError(""); } });
+  if (browse && !install) {
     if (choices.length) items[0] = { ...items[0], section: "插件与技能" };
     if (results.length) items[choices.length] = { ...results[0], section: "项目文件" };
     items.unshift({ key: "attach", section: "添加", rank: 0, Icon: Paperclip,
@@ -185,7 +223,7 @@ export function ComposerMentionMenu(props: Props): ReactElement {
       items[index].expand();
     } else if (event.key === "ArrowLeft" && showOffice) {
       setOfficeQuery(null);
-      setSelection("office");
+      setSelection(officeId);
     } else if (event.key === "Enter" || event.key === "Tab") {
       if (!items.length && !(loading && event.key === "Enter")) return false;
       items[index]?.choose();
@@ -208,7 +246,7 @@ export function ComposerMentionMenu(props: Props): ReactElement {
       {section && <div className="mention-section" role="presentation">{section}</div>}
       <div className="mention-row" role="presentation" onMouseDown={event => event.preventDefault()}
         onMouseMove={() => { if (i !== index) setSelection(key); }}>
-        <button type="button" role="option" id={`mention-option-${i}`} aria-selected={i === index} tabIndex={-1}
+        <button type="button" role="option" disabled={install === "busy"} id={`mention-option-${i}`} aria-selected={i === index} tabIndex={-1}
           title={expand ? "引用整组 · " + subtitle : subtitle ? title + " · " + subtitle : title}
           aria-keyshortcuts={key === "attach" ? "Control+U" : undefined} onClick={choose}>
           <Icon aria-hidden="true" />
@@ -220,7 +258,7 @@ export function ComposerMentionMenu(props: Props): ReactElement {
       </div>
     </Fragment>)}
     {!items.length && <p role="status">{loading ? "搜索中…" : "没有匹配的技能、插件或文件"}</p>}
-    {[...new Set([...(catalog?.errors ?? []), directory.policyError, matches?.error])].map(error =>
+    {[...new Set([...(catalog?.errors ?? []), directory.policyError, matches?.error, installError])].map(error =>
       error && <p key={error} role="alert">{error}</p>)}
   </div>;
 }

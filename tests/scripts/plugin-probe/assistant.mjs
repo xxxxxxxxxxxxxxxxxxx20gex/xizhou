@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 
 // Run the shipped TS client over the isolated Core's stdio instead of Tauri events.
@@ -107,6 +108,10 @@ export async function checkAssistant(ctx, candidate, updated, mixed, changed) {
     let installed, rejectCommit = false;
     const checks = [];
     globalThis.window = { __TAURI_INTERNALS__: { async invoke(command, args) {
+      if (command === "plugin:path|resolve_directory") {
+        assert.equal(args.path, "_up_/bundled/builtin-plugins/.agents/plugins/marketplace.json");
+        return resolve(import.meta.dirname, "../../../bundled/builtin-plugins/.agents/plugins/marketplace.json");
+      }
       assert.equal(command, "check_plugin_change");
       assert.equal(args.home, home);
       checks.push(args.commit);
@@ -180,6 +185,22 @@ export async function checkAssistant(ctx, candidate, updated, mixed, changed) {
     assert.deepEqual(checks, Array(7).fill([false,true]).flat());
     assert.equal((await list()).length, 0);
     assert(!(await ordinaryTurn(client, ctx, pluginName, null, false)).includes(skill.name));
+    const { installOfficePlugin } = await load("extensions/installOffice");
+    const { officeId, officeReference, isOfficeGuide } = await load("extensions/officePlugin");
+    await installOfficePlugin(client, home);
+    await assert.rejects(installOfficePlugin(client, home), /已安装/);
+    const guides = (await client.listSkills({ cwds: [ctx.cwd], forceReload: true })).data
+      .flatMap(row => row.skills).filter(isOfficeGuide);
+    assert.equal(guides.length, 1);
+    const [, office] = buildUserInput("office", [], [officeReference]);
+    assert.deepEqual(office, { type: "mention", name: "xizhou-office", path: "plugin://xizhou-office@xizhou-builtin" });
+    const whole = await ordinaryTurn(client, ctx, "use selected", office);
+    assert(whole.includes("Capabilities from the `栖舟办公` plugin") && whole.includes(guides[0].name));
+    assert(!whole.includes("跨格式任务先核对源材料"));
+    const single = await ordinaryTurn(client, ctx, "use selected", guides[0]);
+    assert(single.includes("跨格式任务先核对源材料"));
+    await client.extensions.uninstallPlugin({ pluginId: officeId });
+    console.log("I02 office: native install, identity, mention, explicit skill and removal passed");
     console.log("I02 client: tools, proposal, explicit install, rollback, retry, turn filtering and removal passed");
   } finally {
     await client?.stop();

@@ -71,7 +71,8 @@
       "../licenses/PDFJS-NOTICE.txt",
       "../licenses/RIPGREP-MIT.txt",
       "../licenses/README.md",
-      "../bundled/skills"
+      "../bundled/skills",
+      "../bundled/builtin-plugins"
     ]
   }
 }
