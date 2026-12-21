@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { buildUserInput } from "./sessionInput";
+import { buildUserInput, extensionMentions } from "./sessionInput";
 
 describe("buildUserInput", () => {
+  it("preserves plugin references through native input and editing without treating files as extensions", () => {
+    const plugin = { type: "mention" as const, name: "docs", path: "plugin://docs@xizhou-local" };
+    const skill = { name: "docs:word", path: "C:/skills/SKILL.md" };
+    const input = buildUserInput("写一份", [], [plugin, skill]);
+    expect(input).toEqual([{ type: "text", text: "写一份", text_elements: [] }, plugin, { type: "skill", ...skill }]);
+    expect(extensionMentions([...input, { type: "mention", name: "notes", path: "C:/notes" }])).toEqual([plugin, skill]);
+  });
+
   it("sends file paths as text elements and skills as native inputs", () => {
     expect(buildUserInput(
       "review this",

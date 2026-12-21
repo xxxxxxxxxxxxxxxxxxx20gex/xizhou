@@ -12,4 +12,5 @@
 - 验证证据：2026-12-20，`pnpm test:protocol-surface`、`pnpm runtime:probe-plugins` 及模拟传输序列化通过。隔离 Core 0.177.4 与模拟网关完成动态工具往返。真实模型及其余回归范围见[测试与发布](testing-release-status.md)。
 - 下一步：真实 WebView2 的历史编辑与大型旧库迁移验收，再单独评估运行回合模型切换。
 - 相关决策：[ADR-003：Runtime 兼容更新](../decisions/ADR-003-compatible-runtime-updates.md)。
-- 最后更新：2026-12-20
+- 调用面：2026-12-21，`pnpm test:protocol-surface`、`pnpm runtime:probe-plugins I02` 和原生输入序列化测试通过。沿用 v2 `UserInput.mention` 表达完整插件 ID，`mcpServerStatus/list` 分列表和单项查询，见[隔离验证](testing-release-status.md#内核与技能)。
+- 最后更新：2026-12-21

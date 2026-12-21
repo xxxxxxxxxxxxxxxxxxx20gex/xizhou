@@ -17,9 +17,13 @@ export interface FileMention {
   path: string;
 }
 
-export interface SkillMention {
-  name: string;
-  path: string;
+export type ExtensionMention = { type?: "skill"; name: string; path: string } | Extract<UserInput, { type: "mention" }>;
+
+export function extensionMentions(input: UserInput[]): ExtensionMention[] {
+  return input.flatMap<ExtensionMention>(item => {
+    if (item.type === "skill") return [{ name: item.name, path: item.path }];
+    return item.type === "mention" && item.path.startsWith("plugin://") ? [item] : [];
+  });
 }
 
 export type ImageAttachment =
@@ -68,12 +72,12 @@ function textInput(message: string, files: FileMention[]): UserInput {
 export function buildUserInput(
   message: string,
   mentions: FileMention[],
-  skills: SkillMention[],
+  skills: ExtensionMention[],
   images: ImageAttachment[] = [],
 ): UserInput[] {
   return [
     textInput(message, mentions),
-    ...skills.map((skill) => ({ type: "skill" as const, name: skill.name, path: skill.path })),
+    ...skills.map((item): UserInput => item.type === "mention" ? item : { type: "skill", name: item.name, path: item.path }),
     ...images.flatMap((image): UserInput[] => {
       if ("path" in image && typeof image.path === "string") {
         return [{ type: "localImage", path: image.path }];

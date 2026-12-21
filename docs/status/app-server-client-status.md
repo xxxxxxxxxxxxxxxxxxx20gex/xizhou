@@ -2,11 +2,13 @@
 
 - 模块职责：维护双向 JSON-RPC 请求、响应、通知和反向请求。
 - 当前状态：主会话、临时侧聊和插件对话复用同一连接。业务接口按[协议与生成类型](protocol-status.md)适配；有生成类型不代表存在业务调用。
-- 最近变更：`thread/start`、`thread/fork`、`thread/resume` 记录会话目录与禁用列表，设置通知更新、退订和断线清理；普通发送只重算[托管包](agent-capabilities-status.md#个人插件)的禁用状态。 宿主记录读取失败时通过 `config/read` 找出托管包 ID，不查询运行状态来识别纯服务包。
+- 最近变更：显式插件引用按完整 ID 参与[回合选择](agent-capabilities-status.md#个人插件)，与技能共用排队和引导检查。MCP 复用[轻量列表与指定服务查询](agent-capabilities-status.md#mcp-配置与运行状态)。
 - 当前接口：Tauri Transport、Thread／Turn、文件读写与监听、Skills、MCP、模型、Review、压缩、目标、Windows 沙箱和 Item 事件。插件工具处理 `item/tool/call`，审批与问答按[审批规则](approvals-status.md)分派。
-- 最后更新：2026-12-20
+- 最后更新：2026-12-21
 
 ## 连接和消息归属
+
+- `thread/start`、`thread/fork`、`thread/resume` 记录目录与禁用列表，设置通知更新、退订和断线清理。宿主记录读取失败时通过 `config/read` 找出托管包 ID，不调用服务。
 
 - [插件对话](../../src/features/runtime/pluginAgent.ts)按次绑定动态工具，插件管理与桌宠共用临时线程入口，不向主对话注册安装工具。`turn/start` 过滤时保留非托管禁用项；记录上限 256 条，缺少托管包所需的上下文时要求重新打开会话。
 

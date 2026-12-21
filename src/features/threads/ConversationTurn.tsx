@@ -213,6 +213,8 @@ export const ConversationTurn = memo(function ConversationTurn({
               {(() => {
                 const message = userMessagePresentation(block.item);
                 return <>
+                  {block.item.content.map(item => item.type === "mention" && item.path.startsWith("plugin://")
+                    ? <span className="skill-chip" key={item.path}><span>@{item.name}</span></span> : null)}
                   {(message.files.length > 0 || message.images.length > 0) && readFile && (
                     <AttachmentGallery files={message.files} images={message.images} readFile={readFile} onOpenPath={onOpenPath} align="end" />
                   )}

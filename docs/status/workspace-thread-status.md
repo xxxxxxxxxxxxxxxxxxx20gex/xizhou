@@ -2,9 +2,9 @@
 
 - 模块职责：管理项目目录、历史列表、主会话与侧聊的生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
-- 最近变更：长文本预览按字节截取时不显示末尾残缺的 UTF-8 字符。
+- 最近变更：恢复原生队列时区分插件引用和文件附件，编辑后沿用原插件 ID。
 - 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
-- 最后更新：2026-12-19
+- 最后更新：2026-12-21
 
 ## 目录与历史
 

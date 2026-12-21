@@ -62,15 +62,21 @@ export interface ThreadPlugins extends Scope {
   ephemeral: boolean;
 }
 
+export function referencesPlugin(input: UserInput[], id: string) {
+  const prefix = id.split("@")[0] + ":";
+  return input.some(item => item.type === "skill" ? item.name.startsWith(prefix)
+    : item.type === "mention" && item.path === "plugin://" + id);
+}
+
 export function disabledForTurn(packages: PersonalPackage[], rules: Rule[], thread: ThreadPlugins, input: UserInput[]) {
   const names = new Set(input.flatMap(item => item.type === "text" ? item.text.toLowerCase().match(/[a-z0-9_-]+/g) ?? [] : []));
-  const selected = new Set(input.flatMap(item => item.type === "skill" ? [item.name] : []));
   const managed = new Set(packages.map(p => packageId(p.name)));
   const disabled = thread.disabledPluginIds.filter(id => !managed.has(id));
   for (const pkg of packages) {
     const mode = effectiveMode(rules, pkg.name, thread);
-    const explicit = pkg.skills.some(skill => selected.has(pkg.name + ":" + skill));
-    if (explicit && mode === "off") throw Error("插件「" + pkg.name + "」已禁用，请移除所选技能或调整插件设置。");
+    const explicit = input.some(item => item.type === "mention" ? item.path === "plugin://" + packageId(pkg.name)
+      : item.type === "skill" && pkg.skills.some(skill => item.name === pkg.name + ":" + skill));
+    if (explicit && (mode === "off" || thread.ephemeral)) throw Error("插件「" + pkg.name + "」已禁用，请移除所选插件或技能，或调整插件设置。");
     if (thread.ephemeral || mode === "off" || (mode === "auto" && !explicit && !names.has(pkg.name)
       && !pkg.skills.some(skill => names.has(skill))
       && !pkg.mcpServers?.some(server => names.has(server)))) disabled.push(packageId(pkg.name));

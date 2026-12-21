@@ -21,7 +21,7 @@ import { resumeWithHistory } from "./threadHistoryClient";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { AppServerClient } from "./appServerClient";
 import type { AgentSessionAction } from "./sessionState";
-import type { FileMention, ImageAttachment, SkillMention } from "./sessionInput";
+import type { FileMention, ImageAttachment, ExtensionMention } from "./sessionInput";
 import type { ThreadQueueChangedNotification } from "../../generated/app-server/v2/ThreadQueueChangedNotification";
 import { useNativeQueue } from "./useNativeQueue";
 import { useThreadRevert } from "./useThreadRevert";
@@ -205,7 +205,7 @@ export function useThreadController(props: Props) {
   const queue = useCallback((
     text: string,
     mentions: FileMention[] = [],
-    skills: SkillMention[] = [],
+    skills: ExtensionMention[] = [],
     collaborationMode: ModeKind = "default",
     images: ImageAttachment[] = [],
   ) => {

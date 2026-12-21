@@ -17,7 +17,7 @@ import { RuntimeLogStore } from "./runtimeLogStore";
 import { RuntimeNoticeStore } from "./runtimeNoticeStore";
 import { sandboxSetupFailure, windowsSandboxSetupMessage, type SandboxSetup } from "./windowsSandbox";
 import { agentSessionReducer, initialAgentSessionState } from "./sessionState";
-import type { FileMention, ImageAttachment, SkillMention } from "./sessionInput";
+import type { FileMention, ImageAttachment, ExtensionMention } from "./sessionInput";
 import { subscribeToSessionEvents } from "./sessionSubscriptions";
 import { useAgentCommands } from "./useAgentCommands";
 import { useExtensions } from "../extensions/useExtensions";
@@ -27,7 +27,7 @@ import { useWorkspaceFiles } from "./useWorkspaceFiles";
 import { useSideChat } from "./useSideChat";
 import { useExecutionActivity } from "../../plugins/workspaceActivity";
 
-export type { FileMention, ImageAttachment, SkillMention } from "./sessionInput";
+export type { FileMention, ImageAttachment, ExtensionMention } from "./sessionInput";
 
 export interface RetryingError {
   threadId: string;
@@ -635,7 +635,7 @@ export async function sendOrQueue(
   session: Pick<AgentSession, "running" | "send" | "queue">,
   text: string,
   mentions: FileMention[],
-  skills: SkillMention[],
+  skills: ExtensionMention[],
   collaborationMode: ModeKind,
   images: ImageAttachment[] = [],
 ) {

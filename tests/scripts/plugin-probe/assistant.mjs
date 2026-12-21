@@ -28,7 +28,7 @@ function transport(ctx) {
 async function ordinaryTurn(client, ctx, prompt, skill, service) {
   const { thread } = await client.startThread({ cwd: ctx.cwd, approvalPolicy: "never", sandbox: "read-only" });
   const input = [{ type: "text", text: prompt, text_elements: [] }];
-  if (skill) input.push({ type: "skill", name: skill.name, path: skill.path });
+  if (skill) input.push({ type: skill.type ?? "skill", name: skill.name, path: skill.path });
   const done = Promise.withResolvers();
   const off = client.onNotification("turn/completed", event => {
     if (event.threadId === thread.id) done.resolve(event.turn);
@@ -145,6 +145,9 @@ export async function checkAssistant(ctx, candidate, updated, mixed, changed) {
     await applyPackage(client, home, {...addService, approvedMcpDigest:mixed.package.digest});
     await ordinaryTurn(client, ctx, "hello", null, false);
     await ordinaryTurn(client, ctx, "proof", null, "proof");
+    const mentioned = await ordinaryTurn(client, ctx, "use the selected package",
+      { type: "mention", name: pluginName, path: "plugin://" + pluginName + "@xizhou-local" }, "proof");
+    assert(mentioned.includes("Capabilities from the") && mentioned.includes(skill.name) && !mentioned.includes("SKILL_BODY_234"));
     const changeService = {previous:mixed.package, candidate:changed};
     await assert.rejects(applyPackage(client, home, {...changeService, approvedMcpDigest:mixed.package.digest}), /允许/);
     const approved = {...changeService, approvedMcpDigest:changed.package.digest};

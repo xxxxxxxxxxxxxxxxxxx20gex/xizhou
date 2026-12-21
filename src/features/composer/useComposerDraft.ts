@@ -1,5 +1,5 @@
 import { useCallback, useState, type SetStateAction } from "react";
-import type { FileMention, ImageAttachment, SkillMention } from "../runtime/sessionInput";
+import type { FileMention, ImageAttachment, ExtensionMention } from "../runtime/sessionInput";
 import type { QueuedTurnInput } from "../runtime/useQueuedTurns";
 
 export function useComposerDraft() {
@@ -7,7 +7,7 @@ export function useComposerDraft() {
   const [revision, setRevision] = useState({ text: "" });
   const [mentions, setMentions] = useState<FileMention[]>([]);
   const [images, setImages] = useState<ImageAttachment[]>([]);
-  const [skills, setSkills] = useState<SkillMention[]>([]);
+  const [skills, setSkills] = useState<ExtensionMention[]>([]);
   const setDraft = useCallback((value: SetStateAction<string>) => {
     setRevision(current => ({ text: typeof value === "function" ? value(current.text) : value }));
   }, []);

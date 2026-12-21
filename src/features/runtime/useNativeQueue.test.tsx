@@ -28,6 +28,16 @@ function setup() {
   return { ...hook, client, setError, finishAdd: () => finishAdd() };
 }
 
+it("restores a queued plugin as an extension and never turns its URI into a file", async () => {
+  const { result, client } = setup();
+  const plugin = { type: "mention" as const, name: "docs", path: "plugin://docs@xizhou-local" };
+  client.listQueuedSubmissions.mockResolvedValueOnce({ nextCursor: null, data: [
+    { id: "m", clientUserMessageId: "u", responsesapiClientMetadata: null, input: [plugin] },
+  ] });
+  await act(async () => { await result.current.refresh("t"); });
+  expect(result.current.get("t")[0]).toMatchObject({ skills: [plugin], mentions: [] });
+});
+
 it("retains an unconfirmed add across snapshots without resending, then reconciles by client id", async () => {
   const { result, client } = setup();
   client.addQueuedSubmission.mockRejectedValueOnce(new Error("timeout"));

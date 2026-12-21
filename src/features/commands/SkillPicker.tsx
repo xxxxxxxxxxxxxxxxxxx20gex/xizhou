@@ -4,17 +4,17 @@ import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata"
 import { errorMessage } from "../../shared/errors";
 import { memberKey, readGroups, skillMember } from "../extensions/pluginGroups";
 import { effectiveMode, managedPackageName, readRules, type Scope } from "../extensions/pluginPolicy";
-import type { SkillMention } from "../runtime/useAgentSession";
+import type { ExtensionMention } from "../runtime/useAgentSession";
 import { builtins, localFolder, matchesSkillQuery, skillInfo } from "./skillCatalog";
 import "./CommandPanels.css";
 
 interface Props {
   codexHome: string;
   scope?: Scope;
-  selected: SkillMention[];
+  selected: ExtensionMention[];
   revision: number;
   loadSkills: (forceReload?: boolean) => Promise<SkillMetadata[]>;
-  onToggle: (skill: SkillMention) => void;
+  onToggle: (skill: ExtensionMention) => void;
   onClose: () => void;
 }
 

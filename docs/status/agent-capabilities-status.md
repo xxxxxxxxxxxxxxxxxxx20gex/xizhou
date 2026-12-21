@@ -2,7 +2,7 @@
 
 - 模块职责：把 app-server 的 Skill、MCP、上下文压缩、目标、计划和 Review 映射为 Composer `+` 菜单与 `/` 快捷命令体验。
 - 当前状态：工作台管理独立 Skill、用户级 MCP 和经确认安装的个人插件包，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：MCP 管理页和浮窗改为按会话读取列表、按注册读取详情。来源标签只筛选已有数据，不改变启停或授权。
+- 最近变更：主对话 `@` 复用插件目录和原生引用，保留项目文件搜索。MCP 按会话读取列表、按注册读取详情。来源筛选不改变启停或授权。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
 - 最后更新：2026-12-21
 
@@ -14,6 +14,9 @@
 - [会话](../../src/features/runtime/useAgentSession.ts)分发目录和服务两类刷新信号。[个人插件操作](../../src/features/commands/PluginAssistant.tsx)提交成功时同时通知两者，当前视图只读取所需数据。MCP 通知不会重查已选技能。
 
 ## 个人插件
+
+- [主输入框](../../src/features/composer/ComposerMentionMenu.tsx)在打开 `@` 时读取技能目录与个人安装记录，后续输入就地过滤，文件搜索独立防抖。候选包含已启用技能所属的插件和带本机服务的托管包，按会话、项目、全局过滤禁用项。栖舟办公二次选择一个启用的技能。个人组合仍走 `/skills`，独立 MCP 不参与引用。未读取任何服务状态来生成候选。
+- [提交](../../src/features/runtime/sessionInput.ts)使用 `mention` 和完整 `plugin://包名@来源`，显式选包不逐个附加技能正文。托管包在发送时复核，缺失、禁用或无法验证时拒绝提交。排队、引导不能临时打开本轮被排除的包。文件与插件共用一个候选菜单，原文件专用组件及控制器的重复清理逻辑已移除。
 
 - [插件目录](../../src/features/commands/PluginCatalog.tsx)默认打开「系统内置」。个人标签按插件 ID 合并安装记录和内核返回的技能，也列出其他来源插件和个人组合。点击包名查看成员，托管包通过「管理插件」检查更新或卸载。刷新时按 ID 保留详情，确认卸载后回到列表。个人包目录读取失败时，详情提供重试，重新获取记录前不展示旧服务清单或管理入口。
 - 个人插件可包含技能、本机 MCP 或两者。安装和更新含服务的包必须另行确认启动。目录选择不保证进程按需启动或停止，见 [ADR-008](../decisions/ADR-008-plugin-service-consent.md)。

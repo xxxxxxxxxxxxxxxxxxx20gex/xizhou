@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import type { ModeKind } from "../../generated/app-server/ModeKind";
-import type { FileMention, ImageAttachment, SkillMention } from "./sessionInput";
+import type { FileMention, ImageAttachment, ExtensionMention } from "./sessionInput";
 
 export const MAX_QUEUED_TURNS_PER_THREAD = 10;
 
@@ -11,7 +11,7 @@ export interface QueuedTurnInput {
   addFailure?: "rejected" | "unknown";
   text: string;
   mentions: FileMention[];
-  skills: SkillMention[];
+  skills: ExtensionMention[];
   images?: ImageAttachment[];
   collaborationMode: ModeKind;
 }

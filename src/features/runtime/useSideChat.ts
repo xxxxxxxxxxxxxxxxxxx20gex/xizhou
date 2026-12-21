@@ -5,7 +5,7 @@ import type { TurnCompletedNotification } from "../../generated/app-server/v2/Tu
 import type { TurnStartedNotification } from "../../generated/app-server/v2/TurnStartedNotification";
 import type { ErrorNotification } from "../../generated/app-server/v2/ErrorNotification";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
-import { buildUserInput, turnModelParams, type FileMention, type ImageAttachment, type SkillMention } from "./sessionInput";
+import { buildUserInput, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
 import type { AppServerClient } from "./appServerClient";
 import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction, type AgentSessionState } from "./sessionState";
 import { errorMessage } from "../../shared/errors";
@@ -181,7 +181,7 @@ export function useSideChat({
   }, [parentId]);
 
   const send = useCallback(async (
-    text: string, mentions: FileMention[] = [], skills: SkillMention[] = [], images: ImageAttachment[] = [],
+    text: string, mentions: FileMention[] = [], skills: ExtensionMention[] = [], images: ImageAttachment[] = [],
   ) => {
     const entry = entries.current.get(parentId);
     const threadId = entry?.state.thread?.id;

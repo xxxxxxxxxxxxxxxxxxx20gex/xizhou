@@ -490,16 +490,17 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .skill-chip > svg { flex: none; width: var(--icon-size-inline); height: var(--icon-size-inline); color: var(--accent-info); stroke-width: 1.75; }
 .skill-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .skill-chip .inline-remove:is(:hover, :focus-visible) { background: var(--surface-panel); }
-.file-mention-menu { position: absolute; z-index: 9; right: 10px; bottom: 45px; left: 10px; max-height: 250px; overflow-y: auto; padding: var(--space-1) 0; border: 1px solid var(--border-default); border-radius: var(--radius-panel); background: var(--surface-panel); box-shadow: var(--shadow-popover); }
+.file-mention-menu { position: absolute; z-index: 14; bottom: calc(100% + var(--space-2)); left: 50%; transform: translateX(-50%); width: min(440px, 100%); max-height: min(234px, var(--mention-room, 34vh)); overflow-y: auto; overscroll-behavior: contain; padding: var(--space-1) 0; border: 1px solid var(--border-default); border-radius: var(--radius-panel); background: var(--surface-panel); box-shadow: var(--shadow-popover); }
 .file-mention-menu header { display: flex; justify-content: space-between; padding: var(--space-1) var(--space-3); color: var(--text-secondary); font-size: var(--text-label); }
 .file-mention-menu header small { color: var(--text-muted); }
 .file-mention-menu > p { margin: 0; padding: 12px 10px; color: var(--text-muted); font-size: var(--text-label); }
 .file-mention-menu button { display: grid; width: calc(100% - 8px); min-height: var(--control-height-large); margin: 0 4px; grid-template-columns: 16px minmax(0,1fr); align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-sm); color: var(--text-secondary); text-align: left; background: transparent; cursor: pointer; }
-.file-mention-menu button:hover, .file-mention-menu button:focus-visible { color: var(--text-primary); background: var(--surface-selected); }
+.file-mention-menu button[aria-selected="true"], .file-mention-menu button:focus-visible { color: var(--text-primary); background: var(--surface-selected); }
+.file-mention-menu button:hover { color: var(--text-primary); background: var(--surface-raised); }
 .file-mention-menu button > svg { width: 16px; height: 16px; color: var(--text-muted); stroke-width: 1.75; }
-.file-mention-menu button > span { display: flex; min-width: 0; flex-direction: column; }
+.file-mention-menu button > span { display: flex; gap: var(--space-3); align-items: baseline; justify-content: space-between; min-width: 0; }
 .file-mention-menu button strong { overflow: hidden; color: inherit; font-size: var(--text-ui); font-weight: 500; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
-.file-mention-menu button small { overflow: hidden; color: var(--text-muted); font: var(--text-label)/16px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.file-mention-menu button small { max-width: 48%; overflow: hidden; color: var(--text-secondary); font-size: var(--text-label); text-overflow: ellipsis; white-space: nowrap; }
 
 
 .composer-actions {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { RpcResponseError, type AppServerClient } from "./appServerClient";
 import { localCopies, useQueuedTurns, type QueuedTurnInput } from "./useQueuedTurns";
-import { buildUserInput } from "./sessionInput";
+import { buildUserInput, extensionMentions } from "./sessionInput";
 import { errorMessage } from "../../shared/errors";
 import { reportActivity } from "../../plugins/workspaceActivity";
 
@@ -54,8 +54,9 @@ export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) 
           return {
             id: item.clientUserMessageId, serverId: item.id,
             text: item.input.filter((input) => input.type === "text").map((input) => input.text).join(""),
-            mentions: item.input.filter((input) => input.type === "mention").map((input) => ({ name: input.name, path: input.path })),
-            skills: item.input.filter((input) => input.type === "skill").map((input) => ({ name: input.name, path: input.path })),
+            mentions: item.input.flatMap(input => input.type === "mention" && !input.path.startsWith("plugin://")
+              ? [{ name: input.name, path: input.path }] : []),
+            skills: extensionMentions(item.input),
             images: item.input.filter((input) => input.type === "image" || input.type === "localImage").map((input) => ({
               name: input.type === "localImage" ? input.path : "url" in input ? input.url : "托管图片",
               ...(input.type === "localImage" ? { path: input.path } : "url" in input ? { url: input.url } : { fileId: input.fileId }),

@@ -15,6 +15,7 @@ const candidate = { package: { ...pkg, digest: "after", version: "2" }, marketpl
 const id = packageId("docs");
 const text = (value: string) => ({ type: "text" as const, text: value, text_elements: [] });
 const skill = { type: "skill" as const, name: "docs:lookup", path: "cache" };
+const mention = { type: "mention" as const, name: "docs", path: "plugin://" + id };
 
 describe("package activation", () => {
   it("keeps ordinary messages usable with damaged local records, excluding known personal packages", async () => {
@@ -45,6 +46,9 @@ describe("package activation", () => {
     const other = { ...pkg, name: "other", skills: [], mcpServers: ["graphs"] };
     const thread = { cwd: "C:\\repo", threadId: "t", disabledPluginIds: ["outside", id], ephemeral: false };
     const apply = (...input: (typeof skill | ReturnType<typeof text>)[]) => disabledForTurn([pkg, other], readRules(home), thread, input);
+    const selected = () => disabledForTurn([pkg, other], readRules(home), thread, [mention]);
+    expect(selected()).toEqual(["outside", packageId("other")]);
+    expect(disabledForTurn([pkg], [], thread, [{ ...mention, path: "plugin://docs@other" }])).toContain(id);
     expect(apply(text("docs2"))).toEqual(["outside", id, packageId("other")]);
     expect(apply(text("查 LOOKUP 和 graphs"))).toEqual(["outside"]);
     expect(apply(skill, text("other"))).toEqual(["outside"]);
@@ -53,9 +57,11 @@ describe("package activation", () => {
     writeRule(home, "docs", scopeKey({ cwd: "c:/repo/" }), "off");
     expect(apply(text("docs"))).toContain(id);
     expect(() => apply(skill)).toThrow("禁用");
+    expect(selected).toThrow("禁用");
     writeRule(home, "docs", scopeKey(thread), "auto");
     expect(apply(skill)).not.toContain(id);
     thread.ephemeral = true;
+    expect(selected).toThrow("禁用");
     expect(apply(text("docs"))).toContain(id);
     expect(readRules(home+"2")).toEqual([]);
   });
@@ -75,12 +81,16 @@ describe("package activation", () => {
     await turn;
     await expect(client.addQueuedSubmission({ threadId:"a",input:[skill],clientUserMessageId:"q" })).rejects.toThrow("当前回合不可用");
     await expect(client.steerTurn({ threadId:"a",input:[skill],expectedTurnId:"t" })).rejects.toThrow("当前回合不可用");
+    await expect(client.addQueuedSubmission({ threadId:"a", input:[mention], clientUserMessageId:"q" })).rejects.toThrow("当前回合不可用");
+    await expect(client.steerTurn({ threadId:"a", input:[mention], expectedTurnId:"t" })).rejects.toThrow("当前回合不可用");
     transport.emit({ method:"thread/settings/updated", params:{ threadId:"a",threadSettings:{disabledPluginIds:["new",id]} } });
     const next = client.startTurn({ threadId:"a", input:[skill] });
     expect(last().params).toMatchObject({disabledPluginIds:["new"]});
     transport.emit({id:last().id,result:{}});
     await next;
     await expect(client.startTurn({threadId:"unknown", input:[]})).rejects.toThrow("核对");
+    client.extensions.setPackages({ Ok: [] });
+    await expect(client.startTurn({threadId:"a", input:[mention]})).rejects.toThrow("个人插件不可用");
     await client.stop();
   });
 });

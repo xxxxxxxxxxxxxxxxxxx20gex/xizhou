@@ -153,6 +153,25 @@ it("only revalidates selected skills when their source changes", async () => {
   session.skillsRevision = 0;
 });
 
+it("keeps the draft, deduplicates selected plugins and restores the native reference during editing", async () => {
+  const { result } = renderHook(useAppController);
+  const plugin = { type: "mention" as const, name: "docs", path: "plugin://docs@xizhou-local" };
+  act(() => { result.current.setDraft("帮忙检查 @doc"); });
+  expect(result.current.mentionQuery).toBe("doc");
+  act(() => { result.current.selectExtension(plugin); result.current.selectExtension(plugin); });
+  expect(result.current.draft).toBe("帮忙检查 ");
+  expect(result.current.mentions).toEqual([]);
+  expect(result.current.skills).toEqual([plugin]);
+  session.skillsRevision++;
+  await act(async () => { result.current.toggleSkill(plugin); result.current.setDraft(""); });
+  act(() => { result.current.editLastMessage({ type: "userMessage", id: "u", clientId: null, content: [
+    { type: "text", text: "原消息", text_elements: [] }, plugin,
+  ] }); });
+  expect(result.current.draft).toBe("原消息");
+  expect(result.current.skills).toEqual([plugin]);
+  session.skillsRevision = 0;
+});
+
 it.each(["click", "Enter"])("preserves text, image annotations and attachments when selecting /skills via %s", async (method) => {
   const { result } = renderHook(useAppController);
   const text = "请调整图片\n图像：screen.png\n1. (x: 71.9%, y: 20.3%) 修改这里\n";

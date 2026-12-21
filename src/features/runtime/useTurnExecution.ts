@@ -12,7 +12,7 @@ import {
 } from "../approvals/permissionModes";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { AppServerClient } from "./appServerClient";
-import { buildUserInput, turnModelParams, type FileMention, type ImageAttachment, type SkillMention } from "./sessionInput";
+import { buildUserInput, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
 import { buildHostInstructions } from "./hostInstructions";
 import type { AgentSessionAction } from "./sessionState";
 import { canSteerRunningTurn, type RunningTurn, type RunningTurnKind } from "./useRunningTurns";
@@ -69,7 +69,7 @@ function startTurn(
 function validatedUserInput(
   message: string,
   mentions: FileMention[],
-  skills: SkillMention[],
+  skills: ExtensionMention[],
   images: ImageAttachment[],
   label: string,
 ) {
@@ -83,7 +83,7 @@ export function useTurnExecution(props: Props) {
   const send = useCallback(async (
     text: string,
     mentions: FileMention[] = [],
-    skills: SkillMention[] = [],
+    skills: ExtensionMention[] = [],
     collaborationMode: ModeKind = "default",
     images: ImageAttachment[] = [],
     goal: string | null = null,
@@ -187,7 +187,7 @@ export function useTurnExecution(props: Props) {
   const steer = useCallback(async (
     text: string,
     mentions: FileMention[] = [],
-    skills: SkillMention[] = [],
+    skills: ExtensionMention[] = [],
     images: ImageAttachment[] = [],
   ) => {
     const message = text.trim();

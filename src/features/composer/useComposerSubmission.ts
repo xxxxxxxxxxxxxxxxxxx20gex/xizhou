@@ -6,6 +6,7 @@ import { parseSlashCommand, type SlashCommandId } from "../commands/slashCommand
 import { sendOrQueue, type AgentSession } from "../runtime/useAgentSession";
 import { ThreadRevertHistoryError } from "../runtime/useThreadRevert";
 import { userMessagePresentation } from "../runtime/userMessagePresentation";
+import { extensionMentions } from "../runtime/sessionInput";
 import { collaborationModeForIntent, toggleComposerIntent, type ComposerIntent, type SelectableComposerIntent } from "./composerIntent";
 import type { useComposerDraft } from "./useComposerDraft";
 
@@ -14,11 +15,10 @@ interface Props {
   composer: ReturnType<typeof useComposerDraft>;
   setUiError: (message: string) => void;
   setSlashMenuDismissed: (dismissed: boolean) => void;
-  clearMentionResults: () => void;
   onOpenSketch?: () => void;
 }
 
-export function useComposerSubmission({ session, composer, setUiError, setSlashMenuDismissed, clearMentionResults, onOpenSketch }: Props) {
+export function useComposerSubmission({ session, composer, setUiError, setSlashMenuDismissed, onOpenSketch }: Props) {
   const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills, clearSubmitted, restoreQueued } = composer;
   const [editingMessage, setEditingMessage] = useState<{ threadId: string; turnId: string } | null>(null);
   const [commandNotice, setCommandNotice] = useState("");
@@ -44,7 +44,7 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
 
   async function submitGoal(objective: string) {
     if (mentions.length > 0 || images.length > 0 || skills.length > 0) {
-      throw new Error("目标模式目前只支持文字；请移除附件和 Skill 后再提交目标");
+      throw new Error("目标模式目前只支持文字，请移除附件、插件和技能后再提交目标");
     }
     if (!session.thread) {
       const sent = await session.send(objective, [], [], "default", [], objective);
@@ -55,7 +55,6 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
       if (!sent) throw new Error("目标消息未能发送，请重试");
     }
     clearSubmitted();
-    clearMentionResults();
     setComposerIntent("default");
     setCommandNotice("");
   }
@@ -94,7 +93,6 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
         if (!args) return;
         if (await session.send(args, mentions, skills, "plan", images)) {
           clearSubmitted();
-          clearMentionResults();
           setCommandNotice("计划请求已发送，Codex 将先输出计划而不是直接实施。");
         }
         return;
@@ -158,7 +156,6 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
     }
     if (await sendOrQueue(session, message, mentions, skills, collaborationMode, images)) {
       clearSubmitted();
-      clearMentionResults();
       setCommandNotice("");
     } else if (session.running) {
       setUiError("当前消息未能加入发送队列");
@@ -171,7 +168,6 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
     setCommandNotice("正在发送引导消息…");
     if (await session.steer(message, mentions, skills, images)) {
       clearSubmitted();
-      clearMentionResults();
       setCommandNotice("引导消息已发送，正在处理…");
     } else {
       setCommandNotice("");
@@ -224,7 +220,7 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
     setDraft(message.text);
     setMentions(message.files);
     setImages(message.images);
-    setSkills(item.content.flatMap((content) => content.type === "skill" ? [{ name: content.name, path: content.path }] : []));
+    setSkills(extensionMentions(item.content));
     composerRef.current?.querySelector("textarea")?.focus();
   }
 

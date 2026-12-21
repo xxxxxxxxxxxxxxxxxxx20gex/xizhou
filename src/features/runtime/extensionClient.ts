@@ -3,7 +3,7 @@ import type { ConfigBatchWriteParams } from "../../generated/app-server/v2/Confi
 import type { ConfigWriteResponse } from "../../generated/app-server/v2/ConfigWriteResponse";
 import type { AppServerProcess } from "./appServerTransport";
 import type { ThreadStartResponse, ThreadSettingsUpdatedNotification, TurnStartParams } from "../../generated/app-server/v2";
-import { disabledForTurn, packageId, readRules, type ThreadPlugins } from "../extensions/pluginPolicy";
+import { disabledForTurn, managedPackageName, packageId, readRules, referencesPlugin, type ThreadPlugins } from "../extensions/pluginPolicy";
 import type { PluginReadParams, PluginReadResponse, PluginInstallParams, PluginInstallResponse,
   PluginUninstallParams, PluginUninstallResponse } from "../../generated/app-server/v2";
 
@@ -50,24 +50,27 @@ export class ExtensionClient {
   }
 
   checkContinuation(params: Pick<TurnStartParams, "threadId" | "input">, home?: string) {
-    const skills = params.input.filter(item => item.type === "skill");
-    if (!skills.length || !this.packages().length) return;
+    if (!params.input.some(item => item.type === "skill" || item.type === "mention" && item.path.startsWith("plugin://"))) return;
     this.filterTurn(params, home);
     const disabled = this.threads.get(params.threadId)?.disabledPluginIds;
-    if (this.packages().some(pkg => disabled?.includes(packageId(pkg.name))
-        && skills.some(item => item.name.startsWith(pkg.name + ":")))) {
-      throw Error("所选技能在当前回合不可用，排队和引导不能切换插件。请在本轮结束后发送。");
+    if (this.packages().some(pkg => disabled?.includes(packageId(pkg.name)) && referencesPlugin(params.input, packageId(pkg.name)))) {
+      throw Error("所选插件或技能在当前回合不可用，排队和引导不能切换插件。请在本轮结束后发送。");
     }
   }
 
   filterTurn(params: TurnStartParams, home?: string, unavailable?: string[]): TurnStartParams {
     const packages = unavailable ? [] : this.packages();
+    for (const item of params.input) {
+      if (item.type !== "mention" || !item.path.startsWith("plugin://")) continue;
+      const name = managedPackageName(item.path.slice("plugin://".length));
+      if (name && !packages.some(pkg => pkg.name === name)) throw Error("个人插件不可用，请移除或重新选择插件。");
+    }
     if (!packages.length && !unavailable?.length) return params;
     const state = this.threads.get(params.threadId);
     if (!home || !state?.disabledPluginIds) throw Error("无法核对插件选择，请重新打开会话。");
     const exclude = (ids: string[]) => {
-      if (params.input.some(item => item.type === "skill" && ids.some(id => item.name.startsWith(id.split("@")[0] + ":"))))
-        throw Error("插件记录不可用，请先移除所选插件技能。");
+      if (ids.some(id => referencesPlugin(params.input, id)))
+        throw Error("插件记录不可用，请先移除所选插件或技能。");
       return { ...params, disabledPluginIds: [...new Set([...state.disabledPluginIds, ...ids])] };
     };
     if (unavailable) return exclude(unavailable);

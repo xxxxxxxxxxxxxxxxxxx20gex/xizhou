@@ -42,7 +42,7 @@ import { ConversationTimeline } from "./features/threads/ConversationTimeline";
 import { ContextUsageControl } from "./features/threads/ContextUsageControl";
 import { ThreadHistoryList } from "./features/threads/ThreadHistoryList";
 import { threadTitle, threadFullTitle } from "./features/threads/threadPresentation";
-import { FileMentionMenu } from "./features/workspaces/FileMentionMenu";
+import { ComposerMentionMenu, type MentionKeyHandler } from "./features/composer/ComposerMentionMenu";
 import { WorkspaceExplorer } from "./features/workspaces/WorkspaceExplorer";
 import { SideChatPanel } from "./features/runtime/SideChatPanel";
 import { WorkspaceSelector } from "./features/workspaces/WorkspaceSelector";
@@ -64,6 +64,7 @@ import { defaultInspectorWidth, PANEL_LIMITS, type InspectorView } from "./featu
 function App() {
   const updateNotice = useUpdateNotice();
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const mentionKey = useRef<MentionKeyHandler>(null);
   const [sketchOpen, setSketchOpen] = useState(false);
   const [inspectorView, setInspectorView] = useState<InspectorView>("home");
   const [mainView, setMainView] = useState<"conversation" | "skills" | PluginId>("conversation");
@@ -119,8 +120,6 @@ function App() {
     images,
     setImages,
     skills,
-    mentionResults,
-    mentionLoading,
     uiError,
     setUiError,
     commandNotice,
@@ -147,6 +146,7 @@ function App() {
     changeProject,
     openWorkspaceExplorer,
     selectMention,
+    selectExtension,
     addDroppedPaths,
     handleComposerPaste,
     handleComposerKeyDown,
@@ -420,9 +420,9 @@ function App() {
               <ComposerResizeHandle inputRef={composerInputRef} />
               {skills.length > 0 && <div className="mention-chips">
                 {skills.map((skill) => <span className="skill-chip" key={skill.path} title={`${skill.name}\n${skill.path}`}>
-                  <Sparkles aria-hidden="true" />
+                  {skill.type === "mention" ? <Boxes aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
                   <span>{skill.name}</span>
-                  <CompactIconButton className="inline-remove" label={`移除 Skill ${skill.name}`} icon={<X aria-hidden="true" />} onClick={() => toggleSkill(skill)} />
+                  <CompactIconButton className="inline-remove" label={`移除 ${skill.type === "mention" ? "插件" : "Skill"} ${skill.name}`} icon={<X aria-hidden="true" />} onClick={() => toggleSkill(skill)} />
                 </span>)}
               </div>}
               <AttachmentGallery
@@ -433,16 +433,22 @@ function App() {
                 onRemoveFile={(path) => setMentions((current) => current.filter((item) => item.path !== path))}
                 onRemoveImage={(index) => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}
               />
-              <textarea aria-label="任务内容" ref={composerInputRef} value={draft} onChange={(event) => {
+              <textarea aria-label="任务内容" aria-controls={mentionQuery !== null ? "composer-mentions" : undefined}
+                ref={composerInputRef} value={draft} onChange={(event) => {
                 if (event.target.value) typing.input(); else typing.stop();
                 setDraft(event.target.value); setUiError(""); setCommandNotice(""); setSlashMenuDismissed(false);
-              }} onBlur={typing.stop} onPaste={(event) => void handleComposerPaste(event)} onKeyDown={handleComposerKeyDown}
+              }} onBlur={typing.stop} onPaste={(event) => void handleComposerPaste(event)}
+                onKeyDown={event => { if (!mentionKey.current?.(event)) handleComposerKeyDown(event); }}
                 placeholder={session.running ? "输入下一条消息，当前回答完成后发送…"
                   : !currentProjectPath && defaultProjectDirectory?.error ? "工作目录不可用，请选择项目或在运行环境中更改位置"
                   : composerIntent === "goal" ? "描述你的目标，最好包含可衡量的结果…"
                   : composerIntent === "plan" ? "描述需要分析和规划的任务…"
-                  : currentProjectPath ? "描述任务，输入 / 使用命令或 @ 引用文件…" : "正在准备默认项目目录…"} />
-              {currentProjectPath && mentionQuery !== null && <FileMentionMenu query={mentionQuery} results={mentionResults} loading={mentionLoading} onSelect={selectMention} />}
+                  : currentProjectPath ? "描述任务，输入 / 使用命令或 @ 选择插件和文件…" : "正在准备默认项目目录…"} />
+              {mentionQuery !== null && <ComposerMentionMenu ref={mentionKey} query={mentionQuery}
+                key={JSON.stringify([session.codexHome, currentProjectPath, session.thread?.id, session.skillsRevision])}
+                home={session.codexHome} scope={{ cwd: currentProjectPath, threadId: session.thread?.id }}
+                searchFiles={session.searchFiles} listSkills={session.listSkills} listPackages={session.extensions.listPackages}
+                onFile={selectMention} onExtension={selectExtension} />}
               {slashMenuVisible && <SlashCommandMenu query={slashQuery ?? ""} selectedIndex={slashSelectedIndex} hasThread={Boolean(session.thread)} running={session.running} onSelect={(id) => void runSlashCommand(id)} />}
               {commandPanel === "skills" && <SkillPicker key={session.codexHome} codexHome={session.codexHome}
                 scope={{ cwd: currentProjectPath, threadId: session.thread?.id }} selected={skills} revision={session.skillsRevision}

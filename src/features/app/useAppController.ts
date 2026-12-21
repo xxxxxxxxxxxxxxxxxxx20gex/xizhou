@@ -20,7 +20,7 @@ import { gatewayModels } from "../models/gatewayModels";
 import { useProviderSettingsSave } from "../models/useProviderSettingsSave";
 import type { ModelSettings, PersonalizationSettings, ProviderSettings } from "../models/types";
 import type { PreferencesSection } from "../preferences/PreferencesPanel";
-import { type SkillMention, useAgentSession } from "../runtime/useAgentSession";
+import { type ExtensionMention, useAgentSession } from "../runtime/useAgentSession";
 import {
   activeFileMentionQuery,
   type DefaultProjectDirectory,
@@ -69,12 +69,9 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const directoryRequest = useRef<symbol | null>(null);
   const [loadingDirectory, setLoadingDirectory] = useState(false);
   const [workspaceExplorerInitialPath, setWorkspaceExplorerInitialPath] = useState<string | null>(null);
-  const [mentionResults, setMentionResults] = useState<FuzzyFileSearchResult[]>([]);
-  const [mentionLoading, setMentionLoading] = useState(false);
   const [uiError, setUiError] = useState("");
   const [slashMenuDismissed, setSlashMenuDismissed] = useState(false);
   const [slashSelectedIndex, setSlashSelectedIndex] = useState(0);
-  const mentionRequestRef = useRef(0);
   const panels = useResizablePanels();
   const newThreadCwd = pendingProjectPath ?? (loadingDirectory ? null : defaultProjectDirectory?.path ?? null);
   const conversation = activeConversation(settings);
@@ -90,23 +87,22 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   }, [listModels, modelVendor, modelCatalog]);
   const submission = useComposerSubmission({
     session, composer, setUiError, setSlashMenuDismissed,
-    clearMentionResults: () => setMentionResults([]), onOpenSketch: options.onOpenSketch,
+    onOpenSketch: options.onOpenSketch,
   });
   const { commandPanel, setCommandPanel, setCommandNotice, setComposerIntent, composerRef, runSlashCommand, submitWithMode } = submission;
   const sidebarProjects = useSidebarProjects(session.codexHome ?? "");
   const listAvailableSkills = session.listSkills;
-  const hasSelectedSkills = useEffectEvent(() => skills.length > 0);
+  const hasSelectedSkills = useEffectEvent(() => skills.some(item => item.type !== "mention"));
   useEffect(() => {
     if (!session.codexHome || !hasSelectedSkills()) return;
     let active = true;
     void listAvailableSkills(true).then((items) => {
-      if (active) setSkills((selected) => selected.filter((skill) => items.some((item) => item.path === skill.path && item.enabled)));
+      if (active) setSkills((selected) => selected.filter((skill) => skill.type === "mention" || items.some((item) => item.path === skill.path && item.enabled)));
     }).catch((error) => { if (active) setUiError(errorMessage(error)); });
     return () => { active = false; };
   }, [session.skillsRevision, session.codexHome, listAvailableSkills, setSkills]);
-  const searchFiles = session.searchFiles;
   const currentProjectPath = session.thread?.cwd ? String(session.thread.cwd) : newThreadCwd;
-  const mentionQuery = activeFileMentionQuery(draft);
+  const mentionQuery = currentProjectPath && !slashMenuDismissed && !commandPanel ? activeFileMentionQuery(draft) : null;
   const typedSlashQuery = activeSlashCommandQuery(draft);
   const slashQuery = slashMenuDismissed ? null : typedSlashQuery;
   const slashCommands = slashQuery === null ? [] : matchingSlashCommands(slashQuery);
@@ -233,35 +229,16 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     void readAuthoritativeGoal().catch((error) => setUiError(errorMessage(error)));
   }, [activeThreadId, readAuthoritativeGoal]);
 
-  useEffect(() => {
-    const requestId = ++mentionRequestRef.current;
-    if (!currentProjectPath || mentionQuery === null) {
-      setMentionResults([]);
-      setMentionLoading(false);
-      return;
-    }
-    setMentionLoading(true);
-    const timeout = window.setTimeout(() => {
-      void searchFiles(mentionQuery).then((results) => {
-        if (mentionRequestRef.current === requestId) setMentionResults(results);
-      }).catch((error) => {
-        if (mentionRequestRef.current === requestId) setUiError(errorMessage(error));
-      }).finally(() => {
-        if (mentionRequestRef.current === requestId) setMentionLoading(false);
-      });
-    }, 120);
-    return () => window.clearTimeout(timeout);
-  }, [currentProjectPath, mentionQuery, searchFiles]);
-
   useEffect(() => setSlashSelectedIndex(0), [slashQuery]);
 
   useDismissiblePopover<HTMLDivElement>({
-    open: slashMenuVisible || typeof commandPanel === "string",
+    open: mentionQuery !== null || slashMenuVisible || typeof commandPanel === "string",
     onClose: () => {
       setSlashMenuDismissed(true);
       setCommandPanel(null);
     },
-    isInside: (target) => target instanceof Element && Boolean(target.closest(".slash-command-menu, .agent-command-panel, .composer-add-menu")),
+    isInside: (target) => target instanceof Element && Boolean(target.closest(".slash-command-menu, .agent-command-panel, .composer-add-menu, .file-mention-menu")
+      || (mentionQuery !== null && target.closest(".composer textarea"))),
   });
 
   function startNewTask() {
@@ -300,7 +277,6 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     }
     setWorkspaceExplorerInitialPath(null);
     setMentions([]);
-    setMentionResults([]);
     setPendingProjectPath(path);
   }
 
@@ -317,7 +293,11 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     const mention = { name: result.file_name, path: resolveFileSearchPath(result) };
     setMentions((current) => current.some((item) => item.path === mention.path) ? current : [...current, mention]);
     setDraft((current) => replaceActiveFileMention(current, result.file_name));
-    setMentionResults([]);
+  }
+
+  function selectExtension(item: ExtensionMention) {
+    setSkills(current => current.some(row => row.path === item.path) ? current : [...current, item]);
+    setDraft(current => current.replace(/(^|\s)@[^\s@]*$/, "$1"));
   }
 
   function addImages(paths: string[]) {
@@ -402,7 +382,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     void submitWithMode("queue");
   }
 
-  function toggleSkill(skill: SkillMention) {
+  function toggleSkill(skill: ExtensionMention) {
     setSkills((current) => current.some((item) => item.path === skill.path)
       ? current.filter((item) => item.path !== skill.path)
       : [...current, skill]);
@@ -457,8 +437,6 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     images,
     setImages,
     skills,
-    mentionResults,
-    mentionLoading,
     uiError,
     setUiError,
     ...submission,
@@ -474,6 +452,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     changeProject,
     openWorkspaceExplorer,
     selectMention,
+    selectExtension,
     addDroppedPaths,
     handleComposerPaste,
     handleComposerKeyDown,
