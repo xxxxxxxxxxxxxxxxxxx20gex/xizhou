@@ -114,11 +114,16 @@ export function ConversationTimeline({
   const manualScrollLockRef = useRef(false);
   const manualScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const anchorRef = useRef<{ id: string; offset: number } | null>(null);
+  const savePage = useRef(historyWindow?.savePage);
+  useLayoutEffect(() => { savePage.current = historyWindow?.savePage; }, [historyWindow?.savePage]);
   const positionKey = JSON.stringify([storageScope, threadId]);
   useLayoutEffect(() => () => {
     if (!positions || !threadId) return;
     positions.delete(positionKey);
-    if (!followLatestRef.current && anchorRef.current) positions.set(positionKey, anchorRef.current);
+    if (!followLatestRef.current && anchorRef.current) {
+      positions.set(positionKey, anchorRef.current);
+      savePage.current?.(anchorRef.current.id);
+    }
     if (positions.size > 64) positions.delete(positions.keys().next().value!);
   }, [positions, positionKey, threadId]);
   const previousThreadIdRef = useRef(threadId);
@@ -173,9 +178,10 @@ export function ConversationTimeline({
   const [visibleStartIndex, setVisibleStartIndex] = useState(Math.max(0, turns.length - 1));
   const previousActivityRef = useRef({ running, turns, processEventsByTurnId });
   const links = useMemo(() => userTurnLinks(turns), [turns]);
+  const latestTurns = historyWindow?.latestTurns;
   const questionReplies = useMemo(() => {
     const replies = new Map<string, string>();
-    for (const turn of turns) for (const item of turn.items) {
+    for (const turn of latestTurns && latestTurns !== turns ? [...turns, ...latestTurns] : turns) for (const item of turn.items) {
       // Optimistic input may survive a rejected RPC; only Core-confirmed messages restore answers.
       if (item.type !== "userMessage" || item.id.startsWith("local-user:")) continue;
       for (const input of item.content) {
@@ -184,7 +190,7 @@ export function ConversationTimeline({
       }
     }
     return replies.size ? replies : undefined;
-  }, [turns]);
+  }, [latestTurns, turns]);
 
   const setProgrammaticScroll = useCallback((callback: () => void) => {
     const scroller = scrollerRef.current;
@@ -277,7 +283,7 @@ export function ConversationTimeline({
     const scroller = scrollerRef.current;
     if (!scroller) return;
     followLatestRef.current = true;
-    if (historyWindow?.newer || historyWindow?.focus) historyWindow.goLatest();
+    if (historyWindow?.newer || historyWindow?.restoring || historyWindow?.focus) historyWindow.goLatest();
     setHasNewActivity(false);
     scrollToTop(Math.max(0, scroller.scrollHeight - scroller.clientHeight));
     updateBottomState(true);
@@ -299,6 +305,8 @@ export function ConversationTimeline({
     const message = Array.from(scroller?.querySelectorAll<HTMLElement>("[data-message-id]") ?? [])
       .find(el => el.dataset.messageId === focus.itemId && el.closest<HTMLElement>("[data-turn-id]")?.dataset.turnId === focus.turnId);
     if (!message || !scroller) return;
+    const disclosure = message.closest("details");
+    if (disclosure) disclosure.open = true;
     followLatestRef.current = false;
     updateBottomState(false);
     scrollToTop(scroller.scrollTop + message.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 64);
@@ -408,8 +416,10 @@ export function ConversationTimeline({
       setHasNewActivity(false);
       updateBottomState(true);
     }
+    if (historyWindow?.restoring) return;
     if (!initializedRef.current) {
       initializedRef.current = true;
+      if (focus) return;
       const saved = positions?.get(positionKey);
       if (saved) {
         const index = turns.findIndex(turn => turn.id === saved.id);
@@ -438,7 +448,7 @@ export function ConversationTimeline({
       updateBottomState(true);
     }
     updateVisibleStart();
-  }, [positions, positionKey, activeItemTurnIds, latest?.status, mcpProgressByItemId, plansByTurnId, processEventsByTurnId, running, scrollToTop, threadId, turns, updateBottomState, updateVisibleStart]);
+  }, [focus, historyWindow?.restoring, positions, positionKey, activeItemTurnIds, latest?.status, mcpProgressByItemId, plansByTurnId, processEventsByTurnId, running, scrollToTop, threadId, turns, updateBottomState, updateVisibleStart]);
 
   return (
     <div className="timeline-shell">
@@ -468,7 +478,7 @@ export function ConversationTimeline({
               canFork={Boolean(onFork && threadId && !forkDisabled && turn.status !== "inProgress" && !(running && turnIndex === turns.length - 1))}
               onFork={fork}
               onEditMessage={!running && !forkDisabled && turn.status !== "inProgress" && turnIndex === turns.length - 1 ? edit : undefined}
-              onAnswerQuestions={answer}
+              onAnswerQuestions={historyWindow?.newer || historyWindow?.restoring ? undefined : answer}
               questionReplies={questionReplies && turn.items.some(item => item.type === "agentMessage" && item.questions?.length) ? questionReplies : undefined}
               plan={plansByTurnId[turn.id]}
               activeItemTurnIds={turn.status === "inProgress" ? activeItemTurnIds : EMPTY_ACTIVE_ITEMS}
@@ -506,7 +516,7 @@ export function ConversationTimeline({
         </nav>
       )}
       {historyWindow?.error && <div className="history-page-error" role="alert">{historyWindow.error}</div>}
-      {(!atBottom || historyWindow?.newer || focus) && (
+      {(!atBottom || historyWindow?.restoring || historyWindow?.newer || focus) && (
         <nav className="timeline-scroll-controls" aria-label="消息滚动控制">
           <button
             className="timeline-scroll-button"

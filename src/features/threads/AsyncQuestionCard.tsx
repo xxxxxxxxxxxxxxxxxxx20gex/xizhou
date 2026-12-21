@@ -49,7 +49,7 @@ export function AsyncQuestionCard({ itemId, questions, replies, onSubmit }: Prop
 
   return (
     <div className="async-question-card" aria-label="Codex 的问题" aria-busy={pending}>
-      <div className="async-question-heading"><MessageCircleQuestion aria-hidden="true" /><strong>请回答</strong><span>{answered ? "已回答" : pending ? "发送中" : questions.length > 1 ? `${questions.length} 个问题` : "等待回答"}</span></div>
+      <div className="async-question-heading"><MessageCircleQuestion aria-hidden="true" /><strong>请回答</strong><span>{answered ? "已回答" : pending ? "发送中" : !onSubmit ? "仅查看" : questions.length > 1 ? `${questions.length} 个问题` : "等待回答"}</span></div>
       {questions.map((question, index) => (
         <fieldset key={index} className="async-question" disabled={locked}>
           <legend>{question.title}</legend>

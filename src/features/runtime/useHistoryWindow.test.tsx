@@ -41,6 +41,35 @@ it("pages from turn 240 through turn 1 and back with inclusive reverse cursors",
   }
 });
 
+it("restores the older page by its original cursor, without treating the interim latest page as read", async () => {
+  const state = initial();
+  const client = { listThreadTurns: vi.fn(async () => ({
+    data: [turn(223), turn(222)], nextCursor: "221", backwardsCursor: "223",
+  })) };
+  const { result, rerender } = renderHook(s => useHistoryWindow(client as unknown as AppServerClient, s), { initialProps: state });
+  await act(() => result.current.load("older"));
+  result.current.savePage("222");
+  rerender({ ...initial(), thread: { id: "other" } as Thread });
+  expect(result.current.hasPosition("thread")).toBe(true);
+  rerender(state);
+  expect(result.current.restoring).toBe(true);
+  await waitFor(() => expect(result.current.turns[0].id).toBe("222"));
+  expect(client.listThreadTurns).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: "223" }));
+  act(() => result.current.goLatest());
+  expect(result.current.hasPosition("thread")).toBe(false);
+});
+
+it("merges an overlapping last page without appending earlier live messages out of order", async () => {
+  const state = { ...initial(), turns: [turn(220), turn(221), turn(222)],
+    history: { older: "219", focus: { turnCursor: "222", turnId: "222", itemId: "match" } } };
+  const client = { listThreadTurns: vi.fn(async () => ({
+    data: [{ ...turn(222), items: [{ id: "match" }] }, turn(221)], nextCursor: "220", backwardsCursor: null,
+  })) };
+  const { result } = renderHook(() => useHistoryWindow(client as unknown as AppServerClient, state));
+  await waitFor(() => expect(result.current.focus?.itemId).toBe("match"));
+  expect(result.current.turns.map(t => t.id)).toEqual(["220", "221", "222"]);
+});
+
 it("keeps loaded turns on a stuck cursor and ignores responses after a switch", async () => {
   const client = { listThreadTurns: vi.fn(async () => ({ data: [], nextCursor: "223" })) };
   const { result, rerender } = renderHook(state => useHistoryWindow(client as unknown as AppServerClient, state), { initialProps: initial() });

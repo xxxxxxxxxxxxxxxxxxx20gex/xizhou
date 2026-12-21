@@ -319,7 +319,8 @@ function App() {
             onOpen={async (threadId) => {
               setMainView("conversation");
               const receipt = session.historyReadStates.get(threadId);
-              if (await session.openThread(threadId) && receipt?.firstUnread) void session.markThreadRead(threadId, receipt, true);
+              if (await session.openThread(threadId) && receipt?.firstUnread && !session.historyWindow.hasPosition(threadId)
+                && !positions.has(JSON.stringify([session.codexHome, threadId]))) void session.markThreadRead(threadId, receipt, true);
             }}
             onRename={(threadId, name) => void session.renameThread(threadId, name)}
             onTogglePin={(thread) => void session.toggleThreadPin(thread)}
@@ -379,12 +380,12 @@ function App() {
               running={session.running}
               retryingMessage={session.retryingMessage}
               threadId={session.thread?.id}
-              readState={!session.historyWindow.newer && !session.historyWindow.busy && !session.historyWindow.focus && session.thread && !settingsOpen && !preferencesOpen && !sideChatMaximized && !session.historyArchived
+              readState={!session.historyWindow.restoring && !session.historyWindow.newer && !session.historyWindow.busy && !session.historyWindow.focus && session.thread && !settingsOpen && !preferencesOpen && !sideChatMaximized && !session.historyArchived
                 ? session.historyReadStates.get(session.thread.id) : undefined}
               onMarkRead={session.markThreadRead}
               forkDisabled={session.submitting || session.openingThreadId !== null || session.threadActionId !== null}
               onFork={(threadId, lastTurnId) => void session.forkThread(threadId, lastTurnId)}
-              onEditMessage={session.historyWindow.newer ? undefined : editLastMessage}
+              onEditMessage={session.historyWindow.newer || session.historyWindow.restoring ? undefined : editLastMessage}
               onAnswerQuestions={(text) => session.running ? session.steer(text) : session.send(text)}
               plansByTurnId={session.plansByTurnId}
               activeItemTurnIds={session.activeItemTurnIds}

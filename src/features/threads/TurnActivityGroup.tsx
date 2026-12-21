@@ -68,7 +68,9 @@ export function TurnActivityGroup({ items, active, turnActive, startedAt, durati
         {activityBlocks.map((item) => item.type === "commandDrawer" ? (
           <CommandDrawer items={item.items} key={`command-drawer:${item.items[0].id}`} />
         ) : item.type === "agentMessage" ? (
-          <MarkdownContent className="turn-commentary" key={item.id} onOpenPath={onOpenPath} onOpenError={onOpenError}>{item.text}</MarkdownContent>
+          <div key={item.id} data-message-id={item.id}>
+            <MarkdownContent className="turn-commentary" onOpenPath={onOpenPath} onOpenError={onOpenError}>{item.text}</MarkdownContent>
+          </div>
         ) : (
           <TurnActivityItem item={item} key={item.id} readFile={readFile} />
         ))}

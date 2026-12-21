@@ -6,7 +6,9 @@ import type { AgentSessionState, HistoryAnchor } from "./sessionState";
 import { errorMessage } from "../../shared/errors";
 import { HISTORY_PAGE_SIZE } from "./threadHistoryClient";
 
-type Page = { turns: Turn[]; older: string | null; newer: string | null };
+type PageRequest = { cursor: string; sortDirection: "asc" | "desc" };
+type Location = HistoryAnchor | { turnId: string; request: PageRequest };
+type Page = { request?: PageRequest; turns: Turn[]; older: string | null; newer: string | null };
 type Side = "older" | "newer";
 type Command = Extract<ThreadItem, { type: "commandExecution" }>;
 export type SavedCommand = Command & { readOutput?: () => Promise<string> };
@@ -51,55 +53,70 @@ async function savedItems(client: AppServerClient, threadId: string, turnId: str
 export function useHistoryWindow(client: AppServerClient, state: AgentSessionState) {
   const id = state.thread?.id;
   const seed = state.history;
-  const remembered = useRef(new Map<string, HistoryAnchor>());
+  const remembered = useRef(new Map<string, Location>());
+  const generation = client.generation;
+  const key = generation + "/" + id;
+  const location = seed?.focus ?? remembered.current.get(key);
+  const [restoring, setRestoring] = useState(!!location);
   const [focus, setFocus] = useState<HistoryAnchor>();
   const [pages, setPages] = useState<Page[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [details, setDetails] = useState(new Map<Turn, Turn | string>());
   const latest = useMemo<Page>(() => ({ turns: state.turns, older: seed?.older ?? null, newer: null }), [state.turns, seed]);
-  const [view, setView] = useState({ seed, id });
-  if (seed !== view.seed || id !== view.id) {
-    setView({ seed, id }); setFocus(undefined); setPages([]); setDetails(new Map()); setBusy(false); setError("");
+  const [view, setView] = useState({ seed, id, generation, location });
+  if (seed !== view.seed || id !== view.id || generation !== view.generation) {
+    setView({ seed, id, generation, location }); setRestoring(!!location); setFocus(undefined); setPages([]); setDetails(new Map()); setBusy(false); setError("");
   }
   const active = useRef<symbol | null>(null);
-  const generation = client.generation;
   const scope = useRef(view);
+  const remember = useCallback((target: Location) => {
+    remembered.current.delete(key);
+    if (remembered.current.size >= 64) remembered.current.delete(remembered.current.keys().next().value!);
+    remembered.current.set(key, target);
+  }, [key]);
   useLayoutEffect(() => {
     scope.current = view;
     active.current = null;
     if (!id || !seed) return;
-    const key = generation + "/" + id;
-    const hit = seed.focus ?? remembered.current.get(key);
+    const hit = view.location;
     if (!hit) return;
     const token = Symbol();
     active.current = token;
     setBusy(true);
-    const missing = "原消息已变化，无法定位。请返回搜索结果。";
-    void client.listThreadTurns({ threadId: id, cursor: hit.turnCursor, limit: HISTORY_PAGE_SIZE,
-      sortDirection: "desc", itemsView: "summary" }).then(page => {
-      if (token !== active.current) return;
-      const target = page.data[0];
-      if (target?.id !== hit.turnId || !target.items.some(item => item.id === hit.itemId)) throw Error(missing);
-      setPages([{ turns: [...page.data].reverse(), older: page.nextCursor, newer: page.backwardsCursor }]);
-      remembered.current.delete(key);
-      if (remembered.current.size >= 64) remembered.current.delete(remembered.current.keys().next().value!);
-      remembered.current.set(key, hit);
-      setFocus(hit);
+    const request: PageRequest = "request" in hit ? hit.request : { cursor: hit.turnCursor, sortDirection: "desc" };
+    void client.listThreadTurns({ threadId: id, ...request, limit: HISTORY_PAGE_SIZE, itemsView: "summary" }).then(page => {
+      if (token !== active.current || generation !== client.generation) return;
+      const target = page.data.find(turn => turn.id === hit.turnId);
+      if (!target || ("itemId" in hit && (target !== page.data[0] || !target.items.some(item => item.id === hit.itemId)))) {
+        throw Error("原消息已变化，无法定位。请重新搜索或回到最新。");
+      }
+      const descending = request.sortDirection === "desc";
+      setPages([{
+        request, turns: descending ? [...page.data].reverse() : page.data,
+        older: descending ? page.nextCursor : page.backwardsCursor,
+        newer: descending ? page.backwardsCursor : page.nextCursor,
+      }]);
+      remember(hit);
+      if ("itemId" in hit) setFocus(hit);
+      setRestoring(false);
     }).catch(reason => {
       if (token === active.current) { remembered.current.delete(key); setError(errorMessage(reason)); }
     }).finally(() => {
       if (token === active.current) { active.current = null; setBusy(false); }
     });
     return () => { active.current = null; };
-  }, [client, generation, id, seed, view]);
+  }, [client, generation, id, key, remember, seed, view]);
 
   const newer = pages[pages.length - 1]?.newer ?? null;
   const older = pages.length ? pages[0].older : latest.older;
   const visible = useMemo(() => {
     if (!pages.length) return latest.turns;
     const unique = new Map(pages.flatMap(page => page.turns.map(turn => [turn.id, turn] as const)));
-    if (!newer) for (const turn of latest.turns) unique.set(turn.id, turn);
+    if (!newer) {
+      for (const turn of latest.turns) unique.delete(turn.id);
+      for (const turn of latest.turns) unique.set(turn.id, turn);
+    }
     return [...unique.values()];
   }, [latest, newer, pages]);
   const turns = useMemo(() => visible.map(turn => {
@@ -118,7 +135,7 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
     refresh(n => n + 1);
   }, []);
   useLayoutEffect(() => {
-    if (!id || !seed) return;
+    if (!id || !seed || restoring) return;
     const current = () => scope.current === view && generation === client.generation;
     for (const turn of visible) {
       if (pending.current.size >= 3) break;
@@ -139,7 +156,7 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
         finish({ ...turn, items, itemsView: "full" });
       }).catch(reason => finish(errorMessage(reason)));
     }
-  }, [client, details, generation, id, revision, seed, view, visible]);
+  }, [client, details, generation, id, restoring, revision, seed, view, visible]);
 
   async function load(side: Side) {
     const cursor = side === "older" ? older : newer;
@@ -155,6 +172,7 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
       const data = response.data.filter(turn => !visible.some(row => row.id === turn.id));
       if (response.nextCursor === cursor || (!data.length && response.nextCursor)) throw Error("历史分页未前进，已停止加载。");
       const page: Page = {
+        request: { cursor, sortDirection: descending ? "desc" : "asc" },
         turns: descending ? data.reverse() : data,
         older: descending ? response.nextCursor : response.backwardsCursor,
         newer: descending ? response.backwardsCursor : response.nextCursor,
@@ -167,11 +185,22 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
       if (token === active.current) { active.current = null; setBusy(false); }
     }
   }
+  const savePage = useCallback((turnId: string) => {
+    if (focus || restoring) return;
+    const request = pages.find(page => page.turns.some(turn => turn.id === turnId))?.request;
+    if (request) remember({ turnId, request });
+    else remembered.current.delete(key);
+  }, [focus, key, pages, remember, restoring]);
   const goLatest = useCallback(() => {
-    remembered.current.delete(generation + "/" + id);
+    remembered.current.delete(key);
+    setRestoring(false);
     setFocus(undefined); active.current = null; setPages([]); setBusy(false); setError("");
-  }, [generation, id]);
+  }, [key]);
   return {
+    restoring, savePage,
+    hasPosition: (threadId: string) => remembered.current.has(generation + "/" + threadId),
+    forget: (threadId: string) => remembered.current.delete(generation + "/" + threadId),
+    latestTurns: latest.turns,
     turns, older, newer, load, goLatest, busy, error, reveal, focus,
     issue: (turn: Turn) => { const value = details.get(turn); return typeof value === "string" ? value : ""; },
     retry: (turn: Turn) => setDetails(map => { const next = new Map(map); next.delete(turn); return next; }),
