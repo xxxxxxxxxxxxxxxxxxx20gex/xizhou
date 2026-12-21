@@ -2,7 +2,7 @@
 
 - 模块职责：把 app-server 的 Skill、MCP、上下文压缩、目标、计划和 Review 映射为 Composer `+` 菜单与 `/` 快捷命令体验。
 - 当前状态：工作台管理独立 Skill、用户级 MCP 和经确认安装的个人插件包，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：主对话 `@` 可直接搜索独立技能和包内技能，与 `/skills` 共用启用规则和搜索字段。
+- 最近变更：主对话 `@` 支持按包名和本地目录显示名引用整包，也可以选单项技能。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
 - 最后更新：2026-12-21
 
@@ -15,7 +15,8 @@
 
 ## 个人插件
 
-- [主输入框](../../src/features/composer/ComposerMentionMenu.tsx)打开 `@` 时读取技能目录与个人安装记录，键入后在本地检索名称、显示名、说明和别名。空查询先显示[附件入口](ui-shell-status.md#输入反馈与文件操作)，再展示至多四个插件或办公入口和四个独立技能。搜索时最多展示十二个扩展候选，可直接选包内技能，也可进入栖舟办公再选。文件搜索独立防抖，文件名精确匹配优先于技能说明命中。
+- [主输入框](../../src/features/composer/ComposerMentionMenu.tsx)打开 `@` 时并行读取本地插件目录、技能目录与个人安装记录，键入后在本地检索名称、显示名、说明和别名。空查询先显示[附件入口](ui-shell-status.md#输入反馈与文件操作)，再展示至多四个插件或办公入口和四个独立技能。搜索时最多展示十二个扩展候选，可直接选包内技能，也可进入栖舟办公再选。文件搜索独立防抖，文件名精确匹配优先于技能说明命中。
+- [本地目录](../../src/features/runtime/extensionClient.ts)按完整插件 ID 合并，过滤未安装、未启用或被管理员禁用的记录。显式禁用优先于技能推断。目录未列出某包时，可由启用技能或托管服务记录补齐。栖舟办公仅是入口，输入真实包名可直接引用源包。包名完全匹配时整包排在同名技能前。
 - [候选过滤](../../src/features/commands/skillSelection.ts)只保留已启用技能，托管包按会话、项目、全局规则排除禁用项。`@` 还要求托管包有安装记录，含本机服务的包无需技能也可列出。独立 MCP 不参与引用，不查询服务状态。个人组合仍走 `/skills`。
 - [提交](../../src/features/runtime/sessionInput.ts)单个技能时使用 `skill`、原始名称和路径。[行内标签](ui-shell-status.md#输入反馈与文件操作)不追加到消息正文。选包使用 `mention` 和完整 `plugin://包名@来源`，显式选包不逐个附加技能正文。托管包在发送时复核，缺失、禁用或无法验证时拒绝提交。[历史编辑](timeline-status.md#输入确认与历史编辑)按新回合校验。[排队、引导](workspace-thread-status.md#排队引导与临时侧聊)不能临时打开本轮被排除的包。
 

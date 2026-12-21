@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, type ClipboardEvent, type KeyboardEvent, type RefObject } from "react";
-import type { DraftSkill, ExtensionMention } from "../runtime/sessionInput";
+import type { ExtensionMention } from "../runtime/sessionInput";
 import "./ComposerInput.css";
 
 interface Props {
@@ -15,11 +15,11 @@ interface Props {
 }
 
 // Only nodes created here are references. Pasted text can never activate a skill.
-const tokens = new WeakMap<Node, DraftSkill>();
+const tokens = new WeakMap<Node, ExtensionMention>();
 
 function readEditor(editor: HTMLElement) {
   let text = "";
-  const skills: DraftSkill[] = [];
+  const skills: ExtensionMention[] = [];
   for (const node of editor.childNodes) {
     const skill = tokens.get(node);
     if (skill) {
@@ -31,20 +31,21 @@ function readEditor(editor: HTMLElement) {
   return { text, skills };
 }
 
-function renderEditor(editor: HTMLElement, text: string, skills: DraftSkill[]) {
+function renderEditor(editor: HTMLElement, text: string, skills: ExtensionMention[]) {
   const fragment = document.createDocumentFragment();
   let start = 0;
   for (const skill of skills) {
     const offset = Math.min(text.length, skill.offset ?? 0);
     if (offset > start) fragment.append(text.slice(start, offset));
     const token = document.createElement("span");
-    token.className = "composer-skill";
+    const plugin = skill.type === "mention";
+    token.className = plugin ? "composer-reference plugin-reference" : "composer-reference";
     token.contentEditable = "false";
     token.textContent = skill.label || skill.name;
-    token.title = skill.name + " · 点击移除";
+    token.title = (plugin ? skill.path.slice("plugin://".length) : skill.name) + " · 点击移除";
     token.tabIndex = 0;
     token.setAttribute("role", "button");
-    token.setAttribute("aria-label", "移除技能 " + token.textContent);
+    token.setAttribute("aria-label", (plugin ? "移除插件 " : "移除技能 ") + token.textContent);
     tokens.set(token, skill);
     fragment.append(token);
     start = offset;
@@ -54,7 +55,7 @@ function renderEditor(editor: HTMLElement, text: string, skills: DraftSkill[]) {
 }
 
 export function ComposerInput({ inputRef, value, skills, placeholder, controls, onChange, onBlur, onPaste, onKeyDown }: Props) {
-  const inline = useMemo(() => skills.filter((item): item is DraftSkill => item.type !== "mention")
+  const inline = useMemo(() => [...skills]
     .sort((a, b) => (a.offset ?? 0) - (b.offset ?? 0)), [skills]);
   const previous = useRef<HTMLElement | null>(null);
   const caret = useRef<number | null>(null);
@@ -120,7 +121,7 @@ export function ComposerInput({ inputRef, value, skills, placeholder, controls, 
         caret.current = range.toString().length;
       }
     }
-    onChange(current.text, changed ? [...skills.filter(s => s.type === "mention"), ...next] : undefined);
+    onChange(current.text, changed ? next : undefined);
   }
 
   return <div {...shared} role="textbox" aria-multiline="true" contentEditable="plaintext-only"

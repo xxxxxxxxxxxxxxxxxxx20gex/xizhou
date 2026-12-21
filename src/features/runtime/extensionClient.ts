@@ -4,7 +4,7 @@ import type { ConfigWriteResponse } from "../../generated/app-server/v2/ConfigWr
 import type { AppServerProcess } from "./appServerTransport";
 import type { ThreadStartResponse, ThreadSettingsUpdatedNotification, TurnStartParams } from "../../generated/app-server/v2";
 import { disabledForTurn, managedPackageName, packageId, readRules, referencesPlugin, type ThreadPlugins } from "../extensions/pluginPolicy";
-import type { PluginReadParams, PluginReadResponse, PluginInstallParams, PluginInstallResponse,
+import type { PluginListParams, PluginListResponse, PluginReadParams, PluginReadResponse, PluginInstallParams, PluginInstallResponse,
   PluginUninstallParams, PluginUninstallResponse } from "../../generated/app-server/v2";
 
 export class ExtensionClient {
@@ -86,6 +86,16 @@ export class ExtensionClient {
 
   writeConfig(params: ConfigBatchWriteParams) {
     return this.request<ConfigWriteResponse>("config/batchWrite", params);
+  }
+
+  async listLocalPlugins(cwd?: string | null) {
+    const params: PluginListParams = { cwds: cwd ? [cwd] : [], marketplaceKinds: ["local"] };
+    const result = await this.request<PluginListResponse>("plugin/list", params);
+    return result.marketplaces.flatMap(market => market.plugins.map(plugin => ({
+      id: plugin.id,
+      title: plugin.interface?.displayName?.trim() || plugin.name,
+      enabled: plugin.installed && plugin.enabled && plugin.availability === "AVAILABLE" && !plugin.disabledReason,
+    })));
   }
 
   readPlugin(params: PluginReadParams) {

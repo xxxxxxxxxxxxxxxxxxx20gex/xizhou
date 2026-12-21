@@ -15,6 +15,7 @@ function fixture() {
     path: "C:/sample/word", scope: "user" as const, description: "word" };
   const props = {
     ref: createRef<MentionKeyHandler>(), scope, home, query: "", onFile: vi.fn(), onAttachments: vi.fn(), onExtension: vi.fn(),
+    listLocalPlugins: vi.fn(async () => []),
     listPackages: vi.fn(async () => [pkg, { ...pkg, name: "disabled" }]),
     listSkills: vi.fn(async () => [skill, { ...skill, name: "other", pluginId: "tools@other" },
       { ...skill, name: "pdf:pdf", pluginId: "pdf@openai-primary-runtime", enabled: false }]),
@@ -130,4 +131,37 @@ it("places an exact filename before incidental skill description matches", async
   fireEvent.click(file);
   expect(props.onFile).toHaveBeenCalledOnce();
   expect(props.onExtension).not.toHaveBeenCalled();
+});
+
+it("selects an entire installed plugin by display name even without a skill, never bypassing package policy", async () => {
+  const props = fixture();
+  const listLocalPlugins = vi.fn(async () => [
+    { id: "movie-kit@curated", title: "Remotion", enabled: true },
+    { id: "disabled@xizhou-local", title: "Remotion", enabled: true },
+    { id: "orphan@xizhou-local", title: "Remotion", enabled: true },
+    { id: "tools@other", title: "Remotion", enabled: false },
+  ]);
+  const menu = (query: string) => <ComposerMentionMenu {...props} listLocalPlugins={listLocalPlugins} query={query} />;
+  const view = render(menu("remotion"));
+  fireEvent.click(await screen.findByText("Remotion"));
+  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({
+    type: "mention", name: "movie-kit", label: "Remotion", path: "plugin://movie-kit@curated",
+  });
+  view.rerender(menu("movie-kit"));
+  expect(screen.getByText("Remotion")).toBeTruthy();
+  view.rerender(menu("other"));
+  expect(screen.queryByText("other")).toBeNull();
+  expect(listLocalPlugins).toHaveBeenCalledExactlyOnceWith(props.scope.cwd);
+});
+
+it("offers a real office package separately from its member and keeps the package first on exact match", async () => {
+  const props = fixture();
+  render(<ComposerMentionMenu {...props} query="documents" />);
+  await screen.findByText("Word 文档");
+  const first = screen.getAllByRole("option")[0];
+  expect(first.textContent).toContain("documents");
+  fireEvent.click(first);
+  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({
+    type: "mention", name: "documents", path: "plugin://documents@openai-primary-runtime",
+  });
 });

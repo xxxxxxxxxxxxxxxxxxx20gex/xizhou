@@ -155,8 +155,14 @@ export async function checkAssistant(ctx, candidate, updated, mixed, changed) {
     assert(matchMcpRegistration(registration, inventory.data)?.tools.ping);
     await ordinaryTurn(client, ctx, "hello", null, false);
     await ordinaryTurn(client, ctx, "proof", null, "proof");
-    const mentioned = await ordinaryTurn(client, ctx, "use the selected package",
-      { type: "mention", name: pluginName, path: "plugin://" + pluginName + "@xizhou-local" }, "proof");
+    const local = await client.extensions.listLocalPlugins(ctx.cwd + "/mixed");
+    const entry = local.find(row => row.id === pluginName + "@xizhou-local");
+    assert(entry?.enabled, "installed package unavailable in local catalog");
+    const { buildUserInput } = await load("runtime/sessionInput");
+    const reference = { type: "mention", name: pluginName, path: "plugin://" + entry.id, offset: 0, label: entry.title };
+    const [, native] = buildUserInput("use the selected package", [], [reference]);
+    assert.deepEqual(native, { type: "mention", name: pluginName, path: reference.path });
+    const mentioned = await ordinaryTurn(client, ctx, "use the selected package", native, "proof");
     assert(mentioned.includes("Capabilities from the") && mentioned.includes(skill.name) && !mentioned.includes("SKILL_BODY_234"));
     const changeService = {previous:mixed.package, candidate:changed};
     await assert.rejects(applyPackage(client, home, {...changeService, approvedMcpDigest:mixed.package.digest}), /允许/);

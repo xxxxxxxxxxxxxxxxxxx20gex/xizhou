@@ -20,15 +20,10 @@ export interface FileMention {
 }
 
 // Label and insertion offset belong to the draft only. buildUserInput sends the native name and path.
-export interface DraftSkill {
-  type?: "skill";
-  name: string;
-  path: string;
+export type ExtensionMention = ({ type?: "skill"; name: string; path: string } | Extract<UserInput, { type: "mention" }>) & {
   label?: string;
   offset?: number;
-}
-
-export type ExtensionMention = DraftSkill | Extract<UserInput, { type: "mention" }>;
+};
 
 export function extensionMentions(input: UserInput[]): ExtensionMention[] {
   return input.flatMap<ExtensionMention>(item => {
@@ -88,7 +83,7 @@ export function buildUserInput(
 ): UserInput[] {
   return [
     textInput(message, mentions),
-    ...skills.map((item): UserInput => item.type === "mention" ? item : { type: "skill", name: item.name, path: item.path }),
+    ...skills.map((item): UserInput => ({ type: item.type ?? "skill", name: item.name, path: item.path })),
     ...images.flatMap((image): UserInput[] => {
       if ("path" in image && typeof image.path === "string") {
         return [{ type: "localImage", path: image.path }];

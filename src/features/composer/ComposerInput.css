@@ -5,7 +5,7 @@
   cursor: text;
 }
 
-.composer-skill {
+.composer-reference {
   display: inline-flex;
   vertical-align: bottom;
   align-items: center;
@@ -18,7 +18,7 @@
   cursor: pointer;
   border-radius: var(--radius-sm);
 }
-.composer-skill::before {
+.composer-reference::before {
   content: "";
   flex: none;
   width: 1em;
@@ -26,6 +26,10 @@
   background-color: currentColor;
   mask: url("./skill.svg") center / contain no-repeat;
 }
-.composer-skill:hover {
+.composer-reference.plugin-reference::before {
+  color: var(--text-primary);
+  mask-image: url("./plugin.svg");
+}
+.composer-reference:hover {
   background: var(--surface-selected);
 }

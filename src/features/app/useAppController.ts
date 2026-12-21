@@ -297,7 +297,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
 
   function selectExtension(item: ExtensionMention) {
     const text = replaceActiveMention(draft, "");
-    const selected = item.type === "mention" ? item : { ...item, offset: text.length };
+    const selected = { ...item, offset: text.length };
     setSkills(current => current.some(row => row.path === item.path) ? current : [...current, selected]);
     setDraft(text);
   }

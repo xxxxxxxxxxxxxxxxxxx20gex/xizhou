@@ -161,7 +161,7 @@ it("keeps the draft, deduplicates selected plugins and restores the native refer
   act(() => { result.current.selectExtension(plugin); result.current.selectExtension(plugin); });
   expect(result.current.draft).toBe("帮忙检查 ");
   expect(result.current.mentions).toEqual([]);
-  expect(result.current.skills).toEqual([plugin]);
+  expect(result.current.skills).toEqual([{ ...plugin, offset: "帮忙检查 ".length }]);
   session.skillsRevision++;
   await act(async () => { result.current.toggleSkill(plugin); result.current.setDraft(""); });
   act(() => { result.current.editLastMessage({ type: "userMessage", id: "u", clientId: null, content: [

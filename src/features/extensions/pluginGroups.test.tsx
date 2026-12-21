@@ -105,6 +105,7 @@ it("manages an installed service directly and resets consent when reopening an u
   const candidate = { package:{ ...installed, version:"2", digest:"new", mcpServers:["lookup"] },
     marketplacePath:"C:/preview", services:{ lookup:{command:"node",args:["demo.js"]} } };
   const extensions = {
+    listLocalPlugins: vi.fn(),
     listPackages: async () => [installed], readMcpConfig:vi.fn(), writeMcpConfig:vi.fn(),
     readSkillContent:vi.fn(), changePackage:vi.fn(),
   };
@@ -137,6 +138,7 @@ it("manages an installed service directly and resets consent when reopening an u
 
 it("keeps package queries usable without an editable MCP layer and reports missing member data", async () => {
   const extensions = {
+    listLocalPlugins: vi.fn(),
     listPackages: async () => [{ name: "docs", version: "1", source: "C:/docs", digest: "test", skills: ["find"], resources: 0 }],
     readMcpConfig: vi.fn().mockRejectedValue(Error("未找到栖舟用户配置层")),
     writeMcpConfig: vi.fn(), readSkillContent: vi.fn(), changePackage: vi.fn(),

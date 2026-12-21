@@ -9,7 +9,6 @@ import {
   PanelRight,
   Settings,
   Boxes,
-  X,
 } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
@@ -156,7 +155,6 @@ function App() {
     setSkillEnabled,
     clearActiveGoal,
   } = useAppController({ onOpenSketch: () => setSketchOpen(true) });
-  const plugins = skills.filter(item => item.type === "mention");
   const typing = useComposerActivity(session.thread?.id, mainView === "conversation" && !!draft);
 
   useLayoutEffect(() => {
@@ -412,13 +410,6 @@ function App() {
             {composerIntent === "default" && session.threadGoal && <ComposerGoalStatus goal={session.threadGoal} onClear={() => void clearActiveGoal()} />}
             <div ref={composerRef} className="composer">
               <ComposerResizeHandle inputRef={composerInputRef} />
-              {plugins.length > 0 && <div className="mention-chips">
-                {plugins.map((skill) => <span className="skill-chip" key={skill.path} title={`${skill.name}\n${skill.path}`}>
-                  <Boxes aria-hidden="true" />
-                  <span>{skill.name}</span>
-                  <CompactIconButton className="inline-remove" label={`移除 插件 ${skill.name}`} icon={<X aria-hidden="true" />} onClick={() => toggleSkill(skill)} />
-                </span>)}
-              </div>}
               <AttachmentGallery
                 files={mentions}
                 images={images}
@@ -446,6 +437,7 @@ function App() {
                 key={JSON.stringify([session.codexHome, currentProjectPath, session.thread?.id, session.skillsRevision])}
                 home={session.codexHome} scope={{ cwd: currentProjectPath, threadId: session.thread?.id }}
                 searchFiles={session.searchFiles} listSkills={session.listSkills} listPackages={session.extensions.listPackages}
+                listLocalPlugins={session.extensions.listLocalPlugins}
                 onFile={selectMention} onExtension={selectExtension} onAttachments={openAttachments} />}
               {commandPanel === "attachments" && <ComposerAttachmentMenu onSelectPaths={attachSelection}
                 onError={message => { setSlashMenuDismissed(true); setUiError(message); }}

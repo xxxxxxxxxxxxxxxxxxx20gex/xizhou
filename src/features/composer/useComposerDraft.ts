@@ -31,8 +31,7 @@ export function useComposerDraft() {
       const added = item.skills.filter(skill => !current.skills.some(existing => existing.path === skill.path));
       return {
         revision: { text },
-        skills: [...current.skills, ...added.map(skill => skill.type === "mention" ? skill
-          : { ...skill, offset: start + (skill.offset ?? 0) })],
+        skills: [...current.skills, ...added.map(skill => ({ ...skill, offset: start + (skill.offset ?? 0) }))],
       };
     });
     setMentions(current => [...current, ...item.mentions]);

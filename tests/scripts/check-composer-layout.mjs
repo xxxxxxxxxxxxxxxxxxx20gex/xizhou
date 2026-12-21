@@ -33,6 +33,7 @@ try {
     function DraftText({inputRef}) {
       const [text,setText] = React.useState("");
       const [skills,setSkills] = React.useState([]);
+      window.insertPlugin = () => setSkills([{type:"mention",name:"video",label:"Remotion",path:"plugin://video@demo",offset:text.length}]);
       window.insertSkill = () => setSkills([{name:"audit",label:"项目文档质量治理规范",path:"audit",offset:text.length}]);
       window.currentDraft = text;
       return React.createElement(ComposerInput,{inputRef,value:text,skills,placeholder:"输入下一条消息，当前回答完成后发送…",
@@ -245,6 +246,14 @@ try {
       assert.equal(await gallery.count(),0);
       assert.equal(await page.locator('.attachment-preview-dialog').count(),0);
 
+      await input.focus();
+      await page.evaluate(()=>window.insertPlugin());
+      const plugin = page.getByRole("button",{name:"移除插件 Remotion"});
+      await plugin.waitFor({timeout:2500});
+      await page.keyboard.insertText("生成视频");
+      assert.equal(await page.evaluate(()=>window.currentDraft),"生成视频");
+      await plugin.click();
+      assert.equal(await input.inputValue(),"生成视频");
       await input.fill("请用");
       await input.focus();
       await page.evaluate(()=>window.insertSkill());

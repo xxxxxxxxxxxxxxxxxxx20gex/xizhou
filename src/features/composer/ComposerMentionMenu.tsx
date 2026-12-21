@@ -8,6 +8,7 @@ import type { PersonalPackage } from "../extensions/pluginPackages";
 import { selectableSkills, skillOption } from "../commands/skillSelection";
 import { managedPackageName, packageId, type Scope } from "../extensions/pluginPolicy";
 import type { ExtensionMention } from "../runtime/sessionInput";
+import type { ExtensionClient } from "../runtime/extensionClient";
 
 export type MentionKeyHandler = (event: KeyboardEvent<HTMLElement>) => boolean;
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
   scope: Scope;
   searchFiles: (query: string) => Promise<FuzzyFileSearchResult[]>;
   listPackages: () => Promise<PersonalPackage[]>;
+  listLocalPlugins: ExtensionClient["listLocalPlugins"];
   listSkills: () => Promise<SkillMetadata[]>;
   onFile: (file: FuzzyFileSearchResult) => void;
   onAttachments: () => void;
@@ -33,20 +35,33 @@ interface Choice {
   choose: () => void;
 }
 
-function mentionCatalog(home: string, scope: Scope, skills: SkillMetadata[], packages: PersonalPackage[]) {
-  const { selectable, allowed, policyError } = selectableSkills(home, scope, skills, packages);
+type LocalPlugins = Awaited<ReturnType<Props["listLocalPlugins"]>>;
+
+function mentionCatalog(home: string, scope: Scope, skills: SkillMetadata[], packages: PersonalPackage[], local: LocalPlugins) {
+  const titles = new Map(local.filter(pkg => pkg.enabled).map(pkg => [pkg.id, pkg.title]));
+  const disabled = new Set(local.filter(pkg => !pkg.enabled && !titles.has(pkg.id)).map(pkg => pkg.id));
+  const { selectable, allowed, policyError } = selectableSkills(home, scope,
+    skills.filter(skill => !skill.pluginId || !disabled.has(skill.pluginId)), packages);
   const { members } = classifySkills(selectable, home);
   const office = (members.get(officeId) ?? []).map(skill => skillOption(skill, home));
-  const ids = new Set([...members.keys()].filter(id => id !== officeId));
-  for (const pkg of packages) {
-    if (allowed.has(pkg.name) && pkg.mcpServers?.length) ids.add(packageId(pkg.name));
+  const ids = new Set<string>();
+  for (const id of titles.keys()) {
+    const name = managedPackageName(id);
+    if (!name || allowed.has(name)) ids.add(id);
   }
+  // Core can resolve installed skills even without a discoverable marketplace.
+  for (const skill of selectable) if (skill.pluginId) ids.add(skill.pluginId);
+  for (const pkg of packages) {
+    const id = packageId(pkg.name);
+    if (allowed.has(pkg.name) && !disabled.has(id) && pkg.mcpServers?.length) ids.add(id);
+  }
+  const officeIds = new Set(office.map(row => row.skill.pluginId));
   const options = selectable.filter(skill => !officeMember(skill)).map(skill => skillOption(skill, home));
-  return { office, ids, options, policyError };
+  return { office, officeIds, ids, titles, options, policyError };
 }
 
 function extensionChoices(
-  { office, ids, options }: ReturnType<typeof mentionCatalog>,
+  { office, officeIds, ids, titles, options }: ReturnType<typeof mentionCatalog>,
   query: string,
   onExtension: Props["onExtension"],
   showOffice: boolean,
@@ -60,12 +75,14 @@ function extensionChoices(
   }
   if (!showOffice) {
     for (const id of ids) {
+      if (!term && officeIds.has(id)) continue;
       const [name, source] = id.split("@");
-      const normalized = name.toLocaleLowerCase();
-      if (!normalized.includes(term)) continue;
+      const title = titles.get(id) || name;
+      const names = [name, title].map(value => value.toLocaleLowerCase());
+      if (!names.some(value => value.includes(term))) continue;
       const subtitle = managedPackageName(id) ? "个人插件" : source ? "插件 · " + source : "插件";
-      rows.push({ key: id, Icon: Package, title: name, subtitle, rank: normalized === term ? 0 : 1,
-        choose: () => onExtension({ type: "mention", name, path: "plugin://" + id }) });
+      rows.push({ key: id, Icon: Package, title, subtitle, rank: names.includes(term) ? 0 : 1,
+        choose: () => onExtension({ type: "mention", name, path: "plugin://" + id, ...(title !== name && { label: title }) }) });
       if (!term && rows.length >= 4) break;
     }
   }
@@ -85,8 +102,8 @@ function extensionChoices(
 }
 
 export function ComposerMentionMenu(props: Props): ReactElement {
-  const { query, searchFiles, listSkills, listPackages, onFile, onExtension, home, scope: { cwd, threadId } } = props;
-  const [catalog, setCatalog] = useState<{ skills: SkillMetadata[]; packages: PersonalPackage[]; errors: string[] }>();
+  const { query, searchFiles, listSkills, listPackages, listLocalPlugins, onFile, onExtension, home, scope: { cwd, threadId } } = props;
+  const [catalog, setCatalog] = useState<{ skills: SkillMetadata[]; packages: PersonalPackage[]; local: LocalPlugins; errors: string[] }>();
   const [files, setFiles] = useState<{ query: string; results: FuzzyFileSearchResult[]; error?: string }>();
   const [officeQuery, setOfficeQuery] = useState<string | null>(null);
   const [selection, setSelection] = useState<string>();
@@ -109,15 +126,16 @@ export function ComposerMentionMenu(props: Props): ReactElement {
 
   useEffect(() => {
     let active = true;
-    void Promise.allSettled([listSkills(), listPackages()]).then(([skills, packages]) => {
+    void Promise.allSettled([listSkills(), listPackages(), listLocalPlugins(cwd)]).then(([skills, packages, local]) => {
       if (active) setCatalog({
         skills: skills.status === "fulfilled" ? skills.value : [],
         packages: packages.status === "fulfilled" ? packages.value : [],
-        errors: [skills, packages].flatMap(r => r.status === "rejected" ? [errorMessage(r.reason)] : []),
+        local: local.status === "fulfilled" ? local.value : [],
+        errors: [skills, packages, local].flatMap(r => r.status === "rejected" ? [errorMessage(r.reason)] : []),
       });
     });
     return () => { active = false; };
-  }, [listSkills, listPackages]);
+  }, [listSkills, listPackages, listLocalPlugins, cwd]);
   useEffect(() => {
     let active = true;
     setSelection(undefined);
@@ -134,7 +152,7 @@ export function ComposerMentionMenu(props: Props): ReactElement {
   }, [query, searchFiles]);
 
   const matches = files?.query === query ? files : undefined;
-  const directory = useMemo(() => mentionCatalog(home, { cwd, threadId }, catalog?.skills ?? [], catalog?.packages ?? []),
+  const directory = useMemo(() => mentionCatalog(home, { cwd, threadId }, catalog?.skills ?? [], catalog?.packages ?? [], catalog?.local ?? []),
     [catalog, home, cwd, threadId]);
   const choices = useMemo(() => extensionChoices(directory, query, onExtension, showOffice, () => {
     setOfficeQuery(query);
