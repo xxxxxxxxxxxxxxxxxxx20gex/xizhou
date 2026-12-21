@@ -38,6 +38,7 @@
 
 ## 风险与验证
 
+- [会话通知](../../src/features/runtime/useAgentSession.ts)把 MCP 启动状态、OAuth 结果和技能变更合并到 `skillsRevision`。[管理页](../../src/features/commands/SkillManagementPage.tsx)在插件标签会随之重读包和技能，在技能标签会强制重读技能并检查随包副本。服务器状态频繁变化时会有额外读取，见[组件验证](testing-release-status.md#工作台与插件)。后续可分别刷新服务状态与扩展目录，保留装卸和技能变更后的目录同步。
 - 已知问题：Images 编辑与多参考图未完成真实服务验收。高德账号权限、配额与干净机器上的外部依赖也未验收。
 - 下一步：核验第三方 MCP OAuth 与系统凭据写入，验证干净 Windows 的随包技能安装。
 - 验证证据：[插件管理与办公技能](testing-release-status.md#工作台与插件)记录界面和选择器验证，[内核与技能](testing-release-status.md#内核与技能)记录隔离环境的启停与冷恢复。安装记录不可读时尝试从内核注册配置识别并排除托管包（含纯服务包）。选择设置损坏时排除全部已知托管包，无法安全核对目录时停止提交。

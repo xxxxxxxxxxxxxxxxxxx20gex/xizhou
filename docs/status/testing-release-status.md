@@ -47,6 +47,8 @@
 
 ### 工作台与插件
 
+2026-12-21，Archify 对比 `2e123ca` 和 `ee9ad6f` 的手写前端，未新增模块依赖关系，`SkillManagementPage` 圈复杂度从 69 升至 95。Chrome 挂载真实管理页、模拟数据接口，排除首次加载后分别间隔 80 ms 递增 3 次 `revision`。插件页读取包和技能各 3 次，技能页读取技能和检查更新各 3 次，MCP 页只读取 3 次服务器状态。该实验验证[刷新范围](agent-capabilities-status.md#风险与验证)，未测量实际通知频率和磁盘耗时。
+
 2026-12-21，Windows `pnpm desktop:build` 原位覆盖 Debug 后，用 UI Automation 验证插件、MCP、技能三个视图，打开添加服务器表单、跨标签返回后取消，逐一打开「栖舟办公」六项详情并返回。个人插件和独立技能列表无重复办公项。保留本机开关与服务器配置，未发起真实 OAuth、写入系统凭据或调用模型制作文件。
 
 - `pnpm test --maxWorkers=2` 通过 104 个文件、874 项测试。定向覆盖来源隔离、部分成员、个人包更新与卸载、刷新保留详情和设置范围、MCP 保存失败后重试与忙态保护。TypeScript、ESLint、Knip、前端构建与 Cargo check 通过，仍有既有的主包体积提示。
