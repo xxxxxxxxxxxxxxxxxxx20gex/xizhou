@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "2778827c9dbd19a6145b012ea022b11556d1dfa2"
+      "revision": "e4421585e9d458cfecb7d63b74a4b91cac6bcec2"
     },
     "locale": "zh-CN",
     "output": "architecture.html",
@@ -92,13 +92,13 @@
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 441,
-          "end_line": 446
+          "line": 446,
+          "end_line": 451
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 454,
-          "end_line": 457
+          "line": 459,
+          "end_line": 462
         }
       ]
     },
@@ -114,9 +114,9 @@
           "end_line": 58
         },
         {
-          "path": "src/features/extensions/pluginPolicy.ts",
-          "line": 71,
-          "end_line": 84
+          "path": "src/features/runtime/useThreadRevert.ts",
+          "line": 61,
+          "end_line": 73
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
@@ -124,7 +124,7 @@
           "end_line": 81
         }
       ],
-      "detail": "发送前复核托管包。显式选择失效或禁用的包时提示用户重新选择。排队与引导沿用当前回合的插件范围。"
+      "detail": "发送前复核托管包。编辑历史时，在回退前按新回合规则校验所选插件。排队与引导沿用当前回合的插件范围。"
     },
     {
       "id": "svc",
@@ -157,13 +157,13 @@
         },
         {
           "path": "src/features/composer/ComposerMentionMenu.tsx",
-          "line": 33,
-          "end_line": 49
+          "line": 38,
+          "end_line": 55
         },
         {
           "path": "src/features/composer/ComposerMentionMenu.tsx",
-          "line": 102,
-          "end_line": 128
+          "line": 57,
+          "end_line": 90
         }
       ],
       "detail": "从已启用技能和个人包生成候选。选择插件时保留完整插件 ID，选择栖舟办公时再选单个技能。独立 MCP 不进入候选。"
@@ -317,13 +317,13 @@
       "citations": [
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 430,
-          "end_line": 446
+          "line": 435,
+          "end_line": 451
         },
         {
           "path": "src/features/runtime/sessionInput.ts",
-          "line": 72,
-          "end_line": 81
+          "line": 73,
+          "end_line": 82
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
@@ -360,18 +360,18 @@
       "citations": [
         {
           "path": "src/features/composer/ComposerMentionMenu.tsx",
-          "line": 106,
-          "end_line": 128
+          "line": 65,
+          "end_line": 88
         },
         {
           "path": "src/features/runtime/sessionInput.ts",
-          "line": 72,
-          "end_line": 81
+          "line": 73,
+          "end_line": 82
         },
         {
           "path": "src/features/extensions/pluginPolicy.ts",
           "line": 71,
-          "end_line": 84
+          "end_line": 100
         }
       ]
     }

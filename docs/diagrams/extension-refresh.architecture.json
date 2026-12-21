@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "2778827c9dbd19a6145b012ea022b11556d1dfa2"
+      "revision": "e4421585e9d458cfecb7d63b74a4b91cac6bcec2"
     },
     "locale": "zh-CN",
     "output": "architecture.html",
@@ -162,17 +162,17 @@
         {
           "path": "src/features/runtime/useAgentCommands.ts",
           "line": 51,
-          "end_line": 62
+          "end_line": 63
         },
         {
           "path": "src/features/extensions/mcpConfig.ts",
-          "line": 37,
-          "end_line": 52
+          "line": 46,
+          "end_line": 61
         },
         {
           "path": "src/features/commands/McpConfigPanel.tsx",
-          "line": 41,
-          "end_line": 56
+          "line": 31,
+          "end_line": 60
         }
       ],
       "detail": "自动刷新时，有会话就查询工具和授权状态，无会话就列出配置和托管包声明。仅采纳最新请求的结果。独立服务和插件服务分开展示。"
@@ -195,8 +195,8 @@
         },
         {
           "path": "src/features/commands/McpConfigPanel.tsx",
-          "line": 106,
-          "end_line": 114
+          "line": 110,
+          "end_line": 118
         }
       ],
       "detail": "在管理页内切换标签时保留未提交的编辑状态和原始配置版本。返回 MCP 标签时再读取服务状态。"
@@ -208,22 +208,22 @@
       "sublabel": "核对服务、插件和环境",
       "sources": [
         {
-          "path": "src/features/commands/McpStatusPanel.tsx",
-          "line": 158,
-          "end_line": 169
+          "path": "src/features/extensions/mcpConfig.ts",
+          "line": 18,
+          "end_line": 25
         },
         {
           "path": "src/features/commands/McpServerRow.tsx",
-          "line": 27,
-          "end_line": 58
+          "line": 32,
+          "end_line": 68
         },
         {
           "path": "src/features/runtime/useAgentCommands.ts",
           "line": 51,
-          "end_line": 62
+          "end_line": 63
         }
       ],
-      "detail": "展开时按服务名和环境请求完整信息。返回的插件或环境不匹配时提示刷新。缺少运行状态时显示状态未知。"
+      "detail": "无会话时按名称查询。插件声明按服务名和完整插件 ID 匹配唯一注册。已知环境必须一致，无法确定时提示刷新。"
     }
   ],
   "connections": [
@@ -362,7 +362,7 @@
         {
           "path": "src/features/runtime/useAgentCommands.ts",
           "line": 51,
-          "end_line": 62
+          "end_line": 63
         },
         {
           "path": "src/features/extensions/useExtensions.ts",
@@ -399,18 +399,18 @@
       "citations": [
         {
           "path": "src/features/commands/McpServerRow.tsx",
-          "line": 33,
-          "end_line": 49
+          "line": 39,
+          "end_line": 54
         },
         {
           "path": "src/features/commands/McpServerRow.tsx",
-          "line": 64,
-          "end_line": 69
+          "line": 71,
+          "end_line": 76
         },
         {
           "path": "src/features/runtime/useAgentCommands.ts",
           "line": 51,
-          "end_line": 62
+          "end_line": 63
         }
       ]
     }

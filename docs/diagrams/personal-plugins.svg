@@ -1121,7 +1121,7 @@ opened. The complete license is preserved in
 `modules/code-analysis/overlay/vendor/THREE-LICENSE.txt` in the packaged Skill.</metadata>
         <title id="archify-diagram-title">栖舟 · 个人插件的安装授权与回合选择</title>
         <desc id="archify-diagram-description">由 Archify 生成的架构图。
-turn · 普通回合选择 — 发送前复核托管包。显式选择失效或禁用的包时提示用户重新选择。排队与引导沿用当前回合的插件范围。
+turn · 普通回合选择 — 发送前复核托管包。编辑历史时，在回退前按新回合规则校验所选插件。排队与引导沿用当前回合的插件范围。
 mention · 主对话 @ — 从已启用技能和个人包生成候选。选择插件时保留完整插件 ID，选择栖舟办公时再选单个技能。独立 MCP 不进入候选。</desc>
         <!-- Definitions -->
         <defs>
@@ -1276,7 +1276,7 @@ mention · 主对话 @ — 从已启用技能和个人包生成候选。选择�
           <text x="450" y="406" class="t-muted" font-size="11" text-anchor="start" data-card-width="138">安装、卸载与执行</text>
         </g>
 
-        <g id="node-turn" data-node-id="turn" data-node-detail="发送前复核托管包。显式选择失效或禁用的包时提示用户重新选择。排队与引导沿用当前回合的插件范围。" data-node-label="普通回合选择" tabindex="0" role="button" aria-label="聚焦普通回合选择，会话优先，其次项目与全局, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="会话优先，其次项目与全局" data-node-context="架构组件" data-node-card="" aria-description="发送前复核托管包。显式选择失效或禁用的包时提示用户重新选择。排队与引导沿用当前回合的插件范围。">
+        <g id="node-turn" data-node-id="turn" data-node-detail="发送前复核托管包。编辑历史时，在回退前按新回合规则校验所选插件。排队与引导沿用当前回合的插件范围。" data-node-label="普通回合选择" tabindex="0" role="button" aria-label="聚焦普通回合选择，会话优先，其次项目与全局, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="会话优先，其次项目与全局" data-node-context="架构组件" data-node-card="" aria-description="发送前复核托管包。编辑历史时，在回退前按新回合规则校验所选插件。排队与引导沿用当前回合的插件范围。">
           <title>普通回合选择 · 会话优先，其次项目与全局 · 架构组件</title>
           <rect x="754" y="213" width="182" height="66" rx="8" class="c-mask"/>
           <rect x="754" y="213" width="182" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 7; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
@@ -1377,4 +1377,4 @@ mention · 主对话 @ — 从已启用技能和个人包生成候选。选择�
             <text x="242" y="475" class="t-muted" font-size="10" font-weight="500">外部系统</text>
           </g>
         </g>
-      <text x="16" y="518" style="white-space: pre; font-size: 13px; fill: var(--text);">1. turn — 普通回合选择 — 发送前复核托管包。显式选择失效或禁用的包时提示用户重新选择。排队与引导沿用当前回合的插件范围。</text><text x="16" y="545" style="white-space: pre; font-size: 13px; fill: var(--text);">2. mention — 主对话 @ — 从已启用技能和个人包生成候选。选择插件时保留完整插件 ID，选择栖舟办公时再选单个技能。独立 MCP 不进入候选。</text></svg>
+      <text x="16" y="518" style="white-space: pre; font-size: 13px; fill: var(--text);">1. turn — 普通回合选择 — 发送前复核托管包。编辑历史时，在回退前按新回合规则校验所选插件。排队与引导沿用当前回合的插件范围。</text><text x="16" y="545" style="white-space: pre; font-size: 13px; fill: var(--text);">2. mention — 主对话 @ — 从已启用技能和个人包生成候选。选择插件时保留完整插件 ID，选择栖舟办公时再选单个技能。独立 MCP 不进入候选。</text></svg>
