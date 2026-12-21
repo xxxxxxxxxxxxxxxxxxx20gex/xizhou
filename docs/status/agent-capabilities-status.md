@@ -6,6 +6,13 @@
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
 - 最后更新：2026-12-21
 
+## 管理页刷新
+
+[刷新路径图](../diagrams/extension-refresh.svg) · [Archify 源图](../diagrams/extension-refresh.architecture.json) · [回归验证](testing-release-status.md#工作台与插件)
+
+- [管理页](../../src/features/commands/SkillManagementPage.tsx)协调标签、搜索、包选择和焦点恢复。[技能读写](../../src/features/commands/useManagedSkills.ts)负责列表、安装、更新和卸载，独立技能和包内成员共用[列表与开关](../../src/features/commands/SkillRows.tsx)。启停统一通过 `useAgentCommands` 写入，已移除 `useExtensions` 中未使用的重复实现。
+- [会话](../../src/features/runtime/useAgentSession.ts)分发目录和服务两类刷新信号。[个人插件操作](../../src/features/commands/PluginAssistant.tsx)提交成功时同时通知两者，当前视图只读取所需数据。MCP 通知不会重查已选技能。
+
 ## 个人插件
 
 - [插件目录](../../src/features/commands/PluginCatalog.tsx)下分内置和个人两个标签。个人标签按插件 ID 合并安装记录和内核返回的技能，也列出其他来源插件和个人组合。点击包名查看成员，托管包通过「管理插件」检查更新或卸载。刷新时按 ID 保留详情，确认卸载后回到列表。个人包目录读取失败时，详情提供重试，重新获取记录前不展示旧服务清单或管理入口。
@@ -30,7 +37,7 @@
 
 ## MCP 配置与运行状态
 
-- 「插件 → MCP」与 `/mcp` 浮窗共用服务器状态和配置表单。[会话通知](../../src/features/runtime/useAgentSession.ts)中的 MCP 启动状态、OAuth 结果及本地 MCP 配置写入只更新 `mcpRevision`。进入 MCP 标签时读取服务器，按名称过滤。切换标签保留编辑草稿及原始版本，隐藏期间暂停自动刷新状态。退出管理页或切换会话不保留未提交的表单。
+- 「插件 → MCP」与 `/mcp` 浮窗共用服务器状态和配置表单。MCP 启动状态、OAuth 结果及本地 MCP 配置写入只更新 `mcpRevision`。进入 MCP 标签时读取服务器，按名称过滤。切换标签保留编辑草稿及原始版本，隐藏期间暂停自动刷新状态。取消编辑时释放原始配置快照。退出管理页或切换会话不保留未提交的表单。
 - 服务器状态列表变化时按名称建一次索引，渲染各行时只查对应分组。同名注册分环境展示，OAuth 与资源读取携带注册的 `environmentId`，用户配置只编辑用户层条目。
 - 管理界面：用户配置与运行状态合并为单一列表，工具／资源按需展开；新增／编辑替换列表，浮窗内表单独立滚动、底部保存／取消固定。删除需模态确认；其他配置来源仅展示状态，不提供用户层编辑开关。
 - MCP 启动提示：启动失败按 Thread、环境和服务器名隔离为 8 秒警告，同一可见失败不延长计时。非失败状态刷新面板并清除对应警告；Runtime 停止清理启动警告。OAuth 结果仍提供反馈。
