@@ -31,7 +31,7 @@
 | 主题 | 预览 | 可编辑源图 | 设计依据 |
 | --- | --- | --- | --- |
 | 多模型对话：何时直连，何时转换协议？ | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-006](decisions/ADR-006-optional-model-bridge.md) |
-| 个人插件安装授权、失败回退、`@` 选择技能或插件与编辑校验 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
+| 个人插件安装授权、失败回退、`@` 行内引用整包或单项技能与编辑校验 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
 | 插件管理页刷新、MCP 按需查询与环境匹配 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |
 
 [图文件目录](diagrams/) · [维护约定](../AGENTS.md#动态更新触发矩阵) · [Archify 图库](https://archify.si/zh/gallery)

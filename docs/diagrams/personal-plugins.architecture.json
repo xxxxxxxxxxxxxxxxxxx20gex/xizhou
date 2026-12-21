@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "7bf3b44a4252ae8dcde6de0f4f3f317d3d747b55"
+      "revision": "4b1b5e15948260af778b449068b4dc162bdbe77f"
     },
     "locale": "zh-CN",
     "output": "architecture.html",
@@ -18,8 +18,8 @@
       "sources": [
         {
           "path": "src/App.tsx",
-          "line": 268,
-          "end_line": 269
+          "line": 266,
+          "end_line": 267
         },
         {
           "path": "src/features/commands/PluginAssistant.tsx",
@@ -87,8 +87,8 @@
       "sources": [
         {
           "path": "src/features/runtime/extensionClient.ts",
-          "line": 91,
-          "end_line": 101
+          "line": 101,
+          "end_line": 111
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
@@ -148,17 +148,17 @@
       "id": "mention",
       "type": "frontend",
       "label": "主对话 @",
-      "sublabel": "搜索技能或选择插件",
+      "sublabel": "行内引用插件或技能",
       "sources": [
         {
           "path": "src/App.tsx",
-          "line": 431,
-          "end_line": 449
+          "line": 422,
+          "end_line": 441
         },
         {
-          "path": "src/features/commands/skillSelection.ts",
-          "line": 8,
-          "end_line": 36
+          "path": "src/features/runtime/extensionClient.ts",
+          "line": 91,
+          "end_line": 99
         },
         {
           "path": "src/features/composer/ComposerInput.tsx",
@@ -166,7 +166,7 @@
           "end_line": 53
         }
       ],
-      "detail": "单个技能嵌入草稿，发送时只传原名和路径。整包引用保留完整插件 ID。独立 MCP 不进入候选。"
+      "detail": "按本地包名或显示名搜索。整包按完整 ID 引用，单个技能按原名和路径提交。两者均在草稿内显示。"
     }
   ],
   "connections": [
@@ -271,8 +271,8 @@
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
-          "line": 91,
-          "end_line": 101
+          "line": 101,
+          "end_line": 111
         }
       ],
       "id": "edge5"
@@ -322,8 +322,8 @@
         },
         {
           "path": "src/features/runtime/sessionInput.ts",
-          "line": 83,
-          "end_line": 92
+          "line": 78,
+          "end_line": 87
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
@@ -360,13 +360,13 @@
       "citations": [
         {
           "path": "src/features/composer/ComposerMentionMenu.tsx",
-          "line": 62,
-          "end_line": 82
+          "line": 75,
+          "end_line": 99
         },
         {
           "path": "src/features/runtime/sessionInput.ts",
-          "line": 83,
-          "end_line": 92
+          "line": 78,
+          "end_line": 87
         },
         {
           "path": "src/features/extensions/pluginPolicy.ts",
