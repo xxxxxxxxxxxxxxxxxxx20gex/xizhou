@@ -225,6 +225,8 @@ export function SkillManagementPage({ loadSkills, mcp, catalog, revision, codexH
   const query = queries[tab].trim().toLocaleLowerCase();
   const packageSkills = selectedPackage ? members.get(selectedPackage) ?? [] : [];
   const office = selectedPackage === officeId;
+  const detailError = (!office && packageError) || loadError;
+  const managedPackage = packageError ? undefined : selectedRecord;
   const PackageIcon = office ? BriefcaseBusiness : Package;
   const selectedState = selectedPath && loadedSkills?.find(skill => skill.path === selectedPath);
   const detail = selectedState && skillInfo(selectedState, builtins.find(item => installed.get(item.id) === selectedState));
@@ -302,14 +304,14 @@ export function SkillManagementPage({ loadSkills, mcp, catalog, revision, codexH
           <PackageIcon aria-hidden="true" />
           <h1>{office ? "栖舟办公" : selectedPackage.split("@")[0]}</h1>
           {office && <span>已启用 {packageSkills.filter(skill => skill.enabled).length} / {packageSkills.length}</span>}
-          {selectedRecord && <button type="button" className="skill-management-install"
-            onClick={() => catalog.manage(selectedRecord)}>管理插件</button>}
+          {managedPackage && <button type="button" className="skill-management-install"
+            onClick={() => catalog.manage(managedPackage)}>管理插件</button>}
         </header>
-        {loadError && <p className="error" role="alert">{loadError}
+        {detailError && <p className="error" role="alert">{detailError}
           <button type="button" className="skill-management-install" onClick={onChanged}>重试</button></p>}
-        {!!selectedRecord?.mcpServers?.length && <p className="package-services">MCP 服务 · {selectedRecord.mcpServers.join("、")}</p>}
+        {!!managedPackage?.mcpServers?.length && <p className="package-services">MCP 服务 · {managedPackage.mcpServers.join("、")}</p>}
         <section className="package-members" aria-label="包内技能">
-          {!packageSkills.length && !loadError && !selectedRecord?.mcpServers?.length && <p role="status">当前没有可用的技能。</p>}
+          {!packageSkills.length && !detailError && !managedPackage?.mcpServers?.length && <p role="status">当前没有可用的技能。</p>}
           {skillRows}
         </section>
       </>}

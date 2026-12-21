@@ -382,6 +382,32 @@ it("keeps the managed package open on status updates, uses the new record and re
   expect(screen.queryByRole("button", { name: "管理插件" })).toBeNull();
 });
 
+it("reports a failed package refresh in the open detail and only manages the recovered record", async () => {
+  const props = defaults();
+  const pkg = { name: "notes", version: "1", source: "C:/notes", digest: "old", skills: [], resources: 0, mcpServers: ["old"] };
+  const current = { ...pkg, digest: "new", version: "2", mcpServers: ["new"] };
+  const listPackages = vi.fn().mockResolvedValueOnce([pkg]).mockRejectedValueOnce(new Error("目录读取失败"))
+    .mockResolvedValue([current]);
+  const catalog = { ...props.catalog, listPackages };
+  const retry = vi.fn();
+  const page = (revision: number) => <Page {...props} catalog={catalog} revision={revision} onChanged={retry} />;
+  const view = render(page(0));
+  selectTab("个人插件");
+  fireEvent.click(await screen.findByRole("button", { name: /^notes / }));
+  await screen.findByText("MCP 服务 · old");
+  view.rerender(page(1));
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", expect.stringContaining("目录读取失败"));
+  expect(screen.queryByText("MCP 服务 · old")).toBeNull();
+  expect(screen.queryByRole("button", { name: "管理插件" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  expect(retry).toHaveBeenCalledOnce();
+  view.rerender(page(2));
+  await screen.findByText("MCP 服务 · new");
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "管理插件" }));
+  expect(catalog.manage).toHaveBeenCalledWith(current);
+});
+
 it("loads MCP on demand and keeps search and unsaved changes local across tabs and a failed save", async () => {
   const props = defaults();
   const readConfig = vi.fn(async () => ({ version: "1", servers: {
