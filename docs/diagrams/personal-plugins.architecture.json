@@ -2,12 +2,12 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "4b1b5e15948260af778b449068b4dc162bdbe77f"
+      "revision": "6f3be51fbf93a8506fc4c734ab477a13e42c6570"
     },
     "locale": "zh-CN",
     "output": "architecture.html",
     "quality_profile": "showcase",
-    "title": "栖舟 · 个人插件的安装授权与回合选择"
+    "title": "栖舟 · 插件安装授权与回合选择"
   },
   "components": [
     {
@@ -148,12 +148,12 @@
       "id": "mention",
       "type": "frontend",
       "label": "主对话 @",
-      "sublabel": "行内引用插件或技能",
+      "sublabel": "栖舟办公、整包或技能",
       "sources": [
         {
           "path": "src/App.tsx",
           "line": 422,
-          "end_line": 441
+          "end_line": 442
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
@@ -161,12 +161,12 @@
           "end_line": 99
         },
         {
-          "path": "src/features/composer/ComposerInput.tsx",
-          "line": 34,
-          "end_line": 53
+          "path": "src/features/extensions/officePlugin.ts",
+          "line": 1,
+          "end_line": 13
         }
       ],
-      "detail": "按本地包名或显示名搜索。整包按完整 ID 引用，单个技能按原名和路径提交。两者均在草稿内显示。"
+      "detail": "首次引用栖舟办公需确认安装随包的协作技能。整包只传一个原生插件 ID。右侧箭头单选原有办公技能，保留名称与路径。"
     }
   ],
   "connections": [
@@ -360,18 +360,36 @@
       "citations": [
         {
           "path": "src/features/composer/ComposerMentionMenu.tsx",
-          "line": 75,
-          "end_line": 99
+          "line": 78,
+          "end_line": 100
         },
         {
           "path": "src/features/runtime/sessionInput.ts",
-          "line": 78,
-          "end_line": 87
+          "line": 80,
+          "end_line": 88
         },
         {
           "path": "src/features/extensions/pluginPolicy.ts",
           "line": 71,
           "end_line": 100
+        }
+      ]
+    },
+    {
+      "id": "edge11",
+      "from": "mention",
+      "to": "apply",
+      "label": "首次安装办公包",
+      "citations": [
+        {
+          "path": "src/features/composer/ComposerMentionMenu.tsx",
+          "line": 127,
+          "end_line": 145
+        },
+        {
+          "path": "src/features/extensions/installOffice.ts",
+          "line": 13,
+          "end_line": 43
         }
       ]
     }
