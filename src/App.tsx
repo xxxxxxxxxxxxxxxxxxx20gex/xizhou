@@ -34,10 +34,13 @@ import { PreferencesPanel } from "./features/preferences/PreferencesPanel";
 import { ContentWidthMenu } from "./features/layout/ContentWidthMenu";
 import { useUpdateNotice } from "./features/preferences/useUpdateNotice";
 import { RuntimeNoticeBanner } from "./features/runtime/RuntimeNoticeBanner";
+import { visibleMainThread } from "./features/threads/historyGroups";
+import { useTaskReturn } from "./features/app/useTaskReturn";
 import { useAppController } from "./features/app/useAppController";
 import { ServerInteractionDialog } from "./features/interactions/ServerInteractionDialog";
 import { ConversationTimeline } from "./features/threads/ConversationTimeline";
 import { ContextUsageControl } from "./features/threads/ContextUsageControl";
+import { ThreadIndicator, useThreadIndicator } from "./features/threads/ThreadIndicator";
 import { ThreadHistoryList } from "./features/threads/ThreadHistoryList";
 import { threadTitle, threadFullTitle } from "./features/threads/threadPresentation";
 import { ComposerMentionMenu, type MentionKeyHandler } from "./features/composer/ComposerMentionMenu";
@@ -156,6 +159,11 @@ function App() {
     clearActiveGoal,
   } = useAppController({ onOpenSketch: () => setSketchOpen(true) });
   const [positions] = useState(() => new Map<string, { id: string; offset: number }>());
+  const indicator = useThreadIndicator(session);
+  const returnToTask = useTaskReturn({
+    session, hidden: sidebarProjects.removed, positions, report: setUiError,
+    showConversation: () => { setSideChatMaximized(false); setMainView("conversation"); },
+  });
   const typing = useComposerActivity(session.thread?.id, mainView === "conversation" && !!draft);
 
   useLayoutEffect(() => {
@@ -315,6 +323,7 @@ function App() {
             disabled={session.submitting || session.openingThreadId !== null || session.threadActionId !== null}
             actionThreadId={session.threadActionId}
             runningThreadIds={session.runningThreadIds}
+            indicator={indicator}
             hasMore={session.historyHasMore}
             onOpen={async (threadId) => {
               setMainView("conversation");
@@ -356,6 +365,7 @@ function App() {
         <section className="conversation panel" data-content-width={personalization.contentWidth}>
           <header className="conversation-header" title={mainView === "conversation" && session.thread ? `Session ID：${session.thread.id}` : undefined}>
             <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen((open) => !open)} label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<PanelLeft aria-hidden="true" />} />
+            {mainView === "conversation" && session.thread && <ThreadIndicator state={indicator(session.thread)} />}
             <strong title={mainView === "conversation" && session.thread ? threadFullTitle(session.thread) : undefined}>{page?.label ?? (mainView === "skills" ? "插件" : session.thread ? threadTitle(session.thread) : "新对话")}</strong>
             <CompactIconButton className="drawer-toggle-right" onClick={() => setInspectorOpen((open) => !open)} label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<PanelRight aria-hidden="true" />} />
           </header>
@@ -597,7 +607,11 @@ function App() {
         onSave={savePersonalization}
       />}
       <ServerInteractionDialog store={session.interactionStore} activeThreadId={session.thread?.id ?? null}
-        isMainThread={session.hasMainThread} onOpen={id => { setMainView("conversation"); void session.openThread(id); }} />
+        visible={id => {
+          const thread = session.history.find(item => item.id === id);
+          return !thread || visibleMainThread(thread, sidebarProjects.removed);
+        }}
+        isMainThread={session.hasMainThread} onOpen={id => void returnToTask(id)} />
     </main>
     </ImageAnnotationContext.Provider>
   );

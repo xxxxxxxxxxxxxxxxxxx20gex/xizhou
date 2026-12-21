@@ -29,6 +29,28 @@ describe("ServerInteractionDialog", () => {
     expect(store.getSnapshot().map(row => row.requestId)).toEqual(["A"]);
   });
 
+  it("keeps unsent input on the exact request while switching and skips hidden pending threads", () => {
+    const store = new ServerInteractionStore();
+    const request = (id: string) => store.request(id, { kind: "userInput", params: {
+      threadId: id, turnId: "turn", itemId: "item", isBlocking: true, autoResolutionMs: null,
+      questions: [{ id: "q", header: "选择", question: id, isOther: false, isSecret: false, options: null }],
+    } });
+    void request("hidden"); void request("A"); void request("B");
+    const onOpen = vi.fn();
+    const panel = (id: string) => <ServerInteractionDialog store={store} isMainThread={() => true} activeThreadId={id}
+      onOpen={onOpen} visible={thread => thread !== "hidden"} />;
+    const { rerender } = render(panel("other"));
+    fireEvent.click(screen.getByText(/其他会话待处理/));
+    expect(onOpen).toHaveBeenCalledWith("A");
+    rerender(panel("A"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "未发送" } });
+    rerender(panel("B"));
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("");
+    rerender(panel("A"));
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("未发送");
+    expect(store.getSnapshot()).toHaveLength(3);
+  });
+
   it("returns structured answers for options and secret text", async () => {
     const store = new ServerInteractionStore();
     const result = store.request("input-1", {

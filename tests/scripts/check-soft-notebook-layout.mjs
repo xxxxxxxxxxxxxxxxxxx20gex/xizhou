@@ -548,6 +548,11 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await sandbox.locator('button,details,[role="alert"]').count(),0);
         }
         if (view === "personalization") {
+          const reminders=page.getByRole('switch',{name:'后台任务提醒'});
+          assert.equal(await reminders.getAttribute('aria-checked'),'true');
+          await reminders.click();
+          assert.equal(await reminders.getAttribute('aria-checked'),'false');
+          await reminders.click();
           const toggle=page.getByRole('switch',{name:'智能命名'});
           await toggle.focus();
           assert.equal(await toggle.getAttribute('aria-checked'),'true');

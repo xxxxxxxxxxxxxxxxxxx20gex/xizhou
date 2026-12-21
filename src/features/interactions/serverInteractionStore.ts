@@ -20,7 +20,7 @@ export type ServerInteractionPayload =
   | { kind: "userInput"; params: ToolRequestUserInputParams }
   | { kind: "mcpElicitation"; params: McpServerElicitationRequestParams };
 
-export type ServerInteraction = ServerInteractionPayload & { requestId: JsonRpcId };
+export type ServerInteraction = ServerInteractionPayload & { requestId: JsonRpcId; sequence: number };
 
 const MAX_PENDING_INTERACTIONS = 32;
 
@@ -39,6 +39,7 @@ export function declineResult(interaction: ServerInteractionPayload): JsonValue 
 }
 
 export class ServerInteractionStore {
+  private sequence = 0;
   private entries: ServerInteraction[] = [];
   private listeners = new Set<() => void>();
   private resolvers = new Map<JsonRpcId, (result: ReverseRequestResult) => void>();
@@ -60,7 +61,7 @@ export class ServerInteractionStore {
         this.resolve(oldest.requestId, declineResult(oldest));
       }
       this.resolvers.set(requestId, resolve);
-      this.entries = [...this.entries, { ...payload, requestId } as ServerInteraction];
+      this.entries = [...this.entries, { ...payload, requestId, sequence: ++this.sequence } as ServerInteraction];
       this.emitChange();
     })
   );
@@ -95,6 +96,13 @@ export class ServerInteractionStore {
     if (!this.entries.includes(interaction)) return;
     if (interaction) this.resolve(interaction.requestId, result);
   };
+
+  focus(threadId: string, requestId: JsonRpcId) {
+    const entry = this.entries.find(item => item.requestId === requestId && item.params.threadId === threadId);
+    if (!entry || entry === this.entries[0]) return;
+    this.entries = [entry, ...this.entries.filter(item => item !== entry)];
+    this.emitChange();
+  }
 
   dismiss = (requestId: JsonRpcId) => {
     const resolver = this.resolvers.get(requestId);

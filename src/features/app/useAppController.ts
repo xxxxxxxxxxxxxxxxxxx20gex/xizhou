@@ -46,6 +46,7 @@ const initialProviderSettings: ProviderSettings = {
 
 const initialPersonalization: PersonalizationSettings = {
   smartTitles: true,
+  taskNotifications: true,
   uiAnimations: true,
   customInstructions: "",
   theme: "light",

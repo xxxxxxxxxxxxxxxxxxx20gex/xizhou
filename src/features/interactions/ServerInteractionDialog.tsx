@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { errorMessage } from "../../shared/errors";
 import type { JsonValue } from "../runtime/appServerClient";
@@ -15,6 +15,7 @@ interface Props {
   activeThreadId?: string | null;
   isMainThread?: (id: string) => boolean;
   onOpen?: (id: string) => void;
+  visible?: (id: string) => boolean;
 }
 
 function approvalLines(interaction: ServerInteraction) {
@@ -66,11 +67,16 @@ function ApprovalInteraction({ interaction, store }: Props & { interaction: Serv
   );
 }
 
+// Retain unsent form input only while the exact reverse request is still alive.
+const answerDrafts = new WeakMap<ServerInteraction, Record<string, string>>();
+const formDrafts = new WeakMap<ServerInteraction, { values: FormValues; jsonText: string }>();
+
 function UserInputInteraction({ interaction, store }: Props & { interaction: ServerInteraction }) {
   const params = interaction.kind === "userInput" ? interaction.params : null;
-  const [answers, setAnswers] = useState<Record<string, string>>(Object.fromEntries(
+  const [answers, setAnswers] = useState<Record<string, string>>(() => answerDrafts.get(interaction) ?? Object.fromEntries(
     params?.questions.map((question) => [question.id, ""]) ?? [],
   ));
+  useLayoutEffect(() => { answerDrafts.set(interaction, answers); }, [answers, interaction]);
   const [inputError, setInputError] = useState("");
   if (!params) return null;
   const questions = params.questions;
@@ -239,11 +245,12 @@ function McpFormInteraction({ interaction, store }: Props & { interaction: Serve
   const params = interaction.kind === "mcpElicitation" ? interaction.params : null;
   const typedProperties = params?.mode === "form" ? params.requestedSchema.properties : {};
   const typedRequired = new Set(params?.mode === "form" ? params.requestedSchema.required ?? [] : []);
-  const [values, setValues] = useState<FormValues>(() => initialFormValues(
+  const [values, setValues] = useState<FormValues>(() => formDrafts.get(interaction)?.values ?? initialFormValues(
     typedProperties,
     typedRequired,
   ));
-  const [jsonText, setJsonText] = useState("{}");
+  const [jsonText, setJsonText] = useState(() => formDrafts.get(interaction)?.jsonText ?? "{}");
+  useLayoutEffect(() => { formDrafts.set(interaction, { values, jsonText }); }, [interaction, jsonText, values]);
   const [jsonError, setJsonError] = useState("");
   if (!params) return null;
 
@@ -410,21 +417,22 @@ function InteractionContent({ interaction, store }: Props & { interaction: Serve
   return <ApprovalInteraction interaction={interaction} store={store} />;
 }
 
-export function ServerInteractionDialog({ store, activeThreadId, isMainThread, onOpen }: Props) {
+export function ServerInteractionDialog({ store, activeThreadId, isMainThread, visible, onOpen }: Props) {
   const all = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const interactions = all.filter(({ params }) => !isMainThread?.(params.threadId) || params.threadId === activeThreadId);
   const interaction = interactions[0];
   if (!interaction) {
-    const pending = all[0];
+    const waiting = visible ? all.filter(row => visible(row.params.threadId)) : all;
+    const pending = waiting[0];
     return pending && onOpen ? <button type="button" className="interaction-pending" onClick={() => onOpen(pending.params.threadId)}>
-      其他会话待处理 · {all.length}
+      其他会话待处理 · {waiting.length}
     </button> : null;
   }
   return (
     <div className="interaction-backdrop" role="presentation">
       <section className="interaction-dialog" role="dialog" aria-modal="true" aria-labelledby="interaction-title">
         {interactions.length > 1 && <small className="interaction-queue-count">待处理 {interactions.length} 项</small>}
-        <InteractionContent key={String(interaction.requestId)} interaction={interaction} store={store} />
+        <InteractionContent key={interaction.sequence} interaction={interaction} store={store} />
       </section>
     </div>
   );

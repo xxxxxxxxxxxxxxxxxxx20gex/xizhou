@@ -20,6 +20,7 @@ import { CompactIconButton } from "../../shared/CompactIconButton";
 import { ContextMenu, type ContextMenuAction } from "../../shared/ContextMenu";
 import { writeClipboardText } from "./clipboard";
 import { SessionActionConfirmDialog } from "./SessionActionConfirmDialog";
+import { ThreadIndicator, type Indicator } from "./ThreadIndicator";
 import { HistorySearch, type SearchProps } from "./HistorySearch";
 import { useHistoryOrder } from "./useHistoryOrder";
 import { useHistoryDrag } from "./useHistoryDrag";
@@ -50,6 +51,7 @@ interface Props {
   disabled: boolean;
   actionThreadId: string | null;
   runningThreadIds: ReadonlySet<string>;
+  indicator?: (thread: Thread) => Indicator | undefined;
   hasMore: boolean;
   onOpen: (threadId: string) => void;
   onRename: (threadId: string, name: string) => void;
@@ -183,6 +185,8 @@ export function ThreadHistoryList(props: Props) {
       const busy = props.disabled || props.actionThreadId === thread.id;
       const running = props.runningThreadIds.has(thread.id);
       const menuOpen = menu?.threadId === thread.id;
+      const state: Indicator | undefined = props.archived ? undefined : props.indicator?.(thread)
+        ?? (running ? { kind: "running" } : props.readStates?.get(thread.id)?.firstUnread ? { kind: "unread" } : undefined);
       const feedback = copyFeedback?.threadId === thread.id ? copyFeedback.label : null;
       return (
         <div className={`thread-row ${thread.id === props.activeThreadId ? "active" : ""} ${running ? "running" : ""} ${thread.forkedFromId ? "branched" : ""} ${menuOpen ? "action-open" : ""}`} style={{ "--thread-depth": Math.min(2, threadBranchDepth(thread, group.threads)) } as CSSProperties} key={thread.id} onContextMenu={(event) => openMenu(event, thread.id)}
@@ -213,9 +217,9 @@ export function ThreadHistoryList(props: Props) {
           >
             <span className="thread-copy">
               <span className="thread-title">{isThreadPinned(thread) && <Pin className="thread-pin-indicator" aria-hidden="true" fill="currentColor" />}<span className="thread-title-text">{threadTitle(thread)}</span></span>
-              {!running && !props.archived && props.readStates?.get(thread.id)?.firstUnread && <span className="thread-unread" role="img" aria-label="未读" />}
-              {(feedback || running) && <small role="status" className={feedback ? "thread-feedback" : undefined}>{feedback ?? "运行中"}</small>}
+              {feedback && <small role="status" className="thread-feedback">{feedback}</small>}
             </span>
+            <ThreadIndicator state={state} />
           </button>
           <div className={`thread-actions ${menuOpen ? "menu-open" : ""}`}>
             {props.archived ? (

@@ -150,7 +150,9 @@ try {
   assert.equal(rowBefore.height,32,'history is not compact');
   assert.equal(await historyRow.evaluate(el=>getComputedStyle(el).boxShadow),'none');
   assert.equal(await page.locator('.history-project-heading').count(),2);
-  assert.equal(await page.locator('.thread-row.running [role="status"]').textContent(),'运行中');
+  const running=page.locator('.thread-row.running .thread-indicator');
+  assert.equal(await running.getAttribute("title"),'运行中');
+  assert.equal(await running.textContent(),"");
   await title.hover(); const after=await title.boundingBox();
   assert(after.width<before.width,'visible actions need title space');
   assert(after.x+after.width<=(await actions.boundingBox()).x,'actions cover title');

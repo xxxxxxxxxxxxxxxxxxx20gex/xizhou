@@ -262,6 +262,9 @@ describe("PreferencesPanel", () => {
     const toggle = screen.getByRole("switch", { name: "智能命名" });
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(toggle);
+    const alerts = screen.getByRole("switch", { name: "后台任务提醒" });
+    expect(alerts.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(alerts);
     expect(screen.getByRole("button", { name: "外观" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "运行环境" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "诊断" })).toBeTruthy();
@@ -274,9 +277,23 @@ describe("PreferencesPanel", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({
       customInstructions: "先给结论",
       smartTitles: false,
+      taskNotifications: false,
       uiAnimations: true,
       theme: "dark",
     }));
+  });
+
+  it("links to Windows when system notifications are disabled and checks again on focus", async () => {
+    vi.stubGlobal("isTauri", true);
+    try {
+      vi.mocked(invoke).mockImplementation(async command => command === "task_notifications_enabled" ? false : undefined);
+      render(<PreferencesPanel {...panelProps()} onSave={async () => undefined} />);
+      fireEvent.click(await screen.findByText("打开系统设置"));
+      expect(invoke).toHaveBeenCalledWith("open_notification_settings");
+      vi.mocked(invoke).mockResolvedValue(true);
+      fireEvent.focus(window);
+      await waitFor(() => expect(screen.queryByText("打开系统设置")).toBeNull());
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("keeps focus in the prompt textarea while its draft rerenders", () => {
@@ -304,7 +321,7 @@ describe("PreferencesPanel", () => {
     expect(onSave).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({
-      theme: "light", uiAnimations: false, smartTitles: true, customInstructions: "",
+      theme: "light", uiAnimations: false, smartTitles: true, taskNotifications: true, customInstructions: "",
     }));
   });
 

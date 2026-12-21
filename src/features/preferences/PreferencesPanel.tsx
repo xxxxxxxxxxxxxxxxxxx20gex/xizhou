@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useSettingsDialog } from "../../shared/useSettingsDialog";
 import { errorMessage } from "../../shared/errors";
 import { Check, Activity, Info, Palette, Save, ServerCog, UserRound, Waypoints, X } from "lucide-react";
@@ -72,9 +73,23 @@ export function PreferencesPanel({
   const [draft, setDraft] = useState({
     theme: settings.theme, uiAnimations: settings.uiAnimations,
     customInstructions: settings.customInstructions, smartTitles: settings.smartTitles,
+    taskNotifications: settings.taskNotifications !== false,
   });
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
+  const [systemEnabled, setSystemEnabled] = useState<boolean>();
+  useEffect(() => {
+    if (section !== "personalization" || !draft.taskNotifications || !isTauri()) return;
+    let active = true;
+    const read = () => {
+      void invoke<boolean>("task_notifications_enabled").then(enabled => {
+        if (active) setSystemEnabled(enabled);
+      }, () => { if (active) setSystemEnabled(undefined); });
+    };
+    read();
+    window.addEventListener("focus", read);
+    return () => { active = false; window.removeEventListener("focus", read); };
+  }, [section, draft.taskNotifications]);
   const close = () => { if (!saving) onClose(); };
   const dialogRef = useSettingsDialog(close);
   const draftPage = section === "personalization" || section === "appearance";
@@ -131,6 +146,14 @@ export function PreferencesPanel({
                 <div className="preferences-toggle-row">
                   <div>智能命名<small className="preferences-hint" id="title-cost">新会话首轮完成后，用首条消息生成标题。最多额外调用一次模型，可能计费。</small></div>
                   <button type="button" role="switch" className="skill-enable-switch" aria-label="智能命名" aria-describedby="title-cost" aria-checked={draft.smartTitles} onClick={() => setDraft({ ...draft, smartTitles: !draft.smartTitles })}><span /></button>
+                </div>
+                <div className="preferences-toggle-row">
+                  <div>后台任务提醒<small className="preferences-hint" id="task-notification-hint">{draft.taskNotifications && systemEnabled === false
+                    ? <>Windows 通知已关闭。<button type="button" className="notification-settings" onClick={() => void invoke("open_notification_settings")
+                      .catch(() => setStatus("请在 Windows 设置的「系统 → 通知」中开启通知。"))}>打开系统设置</button></>
+                    : "窗口不在前台时，用系统通知提醒审批、提问和任务结果。"}</small></div>
+                  <button type="button" role="switch" className="skill-enable-switch" aria-label="后台任务提醒" aria-describedby="task-notification-hint" aria-checked={draft.taskNotifications}
+                    onClick={() => setDraft({ ...draft, taskNotifications: !draft.taskNotifications })}><span /></button>
                 </div>
               </div>
             )}

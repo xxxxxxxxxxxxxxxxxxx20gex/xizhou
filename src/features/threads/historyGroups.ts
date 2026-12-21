@@ -1,4 +1,6 @@
 import type { Thread } from "../../generated/app-server/v2/Thread";
+import { SIDE_CHAT_SOURCE } from "../runtime/useSideChat";
+import { PLUGIN_SOURCE } from "../runtime/pluginAgent";
 import { isThreadPinned, orderThreadsByBranch } from "./threadPresentation";
 
 function projectPath(cwd: string) {
@@ -9,6 +11,13 @@ function projectPath(cwd: string) {
 export function historyProjectKey(cwd: string) {
   const path = projectPath(cwd);
   return /^(?:[a-z]:|\/\/)/i.test(path) ? path.toLowerCase() : path;
+}
+
+export function visibleMainThread(thread: Thread, hidden: readonly string[]) {
+  return !thread.ephemeral && !thread.attachedToThreadId
+    && thread.threadSource !== SIDE_CHAT_SOURCE && thread.threadSource !== PLUGIN_SOURCE
+    && !(typeof thread.source === "object" && "subAgent" in thread.source)
+    && !hidden.includes(historyProjectKey(thread.cwd));
 }
 
 export function historyGroupKey(thread: Thread, defaultRoots?: ReadonlySet<string>) {

@@ -127,6 +127,8 @@ pub struct PersonalizationSettings {
     pub smart_titles: bool,
     #[serde(default = "default_enabled")]
     pub ui_animations: bool,
+    #[serde(default = "default_enabled")]
+    pub task_notifications: bool,
 }
 
 fn default_enabled() -> bool {
@@ -145,6 +147,7 @@ impl Default for PersonalizationSettings {
             content_width: ContentWidth::default(),
             smart_titles: default_enabled(),
             ui_animations: default_enabled(),
+            task_notifications: default_enabled(),
         }
     }
 }

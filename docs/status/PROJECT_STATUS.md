@@ -1,7 +1,7 @@
 # 项目总状态
 
 - 当前阶段：Milestone 2 · P0 Windows 桌面编程工作台。
-- 最后更新：2026-12-21
+- 最后更新：2026-12-22
 
 ## 跨模块当前快照
 
@@ -15,6 +15,7 @@
 | 最近发布 | v0.5.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.5.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
 
 - **执行与配置**：React / Tauri 通过 stdio JSON-RPC 连接唯一执行核心 `codex app-server`。主窗[收起到后台与重复启动](ui-shell-status.md#窗口与设置)保留原进程，主动退出和更新安装共用[核心清理](runtime-status.md)。所有会话共用一个[激活渠道](model-config-status.md)，换渠道时重启内核；同一已配置的混合渠道在回合间切换模型不重启，只有需要转换的渠道才启动[兼容组件](../decisions/ADR-006-optional-model-bridge.md)；[会话权限](approvals-status.md)以 Core 回执为准，切换模型不重置权限。
+- **对话体验**：主分支支持[目标控制](agent-capabilities-status.md#目标控制)、[切回、排队编辑与搜索](workspace-thread-status.md#目录与历史)、[分页与输出回读](timeline-status.md)和[后台提醒](ui-shell-status.md#后台任务提醒)。[隔离验证和未验范围](testing-release-status.md#对话能力隔离核对)单独记录。
 - **会话与文件**：[项目与线程](workspace-thread-status.md)负责恢复、分叉、排队、临时只读侧聊和文件预览；[时间线](timeline-status.md)呈现消息、工具过程、审批和[文件变更摘要](diff-status.md)。
 - **数据与扩展**：[运行目录](runtime-status.md)与官方 Codex 隔离，支持仅切换或校验复制后切换，迁移后可单独确认清理重复历史和粘贴图片；渠道密钥只存于 Windows Credential Manager；[可选凭证技能](credentials-status.md)另用明文文件。[个人插件、技能与 MCP](agent-capabilities-status.md)由工作台管理，主对话可用 `@` 搜索技能、插件和文件。栖舟办公作为[内置原生插件](agent-capabilities-status.md#技能来源与能力边界)按需安装，个人插件经确认安装、按普通回合选择。[本机服务需另行授权](../decisions/ADR-008-plugin-service-consent.md)，可在消息发送前启动或后台驻留。[内置 UI 插件](../plugin-development.md)可独立开发、随应用编译接入，不接入 Core 插件市场。栖舟提供[插件对话连接与独立选模](../plugin-development.md#插件对话)，支持编辑页在切换会话时保留现场，业务工具由插件定义。
 
@@ -29,10 +30,10 @@
 ## 下一里程碑
 
 1. 验收真实系统凭据、多渠道对话和第三方 MCP OAuth，维持个人 API Key 使用边界。
-2. 完善断线后的会话恢复，明确进行中任务的失败、重试与状态回收。
+2. 在允许通知的 Windows 环境验收点击返回、跨会话待办和断线恢复，再从[对话候选方向](../../design-plans/conversation-experience.md)选择下一项。
 3. 在干净 Windows 环境复核安装升级、沙箱和配套程序，建立 CI 与 Authenticode 签名基线。
 
 ## 完整验证基线
 
-- 2026-12-20，`pnpm test:quality` 通过，104 个前端测试文件共 866 项、34 项高德离线、97 项 Rust（另 3 项按需运行）、Go test/vet 和四协议隔离探针，以及类型、静态分析和生产前端构建检查。
+- 2026-12-22，`pnpm test:quality` 通过，112 个前端测试文件共 969 项、34 项高德离线、100 项 Rust（另 3 项按需运行）、Go test/vet 和四协议隔离探针，以及类型、静态分析和生产前端构建检查。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。

@@ -98,6 +98,11 @@ export function useThreadController(props: Props) {
     codexHome: props.codexHome, ensureConnected, setError,
   });
 
+  const activeGoals = useRef(new Set<string>());
+  const hasActiveGoal = useCallback((id: string) => activeGoals.current.has(id), []);
+  const hasMainThread = useCallback((id: string) => subscribedThreadIdsRef.current.has(id), []);
+  const hasFollowUp = useCallback((id: string) =>
+    isThreadRunning(id) || getQueued(id).some(item => !item.addFailure), [isThreadRunning, getQueued]);
   const currentThreadId = useCallback(() => threadIdRef.current, []);
   const threadHistory = useThreadHistory({
     codexHome: props.codexHome,
@@ -133,7 +138,7 @@ export function useThreadController(props: Props) {
 
   const unsubscribeIfIdle = useCallback(async (threadId: string | null) => {
     const subscriptions = subscribedThreadIdsRef.current;
-    if (!threadId || isThreadRunning(threadId) || !subscriptions.delete(threadId)) return;
+    if (!threadId || hasActiveGoal(threadId) || isThreadRunning(threadId) || !subscriptions.delete(threadId)) return;
     try {
       const client = await ensureConnected();
       if (subscriptions !== subscribedThreadIdsRef.current) return;
@@ -143,7 +148,15 @@ export function useThreadController(props: Props) {
       subscriptions.add(threadId);
       setError(errorMessage(unsubscribeError));
     }
-  }, [ensureConnected, isThreadRunning, setError]);
+  }, [ensureConnected, hasActiveGoal, isThreadRunning, setError]);
+
+  const trackGoal = useCallback((id: string, active: boolean) => {
+    if (active) {
+      if (hasMainThread(id)) activeGoals.current.add(id);
+    } else if (activeGoals.current.delete(id) && threadIdRef.current !== id && openingRef.current !== id && !hasFollowUp(id)) {
+      void unsubscribeIfIdle(id);
+    }
+  }, [hasFollowUp, hasMainThread, unsubscribeIfIdle]);
 
   const ensureActiveThread = useCallback(async () => {
     const threadId = threadIdRef.current;
@@ -271,9 +284,9 @@ export function useThreadController(props: Props) {
     unsubscribeIfIdle,
   });
 
-  const openThread = useCallback(async (threadId: string, focus?: HistoryAnchor) => {
+  const openThread = useCallback(async (threadId: string, focus?: HistoryAnchor, target?: { allow: (thread: Thread) => boolean; onReady: () => void }) => {
     if (threadOperationRef.current || isActionInProgress()) return false;
-    if (threadId === threadIdRef.current) {
+    if (!target && threadId === threadIdRef.current) {
       if (focus) dispatch({ type: "focusHistory", focus });
       return true;
     }
@@ -288,8 +301,19 @@ export function useThreadController(props: Props) {
     try {
       const client = await ensureConnected();
       if (!isCurrent()) return false;
+      if (target) {
+        const { thread } = await client.readThread({ threadId, includeTurns: false });
+        if (!isCurrent() || thread.id !== threadId || !target.allow(thread)) return false;
+        if (previousThreadId === threadId) return true;
+      }
       const { thread: openedThread, permissions, history } = await resumeWithHistory(client, threadId);
       if (!isCurrent()) return false;
+      if (target && (openedThread.id !== threadId || !target.allow(openedThread))) {
+        subscriptions.add(openedThread.id);
+        await unsubscribeIfIdle(openedThread.id);
+        return false;
+      }
+      target?.onReady();
       subscriptions.add(openedThread.id);
       threadIdRef.current = openedThread.id;
       const live = liveTurns.restore(openedThread, isThreadRunning(threadId));
@@ -395,7 +419,10 @@ export function useThreadController(props: Props) {
   const onThreadStarted = useCallback((notification: ThreadStartedNotification) => {
     // Side chats and plugin turns release their own subscriptions.
     const source = notification.thread.threadSource;
-    if (source !== SIDE_CHAT_SOURCE && source !== PLUGIN_SOURCE) subscribedThreadIdsRef.current.add(notification.thread.id);
+    if (source !== SIDE_CHAT_SOURCE && source !== PLUGIN_SOURCE && !notification.thread.ephemeral
+      && !notification.thread.attachedToThreadId && !(typeof notification.thread.source === "object" && "subAgent" in notification.thread.source)) {
+      subscribedThreadIdsRef.current.add(notification.thread.id);
+    }
     applyThreadRuntimeState(notification.thread);
     if (!historyArchived && !notification.thread.ephemeral) {
       upsertHistory(notification.thread);
@@ -415,6 +442,7 @@ export function useThreadController(props: Props) {
   const removeThread = useCallback((threadId: string) => {
     liveTurns.forget(threadId);
     subscribedThreadIdsRef.current.delete(threadId);
+    activeGoals.current.delete(threadId);
     markThreadStopped(threadId);
     clearQueuedThread(threadId);
     removeFromHistory(threadId);
@@ -426,8 +454,9 @@ export function useThreadController(props: Props) {
   }, [historyArchived, removeFromHistory]);
 
   const onThreadClosed = useCallback((threadId: string) => {
-    liveTurns.forget(threadId);
+    liveTurns.close(threadId);
     subscribedThreadIdsRef.current.delete(threadId);
+    activeGoals.current.delete(threadId);
     markThreadStopped(threadId);
     clearQueuedThread(threadId, true);
     const status = { type: "notLoaded" } as const;
@@ -437,6 +466,7 @@ export function useThreadController(props: Props) {
 
   const reset = useCallback(() => {
     liveTurns.reset();
+    activeGoals.current.clear();
     completedTurnIdRef.current = null;
     clearReceipts();
     invalidateActions();
@@ -478,7 +508,7 @@ export function useThreadController(props: Props) {
 
   return {
     liveTurns,
-    hasMainThread: (id: string) => subscribedThreadIdsRef.current.has(id),
+    hasMainThread, hasFollowUp, hasActiveGoal, trackGoal,
     currentThreadId,
     revertLastMessage,
     onThreadReverted,
@@ -501,6 +531,7 @@ export function useThreadController(props: Props) {
     loadMoreHistory,
     send,
     queue,
+    queuedTurnsByThread,
     hasQueuedTurns: queuedTurnsByThread.size > 0,
     queuedTurns: threadIdRef.current ? queuedTurnsByThread.get(threadIdRef.current) ?? [] : [],
     removeQueued,

@@ -191,13 +191,15 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
     if (request) remember({ turnId, request });
     else remembered.current.delete(key);
   }, [focus, key, pages, remember, restoring]);
+  const [jump, setJump] = useState(0);
   const goLatest = useCallback(() => {
+    setJump(n => n + 1);
     remembered.current.delete(key);
     setRestoring(false);
     setFocus(undefined); active.current = null; setPages([]); setBusy(false); setError("");
   }, [key]);
   return {
-    restoring, savePage,
+    jump, restoring, savePage,
     hasPosition: (threadId: string) => remembered.current.has(generation + "/" + threadId),
     forget: (threadId: string) => remembered.current.delete(generation + "/" + threadId),
     latestTurns: latest.turns,

@@ -68,6 +68,7 @@
 .preferences-field textarea::placeholder, .channel-editor input::placeholder { color: var(--text-muted); }
 .preferences-field textarea { width: 100%; min-height: clamp(12rem, 33vh, 18rem); resize: vertical; padding: var(--space-3); border: 1px solid var(--border-input); border-radius: var(--radius-control); outline: 0; color: var(--text-primary); background: var(--surface-input); font: var(--text-ui)/20px var(--font-ui); }
 .preferences-field textarea:focus { border-color: var(--accent-info); outline: 2px solid color-mix(in srgb, var(--accent-info) 45%, transparent); outline-offset: 1px; }
+.notification-settings { color: var(--accent-info); padding: 0 2px; text-decoration: underline; text-underline-offset: 3px; background: transparent; border: 0; }
 .preferences-hint { display: block; margin-top: 8px; color: var(--text-muted); font-size: var(--text-label); line-height: 18px; }
 .theme-options { display: grid; gap: var(--space-3); grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .theme-option { box-shadow: inset 0 0 0 1px var(--border-default); position: relative; display: flex; align-items: stretch; gap: var(--space-3); padding: var(--space-2); border: 0; border-radius: var(--radius-panel); color: var(--text-secondary); text-align: left; background: transparent; cursor: pointer; flex-direction: column; transition: background-color var(--motion-fast); }

@@ -3,11 +3,29 @@ import type { Turn } from "../../generated/app-server/v2/Turn";
 import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction, type AgentSessionState } from "./sessionState";
 import { mergeCompletedTurn, mergeSubmittedTurn } from "./turnReconciliation";
 
+export type TurnOutcome = "completed" | "failed" | "stopped" | "question";
+
+export function turnOutcome(turn: Turn): TurnOutcome | undefined {
+  if (turn.status === "failed" || turn.error) return "failed";
+  if (turn.status === "interrupted") return "stopped";
+  if (turn.items.some(item => item.type === "agentMessage" && item.questions?.length)) return "question";
+  if (turn.status === "completed") return "completed";
+}
+
 // Resume snapshots can predate deltas or a completion received while opening a thread.
 // Retain only one streamed turn per thread, never replay a delta over an existing string.
 export class LiveTurns {
   private readonly latest = new Map<string, AgentSessionState>();
   private readonly completed = new Set<string>();
+  private readonly outcomes = new Map<string, TurnOutcome>();
+
+  outcome(id: string) { return this.outcomes.get(id); }
+
+  mark(id: string, outcome?: TurnOutcome) {
+    this.outcomes.delete(id);
+    if (outcome) this.outcomes.set(id, outcome);
+    if (this.outcomes.size > 128) this.outcomes.delete(this.outcomes.keys().next().value!);
+  }
 
   private store(id: string, state: AgentSessionState) {
     this.latest.delete(id);
@@ -17,6 +35,7 @@ export class LiveTurns {
 
   start(id: string, turn: Turn) {
     if (this.completed.has(turn.id)) return false;
+    this.mark(id);
     const previous = this.latest.get(id);
     if (previous?.turns[0]?.id !== turn.id) this.store(id, { ...initialAgentSessionState, turns: [turn] });
     return true;
@@ -36,6 +55,7 @@ export class LiveTurns {
     if (previous?.turns[0]?.status === "inProgress" && previous.turns[0].id !== turn.id) return;
     const turns = mergeCompletedTurn(previous?.turns[0]?.id === turn.id ? previous.turns : [], turn, Date.now() / 1000);
     this.store(id, { ...initialAgentSessionState, turns });
+    this.mark(id, turnOutcome(turns[0]));
   }
 
   restore(thread: Thread, running: boolean) {
@@ -60,6 +80,7 @@ export class LiveTurns {
     return state;
   }
 
-  forget(id: string) { this.latest.delete(id); }
-  reset() { this.latest.clear(); this.completed.clear(); }
+  close(id: string) { this.latest.delete(id); }
+  forget(id: string) { this.close(id); this.outcomes.delete(id); }
+  reset() { this.latest.clear(); this.completed.clear(); this.outcomes.clear(); }
 }

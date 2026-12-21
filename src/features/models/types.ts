@@ -50,6 +50,7 @@ export type ThemePreference = "dark" | "light" | "system";
 
 export interface PersonalizationSettings {
   smartTitles: boolean;
+  taskNotifications?: boolean;
   uiAnimations: boolean;
   customInstructions: string;
   theme: ThemePreference;

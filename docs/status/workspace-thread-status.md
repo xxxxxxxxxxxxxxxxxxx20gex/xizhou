@@ -2,7 +2,7 @@
 
 - 模块职责：管理项目目录、历史列表、主会话与侧聊的生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
-- 最近变更：[历史搜索](../../src/features/threads/HistorySearch.tsx)沿用活跃或归档范围。每页先查 20 条标题，再查正文，过滤隐藏项目、临时会话、附属对话与插件来源。整页不可见时仍可继续。归档只读预览，避免恢复时改动归档状态。
+- 最近变更：活动目标在回合之间保留订阅，结束后再释放后台空闲会话。搜索和通知返回共享可见性检查，隐藏项目不会因返回而重新显示。
 - 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
 - 最后更新：2026-12-22
 
@@ -17,8 +17,9 @@
 - 会话恢复期间若先收到完成事件，不抢先退订正在打开的会话。队列保存回执只关闭原修改稿，键盘调序后保持手柄焦点。
 - [实时回合](../../src/features/runtime/liveTurns.ts)为最近 12 个主会话各保留一轮增量，恢复时与回执按 ID 合并。进程重置后清空，不据磁盘未完成标记开放停止或引导。断线时保留草稿并提示重新连接核对。审批只处理[当前展示的请求](approvals-status.md)。
 - `thread/resume` 同时恢复权限与 `initialTurnsPage`，分页会话先取最近 16 轮摘要，[按需读取历史](timeline-status.md)。切换成功后再退订上一空闲会话；重置使在途响应失效。普通分叉使用 `thread/fork(lastTurnId, excludeTurns: true)`，再分页读取历史。旧会话保留原生读取／恢复路径，不能假定[后台迁移](../decisions/ADR-005-native-history-migration.md)已经完成。
+- [历史搜索](../../src/features/threads/HistorySearch.tsx)沿用活跃或归档范围。每页先查 20 条标题，再查正文，过滤隐藏项目、临时会话、附属对话与插件来源。整页不可见时仍可继续。归档只读预览。
 - 搜索原文用命中游标、回合和消息 ID 核对，正文不可用时保留标题。预览不打开会话、不写已读。打开正文后[历史窗口](timeline-status.md)暂存位置，回到最新后才恢复自动已读。
-- `thread/list.readStates` 与 `thread/readState/changed` 驱动蓝点。从普通列表打开且未恢复旧阅读位置时标为已读；前台自动已读还要求窗口聚焦、页面可见、时间线到底且显示匹配的最新完成回合。手动未读 `threadStart` 不因聚焦清除。更新带 `expectedRevision`，冲突刷新，不盲重试。无回执或归档时不提供操作。
+- `thread/list.readStates` 与 `thread/readState/changed` 驱动未读圆环。从普通列表打开且未恢复旧阅读位置时标为已读；前台自动已读还要求窗口聚焦、页面可见、时间线到底且显示匹配的最新完成回合。手动未读 `threadStart` 不因聚焦清除。更新带 `expectedRevision`，冲突刷新，不盲重试。无回执或归档时不提供操作。
 
 ## 侧栏收录与排序
 
@@ -49,7 +50,7 @@
 ## 风险与验证
 
 - 已知问题：断线后不能自动恢复任务；大型目录监听、源端分段读取和真实桌面文件定位仍缺完整验收。
-- 下一步：优先验证断线恢复、历史分页和大项目文件浏览。
+- 下一步：用真实长会话和允许通知的 Windows 环境复查后台切回，另验证大项目文件浏览。
 - 验证证据：2026-12-19，Hook 测试覆盖后台增量不刷新前台、回切恢复及预览大小边界；文本解码单测覆盖中文和四字节字符跨截断点。2026-12-15，Hook、组件与模拟传输覆盖离线切库、分页回执、权限、分叉、排队撤回、退订及迟到响应。2026-11-03，真实 Core 加本机模拟网关验证父会话退订后两个临时侧聊独立续聊。
 - [命名、侧聊换模与 PDF 预览](testing-release-status.md#对话与输入)和[普通对话目录、迁移与排序](testing-release-status.md#工作台与插件)的验证环境、日期与限制由测试与发布状态维护。
 - 相关决策：[运行数据隔离](../decisions/ADR-002-isolated-runtime-data.md)。

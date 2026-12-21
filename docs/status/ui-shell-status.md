@@ -2,9 +2,9 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：MCP 管理页和浮窗共用分段式连接选择和逐行编辑，固定底部操作区。
+- 最近变更：主标题和活跃历史使用同一[会话圆点](../../src/features/threads/ThreadIndicator.tsx)。悬停显示状态及待发数，未读使用蓝色圆环，复制反馈独立保留。个性化增加后台系统通知开关。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
-- 最后更新：2026-12-21
+- 最后更新：2026-12-22
 
 ## 内置 UI 插件与桌宠
 
@@ -36,6 +36,13 @@
 - Studio Notebook 新配置默认浅色，保留已有偏好。主界面与右键 Portal 共用主题并可跟随系统。`contentWidth` 与主题共用本地个性化设置，顶栏和设置页分别更新自己的字段。缺失或未知档位按标准显示；独立侧聊、文件预览和对话框不继承主栏宽度。宽度保存失败保留原档，菜单内可重试；菜单已收起时在按钮下方短暂提示，不抢焦点。
 - Windows 名称：产品名、文件描述和发布者为“栖舟”。安装路径、旧注册键与快捷方式归属见[安装兼容说明](../../src-tauri/installer/README.md)。从 v0.4.0 起，普通安装创建快捷方式时也会检查同名冲突。
 - 标题栏与浏览器标签共用[栖舟双弧 SVG](../../assets/branding/xizhou-app-icon.svg)，主程序、安装器与卸载器使用派生 ICO。任务栏大图标取自 EXE，托盘沿用 Tauri 默认窗口图标，快捷方式指向主程序。[图标规范](../../DESIGN.md#product-mark)约定生成方式；`build.rs` 跟踪图标资源，不修改系统图标缓存或固定快捷方式。
+
+## 后台任务提醒
+
+- [主会话事件](../../src/features/runtime/useAgentSession.ts)保留应用内待办和内核未读回执。审批、待回答优先于排队与运行。最近 128 个回合结果按会话暂存，未加载的旧会话不据空闲状态推算成功。
+- [提醒调度](../../src/features/runtime/taskReminders.ts)仅在主窗后台、偏好开启时提交事件分类和随机标识。最终结果延迟 1.2 秒合并，工具进度、重试、停止和自动续答不逐步通知。最多暂存 64 个待确认结果和 512 个去重键。
+- [Windows 通知](../../src-tauri/src/task_notifications.rs)检查主窗口与系统权限，使用应用现有标识，静音且无正文、路径、命令或凭据。系统拒绝时仍可从应用内处理。个性化中的 `taskNotifications` 缺省开启，系统未允许时提供「打开系统设置」。
+- [点击返回](../../src/features/app/useTaskReturn.ts)只支持仍在运行的实例。最多 32 个通知，15 分钟过期。只消费一次，先核对当前目录、会话和可见性，成功后复用原窗口，已处理请求只看最新状态。关闭提醒或连接停止时清除映射。不会自动答复或批准。原生未验项见[专项核对](testing-release-status.md#对话能力隔离核对)。
 
 ## 输入、反馈与文件操作
 

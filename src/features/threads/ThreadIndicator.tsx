@@ -1,0 +1,50 @@
+import { useSyncExternalStore } from "react";
+import type { Thread } from "../../generated/app-server/v2";
+import type { AgentSession } from "../runtime/useAgentSession";
+import { turnOutcome } from "../runtime/liveTurns";
+
+const labels = {
+  running: "运行中", completed: "已完成", queued: "待发送", question: "待回答", approval: "待审批",
+  failed: "执行失败", stopped: "已停止", unsent: "待发消息未确认", unread: "未读",
+};
+
+export type Indicator = { kind: keyof typeof labels; queued?: number; unread?: boolean; running?: boolean };
+
+export function useThreadIndicator(session: AgentSession) {
+  const { interactionStore, runningTurns, queuedTurnsByThread, liveTurns } = session;
+  const requests = useSyncExternalStore(interactionStore.subscribe, interactionStore.getSnapshot);
+  return (thread: Thread): Indicator | undefined => {
+    const id = thread.id;
+    const request = requests.find(value => value.params.threadId === id);
+    const running = runningTurns.get(id);
+    const flags = running?.activeFlags ?? (thread.status?.type === "active" ? thread.status.activeFlags : []);
+    const queue = queuedTurnsByThread.get(id);
+    const queued = queue?.filter(item => !item.addFailure).length;
+    const last = id === session.thread?.id ? session.turns[session.turns.length - 1] : undefined;
+    const outcome = liveTurns.outcome(id) ?? (last && turnOutcome(last));
+    const unread = !!session.historyReadStates.get(id)?.firstUnread;
+    const executing = !!running || thread.status?.type === "active" || session.hasActiveGoal(id) || (id === session.thread?.id && session.submitting);
+    const status = (kind: Indicator["kind"]) => ({ kind, queued, unread, running: executing });
+    if (request) return status(request.kind === "userInput" || request.kind === "mcpElicitation" ? "question" : "approval");
+    if (flags.includes("waitingOnApproval")) return status("approval");
+    if (flags.includes("waitingOnUserInput") || outcome === "question") return status("question");
+    if (queue?.some(item => item.addFailure)) return status("unsent");
+    if (thread.status?.type === "systemError" || outcome === "failed" && !executing) return status("failed");
+    if (queued) return status("queued");
+    if (executing) return status("running");
+    if (outcome) return status(outcome);
+    if (unread) return status("unread");
+  };
+}
+
+export function ThreadIndicator({ state }: { state?: Indicator }) {
+  if (!state) return null;
+  const { kind, queued, running, unread } = state;
+  const label = [
+    kind === "queued" ? null : labels[kind],
+    kind === "queued" && running ? labels.running : null,
+    queued ? `${queued} 条待发送` : null,
+    unread && kind !== "unread" ? labels.unread : null,
+  ].filter(Boolean).join(" · ");
+  return <span className={`thread-indicator ${kind}${unread ? " has-unread" : ""}`} role="img" aria-label={label} title={label} />;
+}

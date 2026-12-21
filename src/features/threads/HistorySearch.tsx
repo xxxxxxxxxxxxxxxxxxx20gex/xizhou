@@ -6,10 +6,8 @@ import { errorMessage } from "../../shared/errors";
 import type { useThreadHistory } from "../runtime/useThreadHistory";
 import type { HistoryAnchor } from "../runtime/sessionState";
 import { userMessagePresentation } from "../runtime/userMessagePresentation";
-import { SIDE_CHAT_SOURCE } from "../runtime/useSideChat";
-import { PLUGIN_SOURCE } from "../runtime/pluginAgent";
 import { presentedItem } from "./agentMessagePresentation";
-import { historyProjectKey } from "./historyGroups";
+import { visibleMainThread } from "./historyGroups";
 import { threadTitle } from "./threadPresentation";
 import "./HistorySearch.css";
 
@@ -50,9 +48,7 @@ export function HistorySearch({ api, archived, hidden, disabled, onOpen }: Searc
   const [reading, setReading] = useState(false);
   const [preview, setPreview] = useState<Preview>();
   const [notice, setNotice] = useState("");
-  const visible = ({ thread }: Row) => !thread.ephemeral && !thread.attachedToThreadId
-    && thread.threadSource !== SIDE_CHAT_SOURCE && thread.threadSource !== PLUGIN_SOURCE
-    && !hidden.includes(historyProjectKey(thread.cwd));
+  const visible = ({ thread }: Row) => visibleMainThread(thread, hidden);
   const titles = data.titles.rows.filter(visible);
   const body = data.body.rows.filter(visible);
   const rows = [...titles, ...body];

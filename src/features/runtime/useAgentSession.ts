@@ -11,6 +11,7 @@ import { declineResult, ServerInteractionStore as InteractionStore } from "../in
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { ApprovalReviewerMode, PermissionMode } from "../approvals/permissionModes";
 import { AppServerClient } from "./appServerClient";
+import { TaskReminders } from "./taskReminders";
 import { FirstTurnTitles } from "./firstTurnTitles";
 import { changeStorage, type StorageChange } from "./changeStorage";
 import { RuntimeLogStore } from "./runtimeLogStore";
@@ -199,6 +200,19 @@ export function useAgentSession(
     getRunningTurn,
     isThreadRunning,
   });
+  const { hasMainThread, hasFollowUp, hasActiveGoal, trackGoal } = threads;
+  const reminders = useStableStore(() => new TaskReminders(hasFollowUp, hasActiveGoal));
+  const updateGoal = useCallback((id: string, active: boolean) => {
+    trackGoal(id, active);
+    if (!active) reminders.goalSettled(id);
+  }, [reminders, trackGoal]);
+  useEffect(() => {
+    reminders.configure(personalization?.taskNotifications !== false);
+  }, [personalization?.taskNotifications, reminders]);
+  useEffect(() => {
+    const goal = sessionState.threadGoal;
+    if (goal) updateGoal(goal.threadId, goal.status === "active");
+  }, [updateGoal, sessionState.threadGoal]);
   const sideChatSubscriptionHandlers = sideChat.subscriptionHandlers;
   const resetSideChat = sideChat.reset;
   const {
@@ -228,14 +242,24 @@ export function useAgentSession(
     return subscribeToSessionEvents(client, {
       currentThreadId,
       onSkillsChanged: skillsChanged,
-      observeTurn: (id, action) => liveTurns.observe(id, action),
+      observeTurn: (id, action) => {
+        liveTurns.observe(id, action);
+        if (action.type !== "itemCompleted" || !hasMainThread(id)) return;
+        const { item, turnId } = action.notification;
+        if (item.type === "agentMessage" && item.questions?.length) {
+          liveTurns.mark(id, "question");
+          reminders.question(id, turnId, item.id);
+        }
+      },
       sideChat: sideChatSubscriptionHandlers,
       dispatch,
       onTurnStarted: (notification) => {
+        reminders.started(notification.threadId);
         titles.started(notification.threadId, notification.turn.id);
         if (!ownsPluginThread(client, notification.threadId) && !sideChatSubscriptionHandlers.ownsThread(notification.threadId)) onTurnStarted(notification);
       },
       onTurnCompleted: (notification) => {
+        if (hasMainThread(notification.threadId)) reminders.completed(notification.threadId, notification.turn);
         void titles.complete(client, notification);
         runtimeNoticeStore.dismissWhere((notice) => notice.category === "modelBuffering"
           && notice.threadId === notification.threadId && notice.turnId === notification.turn.id);
@@ -257,6 +281,10 @@ export function useAgentSession(
           }
         }
         if (!notification.willRetry) {
+          if (hasMainThread(notification.threadId)) {
+            liveTurns.mark(notification.threadId, "failed");
+            reminders.finish(notification.threadId, notification.turnId, "failed");
+          }
           titles.cancel(notification.threadId);
           runtimeNoticeStore.dismissWhere((notice) => notice.category === "modelBuffering"
             && notice.threadId === notification.threadId && notice.turnId === notification.turnId);
@@ -273,10 +301,12 @@ export function useAgentSession(
       onSectionChanged,
       onThreadSettings: (notification) => dispatch({ type: "threadSettingsUpdated", notification }),
       onThreadGoalUpdated: (notification) => {
+        updateGoal(notification.threadId, notification.goal.status === "active");
         if (notification.threadId === currentThreadId()) goalRevision.current++;
         dispatch({ type: "threadGoalUpdated", notification });
       },
       onThreadGoalCleared: (notification) => {
+        updateGoal(notification.threadId, false);
         if (notification.threadId === currentThreadId()) goalRevision.current++;
         dispatch({ type: "threadGoalCleared", threadId: notification.threadId });
       },
@@ -284,11 +314,13 @@ export function useAgentSession(
       onThreadStatus,
       onThreadArchived: (notification) => {
         titles.cancel(notification.threadId);
+        reminders.forget(notification.threadId);
         removeThread(notification.threadId);
       },
       onThreadDeleted: (notification) => {
         titles.cancel(notification.threadId);
         closeDeletedSideChat(notification.threadId);
+        reminders.forget(notification.threadId);
         removeThread(notification.threadId);
       },
       onThreadUnarchived: (notification) => onThreadUnarchived(notification.threadId),
@@ -310,6 +342,7 @@ export function useAgentSession(
       },
       onThreadReverted: (notification) => {
         titles.cancel(notification.threadId);
+        liveTurns.forget(notification.threadId);
         onThreadReverted(notification);
       },
       onThreadQueueChanged,
@@ -417,6 +450,7 @@ export function useAgentSession(
           setError("连接已断开，任务与发送结果待核对。重新连接后请确认进度，不会自动重发。");
         }
         titles.clear();
+        reminders.clear();
         runtimeNoticeStore.dismissWhere((notice) => Boolean(notice.threadId) || notice.category === "mcpStartup");
         dispatchRetryingError({ type: "clear" });
         setCodexHome("");
@@ -432,12 +466,16 @@ export function useAgentSession(
       },
       onRuntimeLog: runtimeLogStore.enqueue,
       onProtocolError: (protocolError) => setError(protocolError.message),
-      requestInteraction: (id, payload) => ownsPluginThread(client, payload.params.threadId)
-        ? Promise.resolve(declineResult(payload)) : interactionStore.request(id, payload),
+      requestInteraction: (id, payload) => {
+        if (ownsPluginThread(client, payload.params.threadId)) return Promise.resolve(declineResult(payload));
+        if (hasMainThread(payload.params.threadId)) reminders.request(id, payload);
+        return interactionStore.request(id, payload);
+      },
     });
   }, [
     clearRunningTurns,
     closeDeletedSideChat,
+    hasMainThread, reminders, updateGoal,
     liveTurns,
     currentThreadId,
     interactionStore,
@@ -468,7 +506,8 @@ export function useAgentSession(
     runtimeLogStore.dispose();
     runtimeNoticeStore.dispose();
     interactionStore.dispose();
-  }, [interactionStore, runtimeLogStore, runtimeNoticeStore, titles]);
+    reminders.clear();
+  }, [reminders, interactionStore, runtimeLogStore, runtimeNoticeStore, titles]);
 
   const activeProjectCwd = sessionState.thread?.cwd
     ? String(sessionState.thread.cwd)
@@ -512,9 +551,9 @@ export function useAgentSession(
     const threadId = currentThreadId();
     goalRevision.current++;
     const cleared = await removeThreadGoal();
-    if (cleared && threadId) dispatch({ type: "threadGoalCleared", threadId });
+    if (cleared && threadId) { updateGoal(threadId, false); dispatch({ type: "threadGoalCleared", threadId }); }
     return cleared;
-  }, [currentThreadId, removeThreadGoal]);
+  }, [currentThreadId, removeThreadGoal, updateGoal]);
 
   const setupWindowsSandbox = useCallback(async (mode: WindowsSandboxSetupMode) => {
     if (sandboxAttempt.current || windowsSandboxReadiness === "ready") return false;
@@ -602,7 +641,7 @@ export function useAgentSession(
     canRestore: !sessionState.thread && !!restartThreadRef.current,
     activityLabel,
     submitting,
-    runningThreadIds,
+    runningTurns, runningThreadIds,
     runningThreadCount: runningThreadIds.size,
     thread: sessionState.thread,
     turns: sessionState.turns,
@@ -619,7 +658,7 @@ export function useAgentSession(
     retryingMessage: visibleRetryingMessage(retryingError, sessionState.thread?.id ?? null),
     runtimeLogStore,
     runtimeNoticeStore,
-    interactionStore,
+    interactionStore, reminders,
     windowsSandboxReadiness,
     sandboxSetup,
     setupWindowsSandbox,

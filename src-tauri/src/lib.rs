@@ -20,6 +20,8 @@ mod window_layout;
 mod window_icon;
 #[cfg(windows)]
 mod window_tray;
+#[cfg(windows)]
+mod task_notifications;
 
 use app_server::AppServerState;
 use tauri::Manager;
@@ -47,6 +49,7 @@ pub fn run() {
             #[cfg(windows)]
             {
                 window_tray::install(&window);
+                app.manage(task_notifications::Notifications::default());
                 single_instance::listen(app.handle().clone(), activation)?;
             }
             window.maximize()?;
@@ -56,6 +59,14 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             #[cfg(windows)]
             window_tray::quit_application,
+            #[cfg(windows)]
+            task_notifications::show_task_notification,
+            #[cfg(windows)]
+            task_notifications::task_notifications_enabled,
+            #[cfg(windows)]
+            task_notifications::restore_task_window,
+            #[cfg(windows)]
+            task_notifications::open_notification_settings,
             application_update::download_update,
             application_update::cancel_update,
             application_update::install_update,
@@ -95,6 +106,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("failed to build xizhou")
         .run(|app, event| {
+            #[cfg(windows)]
+            if matches!(event, tauri::RunEvent::Exit) {
+                app.state::<task_notifications::Notifications>().clear();
+            }
             if matches!(event, tauri::RunEvent::Exit)
                 && let Err(error) = app.state::<AppServerState>().stop_on_exit()
             {

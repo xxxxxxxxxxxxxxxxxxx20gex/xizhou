@@ -289,6 +289,16 @@ export function ConversationTimeline({
     updateBottomState(true);
   }, [historyWindow, scrollToTop, updateBottomState]);
 
+  const jump = historyWindow?.jump;
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!jump || !scroller) return;
+    followLatestRef.current = true;
+    scrollToTop(Math.max(0, scroller.scrollHeight - scroller.clientHeight));
+    updateBottomState(true);
+    setHasNewActivity(false);
+  }, [jump, scrollToTop, updateBottomState]);
+
   const activeLinkIndex = useMemo(() => {
     if (atBottom) return Math.max(0, links.length - 1);
     let activeIndex = 0;
