@@ -12,7 +12,7 @@ interface Props {
   reload: () => Promise<void>;
   onFormChange: (busy: boolean, editing: boolean) => void;
   onAdded?: () => void;
-  onChanged?: () => void;
+  onChanged: () => void;
   serverNames: string[];
   refreshRevision: number;
   query?: string;
@@ -22,9 +22,9 @@ interface Props {
 
 export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, onAdded, serverNames, renderServer, refreshRevision, query = "", refreshButton }: Props) {
   const [config, setConfig] = useState<UserMcpConfig | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editSnapshot, setEditSnapshot] = useState<UserMcpConfig | null>(null);
+  const [editor, setEditor] = useState<{ server: string | null; snapshot: UserMcpConfig } | null>(null);
+  const editorOpen = editor !== null;
+  const editing = editor?.server ?? null;
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [transport, setTransport] = useState("stdio");
@@ -63,15 +63,16 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
   }
 
   function closeEditor() {
-    setEditorOpen(false); setError("");
+    setEditor(null); setError("");
     requestAnimationFrame(() => addButton.current?.focus());
   }
 
   function edit(server: string | null) {
-    setEditSnapshot(config);
-    setEditorOpen(true); setError(""); setNotice(""); setConfirmDelete(null);
-    const value = server ? config?.servers[server] : undefined;
-    setEditing(server); setName(server ?? "");
+    if (!config) return;
+    setEditor({ server, snapshot: config });
+    setError(""); setNotice(""); setConfirmDelete(null);
+    const value = server ? config.servers[server] : undefined;
+    setName(server ?? "");
     setTransport(value?.url ? "http" : "stdio");
     setEndpoint(String(value?.url ?? value?.command ?? ""));
     setArgs(JSON.stringify(value?.args ?? []));
@@ -79,8 +80,26 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
     if (tokenRef.current) tokenRef.current.value = "";
   }
 
+  function buildConfig(server: string, original: McpConfig, newToken: boolean): McpConfig {
+    const value = { ...original };
+    delete value.command; delete value.args; delete value.url;
+    if (transport === "http") {
+      value.url = mcpHttpUrl(endpoint);
+      delete value.env_vars; delete value.env; delete value.cwd;
+      if (newToken) value.bearer_token_env_var = bearerEnv(server);
+    } else {
+      const parsed: unknown = JSON.parse(args);
+      if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === "string")) throw new Error("参数必须是 JSON 字符串数组。");
+      const variables = envVars.split(",").map((item) => item.trim()).filter(Boolean);
+      if (variables.some((item) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(item))) throw new Error("环境变量名格式无效；请使用逗号分隔。");
+      value.command = endpoint.trim(); value.args = parsed; value.env_vars = variables;
+      delete value.bearer_token_env_var; delete value.http_headers; delete value.env_http_headers;
+    }
+    return value;
+  }
+
   async function save() {
-    if (!config || !editSnapshot || saving.current) return;
+    if (!config || !editor || saving.current) return;
     saving.current = true;
     const secret = transport === "http" ? tokenRef.current?.value : undefined;
     setBusy(true); setError(""); setNotice("");
@@ -91,23 +110,11 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
       mcpKey(server);
       if (!editing && Object.prototype.hasOwnProperty.call(config.servers, server)) throw new Error("同名服务器已存在，请点击编辑。");
       if (!endpoint.trim()) throw new Error("请输入命令或 HTTP 地址。");
-      const value: McpConfig = { ...(editing ? editSnapshot.servers[editing] : { enabled: true }) };
-      delete value.command; delete value.args; delete value.url;
-      if (transport === "http") {
-        if (secret && /[\r\n\0]/.test(secret)) throw new Error("Token 不能包含换行符或空字符。");
-        value.url = mcpHttpUrl(endpoint);
-        delete value.env_vars; delete value.env; delete value.cwd;
-        if (secret) value.bearer_token_env_var = bearerEnv(server);
-      } else {
-        const parsed: unknown = JSON.parse(args);
-        if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === "string")) throw new Error("参数必须是 JSON 字符串数组。");
-        const variables = envVars.split(",").map((item) => item.trim()).filter(Boolean);
-        if (variables.some((item) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(item))) throw new Error("环境变量名格式无效；请使用逗号分隔。");
-        value.command = endpoint.trim(); value.args = parsed; value.env_vars = variables;
-        delete value.bearer_token_env_var; delete value.http_headers; delete value.env_http_headers;
-      }
+      if (secret && /[\r\n\0]/.test(secret)) throw new Error("Token 不能包含换行符或空字符。");
+      const original = editing ? editor.snapshot.servers[editing] : { enabled: true };
+      const value = buildConfig(server, original, !!secret);
       writeAttempted = true;
-      const result = await write(server, value, editSnapshot.version);
+      const result = await write(server, value, editor.snapshot.version);
       configSaved = true;
       if (secret) {
         await invoke("save_mcp_secret", { name: server, secret });
@@ -116,13 +123,13 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
       closeEditor();
       await reloadSavedConfig();
     } catch (value) {
-      if (configSaved) setEditorOpen(false);
+      if (configSaved) setEditor(null);
       setError(configSaved ? "配置已保存，但凭据保存失败。请重新编辑并输入 Token。" : errorMessage(value));
     } finally {
       if (tokenRef.current) tokenRef.current.value = "";
       if (configSaved) {
         if (!editing) onAdded?.();
-        onChanged?.();
+        onChanged();
       }
       if (writeAttempted) setRevision((value) => value + 1);
       setBusy(false); saving.current = false;
@@ -140,14 +147,19 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
         await invoke("save_mcp_secret", { name: server, secret: null });
         setNotice("MCP 配置与栖舟保存的 Token 已删除；运行中进程的旧环境变量在下次重启时清除。OAuth 授权由服务端管理。");
         setConfirmDelete(null);
-        if (editing === server) setEditorOpen(false);
       }
       await reloadSavedConfig();
       if (result?.warning) setNotice(result.warning);
     } catch (failure) { setError(saved ? "配置已删除，但凭据清理失败，请重新保存同名配置后重试删除。" : errorMessage(failure)); }
-    finally { if (saved) onChanged?.(); setRevision((current) => current + 1); setBusy(false); saving.current = false; }
+    finally {
+      if (saved) onChanged();
+      setRevision(current => current + 1);
+      setBusy(false);
+      saving.current = false;
+    }
   }
 
+  const submitLabel = editing ? "保存修改" : "添加服务器";
   const names = [...new Set([...Object.keys(config?.servers ?? {}), ...serverNames])];
   const visible = names.filter(name => name.toLowerCase().includes(query)).sort((a, b) => a.localeCompare(b));
   return <section className="mcp-config-panel">
@@ -173,7 +185,7 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
       <div className="extension-actions">
         {(error || readError) && <span className="error" role="alert">{error || readError}</span>}
         <button type="button" disabled={busy} onClick={closeEditor}>取消</button>
-        <button className="mcp-primary" disabled={busy || !config} type="submit">{busy ? "正在保存" : editing ? "保存修改" : "添加服务器"}</button>
+        <button className="mcp-primary" disabled={busy || !config} type="submit">{busy ? "正在保存" : submitLabel}</button>
       </div>
     </form>}
     {!editorOpen && <>

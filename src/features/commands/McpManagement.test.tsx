@@ -81,6 +81,25 @@ describe("MCP mutation boundaries", () => {
     expect(screen.getByLabelText("可执行命令")).toHaveProperty("value", "draft");
   });
 
+  it("starts with a fresh version and no previous fields after cancelling an edit", async () => {
+    const props = defaults();
+    const readConfig = vi.fn().mockResolvedValueOnce({ version: "v1", servers: { old: { command: "old" } } })
+      .mockResolvedValue({ version: "v2", servers: { old: { command: "new" } } });
+    render(<McpStatusPanel {...props} readConfig={readConfig} />);
+    fireEvent.click(await screen.findByRole("button", { name: "编辑 old" }));
+    fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+    await waitFor(() => expect(readConfig).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
+    fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
+    expect(screen.getByLabelText("服务器名称")).toHaveProperty("value", "");
+    expect(screen.getByLabelText("可执行命令")).toHaveProperty("value", "");
+    fireEvent.change(screen.getByLabelText("服务器名称"), { target: { value: "another" } });
+    fireEvent.change(screen.getByLabelText("可执行命令"), { target: { value: "run" } });
+    fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
+    await waitFor(() => expect(props.writeConfig).toHaveBeenCalledWith("another",
+      { enabled: true, command: "run", args: [], env_vars: [] }, "v2"));
+  });
+
   it("reports reload failure after credentials are saved", async () => {
     const props = defaults(); props.reloadServers.mockRejectedValue(new Error("offline"));
     render(<McpStatusPanel {...props} />);
