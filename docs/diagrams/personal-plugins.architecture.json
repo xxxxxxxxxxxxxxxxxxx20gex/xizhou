@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "4e826aebbfea4cc0635a13cdb7437a26d9a5e905"
+      "revision": "2778827c9dbd19a6145b012ea022b11556d1dfa2"
     },
     "locale": "zh-CN",
     "output": "architecture.html",
@@ -18,8 +18,8 @@
       "sources": [
         {
           "path": "src/App.tsx",
-          "line": 362,
-          "end_line": 366
+          "line": 274,
+          "end_line": 275
         },
         {
           "path": "src/features/commands/PluginAssistant.tsx",
@@ -87,13 +87,18 @@
       "sources": [
         {
           "path": "src/features/runtime/extensionClient.ts",
-          "line": 88,
-          "end_line": 98
+          "line": 91,
+          "end_line": 101
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
           "line": 441,
           "end_line": 446
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 454,
+          "end_line": 457
         }
       ]
     },
@@ -110,15 +115,16 @@
         },
         {
           "path": "src/features/extensions/pluginPolicy.ts",
-          "line": 65,
-          "end_line": 79
+          "line": 71,
+          "end_line": 84
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
-          "line": 63,
-          "end_line": 78
+          "line": 52,
+          "end_line": 81
         }
-      ]
+      ],
+      "detail": "发送前复核托管包。显式选择失效或禁用的包时提示用户重新选择。排队与引导沿用当前回合的插件范围。"
     },
     {
       "id": "svc",
@@ -133,10 +139,34 @@
         },
         {
           "path": "tests/scripts/probe-plugins.mjs",
-          "line": 213,
-          "end_line": 250
+          "line": 224,
+          "end_line": 239
         }
       ]
+    },
+    {
+      "id": "mention",
+      "type": "frontend",
+      "label": "主对话 @",
+      "sublabel": "选择插件或办公技能",
+      "sources": [
+        {
+          "path": "src/App.tsx",
+          "line": 447,
+          "end_line": 451
+        },
+        {
+          "path": "src/features/composer/ComposerMentionMenu.tsx",
+          "line": 33,
+          "end_line": 49
+        },
+        {
+          "path": "src/features/composer/ComposerMentionMenu.tsx",
+          "line": 102,
+          "end_line": 128
+        }
+      ],
+      "detail": "从已启用技能和个人包生成候选。选择插件时保留完整插件 ID，选择栖舟办公时再选单个技能。独立 MCP 不进入候选。"
     }
   ],
   "connections": [
@@ -194,8 +224,8 @@
         },
         {
           "path": "src/features/extensions/useExtensions.ts",
-          "line": 23,
-          "end_line": 26
+          "line": 25,
+          "end_line": 28
         }
       ],
       "id": "edge3"
@@ -241,8 +271,8 @@
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
-          "line": 88,
-          "end_line": 98
+          "line": 91,
+          "end_line": 101
         }
       ],
       "id": "edge5"
@@ -273,8 +303,8 @@
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
-          "line": 63,
-          "end_line": 78
+          "line": 61,
+          "end_line": 81
         }
       ],
       "id": "edge7"
@@ -282,18 +312,23 @@
     {
       "from": "turn",
       "to": "core",
-      "label": "只传回合禁用项",
+      "label": "原生引用与禁用项",
       "variant": "emphasis",
       "citations": [
-        {
-          "path": "src/features/extensions/pluginPolicy.ts",
-          "line": 65,
-          "end_line": 79
-        },
         {
           "path": "src/features/runtime/appServerClient.ts",
           "line": 430,
           "end_line": 446
+        },
+        {
+          "path": "src/features/runtime/sessionInput.ts",
+          "line": 72,
+          "end_line": 81
+        },
+        {
+          "path": "src/features/runtime/extensionClient.ts",
+          "line": 61,
+          "end_line": 81
         }
       ],
       "id": "edge8"
@@ -305,8 +340,8 @@
       "citations": [
         {
           "path": "tests/scripts/probe-plugins.mjs",
-          "line": 213,
-          "end_line": 250
+          "line": 224,
+          "end_line": 239
         },
         {
           "path": "src/features/commands/PluginAssistant.tsx",
@@ -315,12 +350,36 @@
         }
       ],
       "id": "edge9"
+    },
+    {
+      "id": "edge10",
+      "from": "mention",
+      "to": "turn",
+      "label": "显式选择",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src/features/composer/ComposerMentionMenu.tsx",
+          "line": 106,
+          "end_line": 128
+        },
+        {
+          "path": "src/features/runtime/sessionInput.ts",
+          "line": 72,
+          "end_line": 81
+        },
+        {
+          "path": "src/features/extensions/pluginPolicy.ts",
+          "line": 71,
+          "end_line": 84
+        }
+      ]
     }
   ],
   "cards": [
     {
       "dot": "amber",
-      "title": "目录选择不是进程开关",
+      "title": "MCP 启动授权与回合选择分开管理",
       "items": [
         "安装或更新含本机服务的包，需另行勾选启动授权。",
         "服务可能在首条消息前启动。禁用包不保证立即停止进程。",

@@ -2,12 +2,12 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "5d186b300871d4582e6a91a76dc14e8946529888"
+      "revision": "2778827c9dbd19a6145b012ea022b11556d1dfa2"
     },
     "locale": "zh-CN",
     "output": "architecture.html",
     "quality_profile": "showcase",
-    "title": "栖舟 · 插件管理页的刷新范围"
+    "title": "栖舟 · 插件管理页刷新与 MCP 查询"
   },
   "components": [
     {
@@ -80,8 +80,8 @@
         },
         {
           "path": "src/features/commands/useManagedSkills.ts",
-          "line": 32,
-          "end_line": 42
+          "line": 33,
+          "end_line": 43
         },
         {
           "path": "src/App.tsx",
@@ -104,16 +104,16 @@
         },
         {
           "path": "src/App.tsx",
-          "line": 448,
-          "end_line": 451
+          "line": 456,
+          "end_line": 456
         },
         {
           "path": "src/features/commands/McpStatusPanel.tsx",
-          "line": 122,
-          "end_line": 125
+          "line": 127,
+          "end_line": 141
         }
       ],
-      "detail": "启动状态和登录结果只触发服务状态更新，不重新校验选择器中的技能。"
+      "detail": "启动状态和登录结果只更新服务信息。手动刷新会重载配置并检查已启用的服务，可能启动服务进程。"
     },
     {
       "id": "plugins",
@@ -123,13 +123,13 @@
       "sources": [
         {
           "path": "src/features/commands/SkillManagementPage.tsx",
-          "line": 106,
-          "end_line": 123
+          "line": 107,
+          "end_line": 124
         },
         {
           "path": "src/features/commands/PluginCatalog.tsx",
-          "line": 96,
-          "end_line": 113
+          "line": 95,
+          "end_line": 109
         }
       ],
       "detail": "插件标签额外读取安装记录。读取失败时，个人包详情保留重试入口，暂停显示旧服务和管理操作。"
@@ -147,8 +147,8 @@
         },
         {
           "path": "src/features/commands/useManagedSkills.ts",
-          "line": 43,
-          "end_line": 56
+          "line": 44,
+          "end_line": 57
         }
       ],
       "detail": "只有技能标签在数据目录可用时检查随包技能更新。"
@@ -156,16 +156,26 @@
     {
       "id": "read",
       "type": "frontend",
-      "label": "服务器列表",
-      "sublabel": "只采纳最新请求",
+      "label": "MCP 服务列表",
+      "sublabel": "无会话时仅展示配置",
       "sources": [
         {
-          "path": "src/features/commands/McpStatusPanel.tsx",
-          "line": 106,
-          "end_line": 125
+          "path": "src/features/runtime/useAgentCommands.ts",
+          "line": 51,
+          "end_line": 62
+        },
+        {
+          "path": "src/features/extensions/mcpConfig.ts",
+          "line": 37,
+          "end_line": 52
+        },
+        {
+          "path": "src/features/commands/McpConfigPanel.tsx",
+          "line": 41,
+          "end_line": 56
         }
       ],
-      "detail": "当前视图可见时读取状态。旧请求迟到不会覆盖较新的服务器列表。"
+      "detail": "自动刷新时，有会话就查询工具和授权状态，无会话就列出配置和托管包声明。仅采纳最新请求的结果。独立服务和插件服务分开展示。"
     },
     {
       "id": "draft",
@@ -175,21 +185,45 @@
       "sources": [
         {
           "path": "src/features/commands/SkillManagementPage.tsx",
-          "line": 190,
-          "end_line": 194
+          "line": 198,
+          "end_line": 203
         },
         {
           "path": "src/features/commands/McpStatusPanel.tsx",
-          "line": 122,
-          "end_line": 125
+          "line": 104,
+          "end_line": 107
         },
         {
           "path": "src/features/commands/McpConfigPanel.tsx",
-          "line": 70,
-          "end_line": 79
+          "line": 106,
+          "end_line": 114
         }
       ],
       "detail": "在管理页内切换标签时保留未提交的编辑状态和原始配置版本。返回 MCP 标签时再读取服务状态。"
+    },
+    {
+      "id": "details",
+      "type": "frontend",
+      "label": "单项工具与资源",
+      "sublabel": "核对服务、插件和环境",
+      "sources": [
+        {
+          "path": "src/features/commands/McpStatusPanel.tsx",
+          "line": 158,
+          "end_line": 169
+        },
+        {
+          "path": "src/features/commands/McpServerRow.tsx",
+          "line": 27,
+          "end_line": 58
+        },
+        {
+          "path": "src/features/runtime/useAgentCommands.ts",
+          "line": 51,
+          "end_line": 62
+        }
+      ],
+      "detail": "展开时按服务名和环境请求完整信息。返回的插件或环境不匹配时提示刷新。缺少运行状态时显示状态未知。"
     }
   ],
   "connections": [
@@ -285,13 +319,13 @@
       "citations": [
         {
           "path": "src/features/commands/SkillManagementPage.tsx",
-          "line": 116,
-          "end_line": 123
+          "line": 117,
+          "end_line": 124
         },
         {
           "path": "src/features/commands/PluginCatalog.tsx",
-          "line": 96,
-          "end_line": 113
+          "line": 95,
+          "end_line": 109
         }
       ],
       "variant": "emphasis",
@@ -309,8 +343,8 @@
         },
         {
           "path": "src/features/commands/useManagedSkills.ts",
-          "line": 43,
-          "end_line": 56
+          "line": 44,
+          "end_line": 57
         }
       ],
       "id": "edge6"
@@ -322,8 +356,18 @@
       "citations": [
         {
           "path": "src/features/commands/McpStatusPanel.tsx",
-          "line": 106,
-          "end_line": 125
+          "line": 85,
+          "end_line": 107
+        },
+        {
+          "path": "src/features/runtime/useAgentCommands.ts",
+          "line": 51,
+          "end_line": 62
+        },
+        {
+          "path": "src/features/extensions/useExtensions.ts",
+          "line": 7,
+          "end_line": 11
         }
       ],
       "variant": "emphasis",
@@ -336,16 +380,39 @@
       "citations": [
         {
           "path": "src/features/commands/SkillManagementPage.tsx",
-          "line": 190,
-          "end_line": 194
+          "line": 198,
+          "end_line": 203
         },
         {
           "path": "src/features/commands/McpStatusPanel.tsx",
-          "line": 122,
-          "end_line": 125
+          "line": 104,
+          "end_line": 107
         }
       ],
       "id": "edge8"
+    },
+    {
+      "id": "edge9",
+      "from": "read",
+      "to": "details",
+      "label": "展开时查询",
+      "citations": [
+        {
+          "path": "src/features/commands/McpServerRow.tsx",
+          "line": 33,
+          "end_line": 49
+        },
+        {
+          "path": "src/features/commands/McpServerRow.tsx",
+          "line": 64,
+          "end_line": 69
+        },
+        {
+          "path": "src/features/runtime/useAgentCommands.ts",
+          "line": 51,
+          "end_line": 62
+        }
+      ]
     }
   ],
   "schema_version": 1,
