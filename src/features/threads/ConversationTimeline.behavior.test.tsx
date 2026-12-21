@@ -6,7 +6,7 @@ import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { Turn } from "../../generated/app-server/v2/Turn";
 import { ConversationTimeline } from "./ConversationTimeline";
 import { ConversationTurn } from "./ConversationTurn";
-import { parseQuestionReply } from "./asyncQuestionReply";
+import { parseQuestionReply } from "../runtime/asyncQuestionReply";
 
 function turn(id: string, text: string, answered = false): Turn {
   const message: ThreadItem = {

@@ -10,8 +10,7 @@ import type { AppServerClient } from "./appServerClient";
 import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction, type AgentSessionState } from "./sessionState";
 import { errorMessage } from "../../shared/errors";
 import { buildHostInstructions } from "./hostInstructions";
-
-export const SIDE_CHAT_SOURCE = "xizhou-side-chat";
+import { SIDE_CHAT_SOURCE } from "./threadSource";
 
 interface Props {
   clientRef: MutableRefObject<AppServerClient | null>;

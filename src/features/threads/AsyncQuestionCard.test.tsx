@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AsyncQuestionCard } from "./AsyncQuestionCard";
-import { buildQuestionReply, parseQuestionReply } from "./asyncQuestionReply";
+import { buildQuestionReply, parseQuestionReply } from "../runtime/asyncQuestionReply";
 import { ConversationTimeline } from "./ConversationTimeline";
 import type { Turn } from "../../generated/app-server/v2/Turn";
 

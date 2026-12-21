@@ -3,7 +3,7 @@ import { ArrowUp, Check, Circle, MessageCircleQuestion } from "lucide-react";
 import type { AsyncUserInputQuestion } from "../../generated/app-server/v2/AsyncUserInputQuestion";
 import { MAX_MODEL_VISIBLE_INPUT_BYTES } from "../../shared/modelVisibleInput";
 import { errorMessage } from "../../shared/errors";
-import { buildQuestionReply, questionReplyId } from "./asyncQuestionReply";
+import { buildQuestionReply, questionReplyId } from "../runtime/asyncQuestionReply";
 
 interface Props {
   itemId: string;

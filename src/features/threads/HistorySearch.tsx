@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
-import type { Thread, ThreadSearchOccurrence } from "../../generated/app-server/v2";
+import type { Thread, ThreadSearchOccurrence, Turn } from "../../generated/app-server/v2";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import { errorMessage } from "../../shared/errors";
 import type { useThreadHistory } from "../runtime/useThreadHistory";
@@ -25,6 +25,17 @@ type Preview = {
   row: Row; hits: ThreadSearchOccurrence[]; index: number; cursor: string | null; text: string;
 };
 const empty: Results = { rows: [], next: null };
+
+function originalText(turn: Turn | undefined, hit: ThreadSearchOccurrence | undefined, term: string) {
+  const text = turn?.items.map(presentedItem).flatMap(item => {
+    if (hit && (turn.id !== hit.turnId || item.id !== hit.itemId)) return [];
+    if (item.type === "agentMessage") return [item.text];
+    if (item.type === "userMessage") return [userMessagePresentation(item).text];
+    return [];
+  }).join("\n\n") ?? "";
+  if (hit && !text.toLowerCase().includes(term.toLowerCase())) throw Error("原消息已修改或删除，请重新搜索。");
+  return text;
+}
 
 function Highlight({ text, term }: { text: string; term: string }) {
   const start = text.toLowerCase().indexOf(term.toLowerCase());
@@ -120,6 +131,7 @@ export function HistorySearch({ api, archived, hidden, disabled, onOpen }: Searc
       if (row.snippet !== undefined && index >= hits.length) {
         const found = await api.matches(threadId, term, cursor);
         if (token !== selection.current) return;
+        if (cursor && cursor === found.nextCursor) throw Error("搜索分页未前进");
         hits = [...hits, ...found.data];
         cursor = found.nextCursor;
         if (!hits[index]) throw Error("原消息已变化，请重新搜索。");
@@ -127,14 +139,7 @@ export function HistorySearch({ api, archived, hidden, disabled, onOpen }: Searc
       const hit = hits[index];
       const turn = await api.read(threadId, hit?.turnCursor);
       if (token !== selection.current) return;
-      const parts = turn?.items.map(presentedItem).flatMap(item => {
-        if (hit && (turn.id !== hit.turnId || item.id !== hit.itemId)) return [];
-        if (item.type === "agentMessage") return [item.text];
-        if (item.type === "userMessage") return [userMessagePresentation(item).text];
-        return [];
-      }) ?? [];
-      const text = parts.join("\n\n");
-      if (hit && (!text || !text.toLowerCase().includes(term.toLowerCase()))) throw Error("原消息已修改或删除，请重新搜索。");
+      const text = originalText(turn, hit, term);
       setPreview({ row, hits, cursor, index, text });
     } catch (error) {
       if (token === selection.current) setNotice(errorMessage(error));

@@ -1,6 +1,7 @@
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { Turn } from "../../generated/app-server/v2/Turn";
 import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction, type AgentSessionState } from "./sessionState";
+import { unansweredQuestion } from "./asyncQuestionReply";
 import { mergeCompletedTurn, mergeSubmittedTurn } from "./turnReconciliation";
 
 export type TurnOutcome = "completed" | "failed" | "stopped" | "question";
@@ -8,7 +9,7 @@ export type TurnOutcome = "completed" | "failed" | "stopped" | "question";
 export function turnOutcome(turn: Turn): TurnOutcome | undefined {
   if (turn.status === "failed" || turn.error) return "failed";
   if (turn.status === "interrupted") return "stopped";
-  if (turn.items.some(item => item.type === "agentMessage" && item.questions?.length)) return "question";
+  if (unansweredQuestion(turn)) return "question";
   if (turn.status === "completed") return "completed";
 }
 
@@ -45,7 +46,11 @@ export class LiveTurns {
     const live = this.latest.get(id);
     if (!live || live.turns[0]?.status !== "inProgress") return;
     if ("notification" in action && "turnId" in action.notification && action.notification.turnId !== live.turns[0].id) return;
-    this.latest.set(id, agentSessionReducer(live, action));
+    const next = agentSessionReducer(live, action);
+    this.latest.set(id, next);
+    if (action.type === "itemCompleted" && action.notification.item.type === "userMessage" && this.outcome(id) === "question") {
+      this.mark(id, turnOutcome(next.turns[0]));
+    }
   }
 
   finish(id: string, turn: Turn) {

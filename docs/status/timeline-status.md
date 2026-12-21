@@ -4,6 +4,7 @@
 - 当前状态：[时间线](../../src/features/threads/ConversationTimeline.tsx)保留回合 ID 与像素偏移，最多记忆 64 个阅读位置。上翻翻页时保持可见锚点，浏览旧页时可以返回最新。
 - 最近变更：[历史窗口](../../src/features/runtime/useHistoryWindow.ts)单次读 16 轮，分页最多保留 4 页，实时回合另受 reducer 的 200 轮上限约束。进入可视区附近后并发最多 3 项补齐明细。成功命令的非空输出展开时读取，失败就在该项重试。只对最新窗口开放末轮编辑和自动已读。
 - 从搜索打开时由 `turnCursor` 定位，校验首个回合和消息 ID 后高亮。按连接与会话保留最近 64 个搜索或分页位置，回到最新时清除。定位错误不按相同文本猜测其他消息。
+- 搜索定位与上下翻页共用游标方向和去重规则。[问答确认](../../src/features/runtime/asyncQuestionReply.ts)由时间线、状态圆点与系统提醒复用，只承认内核已确认的对应回答。
 - 复查后在定位首帧与定位失败时均停用自动已读。恢复已翻过的旧页时先重读原游标，再按回合和偏移恢复。与实时页重叠时保留最新顺序。后续页未读到时历史问题只读，回答状态合并已知的最近回合。
 - 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
 - 最后更新：2026-12-22

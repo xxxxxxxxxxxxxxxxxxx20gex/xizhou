@@ -1,3 +1,4 @@
+import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { AsyncUserInputQuestion } from "../../generated/app-server/v2/AsyncUserInputQuestion";
 import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
 
@@ -23,6 +24,26 @@ export function buildQuestionReply(itemId: string, questions: AsyncUserInputQues
   const text = `${OPEN}\n${JSON.stringify(replies)}\n${CLOSE}`;
   assertModelVisibleInput(text, "问答回答");
   return text;
+}
+
+// Rejected optimistic input cannot acknowledge a question.
+export function confirmedAnswers(turns: Turn[]) {
+  const replies = new Map<string, string>();
+  for (const turn of turns) for (const item of turn.items) {
+    if (item.type !== "userMessage" || item.id.startsWith("local-user:")) continue;
+    for (const input of item.content) {
+      if (input.type !== "text") continue;
+      for (const reply of parseQuestionReply(input.text) ?? []) replies.set(reply.questionItemId, reply.answer);
+    }
+  }
+  return replies.size ? replies : undefined;
+}
+
+export function unansweredQuestion(turn: Turn) {
+  if (!turn.items.some(item => item.type === "agentMessage" && item.questions?.length)) return;
+  const replies = confirmedAnswers([turn]);
+  return turn.items.find(item => item.type === "agentMessage"
+    && item.questions?.some((_, index) => !replies?.has(questionReplyId(item.id, index))));
 }
 
 // Only a complete, valid native envelope is a reply; quoted examples remain ordinary text.

@@ -25,8 +25,7 @@ import type { FileMention, ImageAttachment, ExtensionMention } from "./sessionIn
 import type { ThreadQueueChangedNotification } from "../../generated/app-server/v2/ThreadQueueChangedNotification";
 import { useNativeQueue } from "./useNativeQueue";
 import { useThreadRevert } from "./useThreadRevert";
-import { SIDE_CHAT_SOURCE } from "./useSideChat";
-import { PLUGIN_SOURCE } from "./pluginAgent";
+import { isMainConversation } from "./threadSource";
 import type { RunningTurn, RunningTurnKind } from "./useRunningTurns";
 import { useThreadActions } from "./useThreadActions";
 import { useThreadHistory } from "./useThreadHistory";
@@ -418,13 +417,10 @@ export function useThreadController(props: Props) {
 
   const onThreadStarted = useCallback((notification: ThreadStartedNotification) => {
     // Side chats and plugin turns release their own subscriptions.
-    const source = notification.thread.threadSource;
-    if (source !== SIDE_CHAT_SOURCE && source !== PLUGIN_SOURCE && !notification.thread.ephemeral
-      && !notification.thread.attachedToThreadId && !(typeof notification.thread.source === "object" && "subAgent" in notification.thread.source)) {
-      subscribedThreadIdsRef.current.add(notification.thread.id);
-    }
+    const main = isMainConversation(notification.thread);
+    if (main) subscribedThreadIdsRef.current.add(notification.thread.id);
     applyThreadRuntimeState(notification.thread);
-    if (!historyArchived && !notification.thread.ephemeral) {
+    if (!historyArchived && main) {
       upsertHistory(notification.thread);
     }
   }, [applyThreadRuntimeState, historyArchived, upsertHistory]);

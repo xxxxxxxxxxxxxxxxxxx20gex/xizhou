@@ -6,6 +6,7 @@ import type { ThreadSectionChangedNotification } from "../../generated/app-serve
 import type { ThreadStatus } from "../../generated/app-server/v2/ThreadStatus";
 import { errorMessage } from "../../shared/errors";
 import type { AppServerClient } from "./appServerClient";
+import { isMainConversation } from "./threadSource";
 import type { AgentSessionAction } from "./sessionState";
 
 type ThreadPatch = Partial<Pick<Thread, "section" | "sectionEnteredAt" | "name" | "status">>;
@@ -75,7 +76,7 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
         archived: archivedView,
       });
       if (pendingPage.current !== page) return;
-      const listedThreads = response.data.filter(thread => !thread.ephemeral && !page.removed.has(thread.id))
+      const listedThreads = response.data.filter(thread => isMainConversation(thread) && !page.removed.has(thread.id))
         .map(thread => page.fields.has(thread.id) ? { ...thread, ...page.fields.get(thread.id) } : thread);
       const activeId = currentThreadId();
       const listed = new Map(listedThreads.map(thread => [thread.id, thread]));
@@ -250,7 +251,7 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
       return (await ensureConnected()).searchOccurrences({ threadId, searchTerm, cursor, limit: 32 });
     },
     async read(threadId: string, cursor?: string) {
-      const result = await (await ensureConnected()).listThreadTurns({ threadId, cursor, limit: 1, itemsView: "full", sortDirection: "desc" });
+      const result = await (await ensureConnected()).listThreadTurns({ threadId, cursor, limit: 1, itemsView: "summary", sortDirection: "desc" });
       return result.data[0];
     },
   }), [ensureConnected]);

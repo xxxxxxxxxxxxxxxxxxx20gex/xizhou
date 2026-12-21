@@ -535,12 +535,13 @@ export function useAgentSession(
     const revision = ++goalRevision.current;
     const goal = await readThreadGoal();
     if (threadId && revision === goalRevision.current) {
+      updateGoal(threadId, goal?.status === "active");
       dispatch(goal
         ? { type: "threadGoalUpdated", notification: { threadId, goal } }
         : { type: "threadGoalCleared", threadId });
     }
     return goal;
-  }, [currentThreadId, readThreadGoal]);
+  }, [currentThreadId, readThreadGoal, updateGoal]);
   const setThreadGoal = useCallback(async (change: Parameters<typeof writeThreadGoal>[0]) => {
     goalRevision.current++;
     const goal = await writeThreadGoal(change, settings);

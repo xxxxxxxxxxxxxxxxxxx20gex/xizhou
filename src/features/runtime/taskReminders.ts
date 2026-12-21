@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Turn } from "../../generated/app-server/v2";
 import type { ServerInteractionPayload } from "../interactions/serverInteractionStore";
+import { unansweredQuestion } from "./asyncQuestionReply";
 import type { JsonRpcId } from "./appServerClient";
 
 type Kind = "approval" | "question" | "completed" | "failed";
@@ -81,7 +82,7 @@ export class TaskReminders {
 
   completed(threadId: string, turn: Turn) {
     if (turn.status === "interrupted") return;
-    const question = turn.items.find(item => item.type === "agentMessage" && item.questions?.length);
+    const question = unansweredQuestion(turn);
     if (question) this.question(threadId, turn.id, question.id);
     else if (turn.status === "failed" || turn.error) this.finish(threadId, turn.id, "failed");
     else if (turn.status === "completed") this.finish(threadId, turn.id, "completed");

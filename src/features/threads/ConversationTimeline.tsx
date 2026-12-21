@@ -8,7 +8,7 @@ import type { TurnPlanUpdatedNotification } from "../../generated/app-server/v2/
 import type { HistoryWindow } from "../runtime/useHistoryWindow";
 import { userMessageText, type ThreadProcessEvent } from "../runtime/sessionState";
 import { ConversationTurn } from "./ConversationTurn";
-import { parseQuestionReply } from "./asyncQuestionReply";
+import { confirmedAnswers } from "../runtime/asyncQuestionReply";
 import "./ConversationTimeline.css";
 
 interface Props {
@@ -179,18 +179,9 @@ export function ConversationTimeline({
   const previousActivityRef = useRef({ running, turns, processEventsByTurnId });
   const links = useMemo(() => userTurnLinks(turns), [turns]);
   const latestTurns = historyWindow?.latestTurns;
-  const questionReplies = useMemo(() => {
-    const replies = new Map<string, string>();
-    for (const turn of latestTurns && latestTurns !== turns ? [...turns, ...latestTurns] : turns) for (const item of turn.items) {
-      // Optimistic input may survive a rejected RPC; only Core-confirmed messages restore answers.
-      if (item.type !== "userMessage" || item.id.startsWith("local-user:")) continue;
-      for (const input of item.content) {
-        if (input.type !== "text") continue;
-        for (const reply of parseQuestionReply(input.text) ?? []) replies.set(reply.questionItemId, reply.answer);
-      }
-    }
-    return replies.size ? replies : undefined;
-  }, [latestTurns, turns]);
+  const questionReplies = useMemo(() => confirmedAnswers(
+    latestTurns && latestTurns !== turns ? [...turns, ...latestTurns] : turns,
+  ), [latestTurns, turns]);
 
   const setProgrammaticScroll = useCallback((callback: () => void) => {
     const scroller = scrollerRef.current;
@@ -478,7 +469,7 @@ export function ConversationTimeline({
             key={turn.id}
           >
             {turnIndex === 0 && historyWindow?.older && <button type="button" className="history-page-link earlier"
-              disabled={historyWindow.busy} onClick={() => { followLatestRef.current = false; updateVisibleStart(); void historyWindow.load("older"); }}>
+              disabled={historyWindow.busy || historyWindow.restoring} onClick={() => { followLatestRef.current = false; updateVisibleStart(); void historyWindow.load("older"); }}>
               {historyWindow.busy ? "正在读取…" : "加载更早消息"}
             </button>}
             <ConversationTurn
@@ -505,7 +496,7 @@ export function ConversationTimeline({
               <button type="button" className="secondary-button" onClick={() => historyWindow.retry(turn)}>重试明细</button>
             </div>}
             {turnIndex === turns.length - 1 && historyWindow?.newer && <button type="button" className="history-page-link"
-              disabled={historyWindow.busy} onClick={() => { followLatestRef.current = false; updateVisibleStart(); void historyWindow.load("newer"); }}>
+              disabled={historyWindow.busy || historyWindow.restoring} onClick={() => { followLatestRef.current = false; updateVisibleStart(); void historyWindow.load("newer"); }}>
               加载后续消息
             </button>}
           </div>

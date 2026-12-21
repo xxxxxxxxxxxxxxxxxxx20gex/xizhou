@@ -18,6 +18,17 @@ function setup() {
   return { result, page, receipt, listThreads, updateReadState, dispatch };
 }
 
+it("keeps the same main conversation boundary as search and notification returns", async () => {
+  const { result, page, listThreads } = setup();
+  listThreads.mockResolvedValueOnce({ ...page, data: [...page.data,
+    { id: "child", attachedToThreadId: "t" }, { id: "worker", source: { subAgent: "review" } },
+    { id: "plugin", threadSource: "xizhou-plugin" }, { id: "side", threadSource: "xizhou-side-chat" },
+    { id: "temp", ephemeral: true }, { id: "fork", forkedFromId: "t" },
+  ] });
+  await act(async () => { await result.current.refresh(); });
+  expect(result.current.threads.map(thread => thread.id)).toEqual(["t", "fork"]);
+});
+
 it("drops rows and cursors on an offline switch, then loads the new home once", async () => {
   const listThreads = vi.fn().mockResolvedValueOnce({ data: [{ id: "old" }], nextCursor: "old-page" })
     .mockResolvedValue({ data: [{ id: "new" }], nextCursor: null });

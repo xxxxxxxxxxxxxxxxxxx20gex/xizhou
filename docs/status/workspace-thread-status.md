@@ -11,13 +11,14 @@
 - `thread/start.cwd` 优先取自选项目，未选时用[普通对话工作目录](../../README.md#默认路径与隔离)下的日期文件夹。启动和点击“新建对话”时重新解析日期，切换目录后忽略迟到的读取。路径未就绪时不以进程目录创建会话。已有会话以 Core 返回的 `cwd` 为准，项目变更事件通过 `thread/read` 同步。文件树、附件与相对路径共用该根目录。
 - 新主会话、独立侧聊和侧聊分叉通过 `developerInstructions` 拼接[宿主说明](../../src/features/runtime/hostInstructions.ts)与用户个性化指令，不覆盖 Core 基础提示。恢复不重写指令，普通分叉沿用父会话指令。显式调用技能时还会载入[已安装副本](agent-capabilities-status.md#技能来源与能力边界)的内容。
 - 切换数据目录后清空旧列表、回执、归档视图和分页游标；离线切换在下次连接后加载首页。普通内核重启保留列表和会话恢复逻辑。
+- 主列表、搜索、通知返回及订阅共用[来源判定](../../src/features/runtime/threadSource.ts)，保留普通分叉，排除临时、附属、子智能体和插件会话。侧栏只展示用户可见项目。
 - 历史按活跃时间每页 30 条。标题优先 Core 名称，否则取首条预览的 Markdown 纯文本，再回退到“未命名会话”。显示上限 60 个字素，不截断写回。列表加载期间合并改名、分组、运行和已读通知，排除已删除行。
 - [智能命名](../../src/features/runtime/firstTurnTitles.ts)：仅在创建主会话且有首条文本时登记，首轮成功后最多触发一次[轻量请求](model-config-status.md#目录与参数)，不追加对话回合。写入前用 `thread/read` 复核名称，复用 `thread/name/set` 和 `thread/name/updated`。失败、中断、编辑重发或恢复不补跑。手动改名、回退、归档、删除及内核停止会使待处理结果失效。
 - 草稿、模式和附件按数据目录与会话隔离。切换目录或退出后不恢复。新建会话接手提交中的草稿，回执只移除原版本。
 - 会话恢复期间若先收到完成事件，不抢先退订正在打开的会话。队列保存回执只关闭原修改稿，键盘调序后保持手柄焦点。
 - [实时回合](../../src/features/runtime/liveTurns.ts)为最近 12 个主会话各保留一轮增量，恢复时与回执按 ID 合并。进程重置后清空，不据磁盘未完成标记开放停止或引导。断线时保留草稿并提示重新连接核对。审批只处理[当前展示的请求](approvals-status.md)。
 - `thread/resume` 同时恢复权限与 `initialTurnsPage`，分页会话先取最近 16 轮摘要，[按需读取历史](timeline-status.md)。切换成功后再退订上一空闲会话；重置使在途响应失效。普通分叉使用 `thread/fork(lastTurnId, excludeTurns: true)`，再分页读取历史。旧会话保留原生读取／恢复路径，不能假定[后台迁移](../decisions/ADR-005-native-history-migration.md)已经完成。
-- [历史搜索](../../src/features/threads/HistorySearch.tsx)沿用活跃或归档范围。每页先查 20 条标题，再查正文，过滤隐藏项目、临时会话、附属对话与插件来源。整页不可见时仍可继续。归档只读预览。
+- [历史搜索](../../src/features/threads/HistorySearch.tsx)沿用活跃或归档范围。每页先查 20 条标题，再查正文。原文预览只读对应回合摘要，不拉取工具输出。整页不可见时仍可继续。归档只读预览。
 - 搜索原文用命中游标、回合和消息 ID 核对，正文不可用时保留标题。预览不打开会话、不写已读。打开正文后[历史窗口](timeline-status.md)暂存位置，回到最新后才恢复自动已读。
 - `thread/list.readStates` 与 `thread/readState/changed` 驱动未读圆环。从普通列表打开且未恢复旧阅读位置时标为已读；前台自动已读还要求窗口聚焦、页面可见、时间线到底且显示匹配的最新完成回合。手动未读 `threadStart` 不因聚焦清除。更新带 `expectedRevision`，冲突刷新，不盲重试。无回执或归档时不提供操作。
 

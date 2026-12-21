@@ -10,7 +10,7 @@
 
 ## 当前验证基线
 
-- 验证证据：[完整门禁](PROJECT_STATUS.md#完整验证基线)和[专项检查](#专项覆盖与边界)按实际执行范围分别记录。2026-12-21 的前端回归没有重跑整套门禁。
+- 验证证据：[完整门禁](PROJECT_STATUS.md#完整验证基线)和[专项检查](#专项覆盖与边界)按实际执行范围分别记录。2026-12-22 完整门禁包含主对话六项联测，不能代替真实 Windows 通知和上游模型验证。
 - 2026-12-20，Windows 下 `pnpm test:commit` 通过；另在隔离仓库验证 `git commit` 拒绝无类型标题并接受带范围和正文的提交。[本地钩子](../../AGENTS.md#提交与复查)不代表远端强制校验，也不判断提交是否应拆分。
 - `pnpm desktop:build` 固定覆盖 `src-tauri/target/debug/xizhou.exe`，与 Rust 检查缓存隔离。2026-12-20 验证构建路径、Runtime 与三个 helper 的 0.177.4 哈希、兼容组件与暂存文件哈希一致及 57 个技能资源条目；`pnpm rust:check` 未生成第二份桌面程序。`runtime:probe-tools` 验证隔离 PATH 下可使用随包 rg。
 - `pnpm test:protocol-surface` 通过。`check-brand-shortcuts.ps1` 在临时目录编译模板创建函数及迁移宏，验证桌面、开始菜单的冲突保护；`check-release-output.ps1` 覆盖缺失、空、同版本、残缺、版本不匹配和混合目录。2026-12-20，`check-installer-name.ps1` 复现并修正测试缺少必填摘要的问题，已验证安装器命名、签名配对、旧签名清理、更新地址和中文摘要往返。生产包验证见[最近发布](#最近发布)。

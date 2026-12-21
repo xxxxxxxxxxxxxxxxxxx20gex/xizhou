@@ -6,12 +6,27 @@ import type { AgentSessionState, HistoryAnchor } from "./sessionState";
 import { errorMessage } from "../../shared/errors";
 import { HISTORY_PAGE_SIZE } from "./threadHistoryClient";
 
+type TurnList = Awaited<ReturnType<AppServerClient["listThreadTurns"]>>;
 type PageRequest = { cursor: string; sortDirection: "asc" | "desc" };
 type Location = HistoryAnchor | { turnId: string; request: PageRequest };
 type Page = { request?: PageRequest; turns: Turn[]; older: string | null; newer: string | null };
 type Side = "older" | "newer";
 type Command = Extract<ThreadItem, { type: "commandExecution" }>;
 export type SavedCommand = Command & { readOutput?: () => Promise<string> };
+
+// The reverse cursor is inclusive. Keep both directions in chronological order in the UI.
+function historyPage(request: PageRequest, result: TurnList, existing: Turn[] = []): Page {
+  const descending = request.sortDirection === "desc";
+  const turns = result.data.filter(turn => !existing.some(row => row.id === turn.id));
+  if (result.nextCursor === request.cursor || (!turns.length && result.nextCursor)) {
+    throw Error("历史分页未前进，已停止加载。");
+  }
+  return {
+    request, turns: descending ? turns.reverse() : turns,
+    older: descending ? result.nextCursor : result.backwardsCursor,
+    newer: descending ? result.backwardsCursor : result.nextCursor,
+  };
+}
 
 async function savedItems(client: AppServerClient, threadId: string, turnId: string, defer: boolean, current: () => boolean): Promise<ThreadItem[]> {
   const items: ThreadItem[] = [];
@@ -91,12 +106,7 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
       if (!target || ("itemId" in hit && (target !== page.data[0] || !target.items.some(item => item.id === hit.itemId)))) {
         throw Error("原消息已变化，无法定位。请重新搜索或回到最新。");
       }
-      const descending = request.sortDirection === "desc";
-      setPages([{
-        request, turns: descending ? [...page.data].reverse() : page.data,
-        older: descending ? page.nextCursor : page.backwardsCursor,
-        newer: descending ? page.backwardsCursor : page.nextCursor,
-      }]);
+      setPages([historyPage(request, page)]);
       remember(hit);
       if ("itemId" in hit) setFocus(hit);
       setRestoring(false);
@@ -160,23 +170,16 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
 
   async function load(side: Side) {
     const cursor = side === "older" ? older : newer;
-    if (!id || !cursor || active.current) return;
+    if (!id || !cursor || active.current || restoring) return;
     const token = Symbol();
     active.current = token;
     setBusy(true); setError("");
     try {
       const descending = side === "older";
-      const response = await client.listThreadTurns({ threadId: id, cursor, limit: HISTORY_PAGE_SIZE,
-        itemsView: "summary", sortDirection: descending ? "desc" : "asc" });
+      const request: PageRequest = { cursor, sortDirection: descending ? "desc" : "asc" };
+      const response = await client.listThreadTurns({ threadId: id, ...request, limit: HISTORY_PAGE_SIZE, itemsView: "summary" });
       if (token !== active.current || generation !== client.generation) return;
-      const data = response.data.filter(turn => !visible.some(row => row.id === turn.id));
-      if (response.nextCursor === cursor || (!data.length && response.nextCursor)) throw Error("历史分页未前进，已停止加载。");
-      const page: Page = {
-        request: { cursor, sortDirection: descending ? "desc" : "asc" },
-        turns: descending ? data.reverse() : data,
-        older: descending ? response.nextCursor : response.backwardsCursor,
-        newer: descending ? response.backwardsCursor : response.nextCursor,
-      };
+      const page = historyPage(request, response, visible);
       const previous = pages.length ? pages : [latest];
       setPages(descending ? [page, ...previous].slice(0, 4) : [...previous, page].slice(-4));
     } catch (reason) {

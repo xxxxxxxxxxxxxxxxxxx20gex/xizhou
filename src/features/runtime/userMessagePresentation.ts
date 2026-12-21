@@ -1,7 +1,7 @@
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { TextElement } from "../../generated/app-server/v2/TextElement";
 import { ATTACHED_FILES_HEADING, type FileMention, type ImageAttachment } from "./sessionInput";
-import { parseQuestionReply } from "../threads/asyncQuestionReply";
+import { parseQuestionReply } from "./asyncQuestionReply";
 
 export interface UserMessagePresentation {
   text: string;

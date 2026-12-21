@@ -5,8 +5,8 @@ import { errorMessage } from "../../shared/errors";
 import type { ModelSettings } from "../models/types";
 import type { AppServerClient } from "./appServerClient";
 import { turnModelParams } from "./sessionInput";
+import { PLUGIN_SOURCE } from "./threadSource";
 
-export const PLUGIN_SOURCE = "xizhou-plugin";
 // The client has one reverse-request handler per method. A fresh ephemeral thread
 // scopes the tool closures to one snapshot; never register them in an ordinary chat.
 const running = new WeakMap<AppServerClient, string | null>();

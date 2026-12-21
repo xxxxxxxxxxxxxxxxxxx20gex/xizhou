@@ -45,17 +45,24 @@ try {
     await page.goto(`http://localhost:${process.argv[4] ?? 1436}/history-order-probe`);
     await button('t1').waitFor();
     await page.evaluate(() => localStorage.clear()); await page.reload(); await button('t1').waitFor();
-    const colors = new Set();
-    for (const [id, hint] of [['t2','运行中'],['t4','待回答'],['t5','已完成'],['t6','2 条待发送'],['t7','待审批'],['t8','执行失败']]) {
-      const dot = button(id).getByRole("img", {name:hint});
-      const before = await dot.boundingBox();
-      await dot.hover();
-      assert.equal(await dot.getAttribute("title"),hint);
-      assert.equal(await dot.textContent(),"");
-      assert.deepEqual(await dot.boundingBox(),before);
-      colors.add(await dot.evaluate(el=>getComputedStyle(el).backgroundColor));
+    for (const theme of ["light","dark"]) {
+      await page.evaluate(mode => { document.documentElement.dataset.theme = mode; }, theme);
+      const colors = new Set();
+      for (const [id, hint] of [['t2','运行中'],['t4','待回答'],['t5','已完成'],['t6','2 条待发送'],['t7','待审批'],['t8','执行失败']]) {
+        const dot = button(id).getByRole("img", {name:hint});
+        const before = await dot.boundingBox();
+        await dot.hover();
+        assert.equal(await dot.getAttribute("title"),hint);
+        assert.equal(await dot.textContent(),"");
+        assert.deepEqual(await dot.boundingBox(),before);
+        colors.add(await dot.evaluate(el=>getComputedStyle(el).backgroundColor));
+      }
+      assert.equal(colors.size,6);
+      await page.mouse.move(500, 2);
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.thread-actions')).opacity === "0");
+      await screenshot(page.locator('aside'), 'statuses-'+theme+'-'+width+'.png');
     }
-    assert.equal(colors.size,6);
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
     await page.mouse.move(500, 2);
     assert(await button('t3').getByRole('img',{name:'未读'}).evaluate(el=>el.offsetWidth===8 && el.offsetHeight===8));
     assert.equal((await button('t3').locator('.thread-title').boundingBox()).x,(await button('t1').locator('.thread-title').boundingBox()).x);
