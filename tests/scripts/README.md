@@ -5,7 +5,7 @@
 ## 日常检查
 
 - `pnpm test:commit`：用 Git 的 `hook run` 对临时消息验证[提交格式](../../AGENTS.md#提交与复查)和 Git 自动生成的标题。无需启用钩子，不创建提交，不修改本地配置；独立于 `pnpm test:quality`。
-- `pnpm test:quality`：依次运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:amap`、`pnpm build`、`pnpm quality:knip`、兼容组件构建和 Go test/vet、`pnpm bridge:probe`、Rust 检查及 `git diff --check`。需 Bun、Go 和已暂存的 Core。此命令不构建桌面程序。
+- `pnpm test:quality`：依次运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:amap`、`pnpm build`、`pnpm quality:knip`、兼容组件构建和 Go test/vet、`pnpm bridge:probe`、Rust 检查及 `git diff --check`。需 Bun、Go 和已暂存的 Core。[四协议探针](probe-model-bridge.mjs)从 `src-tauri/binaries` 启动 Core，[完整检查](run-quality-gates.ps1)不会暂存 Core 或构建桌面程序。验证候选版本前先按[升级步骤](../../README.md#升级内核)暂存。
 - `pnpm bridge:stage` 后运行 `pnpm bridge:probe`：使用本机回环模拟四种协议，在临时工作区仅批准读取测试文件，验证同线程切换、工具回传、冷恢复和断管退出。设置 `XIZHOU_BRIDGE_METRICS=1` 另采样 Windows 进程工作集及短时空闲 CPU。
 - 仅在用户明确授权时运行忽略项 `cargo test --manifest-path src-tauri/Cargo.toml --lib probe_named_gateway -- --ignored --nocapture`。只设置 `XIZHOU_PROBE_CHANNEL` 为已激活的 HTTPS 渠道名时只读目录；另指定 `XIZHOU_PROBE_MODEL`（目录中的 ID）和 `XIZHOU_PROBE_PROTOCOL`（responses/chat/claude/gemini）会额外发起一次**可能计费**的短回复测试。不设置密钥环境变量、不触碰真实会话，不包含在日常检查内。
 - `pnpm rust:check`：加载 Windows C++ 编译环境，在仓库根目录的 `.codex-shell-cargo-check/` 执行 Cargo check、库测试与严格 Clippy。该目录与桌面构建隔离，不随系统临时目录变化。首次准备见[源码运行](../../README.md#从源码运行)。

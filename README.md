@@ -335,19 +335,28 @@ Tauri 开发与构建会准备并校验 `rg.exe`，无需修改系统 PATH。网
 
 ### 升级内核
 
-先保留旧版完整文件组。若候选版本改变生成类型，先执行下面的生成和适配步骤，再暂存同一候选；仅兼容更新无需重新生成。`protocol:generate` 会同步生成目录并移除上游已删除的类型，不会替换内核。
+保留旧版 `codex.exe` 和同源的三个配套程序。若候选内核改变已有生成类型，先运行 `pnpm protocol:generate -Runtime "C:\tools\candidate\codex.exe"`，审查生成差异、适配调用方并运行相关测试。此命令会移除上游已删除的生成文件，不会替换内核。仅兼容更新可跳过生成。
+
+**先暂存候选内核，再跑完整检查。** `test:quality` 中的四协议探针直接启动暂存目录里的 Core。改好示例路径后，在仓库根目录执行以下命令。
 
 ```powershell
-pnpm protocol:generate -Runtime "C:\tools\candidate\codex.exe"
-# 审查生成差异并适配调用方后继续
-pnpm test:quality
-pnpm runtime:stage -Source "C:\tools\candidate\codex.exe"
-pnpm runtime:probe-protocol
-pnpm runtime:probe-upgrade "C:\tools\candidate\codex.exe" "C:\tools\previous\codex.exe"
-pnpm desktop:build
+& {
+    $candidate = "C:\tools\candidate\codex.exe"
+    $previous = "C:\tools\previous\codex.exe"
+    pnpm runtime:stage -Source $candidate
+    if ($LASTEXITCODE -ne 0) { throw "候选内核暂存失败" }
+    pnpm test:quality
+    if ($LASTEXITCODE -ne 0) { throw "完整检查失败" }
+    pnpm runtime:probe-protocol
+    if ($LASTEXITCODE -ne 0) { throw "协议验证失败" }
+    pnpm runtime:probe-upgrade $candidate $previous
+    if ($LASTEXITCODE -ne 0) { throw "升级或历史迁移验证失败" }
+    pnpm desktop:build
+    if ($LASTEXITCODE -ne 0) { throw "Debug 构建失败" }
+}
 ```
 
-上述两个探针使用隔离目录与本机模拟网关，旧版参数用于验证历史迁移。暂存时检查协议兼容性，记录实际版本和哈希；通过门禁不代表新增能力已经接入。见[协议状态](docs/status/protocol-status.md)与[历史迁移决策](docs/decisions/ADR-005-native-history-migration.md)。
+暂存时检查[协议兼容性](docs/status/protocol-status.md)并记录版本和哈希。探针使用隔离目录和本机模拟网关，旧版参数用于验证[历史迁移](docs/decisions/ADR-005-native-history-migration.md)。失败时停止升级。需要回退开发环境时，恢复与旧版匹配的源码和生成类型，再从保留的旧版完整文件组重新暂存。更换程序不会还原已迁移的用户数据。
 
 ### 发布 Windows 安装包
 

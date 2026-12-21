@@ -4,7 +4,7 @@
 - 当前状态：开发版暂存版本和四个文件的 SHA-256 以 [Runtime 清单](../../bundled/runtime-manifest.json) 为准。二进制不进入 Git；公开包版本见[最近发布](testing-release-status.md#最近发布)。
 - 最近变更：只有激活的混合渠道才启动[本机兼容组件](../../src-tauri/src/app_server/bridge.rs)，组件不参与工具执行、审批、历史或智能体调度。
 - 退出与更新：主窗口独占更新下载，可取消；验签后暂存在匿名临时文件，安装前核对摘要，不把路径或安装包交给前端。主窗口收起不停止执行核心。主动退出与[更新安装](../../src-tauri/src/application_update.rs)在工作线程先终止并等待子进程退出，`RunEvent::Exit` 仅兜底。启动核心、修改数据目录、清理和退出互斥；退出遇忙时提示重试，不等待迁移完成。安装器启动失败会尝试恢复主窗并允许重新连接。
-- 最后更新：2026-12-20
+- 最后更新：2026-12-21
 
 ## 内核来源
 
@@ -13,7 +13,7 @@
 | [构建前暂存](../../scripts/stage-runtime.ps1) | 显式 `-Source` 只检查指定候选。未指定时，依次尝试 `CODEX_SHELL_RUNTIME`、`%USERPROFILE%\.codex\plugins\.plugin-appserver\codex.exe`、PATH 中的 `codex` 和已暂存文件，选取首个能返回有效 `codex-cli` 版本的候选。 |
 | [应用启动](../../src-tauri/src/runtime/mod.rs) | 优先用 `CODEX_SHELL_RUNTIME` 指定的文件或目录，相对路径按启动工作目录解析；指定失效直接报错。未指定时先找应用同目录的 `codex.exe`，再找 PATH。 |
 
-启动时不会对覆盖路径重新执行暂存阶段的协议门禁。排查版本差异时，先核对实际启动路径，再对照清单。选择官方安装目录作为二进制来源，也不意味着复用其登录状态或数据目录。
+[升级内核](../../README.md#升级内核)时要区分暂存和实际启动。四协议探针使用已暂存的 Core，应用启动时可由 `CODEX_SHELL_RUNTIME` 覆盖，且不会对覆盖路径重跑协议门禁。排查时先核对运行进程的实际路径，再对照清单。使用官方安装目录中的二进制不会复用其登录状态或数据目录。
 
 - 暂存要求三个配套程序来自同一文件组，支持同目录和 `codex-resources` 布局。检查现有生成文件及源码调用／订阅，允许新增协议，不自动重新生成类型。变更生成基线见[协议状态](protocol-status.md)。
 - `pnpm desktop:build` 不自动暂存 Core。[构建脚本](../../src-tauri/build.rs)跟踪整个 `bundled/skills` 目录，使新增技能触发资源复制。构建后核对 Core、配套程序和[随包技能](../../scripts/sync-debug-skills.mjs)的哈希，仅清理 Debug 技能资源中的多余项。`pnpm release:package` 会重新暂存，需再次核实来源。操作见[升级内核](../../README.md#升级内核)和[发布说明](../../README.md#发布-windows-安装包)。
@@ -21,7 +21,7 @@
 
 ## 启动与目录
 
-- [进程入口](../../src-tauri/src/app_server/mod.rs)：`app_server_start` / `app_server_stop` 管理进程身份，连接按代际隔离。无激活渠道或缺少该渠道密钥时不启动。`app_server_arguments` 使用 `codex_shell_gateway` 和 Responses，纯原生渠道仍向 Core 注入渠道密钥，混合模式只向 Core 注入一次性本机令牌。切换与失败恢复见[模型配置](model-config-status.md)。
+- 当前接口：[进程入口](../../src-tauri/src/app_server/mod.rs)的 `app_server_start` / `app_server_stop` 管理进程身份，连接按代际隔离。无激活渠道或缺少该渠道密钥时不启动。`app_server_arguments` 使用 `codex_shell_gateway` 和 Responses，纯原生渠道向 Core 注入渠道密钥，混合模式只向 Core 注入一次性本机令牌。切换与失败恢复见[模型配置](model-config-status.md)。
 - [模型兼容组件](../../bridge/main.go)随包编译，混合渠道仅从应用同目录启动。5 秒内通过私有管道握手，监听 IPv4 回环随机端口。停机、切换、启动失败及对应代际的 Core 输出关闭时回收；宿主退出后 stdin 断开自退。失败不降级到其他渠道。
 - [转发](../../bridge/forward.go)：Responses 透传，Chat 和 Claude 分别使用 `/chat/completions`、`/messages`，Gemini 使用同站 `/v1beta/models/{模型}:streamGenerateContent` 或 `:generateContent`。Claude 使用 X-Api-Key，其余按中转站 Bearer 鉴权。最多 8 个并发请求，单请求和响应各限 32 MiB，单个转换事件限 4 MiB。混合渠道禁用 Core 请求与流重试。非原生路由不能远程压缩或只用 previous_response_id 续聊，遇到这两种情况需切回原模型或新建会话。
 - 仅 DeepSeek 渠道由 [materialize_catalog](../../src-tauri/src/catalog.rs) 写入 `<CODEX_HOME>/codex-shell/deepseek-models.json`，指定 `model_catalog_json` 并禁用 `web_search`。
