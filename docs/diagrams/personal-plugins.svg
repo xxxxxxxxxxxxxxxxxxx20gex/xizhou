@@ -1122,7 +1122,7 @@ opened. The complete license is preserved in
         <title id="archify-diagram-title">栖舟 · 个人插件的安装授权与回合选择</title>
         <desc id="archify-diagram-description">由 Archify 生成的架构图。
 turn · 普通回合选择 — 发送前复核托管包。编辑历史时，在回退前按新回合规则校验所选插件。排队与引导沿用当前回合的插件范围。
-mention · 主对话 @ — 从已启用技能和个人包生成候选。选择插件时保留完整插件 ID，选择栖舟办公时再选单个技能。独立 MCP 不进入候选。</desc>
+mention · 主对话 @ — 按启用状态和当前范围过滤。选择单个技能时附加原始名称和路径，选择插件时保留完整插件 ID。独立 MCP 不进入候选。</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -1302,8 +1302,8 @@ mention · 主对话 @ — 从已启用技能和个人包生成候选。选择�
           <text x="792" y="406" class="t-muted" font-size="11" text-anchor="start" data-card-width="138">可提前启动并后台驻留</text>
         </g>
 
-        <g id="node-mention" data-node-id="mention" data-node-detail="从已启用技能和个人包生成候选。选择插件时保留完整插件 ID，选择栖舟办公时再选单个技能。独立 MCP 不进入候选。" data-node-label="主对话 @" tabindex="0" role="button" aria-label="聚焦主对话 @，选择插件或办公技能, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="选择插件或办公技能" data-node-context="架构组件" data-node-card="" aria-description="从已启用技能和个人包生成候选。选择插件时保留完整插件 ID，选择栖舟办公时再选单个技能。独立 MCP 不进入候选。">
-          <title>主对话 @ · 选择插件或办公技能 · 架构组件</title>
+        <g id="node-mention" data-node-id="mention" data-node-detail="按启用状态和当前范围过滤。选择单个技能时附加原始名称和路径，选择插件时保留完整插件 ID。独立 MCP 不进入候选。" data-node-label="主对话 @" tabindex="0" role="button" aria-label="聚焦主对话 @，搜索技能或选择插件, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="搜索技能或选择插件" data-node-context="架构组件" data-node-card="" aria-description="按启用状态和当前范围过滤。选择单个技能时附加原始名称和路径，选择插件时保留完整插件 ID。独立 MCP 不进入候选。">
+          <title>主对话 @ · 搜索技能或选择插件 · 架构组件</title>
           <rect x="754" y="69" width="182" height="66" rx="8" class="c-mask"/>
           <rect x="754" y="69" width="182" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 9; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(766 94) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -1313,7 +1313,7 @@ mention · 主对话 @ — 从已启用技能和个人包生成候选。选择�
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" x="792" y="102" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="138">主对话 @</text>
-          <text x="792" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="138">选择插件或办公技能</text>
+          <text x="792" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="138">搜索技能或选择插件</text>
         </g>
 
         <!-- Connection labels -->
@@ -1377,4 +1377,4 @@ mention · 主对话 @ — 从已启用技能和个人包生成候选。选择�
             <text x="242" y="475" class="t-muted" font-size="10" font-weight="500">外部系统</text>
           </g>
         </g>
-      <text x="16" y="518" style="white-space: pre; font-size: 13px; fill: var(--text);">1. turn — 普通回合选择 — 发送前复核托管包。编辑历史时，在回退前按新回合规则校验所选插件。排队与引导沿用当前回合的插件范围。</text><text x="16" y="545" style="white-space: pre; font-size: 13px; fill: var(--text);">2. mention — 主对话 @ — 从已启用技能和个人包生成候选。选择插件时保留完整插件 ID，选择栖舟办公时再选单个技能。独立 MCP 不进入候选。</text></svg>
+      <text x="16" y="518" style="white-space: pre; font-size: 13px; fill: var(--text);">1. turn — 普通回合选择 — 发送前复核托管包。编辑历史时，在回退前按新回合规则校验所选插件。排队与引导沿用当前回合的插件范围。</text><text x="16" y="545" style="white-space: pre; font-size: 13px; fill: var(--text);">2. mention — 主对话 @ — 按启用状态和当前范围过滤。选择单个技能时附加原始名称和路径，选择插件时保留完整插件 ID。独立 MCP 不进入候选。</text></svg>
