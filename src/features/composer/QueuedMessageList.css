@@ -1,5 +1,16 @@
 .queued-message-panel { min-width: 0; margin: 0 0 var(--space-2); padding: var(--space-1); border: 0; border-radius: var(--radius-panel); background: transparent; }
-.queued-message-list { max-height: calc(var(--control-height-large) * 4); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.queue-grip { display: grid; flex: none; padding: 0; border: none; color: var(--text-muted); background: transparent; cursor: grab; touch-action: none; }
+.queue-grip svg { width: 16px; height: 19px; }
+.queued-message-row[data-drop="before"] { box-shadow: inset 0 2px var(--accent-info); }
+.queued-message-row[data-drop="after"] { box-shadow: inset 0 -2px var(--accent-info); }
+.queue-editor { background: var(--surface-panel); padding: var(--space-2); border-radius: var(--radius-panel); border: 1px solid var(--border-subtle); }
+.queue-editor textarea { display: block; resize: vertical; max-height: 110px; width: 100%; padding: 5px; border: none; color: inherit; background: transparent; font-size: var(--text-ui); }
+.queue-editor-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding-top: 4px; flex-wrap: wrap; max-height: 84px; overflow: auto; }
+.queue-editor-actions button { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; font-size: var(--text-label); }
+.queue-editor-actions span { max-width: 116px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.queue-editor-actions svg { width: 12px; height: 12px; }
+.queue-editor-actions small { margin-right: auto; color: var(--accent-warning); }
+.queued-message-list { overscroll-behavior: contain; max-height: calc(var(--control-height-large) * 4); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .queued-message-row { display: flex; min-width: 0; min-height: var(--control-height-large); align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); }
 .queued-message-row:hover, .queued-message-row:focus-within { background: var(--surface-panel); }
 .queued-message-icon { width: 16px; height: 16px; flex: none; color: var(--text-muted); stroke-width: 1.75; }

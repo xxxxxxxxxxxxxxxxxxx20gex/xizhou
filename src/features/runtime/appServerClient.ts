@@ -58,6 +58,7 @@ import type { ThreadSettingsUpdateParams } from "../../generated/app-server/v2/T
 import type { ThreadSettingsUpdateResponse } from "../../generated/app-server/v2/ThreadSettingsUpdateResponse";
 import type { TurnSettingsUpdateParams } from "../../generated/app-server/v2/TurnSettingsUpdateParams";
 import type { TurnSettingsUpdateResponse } from "../../generated/app-server/v2/TurnSettingsUpdateResponse";
+import type { ThreadQueueUpdateParams, ThreadQueueUpdateResponse, ThreadQueueReorderParams, ThreadQueueReorderResponse } from "../../generated/app-server/v2";
 import type { ThreadQueueAddParams } from "../../generated/app-server/v2/ThreadQueueAddParams";
 import type { ThreadQueueAddResponse } from "../../generated/app-server/v2/ThreadQueueAddResponse";
 import type { ThreadQueueListParams } from "../../generated/app-server/v2/ThreadQueueListParams";
@@ -303,6 +304,15 @@ export class AppServerClient {
       throw new RpcNotSentError(errorMessage(error));
     }
     return this.request<ThreadQueueAddResponse>("thread/queue/add", params);
+  }
+
+  async updateQueuedSubmission(params: ThreadQueueUpdateParams) {
+    this.extensions.checkContinuation(params, this.serverInfo?.codexHome);
+    return this.request<ThreadQueueUpdateResponse>("thread/queue/update", params);
+  }
+
+  reorderQueuedSubmissions(params: ThreadQueueReorderParams) {
+    return this.request<ThreadQueueReorderResponse>("thread/queue/reorder", params);
   }
 
   listQueuedSubmissions(params: ThreadQueueListParams) {

@@ -5,6 +5,7 @@ import type { ComposerIntent } from "./composerIntent";
 
 function emptyDraft() {
   return {
+    queuedEdit: null as QueuedTurnInput | null,
     key: Symbol(), revision: { text: "" }, skills: [] as ExtensionMention[],
     mentions: [] as FileMention[], images: [] as ImageAttachment[], intent: "default" as ComposerIntent,
   };
@@ -19,7 +20,7 @@ function switchDraft(state: Drafts, home: string, id: string, created?: string):
   if (state.home && home !== state.home) return { home, id, current: emptyDraft(), saved: new Map() };
   if (state.id === id) return { ...state, home };
   if (!state.id && created === id && state.adopted !== id) return { ...state, home, id, adopted: id };
-  if (current.revision.text || current.skills.length || current.images.length || current.mentions.length || current.intent !== "default") {
+  if (current.queuedEdit || current.revision.text || current.skills.length || current.images.length || current.mentions.length || current.intent !== "default") {
     saved.set(state.id, current);
   }
   const next = saved.get(id) ?? emptyDraft();
@@ -47,6 +48,7 @@ export function useComposerDraft(directory: string, id: string, created?: string
       return value;
     });
   }, [key]);
+  const setQueuedEdit = useCallback((queuedEdit: QueuedTurnInput | null) => update(d => ({ ...d, queuedEdit })), [update]);
   const setDraft = useCallback((next: SetStateAction<string>) => update(d => ({ ...d, revision: { text: apply(next, d.revision.text) } })), [update]);
   const setSkills = useCallback((next: SetStateAction<ExtensionMention[]>) => update(d => ({ ...d, skills: apply(next, d.skills) })), [update]);
   const setMentions = useCallback((next: SetStateAction<FileMention[]>) => update(d => ({ ...d, mentions: apply(next, d.mentions) })), [update]);
@@ -77,6 +79,6 @@ export function useComposerDraft(directory: string, id: string, created?: string
     });
   }
 
-  return { draft: revision.text, setDraft, mentions, setMentions, images, setImages, skills, setSkills,
+  return { queuedEdit: state.current.queuedEdit, setQueuedEdit, draft: revision.text, setDraft, mentions, setMentions, images, setImages, skills, setSkills,
     composerIntent: intent, setComposerIntent, clearSubmitted, restoreQueued };
 }

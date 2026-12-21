@@ -28,6 +28,23 @@ function setup() {
   return { ...hook, client, setError, finishAdd: () => finishAdd() };
 }
 
+it("reconciles an edited body by server content even with an unchanged client id", async () => {
+  const { result, client, finishAdd } = setup();
+  await act(async () => { result.current.add("t", input); });
+  await act(async () => { finishAdd(); });
+  const row = result.current.get("t")[0];
+  const next = { id: "native", clientUserMessageId: row.id, responsesapiClientMetadata: null,
+    input: [{ type: "text" as const, text: "B2", text_elements: [] }] };
+  const update = vi.fn().mockResolvedValue({ queuedSubmission: next });
+  Object.assign(client, { updateQueuedSubmission: update });
+  client.listQueuedSubmissions.mockResolvedValueOnce({ nextCursor: null, data: [next] });
+  await act(async () => result.current.modify("t", { ...row, text: "B2" }));
+  expect(update).toHaveBeenCalledWith({ threadId: "t", queuedSubmissionId: "native", input: next.input });
+  expect(result.current.get("t")[0].text).toBe("B2");
+  expect(client.deleteQueuedSubmission).not.toHaveBeenCalled();
+  await act(async () => { await expect(result.current.modify("t", ["wrong"])).rejects.toThrow("变化"); });
+});
+
 it("restores a queued plugin as an extension and never turns its URI into a file", async () => {
   const { result, client } = setup();
   const plugin = { type: "mention" as const, name: "docs", path: "plugin://docs@xizhou-local" };

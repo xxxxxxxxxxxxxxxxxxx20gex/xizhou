@@ -93,7 +93,7 @@ export function useThreadController(props: Props) {
   const queueRemovalRef = useRef<symbol | null>(null);
   const subscribedThreadIdsRef = useRef(new Set<string>());
   const [openingThreadId, setOpeningThreadId] = useState<string | null>(null);
-  const { queuedTurns: queuedTurnsByThread, get: getQueued, clearThread: clearQueuedThread, clear: clearQueued, add: addQueued, remove: removeNativeQueued, start: startQueued, refresh: refreshNativeQueue } = useNativeQueue({
+  const { modify, unsupported, queuedTurns: queuedTurnsByThread, get: getQueued, clearThread: clearQueuedThread, clear: clearQueued, add: addQueued, remove: removeNativeQueued, start: startQueued, refresh: refreshNativeQueue } = useNativeQueue({
     codexHome: props.codexHome, ensureConnected, setError,
   });
 
@@ -496,6 +496,7 @@ export function useThreadController(props: Props) {
     hasQueuedTurns: queuedTurnsByThread.size > 0,
     queuedTurns: threadIdRef.current ? queuedTurnsByThread.get(threadIdRef.current) ?? [] : [],
     removeQueued,
+    modifyQueue: modify, queueUnsupported: unsupported,
     resumeQueued,
     steer,
     interrupt,

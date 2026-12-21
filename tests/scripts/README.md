@@ -20,6 +20,7 @@
 | `pnpm runtime:probe-protocol` | 会话设置、队列增删和通知、分页历史、文件元数据。不能据此认定运行中切换模型可用。 |
 | `pnpm runtime:probe-plugins [编号]` | [本地样例包](probe-plugins.mjs)：V01 双技能包安装、单项启停、冷重启保留与卸载、V02 单包与多包引用的能力说明和技能正文边界、V03 跨会话与冷恢复、V04 stdio 生命周期、V05 动态变更与历史、V06 纯技能包 0/10/100 对照、G01 会话配置与回合过滤、I02 [客户端与 Core 联测](plugin-probe/assistant.mjs)（模型与宿主回执模拟）：提案、确认装卸、含服务的更新重新授权、回退、按需发送、无会话按包声明匹配唯一服务、按完整 ID 引用混合包及核对服务目录与请求正文、随包办公插件的原生安装和调用；MCP 纯服务预览、调用、卸载和旧线程；I03 排队与引导。省略编号串行跑全部；固定样例进程只在临时目录记事件。时间和进程快照是观察值，不作性能阈值。 |
 | `pnpm runtime:probe-mcp [可执行文件绝对路径]` | [隔离探针](probe-mcp-transports.mjs)默认用暂存内核。临时用户目录、合成变量、STDIO 子进程和回环流式 HTTP 验证配置读写、参数与工作目录、请求头及工具列表。对照默认和实验配置下的新旧样例，核对发现、握手回退和版本。候选内核结果不代替完整兼容门禁。 |
+| `node tests/scripts/probe-conversation-queue.mjs` | 本机隔离网关验证队列编辑、顺序、重连和执行。 |
 | `pnpm runtime:probe-goal` | 用隔离内核与本机模拟网关验证新旧会话目标启动次数、暂停和重启回读。 |
 | `pnpm runtime:probe-async-question [Runtime exe]` | 提问、答案封装、冷恢复与运行中引导。 |
 | `pnpm runtime:probe-upgrade [候选 exe] [旧版 exe]` | 权限、恢复、模型目录、审查、已读、分组、分叉、队列与侧聊等。提供旧版时生成隔离旧历史并验证 CLI 和后台迁移。 |

@@ -6,7 +6,7 @@ interface Drag {
   active: boolean; button: HTMLElement; target: DropTarget | null;
 }
 
-export function useHistoryDrag(items: { id: string; group: string }[], enabled: boolean, move: (source: string, target: string, after: boolean) => void, attribute: "data-history-thread" | "data-history-project", scope: string) {
+export function useHistoryDrag(items: { id: string; group: string }[], enabled: boolean, move: (source: string, target: string, after: boolean) => void, attribute: "data-history-thread" | "data-history-project" | "data-queued-id", scope: string) {
   const drag = useRef<Drag | null>(null);
   const suppressClick = useRef(false);
   const [target, setTarget] = useState<DropTarget | null>(null);
@@ -21,7 +21,7 @@ export function useHistoryDrag(items: { id: string; group: string }[], enabled: 
 
   const locate = useCallback((current: Drag, x: number, y: number) => {
     const row = document.elementFromPoint(x, y)?.closest<HTMLElement>(`[${attribute}]`);
-    const list = current.button.closest(".thread-list");
+    const list = current.button.closest(".thread-list, .queued-message-list");
     const source = items.find(item => item.id === current.id);
     const destination = items.find(item => item.id === row?.getAttribute(attribute));
     let next: DropTarget | null = null;
@@ -48,7 +48,7 @@ export function useHistoryDrag(items: { id: string; group: string }[], enabled: 
     let frame: number;
     const scroll = () => {
       const current = drag.current;
-      const list = current?.button.closest(".thread-list");
+      const list = current?.button.closest(".thread-list, .queued-message-list");
       if (current && list) {
         const bounds = list.getBoundingClientRect();
         const delta = current.currentY < bounds.top + 28 ? -6 : current.currentY > bounds.bottom - 28 ? 6 : 0;

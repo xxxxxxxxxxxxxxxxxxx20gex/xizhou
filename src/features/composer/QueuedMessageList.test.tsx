@@ -13,11 +13,28 @@ function props() {
   return { items: [item], running: true, canSteer: true, readFile: vi.fn(async () => ""), onEdit: vi.fn(), onSteer: vi.fn(async () => {}), onRemove: vi.fn(), onResume: vi.fn(), onError: vi.fn() };
 }
 
+it("moves confirmed IDs only and preserves the edit when the original leaves the queue", async () => {
+  const first = { ...item, serverId: "a" }, last = { ...item, id: "second", serverId: "b" };
+  const onReorder = vi.fn(async () => {}), onEditing = vi.fn(), onSave = vi.fn();
+  const callbacks = { ...props(), items: [first, last], onReorder, onEditing, onSave };
+  const view = render(<QueuedMessageList {...callbacks} />);
+  await act(async () => fireEvent.keyDown(screen.getAllByLabelText(/调整顺序/)[1], { key: "ArrowUp", altKey: true }));
+  expect(onReorder).toHaveBeenCalledWith(["b", "a"]);
+  fireEvent.click(screen.getAllByLabelText(/消息操作/)[0]);
+  fireEvent.click(screen.getByText("编辑消息"));
+  expect(onEditing).toHaveBeenCalledWith(first);
+  expect(callbacks.onEdit).not.toHaveBeenCalled();
+  view.rerender(<QueuedMessageList {...callbacks} items={[]} editing={{ ...first, text: "draft" }} />);
+  expect(screen.getByDisplayValue("draft")).toBeTruthy();
+  expect(screen.getByText(/原消息已离开/)).toBeTruthy();
+  expect(screen.queryByText("保存")).toBeNull();
+});
+
 it("edits the selected queue item from the menu and keeps direct removal independent", async () => {
   const callbacks = props();
   render(<QueuedMessageList {...callbacks} />);
   fireEvent.click(screen.getByRole("button", { name: /消息操作/ }));
-  await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "编辑消息" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "撤回并编辑" })); });
   expect(callbacks.onEdit).toHaveBeenCalledWith(item);
   expect(callbacks.onRemove).not.toHaveBeenCalled();
   expect(screen.queryByRole("menu")).toBeNull();
@@ -29,7 +46,7 @@ it("supports menu keyboard navigation, Escape focus return, outside dismissal an
   render(<QueuedMessageList {...props()} />);
   const trigger = screen.getByRole("button", { name: /消息操作/ });
   fireEvent.click(trigger);
-  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "编辑消息" }));
+  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "撤回并编辑" }));
   fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
   expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "取消待发送" }));
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });

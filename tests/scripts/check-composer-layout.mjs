@@ -63,17 +63,17 @@ try {
     }
     const {WorkspaceSelector} = await import("/src/features/workspaces/WorkspaceSelector.tsx");
     const thumbnail = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#292d2e"/><path d="M4 23L12 11L19 19L24 13L29 23" fill="none" stroke="#b8d957"/></svg>');
-    const queued = Array.from({length:6},(_,i)=>({id:String(i),text:i===0?"请参考这张图优化输入区域":"请检查最近的界面改动，统一按钮、提示和列表的大小比例，同时保留现有的消息和附件内容，并检查不同窗口尺寸下长消息截断和操作按钮的稳定布局",mentions:[],images:i===0?[{name:"参考图.svg",url:thumbnail}]:[]}));
+    const queued = Array.from({length:6},(_,i)=>({id:String(i),serverId:"q"+i,text:i===0?"请参考这张图优化输入区域":"请检查最近的界面改动，统一按钮、提示和列表的大小比例，同时保留现有的消息和附件内容，并检查不同窗口尺寸下长消息截断和操作按钮的稳定布局",mentions:[],images:i===0?[{name:"参考图.svg",url:thumbnail}]:[]}));
     queued[2].addFailure = "unknown";
     queued[3].addFailure = "rejected";
     const store = new RuntimeNoticeStore();
     store.push({kind:"warning",destination:"runtime",title:"运行环境提示",message:"检查当前项目的运行环境和权限设置"});
     const goal = {threadId:"thread-1",objective:"检查文档记录，确认最新内容，并逐项处理需要修复的问题；随后检查所有相关项目，逐项记录和处理还需要修复的问题",status:"active",tokenBudget:null,tokensUsed:0,timeUsedSeconds:131,createdAt:1,updatedAt:1};
-    function Fixture() { const inputRef=React.useRef(null); const [path,setPath]=React.useState(null); window.setProjectPath=setPath; return React.createElement("div",{className:"fixture-center"},React.createElement("div",{className:"composer-wrap"},
+    function Fixture() { const [editing,onEditing]=React.useState(null); const inputRef=React.useRef(null); const [path,setPath]=React.useState(null); window.setProjectPath=setPath; return React.createElement("div",{className:"fixture-center"},React.createElement("div",{className:"composer-wrap"},
       React.createElement(WorkspaceSelector,{path,disabled:false,onChange:setPath,onError:()=>{}}),
       React.createElement(RuntimeNoticeBanner,{store,onShowStatus:()=>{}}),
       React.createElement(TransientNotice,{message:"已保存当前任务的设置",tone:"success",onDismiss:()=>{}}),
-      React.createElement(QueuedMessageList,{items:queued,running:true,canSteer:true,readFile:async()=>"",onEdit:()=>{},onSteer:async()=>{},onRemove:()=>{},onResume:()=>{},onError:()=>{}}),
+      React.createElement(QueuedMessageList,{items:queued,editing,onEditing,onSave:async()=>{},onReorder:async(ids)=>{window.order=ids},running:true,canSteer:true,readFile:async()=>"",onEdit:()=>{},onSteer:async()=>{},onRemove:()=>{},onResume:()=>{},onError:()=>{}}),
       React.createElement(ComposerGoalStatus,{goal,onChange:async()=>goal,onClear:()=>{window.__cleared=true;}}),
       React.createElement("div",{className:"composer"},
         React.createElement(ComposerResizeHandle,{inputRef}),
@@ -100,6 +100,20 @@ try {
     const projectButton=page.locator('.composer-workspace-button');
     for (const theme of ['light','dark']) {
       await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      const handles = page.locator(".queue-grip");
+      await handles.nth(1).press("Alt+ArrowUp");
+      assert.deepEqual(await page.evaluate(()=>window.order),["q1","q0","q4","q5"]);
+      const first=await handles.first().boundingBox(), second=await handles.nth(1).boundingBox();
+      await page.mouse.move(first.x+6,first.y+6);
+      await page.mouse.down();
+      await page.mouse.move(second.x+6,second.y+16,{steps:4});
+      await page.mouse.up();
+      assert.deepEqual(await page.evaluate(()=>window.order),["q1","q0","q4","q5"]);
+      await page.getByRole('button',{name:/消息操作/}).first().click();
+      await page.getByRole("menuitem",{name:"编辑消息"}).click();
+      await page.getByLabel("编辑待发内容").fill("调整待发消息");
+      await page.getByRole("button",{name:"保存",exact:true}).click();
+      await page.getByLabel("编辑待发内容").waitFor({state:"hidden"});
       await strip.locator(".goal-summary").click();
       const editor = page.getByRole('dialog',{name:'管理目标'});
       await editor.waitFor();

@@ -537,6 +537,8 @@ describe("AppServerClient", () => {
     await client.start();
 
     const cases = [
+      { run: () => client.updateQueuedSubmission({ threadId: "t", queuedSubmissionId: "q", input: [] }), method: "thread/queue/update", result: { queuedSubmission: {} } },
+      { run: () => client.reorderQueuedSubmissions({ threadId: "t", queuedSubmissionIds: ["c","a","b"] }), method: "thread/queue/reorder", result: {} },
       { run: () => client.listSkills({ cwds: ["C:\\work"], forceReload: false }), method: "skills/list", result: { data: [] } },
       { run: () => client.listMcpServers({ detail: "toolsAndAuthOnly", limit: 100 }), method: "mcpServerStatus/list", result: { data: [], nextCursor: null } },
       { run: () => client.compactThread({ threadId: "thread-1" }), method: "thread/compact/start", result: {} },

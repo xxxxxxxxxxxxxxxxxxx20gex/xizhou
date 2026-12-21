@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { PersonalPackage } from "../extensions/pluginPackages";
+import { refreshSelectedSkills } from "../commands/skillSelection";
 import { errorMessage } from "../../shared/errors";
 import { parseSlashCommand, type SlashCommandId } from "../commands/slashCommands";
 import { sendOrQueue, type AgentSession } from "../runtime/useAgentSession";
@@ -194,6 +195,19 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
     await submit();
   }
 
+  async function saveQueuedTurn(item: (typeof session.queuedTurns)[number]) {
+    const threadId = session.thread?.id;
+    if (!threadId) throw Error("会话已关闭，请先核对队列。");
+    if (item.skills.length && refreshSelectedSkills(item.skills, await session.listSkills(true)).length !== item.skills.length) {
+      throw Error("引用的技能已不可用，请移除后保存。");
+    }
+    for (const file of [...item.mentions, ...(item.images ?? [])]) {
+      if (file.path && !await session.pathExists(file.path)) throw Error("附件不可用，请移除后保存：" + file.name);
+    }
+    if (session.currentThreadId() !== threadId) throw Error("会话已切换，请重新核对。");
+    await session.modifyQueue(threadId, item);
+  }
+
   async function editQueuedTurn(turn: (typeof session.queuedTurns)[number]) {
     if (draft.trim() || mentions.length || images.length || skills.length) throw new Error("请先处理当前草稿，再编辑待发送消息。");
     await session.removeQueued(turn.id);
@@ -233,7 +247,7 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
     runSlashCommand,
     submitWithMode,
     steerQueuedTurn,
-    editQueuedTurn,
+    editQueuedTurn, saveQueuedTurn,
     editLastMessage,
     editingMessage,
     clearActiveGoal,

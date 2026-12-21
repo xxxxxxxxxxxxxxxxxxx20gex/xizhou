@@ -84,7 +84,7 @@ function App() {
     resizePanelByKey,
     resizePanel,
     finishPanelResize,
-    session,
+    session, queuedEdit, setQueuedEdit,
     settingsOpen,
     setSettingsOpen,
     preferencesOpen,
@@ -137,7 +137,7 @@ function App() {
     runSlashCommand,
     submitWithMode,
     steerQueuedTurn,
-    editQueuedTurn,
+    editQueuedTurn, saveQueuedTurn,
     editLastMessage,
     startNewTask,
     changePermissionMode,
@@ -409,7 +409,9 @@ function App() {
               onChange={changeProject}
               onError={setUiError}
             />}
-            <QueuedMessageList items={session.queuedTurns} running={session.running} canSteer={session.canSteer} readFile={session.readWorkspaceFile} onEdit={editQueuedTurn} onSteer={steerQueuedTurn} onRemove={session.removeQueued} onResume={() => void session.resumeQueued()} onError={(error) => setUiError(errorMessage(error))} />
+            <QueuedMessageList key={session.thread?.id} items={session.queuedTurns} editing={queuedEdit} onEditing={setQueuedEdit}
+              onSave={!session.queueUnsupported.edit ? saveQueuedTurn : undefined}
+              onReorder={!session.queueUnsupported.reorder && session.thread ? ids => session.modifyQueue(session.thread!.id, ids) : undefined} running={session.running} canSteer={session.canSteer} readFile={session.readWorkspaceFile} onEdit={editQueuedTurn} onSteer={steerQueuedTurn} onRemove={session.removeQueued} onResume={() => void session.resumeQueued()} onError={(error) => setUiError(errorMessage(error))} />
             {session.threadGoal && <ComposerGoalStatus key={session.threadGoal.threadId} goal={session.threadGoal} running={session.running} onChange={session.setThreadGoal} onClear={() => void clearActiveGoal()} />}
             <div ref={composerRef} className="composer">
               <ComposerResizeHandle inputRef={composerInputRef} />

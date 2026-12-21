@@ -2,7 +2,7 @@
 
 - 模块职责：管理项目目录、历史列表、主会话与侧聊的生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
-- 最近变更：草稿、模式和附件按数据目录与会话隔离。新建线程接手提交中的草稿，回执只能移除原提交版本。退出或切目录后不恢复草稿。
+- 最近变更：已确认的排队项可原位保存、拖动或按 Alt + ↑ / ↓ 移动。内核拒绝时重新核对队列，保留修改稿。
 - 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
 - 最后更新：2026-12-21
 
@@ -13,6 +13,7 @@
 - 切换数据目录后清空旧列表、回执、归档视图和分页游标；离线切换在下次连接后加载首页。普通内核重启保留列表和会话恢复逻辑。
 - 历史按活跃时间每页 30 条。标题优先 Core 名称，否则取首条预览的 Markdown 纯文本，再回退到“未命名会话”。显示上限 60 个字素，不截断写回。列表加载期间合并改名、分组、运行和已读通知，排除已删除行。
 - [智能命名](../../src/features/runtime/firstTurnTitles.ts)：仅在创建主会话且有首条文本时登记，首轮成功后最多触发一次[轻量请求](model-config-status.md#目录与参数)，不追加对话回合。写入前用 `thread/read` 复核名称，复用 `thread/name/set` 和 `thread/name/updated`。失败、中断、编辑重发或恢复不补跑。手动改名、回退、归档、删除及内核停止会使待处理结果失效。
+- 草稿、模式和附件按数据目录与会话隔离。切换目录或退出后不恢复。新建会话接手提交中的草稿，回执只移除原版本。
 - [实时回合](../../src/features/runtime/liveTurns.ts)为最近 12 个主会话各保留一轮增量，恢复时与回执按 ID 合并。进程重置后清空，不据磁盘未完成标记开放停止或引导。断线时保留草稿并提示重新连接核对。审批只处理[当前展示的请求](approvals-status.md)。
 - `thread/resume` 同时恢复权限与 `initialTurnsPage`，按游标补齐最近 200 轮。切换成功后再退订上一空闲会话；重置使在途响应失效。普通分叉使用 `thread/fork(lastTurnId, excludeTurns: true)`，再分页读取历史。旧会话保留原生读取／恢复路径，不能假定[后台迁移](../decisions/ADR-005-native-history-migration.md)已经完成。
 - `thread/list.readStates` 与 `thread/readState/changed` 驱动蓝点。打开成功时标为已读；前台自动已读还要求窗口聚焦、页面可见、时间线到底且显示匹配的最新完成回合。手动未读 `threadStart` 不因聚焦清除。更新带 `expectedRevision`，冲突刷新，不盲重试。无回执或归档时不提供操作。
@@ -29,6 +30,7 @@
 ## 排队、引导与临时侧聊
 
 - 队列仅由 `thread/queue/*` 执行。入队中保持可见。[本地拦截或内核拒绝](app-server-client-status.md#连接和消息归属)标为失败，传输超时标为未确认。两者均保留可恢复副本，不自动重发、不参与引导。Core 快照按 `clientUserMessageId` 确认后转回原生队列，恢复时区分插件引用和文件附件，保留完整插件 ID。同目录重连保留副本，切换数据目录或退出不保留。
+- 编辑经 `thread/queue/update` 按原 ID 替换输入，保存前核对技能、附件和本轮插件规则。调序经 `thread/queue/reorder` 提交全部已确认 ID。刷新按内核正文重建消息，编辑时已出队只保留修改稿。方法不存在时降级为撤回编辑或隐藏排序。
 - 撤回等待入队 ID 和 `deleted: true`，期间禁止切换会话。失败保留服务端状态，已开始执行时明确报错。成功后才编辑或引导，不恢复旧模型或权限；引导失败回填草稿。合并等待期间新增的输入，发送只清理已提交的文字版本和附件。引导占位与回退编辑见[时间线](timeline-status.md)。
 - 侧聊按钮和快捷键共用目录就绪检查，恢复已保留的侧聊不需要重新解析目录。侧聊从已加载的最近 `completed` 回合分叉；没有成功回合时独立启动。新建时使用主会话的 `cwd`，无主会话时使用所选项目或普通对话目录；目录未就绪不连接或创建线程。线程为 `ephemeral`、只读、`approvalPolicy: never`。`excludeTurns: true` 排除返回的父历史，不取消模型上下文。后续主对话新消息不会自动同步到侧聊。
 - 默认跟随主对话的模型参数，也可在当前渠道内独立选择并恢复跟随。`turn/start` 在提交时固定参数；运行中换模仅影响下轮，不打断当前回复，`turn/steer` 回答问题仍属于原回合。不提供审批、队列或写入。

@@ -451,6 +451,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     modelDisplayName,
     setModelDisplayName,
     changeModelSettings,
+    queuedEdit: composer.queuedEdit, setQueuedEdit: composer.setQueuedEdit,
     draft,
     setDraft,
     permissionMode,
