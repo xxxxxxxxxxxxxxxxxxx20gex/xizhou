@@ -17,6 +17,7 @@ try {
     const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
     await import('/src/styles/tokens.css');await import('/src/App.css');
     const {ConversationTimeline}=await import('/src/features/threads/ConversationTimeline.tsx');
+    const {HistorySearch}=await import("/src/features/threads/HistorySearch.tsx");
     const {useHistoryWindow}=await import('/src/features/runtime/useHistoryWindow.ts');
     const h=React.createElement;
     const message=i=>({id:'u'+i,type:'userMessage',content:[{type:'text',text:'记录 '+i+' 栖舟',text_elements:[]}]});
@@ -34,9 +35,13 @@ try {
         return {data,nextCursor:next>=0&&next<240?String(next):null,backwardsCursor:cursor};
       }
     };
+    const api={titles:async()=>({data:[],nextCursor:null}),body:async()=>({data:[{thread:{id:"a",name:"示例会话",cwd:"C:/work"},snippet:"🔎 栖舟"}],nextCursor:null}),
+      matches:async()=>({data:[{turnId:"0",itemId:"u0",turnCursor:"0"}],nextCursor:null}),read:async()=>turn(0)};
     function Fixture(){
-      const historyWindow=useHistoryWindow(client,state);
-      return h('section',{className:'conversation panel'},h('header',{className:'conversation-header'},'测试会话'),
+      const [session,update]=React.useState(state);
+      const historyWindow=useHistoryWindow(client,session);
+      return h('section',{className:'conversation panel'},h('header',{className:'conversation-header'},'测试会话',
+        h(HistorySearch,{api,hidden:[],archived:false,disabled:false,onOpen:async(id,focus)=>{update({...state,history:{...state.history,focus}});return true;}})),
         h(ConversationTimeline,{turns:historyWindow.turns,historyWindow,threadId:"a",running:false}),
         h('div',{className:'composer-wrap'},h('div',{className:'composer'},h('textarea',{'aria-label':'主草稿'}))));
     }
@@ -65,6 +70,20 @@ try {
       await page.getByLabel("返回最新").click();
       await page.waitForFunction(()=>{const el=document.querySelector(".timeline");return el.scrollHeight-el.scrollTop-el.clientHeight<5;});
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.getByLabel("主草稿").fill("保留输入");
+      await page.getByRole("button",{name:"搜索历史会话"}).click();
+      await page.getByLabel("搜索标题或正文").fill("栖舟");
+      await page.getByText("示例会话").waitFor();
+      await page.keyboard.press("Enter");
+      await page.locator(".search-original mark").waitFor();
+      await page.keyboard.press("Escape");
+      assert.equal(await page.getByLabel("搜索标题或正文").inputValue(), "栖舟");
+      await page.locator(".search-result").click();
+      await page.getByText("打开会话").click();
+      await page.locator('[data-turn-id="0"] [data-message-id="u0"].history-match').waitFor();
+      assert.equal(await page.getByLabel("主草稿").inputValue(), "保留输入");
+      await page.getByLabel("返回最新").click();
+      await page.locator('[data-turn-id="239"]').waitFor();
       assert.deepEqual(errors, []);
     }
     console.log(width,height,"passed");

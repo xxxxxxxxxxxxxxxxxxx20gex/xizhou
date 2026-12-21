@@ -20,7 +20,7 @@ import { threadPermissions, type ApprovalReviewerMode, type PermissionMode } fro
 import { resumeWithHistory } from "./threadHistoryClient";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { AppServerClient } from "./appServerClient";
-import type { AgentSessionAction } from "./sessionState";
+import type { AgentSessionAction, HistoryAnchor } from "./sessionState";
 import type { FileMention, ImageAttachment, ExtensionMention } from "./sessionInput";
 import type { ThreadQueueChangedNotification } from "../../generated/app-server/v2/ThreadQueueChangedNotification";
 import { useNativeQueue } from "./useNativeQueue";
@@ -271,9 +271,12 @@ export function useThreadController(props: Props) {
     unsubscribeIfIdle,
   });
 
-  const openThread = useCallback(async (threadId: string) => {
+  const openThread = useCallback(async (threadId: string, focus?: HistoryAnchor) => {
     if (threadOperationRef.current || isActionInProgress()) return false;
-    if (threadId === threadIdRef.current) return true;
+    if (threadId === threadIdRef.current) {
+      if (focus) dispatch({ type: "focusHistory", focus });
+      return true;
+    }
     threadOperationRef.current = true;
     invalidateRevert();
     openingRef.current = threadId;
@@ -293,7 +296,7 @@ export function useThreadController(props: Props) {
       applyThreadRuntimeState(openedThread);
       if (activeTurn(openedThread) && !isThreadRunning(threadId)) setError("仅恢复了历史，任务状态待核对。请检查最近回复后再操作。");
       setSubmitting(false);
-      dispatch({ type: "loadThread", thread: openedThread, permissions, live, history });
+      dispatch({ type: "loadThread", thread: openedThread, permissions, live, history: focus ? { older: history?.older ?? null, focus } : history });
       void refreshNativeQueue(openedThread.id).catch(error => {
         if (isCurrent() && threadIdRef.current === openedThread.id) setError(`队列状态同步失败：${errorMessage(error)}`);
       });
@@ -486,6 +489,7 @@ export function useThreadController(props: Props) {
     historyError,
     historyHasMore,
     historyReadStates: threadHistory.readStates,
+    historySearch: threadHistory.search,
     resetHistory: threadHistory.resetHistory,
     markThreadRead: threadHistory.markRead,
     onReadStateChanged: threadHistory.onReadStateChanged,

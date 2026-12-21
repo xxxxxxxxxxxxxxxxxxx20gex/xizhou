@@ -277,7 +277,7 @@ export function ConversationTimeline({
     const scroller = scrollerRef.current;
     if (!scroller) return;
     followLatestRef.current = true;
-    if (historyWindow?.newer) historyWindow.goLatest();
+    if (historyWindow?.newer || historyWindow?.focus) historyWindow.goLatest();
     setHasNewActivity(false);
     scrollToTop(Math.max(0, scroller.scrollHeight - scroller.clientHeight));
     updateBottomState(true);
@@ -291,6 +291,21 @@ export function ConversationTimeline({
     });
     return activeIndex;
   }, [atBottom, links, visibleStartIndex]);
+
+  const focus = historyWindow?.focus;
+  useLayoutEffect(() => {
+    if (!focus) return;
+    const scroller = scrollerRef.current;
+    const message = Array.from(scroller?.querySelectorAll<HTMLElement>("[data-message-id]") ?? [])
+      .find(el => el.dataset.messageId === focus.itemId && el.closest<HTMLElement>("[data-turn-id]")?.dataset.turnId === focus.turnId);
+    if (!message || !scroller) return;
+    followLatestRef.current = false;
+    updateBottomState(false);
+    scrollToTop(scroller.scrollTop + message.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 64);
+    updateVisibleStart();
+    message.classList.add("history-match");
+    return () => message.classList.remove("history-match");
+  }, [focus, scrollToTop, updateBottomState, updateVisibleStart]);
 
   const scrollToRelativeUserTurn = useCallback((offset: -1 | 1) => {
     const nextLink = links[activeLinkIndex + offset];
@@ -491,7 +506,7 @@ export function ConversationTimeline({
         </nav>
       )}
       {historyWindow?.error && <div className="history-page-error" role="alert">{historyWindow.error}</div>}
-      {(!atBottom || historyWindow?.newer) && (
+      {(!atBottom || historyWindow?.newer || focus) && (
         <nav className="timeline-scroll-controls" aria-label="消息滚动控制">
           <button
             className="timeline-scroll-button"

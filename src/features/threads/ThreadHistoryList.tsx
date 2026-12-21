@@ -20,6 +20,7 @@ import { CompactIconButton } from "../../shared/CompactIconButton";
 import { ContextMenu, type ContextMenuAction } from "../../shared/ContextMenu";
 import { writeClipboardText } from "./clipboard";
 import { SessionActionConfirmDialog } from "./SessionActionConfirmDialog";
+import { HistorySearch, type SearchProps } from "./HistorySearch";
 import { useHistoryOrder } from "./useHistoryOrder";
 import { useHistoryDrag } from "./useHistoryDrag";
 import { historyGroupKey, historyGroups, historyProjectKey } from "./historyGroups";
@@ -34,6 +35,8 @@ import {
 } from "./threadPresentation";
 
 interface Props {
+  search?: SearchProps["api"];
+  onSearchOpen?: SearchProps["onOpen"];
   projects: ReturnType<typeof useSidebarProjects>;
   orderScope?: string;
   defaultProjectRoots?: readonly string[];
@@ -244,6 +247,8 @@ export function ThreadHistoryList(props: Props) {
             if (archived !== props.archived) props.onShowArchived(archived);
           }}
         />
+        {props.search && props.onSearchOpen && <HistorySearch key={String(props.archived)} api={props.search} onOpen={props.onSearchOpen}
+          disabled={props.disabled} archived={props.archived} hidden={projects.removed} />}
         <CompactIconButton label="添加项目" icon={<FolderPlus aria-hidden="true" />} disabled={projects.choosing} onClick={() => void projects.add()} />
       </div>
       <nav className="thread-list" aria-label={props.archived ? "已归档会话" : "本地历史会话"}>

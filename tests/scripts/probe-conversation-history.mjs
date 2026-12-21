@@ -36,6 +36,7 @@ await isolated(async ctx => {
     }
   }
   assert.equal(ids.length, count);
+  await rpc("thread/name/set", { threadId, name: "Search 标题" });
   for (const itemsView of ["full","summary"]) {
     const { rpc, pid } = await ctx.connect();
     for (const mode of ["cold","warm"]) {
@@ -78,6 +79,22 @@ await isolated(async ctx => {
       const match = await rpc("thread/turns/list", { threadId, cursor: data[0].turnCursor, limit: 16, itemsView });
       assert.equal(match.data[0].id, ids[0]);
       assert(match.data[0].items.some(item => item.id === data[0].itemId));
+      assert((await rpc("thread/list", { searchTerm: "Search 标题" })).data.some(t => t.id === threadId));
+      for (const searchTerm of ["history-alpha", "🔎 " + phrase, "Probe answer"]) {
+        const result = await rpc("thread/search", { searchTerm, limit: 2 });
+        assert(result.data.some(item => item.thread.id === threadId));
+        const first = await rpc("thread/searchOccurrences", { threadId, searchTerm, limit: 1 });
+        const hit = first.data[0];
+        assert.equal(hit.turnId, ids[0]);
+        const range = hit.snippetMatchRange;
+        assert.equal(hit.snippet.slice(range.start, range.end), searchTerm);
+        if (searchTerm === "Probe answer") {
+          assert(first.nextCursor);
+          const second = await rpc("thread/searchOccurrences", { threadId, searchTerm, cursor: first.nextCursor, limit: 1 });
+          assert.equal(second.data[0].turnId, ids[1]);
+          assert.notEqual(hit.itemId, second.data[0].itemId);
+        }
+      }
       assert.equal(ctx.requests.length, 0);
       console.log("All turns, deferred command and first occurrence verified", count);
     }

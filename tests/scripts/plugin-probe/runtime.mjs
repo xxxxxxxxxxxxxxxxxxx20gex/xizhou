@@ -17,6 +17,7 @@ export async function isolated(run, executable = runtime) {
   const home = join(root, "runtime");
   const cwd = join(root, "project");
   const requests = [];
+  let responseSequence = 0;
   const toolCalls = [];
   let hold;
   function holdNext() {
@@ -45,7 +46,7 @@ export async function isolated(run, executable = runtime) {
       await wait();
       if (res.destroyed) return;
     }
-    const id = "local-" + requests.length;
+    const id = "local-" + ++responseSequence;
     const call = toolCalls.shift();
     if (call) {
       res.writeHead(200, { "content-type": "text/event-stream" });

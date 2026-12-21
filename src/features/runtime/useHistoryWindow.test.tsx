@@ -51,6 +51,25 @@ it("keeps loaded turns on a stuck cursor and ignores responses after a switch", 
   expect(result.current.error).toBe("");
 });
 
+it("keeps the selected occurrence across threads and releases it on return to latest", async () => {
+  const item = { type: "agentMessage" as const, id: "answer", text: "same" };
+  const state = initial();
+  const client = { listThreadTurns: vi.fn(async () => ({
+    data: [{ ...turn(0), items: [item] }], nextCursor: null, backwardsCursor: "forward",
+  })) };
+  const anchor = { turnCursor:"first", itemId:"answer", turnId:"0" };
+  const { result, rerender } = renderHook((s: typeof initialAgentSessionState) =>
+    useHistoryWindow(client as unknown as AppServerClient, s), { initialProps: { ...state, history: { ...state.history, focus: anchor } } as typeof initialAgentSessionState });
+  await waitFor(() => expect(result.current.focus).toEqual(anchor));
+  const other = { ...initial(), thread: { id: "B" } as Thread };
+  rerender(other);
+  expect(result.current.focus).toBeUndefined();
+  rerender(state);
+  await waitFor(() => expect(result.current.focus).toEqual(anchor));
+  act(() => result.current.goLatest());
+  expect(result.current.turns[15].id).toBe("239");
+});
+
 it("hydrates only visible items and requests the omitted output on demand", async () => {
   const state = initial();
   const item = { type: "commandExecution", id: "command", status: "completed", aggregatedOutput: null };

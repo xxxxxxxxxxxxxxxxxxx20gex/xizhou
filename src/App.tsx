@@ -300,6 +300,12 @@ function App() {
             orderScope={session.codexHome}
             defaultProjectRoots={defaultProjectDirectory?.rootPaths}
             threads={session.history}
+            search={session.historySearch}
+            onSearchOpen={async (id, hit) => {
+              if (!await session.openThread(id, hit)) return false;
+              setMainView("conversation");
+              return true;
+            }}
             readStates={session.historyReadStates}
             onMarkRead={session.markThreadRead}
             archived={session.historyArchived}
@@ -373,7 +379,7 @@ function App() {
               running={session.running}
               retryingMessage={session.retryingMessage}
               threadId={session.thread?.id}
-              readState={!session.historyWindow.newer && session.thread && !settingsOpen && !preferencesOpen && !sideChatMaximized && !session.historyArchived
+              readState={!session.historyWindow.newer && !session.historyWindow.busy && !session.historyWindow.focus && session.thread && !settingsOpen && !preferencesOpen && !sideChatMaximized && !session.historyArchived
                 ? session.historyReadStates.get(session.thread.id) : undefined}
               onMarkRead={session.markThreadRead}
               forkDisabled={session.submitting || session.openingThreadId !== null || session.threadActionId !== null}

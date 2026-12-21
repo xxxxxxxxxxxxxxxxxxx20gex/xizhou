@@ -533,6 +533,8 @@ describe("AppServerClient", () => {
     await client.start();
 
     const cases = [
+      { run: () => client.searchThreads({ searchTerm: "栖舟", archived: true }), method: "thread/search", result: { data: [] } },
+      { run: () => client.searchOccurrences({ searchTerm: "栖舟", threadId: "t" }), method: "thread/searchOccurrences", result: { data: [] } },
       { run: () => client.listThreadItems({ threadId: "t", turnId: "x", deferOutput: { commandExecution: true } }), method: "thread/items/list", result: { data: [] } },
       { run: () => client.readThreadItems({ threadId: "t", turnId: "x", itemIds: ["cmd"] }), method: "thread/items/read", result: { data: [] } },
       { run: () => client.updateQueuedSubmission({ threadId: "t", queuedSubmissionId: "q", input: [] }), method: "thread/queue/update", result: { queuedSubmission: {} } },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { ThreadReadState } from "../../generated/app-server/v2/ThreadReadState";
 import type { ThreadReadStateChangedNotification } from "../../generated/app-server/v2/ThreadReadStateChangedNotification";
@@ -239,7 +239,24 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
     setHistory(current => ({ ...current, threads: wasArchived ? [thread] : mergeThread(current.threads, thread) }));
   }, [clearReceipts]);
 
+  const search = useMemo(() => ({
+    async titles(searchTerm: string, archived: boolean, cursor: string | null) {
+      return (await ensureConnected()).listThreads({ searchTerm, archived, cursor, limit: 20, sortKey: "recency_at" });
+    },
+    async body(searchTerm: string, archived: boolean, cursor: string | null) {
+      return (await ensureConnected()).searchThreads({ searchTerm, archived, cursor, limit: 20 });
+    },
+    async matches(threadId: string, searchTerm: string, cursor: string | null) {
+      return (await ensureConnected()).searchOccurrences({ threadId, searchTerm, cursor, limit: 32 });
+    },
+    async read(threadId: string, cursor?: string) {
+      const result = await (await ensureConnected()).listThreadTurns({ threadId, cursor, limit: 1, itemsView: "full", sortDirection: "desc" });
+      return result.data[0];
+    },
+  }), [ensureConnected]);
+
   return {
+    search,
     threads,
     readStates,
     markRead,

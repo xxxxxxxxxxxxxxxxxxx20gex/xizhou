@@ -31,9 +31,11 @@ import type { ThreadPermissions } from "../approvals/permissionModes";
 
 const MAX_VISIBLE_TURNS = 200;
 
+export interface HistoryAnchor { turnCursor: string; turnId: string; itemId: string }
+
 export interface AgentSessionState {
   thread: Thread | null;
-  history?: { older: string | null };
+  history?: { older: string | null; focus?: HistoryAnchor };
   turns: Turn[];
   diffsByTurnId: Record<string, string>;
   plansByTurnId: Record<string, TurnPlanUpdatedNotification>;
@@ -67,6 +69,7 @@ export type ThreadProcessEvent =
 
 export type AgentSessionAction =
   | { type: "clear" }
+  | { type: "focusHistory"; focus: HistoryAnchor }
   | { type: "clearLiveProgress" }
   | { type: "loadThread"; thread: Thread; live?: AgentSessionState; history?: AgentSessionState["history"]; permissions?: ThreadPermissions }
   | { type: "updateThread"; thread: Thread; permissions?: ThreadPermissions }
@@ -221,6 +224,8 @@ export function agentSessionReducer(
   action: AgentSessionAction,
 ): AgentSessionState {
   switch (action.type) {
+    case "focusHistory":
+      return { ...state, history: { older: state.history?.older ?? null, focus: action.focus } };
     case "clear":
       return initialAgentSessionState;
     case "clearLiveProgress":

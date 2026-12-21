@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { AppServerClient } from "./appServerClient";
-import type { AgentSessionState } from "./sessionState";
+import type { AgentSessionState, HistoryAnchor } from "./sessionState";
 import { errorMessage } from "../../shared/errors";
 import { HISTORY_PAGE_SIZE } from "./threadHistoryClient";
 
@@ -51,6 +51,8 @@ async function savedItems(client: AppServerClient, threadId: string, turnId: str
 export function useHistoryWindow(client: AppServerClient, state: AgentSessionState) {
   const id = state.thread?.id;
   const seed = state.history;
+  const remembered = useRef(new Map<string, HistoryAnchor>());
+  const [focus, setFocus] = useState<HistoryAnchor>();
   const [pages, setPages] = useState<Page[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -58,7 +60,7 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
   const latest = useMemo<Page>(() => ({ turns: state.turns, older: seed?.older ?? null, newer: null }), [state.turns, seed]);
   const [view, setView] = useState({ seed, id });
   if (seed !== view.seed || id !== view.id) {
-    setView({ seed, id }); setPages([]); setDetails(new Map()); setBusy(false); setError("");
+    setView({ seed, id }); setFocus(undefined); setPages([]); setDetails(new Map()); setBusy(false); setError("");
   }
   const active = useRef<symbol | null>(null);
   const generation = client.generation;
@@ -66,8 +68,31 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
   useLayoutEffect(() => {
     scope.current = view;
     active.current = null;
+    if (!id || !seed) return;
+    const key = generation + "/" + id;
+    const hit = seed.focus ?? remembered.current.get(key);
+    if (!hit) return;
+    const token = Symbol();
+    active.current = token;
+    setBusy(true);
+    const missing = "原消息已变化，无法定位。请返回搜索结果。";
+    void client.listThreadTurns({ threadId: id, cursor: hit.turnCursor, limit: HISTORY_PAGE_SIZE,
+      sortDirection: "desc", itemsView: "summary" }).then(page => {
+      if (token !== active.current) return;
+      const target = page.data[0];
+      if (target?.id !== hit.turnId || !target.items.some(item => item.id === hit.itemId)) throw Error(missing);
+      setPages([{ turns: [...page.data].reverse(), older: page.nextCursor, newer: page.backwardsCursor }]);
+      remembered.current.delete(key);
+      if (remembered.current.size >= 64) remembered.current.delete(remembered.current.keys().next().value!);
+      remembered.current.set(key, hit);
+      setFocus(hit);
+    }).catch(reason => {
+      if (token === active.current) { remembered.current.delete(key); setError(errorMessage(reason)); }
+    }).finally(() => {
+      if (token === active.current) { active.current = null; setBusy(false); }
+    });
     return () => { active.current = null; };
-  }, [view]);
+  }, [client, generation, id, seed, view]);
 
   const newer = pages[pages.length - 1]?.newer ?? null;
   const older = pages.length ? pages[0].older : latest.older;
@@ -143,10 +168,11 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
     }
   }
   const goLatest = useCallback(() => {
-    active.current = null; setPages([]); setBusy(false); setError("");
-  }, []);
+    remembered.current.delete(generation + "/" + id);
+    setFocus(undefined); active.current = null; setPages([]); setBusy(false); setError("");
+  }, [generation, id]);
   return {
-    turns, older, newer, load, goLatest, busy, error, reveal,
+    turns, older, newer, load, goLatest, busy, error, reveal, focus,
     issue: (turn: Turn) => { const value = details.get(turn); return typeof value === "string" ? value : ""; },
     retry: (turn: Turn) => setDetails(map => { const next = new Map(map); next.delete(turn); return next; }),
   };

@@ -50,6 +50,7 @@ import type { ThreadGoalGetParams } from "../../generated/app-server/v2/ThreadGo
 import type { ThreadGoalGetResponse } from "../../generated/app-server/v2/ThreadGoalGetResponse";
 import type { ThreadGoalSetParams } from "../../generated/app-server/v2/ThreadGoalSetParams";
 import type { ThreadGoalSetResponse } from "../../generated/app-server/v2/ThreadGoalSetResponse";
+import type { ThreadSearchParams, ThreadSearchResponse, ThreadSearchOccurrencesParams, ThreadSearchOccurrencesResponse } from "../../generated/app-server/v2";
 import type { ThreadListParams } from "../../generated/app-server/v2/ThreadListParams";
 import type { ThreadListResponse } from "../../generated/app-server/v2/ThreadListResponse";
 import type { ThreadItemsListParams, ThreadItemsListResponse, ThreadItemsReadParams, ThreadItemsReadResponse } from "../../generated/app-server/v2";
@@ -250,6 +251,14 @@ export class AppServerClient {
 
   listThreads(params: ThreadListParams = {}) {
     return this.request<ThreadListResponse>("thread/list", params);
+  }
+
+  searchThreads(params: ThreadSearchParams) {
+    return this.request<ThreadSearchResponse>("thread/search", params);
+  }
+
+  searchOccurrences(params: ThreadSearchOccurrencesParams) {
+    return this.request<ThreadSearchOccurrencesResponse>("thread/searchOccurrences", params);
   }
 
   resumeThread(params: ThreadResumeParams) {

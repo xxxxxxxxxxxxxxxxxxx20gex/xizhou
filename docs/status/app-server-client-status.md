@@ -2,9 +2,9 @@
 
 - 模块职责：维护双向 JSON-RPC 请求、响应、通知和反向请求。
 - 当前状态：主会话、临时侧聊和插件对话复用同一连接。业务接口按[协议与生成类型](protocol-status.md)适配；有生成类型不代表存在业务调用。
-- 最近变更：`activateGoal` 先发 `thread/settings/update`，再发 `thread/goal/set`，不追加 `turn/start`。见[目标控制](agent-capabilities-status.md#目标控制)。
+- 最近变更：`searchThreads`、`searchOccurrences` 封装实验性正文查询，标题沿用 `thread/list.searchTerm`。见[历史搜索](workspace-thread-status.md#目录与历史)。
 - 当前接口：Tauri Transport、Thread／Turn、文件读写与监听、Skills、MCP、模型、Review、压缩、目标、Windows 沙箱和 Item 事件。插件工具处理 `item/tool/call`，审批与问答按[审批规则](approvals-status.md)分派。
-- 最后更新：2026-12-21
+- 最后更新：2026-12-22
 
 ## 连接和消息归属
 

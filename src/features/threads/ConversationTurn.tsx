@@ -209,7 +209,7 @@ export const ConversationTurn = memo(function ConversationTurn({
       {blocks.map((block, blockIndex) => (
         <Fragment key={block.type === "activity" ? `activity:${block.items[0].id}` : block.item.id}>
           {block.type === "user" && (
-            <div className="user-message-group">
+            <div className="user-message-group" data-message-id={block.item.id}>
               {(() => {
                 const message = userMessagePresentation(block.item);
                 return <>
@@ -287,7 +287,7 @@ export const ConversationTurn = memo(function ConversationTurn({
               />
           )}
           {block.type === "answer" && (
-            <div className="agent-content">
+            <div className="agent-content" data-message-id={block.item.id}>
               <Answer text={block.item.text} active={active && block.item.id === lastAgentMessageId && !block.item.moderation && !block.item.questions?.length}
                 onOpenPath={onOpenPath} onOpenError={onOpenError} />
               {block.item.questions && block.item.questions.length > 0 && (
