@@ -41,14 +41,15 @@ it("stores only references and deletes just the chosen group without changing co
   const readConfig = vi.fn(async () => ({ version: "v", servers: { docs: { enabled: false, command: "not-for-storage" } } }));
   saveGroups(home, [], [group]);
   render(<SkillManagementPage {...props} setEnabled={setEnabled} onChanged={vi.fn()} mcp={{ ...mcp, readConfig }} />);
-  fireEvent.click(screen.getByRole("tab", { name: "个人插件" }));
+  fireEvent.click(screen.getByRole("tab", { name: "个人" }));
   await screen.findByText("shared@fixture");
   expect(screen.queryByRole("switch")).toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: "技能" }));
+  fireEvent.click(screen.getByRole("tab", { name: "个人" }));
   expect(screen.getAllByRole("switch", { name: "shared 启用状态" })).toHaveLength(1);
   fireEvent.click(screen.getByRole("tab", { name: "插件" }));
   expect(readConfig).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("tab", { name: "内置插件" }));
+  fireEvent.click(screen.getByRole("tab", { name: "系统内置" }));
   fireEvent.click(screen.getByRole("button", { name: "添加" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "新建组合" }));
   const dialog = within(await screen.findByRole("dialog"));
@@ -174,7 +175,7 @@ it("retains an unavailable reference and the edited name when saving fails, then
   saveGroups(home, [], [group]);
   render(<SkillManagementPage {...props} setEnabled={vi.fn()} onChanged={vi.fn()}
     mcp={{ ...mcp, readConfig: async () => { throw new Error("离线"); } }} />);
-  fireEvent.click(screen.getByRole("tab", { name: "个人插件" }));
+  fireEvent.click(screen.getByRole("tab", { name: "个人" }));
   fireEvent.click(await screen.findByRole("button", { name: "编辑组合 Shared" }));
   await screen.findByText(/无法读取 MCP 配置/);
   const input = screen.getByLabelText("组合名称") as HTMLInputElement;

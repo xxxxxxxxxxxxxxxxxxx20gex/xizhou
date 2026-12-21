@@ -7,6 +7,7 @@ import { McpStatusPanel } from "./McpStatusPanel";
 import { useExtensions } from "../extensions/useExtensions";
 import type { AppServerClient } from "../runtime/appServerClient";
 import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
+import { userMcpConfig } from "../extensions/mcpConfig";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
@@ -33,6 +34,19 @@ async function addHttp(url: string) {
   fireEvent.change(screen.getByLabelText("HTTP 地址"), { target: { value: url } });
   fireEvent.change(screen.getByLabelText(/Bearer Token/), { target: { value: "dummy-token" } });
 }
+
+it("distinguishes active system MCP names from overlapping project and user configuration", () => {
+  const layer = { version: "1", disabledReason: null };
+  const result = userMcpConfig({ layers: [
+    { ...layer, name: { type: "packagedDefaults", file: "C:/defaults" }, config: { mcp_servers: { included: {}, project: {}, own: {} } } },
+    { ...layer, name: { type: "system", file: "C:/system" }, config: { mcp_servers: { managed: {} } } },
+    { ...layer, name: { type: "system", file: "C:/old" }, disabledReason: "disabled", config: { mcp_servers: { inactive: {} } } },
+    { ...layer, name: { type: "user", file: "C:/user", profile: null }, config: { mcp_servers: { own: { command: "node" } } } },
+    { ...layer, name: { type: "project", dotCodexFolder: "C:/project/.codex" }, config: { mcp_servers: { project: {} } } },
+  ] });
+  expect(result.systemServers).toEqual(new Set(["included", "managed"]));
+  expect(result.servers).toEqual({ own: { command: "node" } });
+});
 
 describe("MCP mutation boundaries", () => {
   it.each(["http://example.com/mcp", "http://192.168.1.8/mcp", "http://localhost.evil.test/mcp"])("rejects remote plaintext endpoint %s before persistence", async (url) => {

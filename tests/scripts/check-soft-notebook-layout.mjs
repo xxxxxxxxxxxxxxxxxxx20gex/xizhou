@@ -128,7 +128,8 @@ function Host({view}) {
      loadSkills:async()=>[skills[0],...skills.filter(skill=>skill.pluginId)]}));
  if(view==='skills')return h('div',{style:{height:'100%',display:'grid',gridTemplateRows:'0 minmax(0,1fr) 0',gridTemplateColumns:'minmax(0,1fr)'}},h(SkillManagementPage,{catalog:{listPackages:async()=>[pkg],manage:item=>{window.managed=item.name},scope:{}},
    mcp:{revision:0,onChanged:noop,readConfig:async()=>({version:"1",servers:{docs:{enabled:false},browser:{command:"npx"}}}),
-     loadServers:async()=>[{name:"browser",runtimeStatus:"connected",authStatus:"unsupported",tools:{navigate:{},screenshot:{}},resources:[]}],
+     loadServers:async()=>[{name:"browser",runtimeStatus:"connected",authStatus:"unsupported",tools:{navigate:{},screenshot:{}},resources:[]},
+       {name:"office",pluginId:"documents@openai-primary-runtime",runtimeStatus:"connected",authStatus:"unsupported",tools:{},resources:[]}],
      reloadServers:async()=>{},writeConfig:async()=>{},loginServer:noop,readResource:noop},
    loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async(_path,enabled)=>enabled,onChanged:noop,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
  if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
@@ -194,15 +195,20 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           const plugins = locator.getByRole("tab", { name: "插件", exact: true });
           const mcp = locator.getByRole("tab", { name: "MCP" });
           const skills = locator.getByRole("tab", { name: "技能", exact: true });
-          const builtinTab = locator.getByRole("tab", { name: "内置插件" });
-          const personalTab = locator.getByRole("tab", { name: "个人插件" });
+          const builtinTab = locator.getByRole("tab", { name: "系统内置" });
+          const personalTab = locator.getByRole("tab", { name: "个人" });
           const office = locator.getByRole("button",{name:/^栖舟办公/});
           await office.waitFor();
+          const sourceBounds = () => locator.getByRole("tablist").last().evaluate(el => {
+            const { left, top, height } = el.getBoundingClientRect();
+            return [left, top, height];
+          });
+          const pluginBounds = await sourceBounds();
           await screenshot(page, `catalog-${theme}-${width}.png`);
           assert.match(await office.textContent(), /已启用 5 \/ 6/);
           await builtinTab.focus();
           await page.keyboard.press("ArrowRight");
-          await locator.getByRole("tabpanel", { name: "个人插件" }).getByText("example", {exact:true}).waitFor();
+          await locator.getByRole("tabpanel", { name: "个人" }).getByText("example", {exact:true}).waitFor();
           assert.equal(await page.getByText("code-review").count(), 0);
           assert(await personalTab.evaluate(el=>el===document.activeElement && el.matches(":focus-visible")));
           assert.equal(await office.count(), 0);
@@ -274,12 +280,25 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await page.getByRole("dialog").count(), 0);
           assert.equal(await search.inputValue(), "");
           await locator.getByRole("button", { name: "编辑 browser" }).waitFor();
+          assert.deepEqual(await sourceBounds(), pluginBounds, "MCP and plugin sources align");
+          assert.equal(await personalTab.getAttribute("aria-selected"), "true");
           assert.equal(await locator.locator('.mcp-connection-state[data-state="disabled"]').count(), 1);
           await screenshot(page, `mcp-${theme}-${width}.png`);
+          await personalTab.press("Home");
+          assert(await builtinTab.evaluate(el => el === document.activeElement && el.matches(":focus-visible")));
+          await locator.getByText("office", {exact:true}).waitFor();
+          assert.equal(await locator.getByRole("switch").count(), 0);
+          assert.equal(await locator.getByRole("button", {name:"编辑 browser"}).count(),0);
+          await screenshot(page, `mcp-system-${theme}-${width}.png`);
+          await builtinTab.press("End");
           await search.fill("BRow");
           assert.equal(await locator.getByRole("switch").count(), 1);
           await content.evaluate(el => el.style.width = "360px");
           assert(await locator.locator(".mcp-workspace").evaluate(el => el.scrollWidth <= el.clientWidth));
+          assert(await locator.locator(".plugin-source-toolbar").evaluate(el => {
+            const [tabs, actions] = [...el.children].map(child => child.getBoundingClientRect());
+            return tabs.right <= actions.left && actions.right <= el.getBoundingClientRect().right + 1;
+          }), "MCP source tabs leave room for refresh and add");
           await locator.getByRole("button", { name: "编辑 browser" }).click();
           await page.getByLabel("可执行命令").fill("uvx");
           assert(await locator.locator(".mcp-config-form").evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -289,8 +308,18 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await search.inputValue(), "");
           assert.equal(await office.count(),0);
           assert.equal(await locator.getByRole("region", { name:"MCP 服务器" }).count(),0);
-          assert.equal(await page.getByText("code-review").count(),1);
+          assert.deepEqual(await sourceBounds(), pluginBounds, "skills and plugin sources align");
+          assert.equal(await page.getByText("code-review").count(),0);
           assert.equal(await page.getByText("example:find-docs").count(),0);
+          await builtinTab.press("ArrowRight");
+          assert(await personalTab.evaluate(el=>el===document.activeElement && el.matches(":focus-visible")));
+          assert.equal(await page.getByText("code-review").count(),1);
+          assert.equal(await page.getByText("Image Gen - Tuzi", {exact:true}).count(),0);
+          assert.equal(await page.getByText("example:find-docs").count(),0);
+          await screenshot(page, `personal-skills-${theme}-${width}.png`);
+          await content.evaluate(el => el.style.width = "360px");
+          assert(await locator.locator("article").evaluateAll(rows => rows.length === 2 && rows.every(el => el.scrollWidth <= el.clientWidth)));
+          await content.evaluate(el => el.style.removeProperty("width"));
           await mcp.click();
           assert(await search.isDisabled());
           assert.equal(await search.inputValue(), "BRow");
@@ -301,6 +330,8 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await search.inputValue(), "PPT");
           await search.fill("");
           await skills.click();
+          assert.equal(await personalTab.getAttribute("aria-selected"),"true");
+          await personalTab.press("ArrowLeft");
           const update = locator.getByRole('button',{name:'更新为通用生图'});
           await update.waitFor();
           await locator.getByText('本地已修改').waitFor();

@@ -3,7 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { errorMessage } from "../../shared/errors";
-import { classifySkills, type Builtin } from "./skillCatalog";
+import type { CatalogSource } from "./CatalogTabs";
+import { builtins, classifySkills, type Builtin } from "./skillCatalog";
 import type { SkillUpdate } from "./SkillUpdateAction";
 
 export interface SkillManagementOptions {
@@ -75,12 +76,14 @@ export function useManagedSkills(
     });
   }
 
-  function importLocal(onImported: () => void) {
+  function importLocal(onImported: (source: CatalogSource) => void) {
     return run(async () => {
       const selected = await open({ directory: true, multiple: false, title: "选择包含 SKILL.md 的 Skill 目录" });
       if (typeof selected !== "string") return;
       await invoke("install_local_skill", { source: selected });
-      onImported();
+      // The installer keeps the folder name, which can match an uninstalled bundled skill.
+      const folder = selected.split(/[\\/]/).filter(Boolean).pop()?.toLowerCase();
+      onImported(builtins.some(item => item.id === folder) ? "系统内置" : "个人");
       onChanged();
     });
   }

@@ -219,7 +219,8 @@ it("does not treat a same-name skill outside the CS user directory as bundled", 
     skill({ path: "C:/official/skills/project-management-docs/SKILL.md" }),
     skill({ name: "amap", path: "C:\\CS-home\\skills\\amap\\SKILL.md", interface: metadata("高德地图") }),
     skill({ name: "nested", path: "C:/cs-home/skills/tools/nested/SKILL.md" }),
-    skill({ name: "system", path: "C:/cs-home/skills/.system/SKILL.md" }),
+    skill({ name: "system", interface: metadata("系统技能"), path: "C:/cs-home/skills/.system/tool/SKILL.md", scope: "system" }),
+    skill({ name: "repo", interface: metadata("项目技能"), path: "C:/project/.agents/skills/repo/SKILL.md", scope: "repo" }),
     skill({ name: "policy", interface: metadata("管理员策略"), path: "C:/cs-home/skills/policy/SKILL.md", scope: "admin" }),
   ]);
   render(<SkillManagementPage {...props} />);
@@ -228,12 +229,24 @@ it("does not treat a same-name skill outside the CS user directory as bundled", 
   expect(screen.getAllByRole("button", { name: /^卸载/ })).toEqual([screen.getByRole("button", { name: "卸载高德地图" })]);
   expect(titles().slice(0, 6)).toEqual(["通用生图", "高德地图", "项目文档管理", "项目文档质量治理规范", "凭证管理", "栖舟文档"]);
   expect(titles()).toContain("管理员策略");
+  expect(titles()).toContain("系统技能");
+  expect(titles()).not.toContain("项目技能");
   fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "信息漂移" } });
   expect(titles()).toEqual(["项目文档质量治理规范"]);
   fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "测量距离" } });
   expect(titles()).toEqual(["高德地图"]);
   fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "project-management-docs" } });
-  expect(titles()).toEqual(["项目文档管理", "项目文档管理"]);
+  expect(titles()).toEqual(["项目文档管理"]);
+  selectTab("个人");
+  expect(titles()).toEqual(["项目文档管理"]);
+  expect(screen.queryByRole("button", { name: "安装项目文档管理" })).toBeNull();
+  fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "" } });
+  expect(titles()).toContain("项目技能");
+  expect(titles()).not.toContain("管理员策略");
+  expect(titles()).not.toContain("系统技能");
+  expect(screen.queryByRole("button", { name: /^卸载/ })).toBeNull();
+  expect(props.loadSkills).toHaveBeenCalledOnce();
+  expect(invoke).toHaveBeenCalledOnce();
 });
 
 const spreadsheet = skill({
@@ -258,13 +271,13 @@ it("groups only active runtime office entries; tabs and search preserve the orig
     expect(screen.getByRole("button", { name: /^栖舟办公/ })).toBeTruthy();
   }
   fireEvent.change(search, { target: { value: "Spreadsheets" } });
-  fireEvent.click(screen.getByRole("tab", { name: "个人插件" }));
+  fireEvent.click(screen.getByRole("tab", { name: "个人" }));
   expect(screen.queryByText("栖舟办公")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /^spreadsheets / }));
   expect(screen.getByText("Spreadsheets")).toBeTruthy();
   expect(screen.queryByRole("switch")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "返回个人插件" }));
-  selectTab("内置插件");
+  selectTab("系统内置");
   fireEvent.click(screen.getByRole("button", { name: /^栖舟办公/ }));
   expect(screen.queryByRole("button", { name: /卸载/ })).toBeNull();
   expect(screen.getAllByRole("switch")).toHaveLength(2);
@@ -303,10 +316,10 @@ it("keeps the empty state and retry local to the personal tab, without creating 
   const props = defaults();
   props.catalog.listPackages = vi.fn().mockRejectedValueOnce(new Error("目录读取失败")).mockResolvedValue([]);
   render(<SkillManagementPage {...props} />);
-  const home = screen.getByRole("tab", { name: "内置插件" });
+  const home = screen.getByRole("tab", { name: "系统内置" });
   fireEvent.keyDown(home, { key: "End" });
   await screen.findByText("目录读取失败");
-  fireEvent.keyDown(screen.getByRole("tab", { name: "个人插件" }), { key: "ArrowLeft" });
+  fireEvent.keyDown(screen.getByRole("tab", { name: "个人" }), { key: "ArrowLeft" });
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByText("栖舟办公")).toBeNull();
   fireEvent.keyDown(home, { key: "ArrowRight" });
@@ -333,7 +346,24 @@ it("keeps the tab and query on import cancellation, then reveals successfully im
   importSkill();
   await screen.findByText("我的笔记");
   expect(search.value).toBe("");
-  expect(screen.getByRole("tabpanel", { name: "技能" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "个人", selected: true })).toBeTruthy();
+  selectTab("插件");
+  expect(screen.getByRole("tab", { name: "系统内置", selected: true })).toBeTruthy();
+  selectTab("技能");
+  expect(screen.getByRole("tab", { name: "个人", selected: true })).toBeTruthy();
+});
+
+it("shows imports into a bundled slot in the same place as the installed copy", async () => {
+  const props = defaults();
+  props.loadSkills.mockResolvedValueOnce([]).mockResolvedValue([skill()]);
+  vi.mocked(open).mockResolvedValue("C:/local/PROJECT-MANAGEMENT-DOCS");
+  render(<SkillManagementPage {...props} />);
+  selectTab("技能");
+  selectTab("个人");
+  await screen.findByText(/暂无个人技能/);
+  fireEvent.click(screen.getByRole("button", { name: "导入技能" }));
+  await screen.findByRole("button", { name: "卸载项目文档管理" });
+  expect(screen.getByRole("tab", { name: "系统内置", selected: true })).toBeTruthy();
 });
 
 it("stays on built-ins on first load, then reveals a newly installed personal package on refresh", async () => {
@@ -342,13 +372,13 @@ it("stays on built-ins on first load, then reveals a newly installed personal pa
   const listPackages = vi.fn().mockResolvedValueOnce([pkg]).mockResolvedValue([pkg, { ...pkg, name: "calendar" }]);
   const catalog = { ...props.catalog, listPackages };
   const view = render(<Page {...props} catalog={catalog} revision={0} onChanged={vi.fn()} />);
-  fireEvent.click(screen.getByRole("tab", { name: "个人插件" }));
+  fireEvent.click(screen.getByRole("tab", { name: "个人" }));
   await screen.findByText("notes");
-  fireEvent.click(screen.getByRole("tab", { name: "内置插件" }));
+  fireEvent.click(screen.getByRole("tab", { name: "系统内置" }));
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "高德" } });
   view.rerender(<Page {...props} catalog={catalog} revision={1} onChanged={vi.fn()} />);
   await screen.findByText("calendar");
-  expect(screen.getByRole("tabpanel", { name: "个人插件" })).toBeTruthy();
+  expect(screen.getByRole("tabpanel", { name: "个人" })).toBeTruthy();
 });
 
 it("keeps the managed package open on status updates, uses the new record and returns only on removal", async () => {
@@ -361,7 +391,7 @@ it("keeps the managed package open on status updates, uses the new record and re
   props.loadSkills.mockResolvedValueOnce([member]).mockResolvedValueOnce([member]).mockResolvedValue([]);
   const page = (revision: number) => <Page {...props} catalog={catalog} revision={revision} onChanged={vi.fn()} />;
   const view = render(page(0));
-  selectTab("个人插件");
+  selectTab("个人");
   await screen.findByText("notes");
   fireEvent.change(screen.getByLabelText("设置范围"), { target: { value: "thread:here" } });
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "查看笔记" } });
@@ -379,7 +409,7 @@ it("keeps the managed package open on status updates, uses the new record and re
   expect(screen.getByLabelText("设置范围")).toHaveProperty("value", "thread:here");
   fireEvent.click(button);
   view.rerender(page(2));
-  await screen.findByRole("tabpanel", { name: "个人插件" });
+  await screen.findByRole("tabpanel", { name: "个人" });
   expect(screen.queryByRole("button", { name: "管理插件" })).toBeNull();
 });
 
@@ -393,7 +423,7 @@ it("reports a failed package refresh in the open detail and only manages the rec
   const retry = vi.fn();
   const page = (revision: number) => <Page {...props} catalog={catalog} revision={revision} onChanged={retry} />;
   const view = render(page(0));
-  selectTab("个人插件");
+  selectTab("个人");
   fireEvent.click(await screen.findByRole("button", { name: /^notes / }));
   await screen.findByText("MCP 服务 · old");
   view.rerender(page(1));
@@ -431,6 +461,46 @@ it("refreshes only the active catalog and suspends MCP reads while its draft is 
   selectTab("MCP");
   expect(props.mcp.loadServers).toHaveBeenCalledTimes(3);
   expect(props.mcp.readConfig).toHaveBeenCalledOnce();
+});
+
+it("separates MCP registrations by source without granting plugin or environment rows edit actions", async () => {
+  const props = defaults();
+  const readConfig = vi.fn(async () => ({
+    version: "1", servers: { docs: { command: "node" } }, systemServers: new Set(["system-host"]),
+  }));
+  const shared = { name: "docs", runtimeStatus: null, authStatus: "unsupported" as const, pluginId: null,
+    serverInfo: null, httpOrigin: null, serverCapabilities: null, tools: {}, toolListMeta: null,
+    toolsError: null, resourceTemplates: [], resources: [] };
+  const loadServers = vi.fn(async () => [
+    { ...shared, name: "system-host" },
+    { ...shared, pluginId: "documents@openai-primary-runtime" },
+    { ...shared, environmentId: "dev" },
+    { ...shared, name: "notes", pluginId: "documents@xizhou-local" },
+    { ...shared, name: "external", pluginId: "documents@other" },
+  ]);
+  render(<SkillManagementPage {...props} mcp={{ ...props.mcp, readConfig, loadServers }} />);
+  selectTab("MCP");
+  await screen.findByRole("button", { name: "编辑 docs" });
+  expect(screen.getAllByText("docs")).toHaveLength(2);
+  expect(screen.getByText(/环境：dev/)).toBeTruthy();
+  expect(screen.getByText("notes")).toBeTruthy();
+  expect(screen.getByText("external")).toBeTruthy();
+  expect(screen.queryByText("system-host")).toBeNull();
+  expect(screen.getAllByRole("switch")).toHaveLength(1);
+  selectTab("系统内置");
+  expect(screen.getByText("system-host")).toBeTruthy();
+  expect(screen.getAllByText("docs")).toHaveLength(1);
+  expect(screen.queryByText(/环境：dev/)).toBeNull();
+  expect(screen.queryByText("notes")).toBeNull();
+  expect(screen.queryByText("external")).toBeNull();
+  expect(screen.queryByRole("switch")).toBeNull();
+  expect(screen.queryByRole("button", { name: /编辑|删除/ })).toBeNull();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "notes" } });
+  expect(screen.getByText("没有匹配的 MCP 服务器")).toBeTruthy();
+  selectTab("个人");
+  expect(screen.getByText("notes")).toBeTruthy();
+  expect(loadServers).toHaveBeenCalledOnce();
+  expect(readConfig).toHaveBeenCalledOnce();
 });
 
 it("loads MCP on demand and keeps search and unsaved changes local across tabs and a failed save", async () => {
@@ -478,6 +548,8 @@ it("blocks switching while MCP saves, then shows the new service outside the old
   render(<SkillManagementPage {...props} mcp={{ ...props.mcp, readConfig }} />);
   selectTab("MCP");
   await screen.findByRole("button", { name: "编辑 first" });
+  selectTab("系统内置");
+  expect(screen.getByText(/当前环境没有内置 MCP/)).toBeTruthy();
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "first" } });
   fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
   fireEvent.change(screen.getByLabelText("服务器名称"), { target: { value: "second" } });
@@ -487,6 +559,7 @@ it("blocks switching while MCP saves, then shows the new service outside the old
   expect(screen.getByRole("tab", { name: "技能" })).toHaveProperty("disabled", true);
   complete();
   await screen.findByRole("button", { name: "编辑 second" });
+  expect(screen.getByRole("tab", { name: "个人", selected: true })).toBeTruthy();
   expect(props.mcp.onChanged).toHaveBeenCalledOnce();
   expect(screen.getByRole("searchbox")).toHaveProperty("value", "");
   expect(screen.getByRole("tab", { name: "技能" })).toHaveProperty("disabled", false);

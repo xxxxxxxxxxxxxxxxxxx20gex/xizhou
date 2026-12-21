@@ -1,5 +1,8 @@
 import { useId, type ReactNode } from "react";
 
+export const catalogSources = ["系统内置", "个人"] as const;
+export type CatalogSource = typeof catalogSources[number];
+
 export function CatalogError({ message, retry }: { message: string; retry: () => void }) {
   if (!message) return null;
   return <p className="error" role="alert">{message}
@@ -14,10 +17,11 @@ interface Props<T extends string> {
   onSelect: (value: T) => void;
   disabled?: boolean;
   search?: ReactNode;
+  actions?: ReactNode;
   children: ReactNode;
 }
 
-export function CatalogTabs<T extends string>({ label, tabs, value, onSelect, disabled, search, children }: Props<T>) {
+export function CatalogTabs<T extends string>({ label, tabs, value, onSelect, disabled, search, actions, children }: Props<T>) {
   const id = useId();
   return <>
     <div className={search ? "plugin-catalog-toolbar" : "plugin-source-toolbar"}>
@@ -36,6 +40,7 @@ export function CatalogTabs<T extends string>({ label, tabs, value, onSelect, di
           }}>{name}</button>)}
       </div>
       {search}
+      {actions}
     </div>
     <section id={id} role="tabpanel" aria-labelledby={id + "-" + tabs.indexOf(value)} tabIndex={0}>
       {children}

@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { CompactIconButton } from "../../shared/CompactIconButton";
+import type { CatalogSource } from "./CatalogTabs";
 import { builtins, localFolder, matchesSkillQuery, officeMember, skillInfo, type Builtin } from "./skillCatalog";
 import { SkillUpdateAction } from "./SkillUpdateAction";
 import type { ManagedSkills } from "./useManagedSkills";
@@ -23,12 +24,16 @@ function installedRow(skill: SkillMetadata): Row {
   return { id: skill.path, skill, info: skillInfo(skill) };
 }
 
-function standaloneRows({ installed, others }: ManagedSkills, query: string): Row[] {
-  const rows: Row[] = builtins.map(builtin => {
+function standaloneRows({ installed, others }: ManagedSkills, source: CatalogSource, query: string): Row[] {
+  const system = source === "系统内置";
+  const rows: Row[] = system ? builtins.map(builtin => {
     const skill = installed.get(builtin.id);
     return { id: builtin.id, skill, builtin, info: skill ? skillInfo(skill, builtin) : builtin };
-  });
-  return [...rows, ...others.map(installedRow)].filter(({ skill, info, builtin }) =>
+  }) : [];
+  for (const skill of others) {
+    if (system === (skill.scope === "system" || skill.scope === "admin")) rows.push(installedRow(skill));
+  }
+  return rows.filter(({ skill, info, builtin }) =>
     matchesSkillQuery(query, skill, builtin?.title ?? info.title, builtin?.aliases ?? "",
       builtin?.description ?? info.description, builtin?.id ?? ""));
 }
@@ -81,12 +86,11 @@ function SkillCard({ row, skills, codexHome, onOpen }: Props & { row: Row }): Re
   </article>;
 }
 
-export function SkillRows({ members, query = "", ...props }: Props & { members?: SkillMetadata[]; query?: string }): ReactElement {
-  const rows = members ? members.map(installedRow) : standaloneRows(props.skills, query);
-  if (!members && !rows.length && !props.skills.loadError) {
-    return <p className="catalog-empty" role="status">
-      {props.skills.loadedSkills ? "没有匹配的技能" : "正在读取技能…"}
-    </p>;
+export function SkillRows(props: Props & ({ members: SkillMetadata[] } | { source: CatalogSource; query: string })): ReactElement {
+  const rows = "members" in props ? props.members.map(installedRow) : standaloneRows(props.skills, props.source, props.query);
+  if ("source" in props && !rows.length && !props.skills.loadError) {
+    const empty = props.query ? "没有匹配的技能" : "暂无个人技能，可从「导入技能」添加。";
+    return <p className="catalog-empty" role="status">{props.skills.loadedSkills ? empty : "正在读取技能…"}</p>;
   }
   return <>{rows.map(row => <SkillCard key={row.id} row={row} {...props} />)}</>;
 }

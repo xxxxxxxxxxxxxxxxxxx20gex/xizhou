@@ -4,9 +4,9 @@ import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata"
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import { moveMenuFocus } from "../../shared/menuNavigation";
 import { errorMessage } from "../../shared/errors";
-import { CatalogError, CatalogTabs } from "./CatalogTabs";
+import { CatalogError, CatalogTabs, catalogSources, type CatalogSource } from "./CatalogTabs";
 import { McpStatusPanel, type McpWorkspaceActions } from "./McpStatusPanel";
-import { PackageDetail, PluginCatalog, type PackageCatalog, type Source } from "./PluginCatalog";
+import { PackageDetail, PluginCatalog, type PackageCatalog } from "./PluginCatalog";
 import { PluginGroupEditor } from "./PluginGroupEditor";
 import { packageId } from "../extensions/pluginPolicy";
 import { readGroups, saveGroups, type PluginGroup } from "../extensions/pluginGroups";
@@ -70,7 +70,7 @@ export function SkillManagementPage(props: Props) {
   const [groupState, setGroups] = useState(() => ({ ...readGroups(codexHome), revision }));
   if (groupState.revision !== revision) setGroups({ ...readGroups(codexHome), revision });
   const { groups, error: groupError } = groupState;
-  const [source, setSource] = useState<Source>("内置插件");
+  const [sources, setSources] = useState<Record<Tab, CatalogSource>>({ 插件: "系统内置", MCP: "个人", 技能: "系统内置" });
   const [queries, setQueries] = useState({ 插件: "", MCP: "", 技能: "" });
   const [editing, setEditing] = useState<PluginGroup | null>(null);
   const [mcpForm, setMcpForm] = useState({ busy: false, editing: false });
@@ -94,13 +94,14 @@ export function SkillManagementPage(props: Props) {
     }
   }, [selectedPackage]);
 
-  function clearQuery(target: Tab) {
-    setQueries(current => ({ ...current, [target]: "" }));
+  function selectSource(target: Tab, source: CatalogSource) {
+    setSources(current => ({ ...current, [target]: source }));
+    clearError();
   }
 
-  function showPersonal() {
-    setSource("个人插件");
-    clearQuery("插件");
+  function showAdded(target: Tab, source: CatalogSource = "个人") {
+    selectSource(target, source);
+    setQueries(current => ({ ...current, [target]: "" }));
   }
 
   const receivePackages = useEffectEvent((items: PersonalPackage[]) => {
@@ -108,7 +109,7 @@ export function SkillManagementPage(props: Props) {
       setSelectedPath(null);
       setSelectedPackage(null);
     } else if (!selectedPackage && packages && items.length > packages.length) {
-      showPersonal();
+      showAdded("插件");
     }
     setPackages(items);
     setPackageError("");
@@ -146,7 +147,7 @@ export function SkillManagementPage(props: Props) {
       {error && !selectedSkill && <p className="error" role="alert">{error}</p>}
       {selectedPackage && <>
         <button type="button" ref={back} className="package-back" onClick={closePackage}>
-          <ArrowLeft aria-hidden="true" />返回{source}
+          <ArrowLeft aria-hidden="true" />返回{sources.插件 === "个人" ? "个人插件" : "内置插件"}
         </button>
         <PackageDetail id={selectedPackage} members={packageSkills} record={selectedRecord} manage={catalog.manage}
           packageError={packageError} loadError={loadError} retry={onChanged}>
@@ -160,7 +161,7 @@ export function SkillManagementPage(props: Props) {
             {tab === "插件" && <AddMenu catalog={catalog} busy={busy} allowGroup={!!codexHome && !groupError}
               createGroup={() => setEditing({ id: "", name: "", members: [] })} />}
             {tab === "技能" && <button type="button" className="skill-import" disabled={busy}
-              onClick={() => void skills.importLocal(() => clearQuery("技能"))}>
+              onClick={() => void skills.importLocal(source => showAdded("技能", source))}>
               <FolderInput aria-hidden="true" />导入技能
             </button>}
             <button type="button" disabled={mcpForm.busy} onClick={onClose}>返回会话</button>
@@ -177,26 +178,28 @@ export function SkillManagementPage(props: Props) {
               onChange={event => setQueries({ ...queries, [tab]: event.target.value })}
               aria-label={"搜索" + tab} placeholder={"搜索" + tab} />
           </label>}>
-          {tab === "插件" && <PluginCatalog home={codexHome} scope={catalog.scope} revision={revision}
-            loading={!loadedSkills} loadError={loadError} retry={onChanged} members={members}
-            packages={packages} packageError={packageError} groups={groups} groupError={groupError}
-            source={source} onSource={setSource} query={query} onEdit={setEditing}
-            onOpen={(id, element) => {
-              listScroll.current = page.current?.scrollTop ?? 0;
-              entry.current = element;
-              clearError();
-              setSelectedPackage(id);
-            }} />}
+          {!mcpActive && <CatalogTabs label={tab + "来源"} tabs={catalogSources} value={sources[tab]}
+            onSelect={value => selectSource(tab, value)} disabled={busy}>
+            {tab === "插件" ? <PluginCatalog home={codexHome} scope={catalog.scope} revision={revision}
+              loading={!loadedSkills} loadError={loadError} retry={onChanged} members={members}
+              packages={packages} packageError={packageError} groups={groups} groupError={groupError}
+              source={sources.插件} query={query} onEdit={setEditing}
+              onOpen={(id, element) => {
+                listScroll.current = page.current?.scrollTop ?? 0;
+                entry.current = element;
+                clearError();
+                setSelectedPackage(id);
+              }} /> : <>
+              <CatalogError message={loadError} retry={onChanged} />
+              {sources.技能 === "系统内置" && skills.checkError && <p className="error" role="alert">{skills.checkError}</p>}
+              <SkillRows {...rowProps} query={query} source={sources.技能} />
+            </>}
+          </CatalogTabs>}
           {(mcpActive || mcpForm.editing) && <div hidden={!mcpActive}>
             <McpStatusPanel key={catalog.scope.threadId} {...mcp}
               workspace={{ active: mcpActive, query: queries.MCP.trim().toLowerCase(), onFormChange: setMcpForm,
-                onAdded: () => clearQuery("MCP") }} />
+                source: sources.MCP, onSource: value => selectSource("MCP", value), onAdded: () => showAdded("MCP") }} />
           </div>}
-          {tab === "技能" && <>
-            <CatalogError message={loadError} retry={onChanged} />
-            {skills.checkError && <p className="error" role="alert">{skills.checkError}</p>}
-            <SkillRows {...rowProps} query={query} />
-          </>}
         </CatalogTabs>
       </div>
       {editing && <PluginGroupEditor group={editing} skills={loadedSkills ?? []} readConfig={mcp.readConfig} onClose={() => setEditing(null)}
@@ -207,7 +210,7 @@ export function SkillManagementPage(props: Props) {
           else next = [...groups, group];
           saveGroups(codexHome, groups, next);
           setGroups({ groups: next, error: "", revision });
-          if (!editing.id) showPersonal();
+          if (!editing.id) showAdded("插件");
         }} />}
       {selectedSkill && detail && readSkillContent && <SkillDetailDialog key={selectedSkill.path}
         title={detail.title} description={detail.description} path={selectedSkill.path} readContent={readSkillContent}

@@ -4,12 +4,9 @@ import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata"
 import type { PluginGroup } from "../extensions/pluginGroups";
 import type { PersonalPackage } from "../extensions/pluginPackages";
 import { packageId, type Scope } from "../extensions/pluginPolicy";
-import { CatalogError, CatalogTabs } from "./CatalogTabs";
+import { CatalogError, type CatalogSource } from "./CatalogTabs";
 import { PackageRows } from "./PackageRows";
 import { matchesSkillQuery, officeId, skillInfo, type CatalogId } from "./skillCatalog";
-
-const sources = ["内置插件", "个人插件"] as const;
-export type Source = typeof sources[number];
 
 export interface PackageCatalog {
   listPackages: () => Promise<PersonalPackage[]>;
@@ -30,8 +27,7 @@ interface Props {
   loadError: string;
   retry: () => void;
   query: string;
-  source: Source;
-  onSource: (value: Source) => void;
+  source: CatalogSource;
   onOpen: (id: CatalogId, element: HTMLButtonElement) => void;
   onEdit: (group: PluginGroup) => void;
 }
@@ -45,7 +41,7 @@ function filterPlugins({ packages, packageError, groups, members, query, source 
   }
 
   const other: [CatalogId, SkillMetadata[]][] = [];
-  if (source === "内置插件") {
+  if (source === "系统内置") {
     const office = members.get(officeId);
     if (office?.some(matches)) other.push([officeId, office]);
     return { packages: [], groups: [], other };
@@ -116,12 +112,12 @@ export function PackageDetail({ id, members, record, manage, loadError, packageE
 
 export function PluginCatalog(props: Props): ReactElement {
   const { home, revision, scope, packages, packageError, groupError, loading, loadError, retry, query,
-    source, onSource, onOpen, onEdit } = props;
-  const personal = source === "个人插件";
+    source, onOpen, onEdit } = props;
+  const personal = source === "个人";
   const readError = loadError || (personal ? packageError : "");
   const visible = filterPlugins(props);
   const empty = !visible.packages.length && !visible.groups.length && !visible.other.length;
-  return <CatalogTabs label="插件来源" tabs={sources} value={source} onSelect={onSource}>
+  return <>
     <CatalogError message={readError} retry={retry} />
     {personal && groupError && <p className="error" role="alert">{groupError}</p>}
     {empty && !readError && !(personal && groupError) && <p className="catalog-empty" role="status">
@@ -153,5 +149,5 @@ export function PluginCatalog(props: Props): ReactElement {
       </button>
       <button type="button" className="skill-management-install" aria-label={"编辑组合 " + group.name} onClick={() => onEdit(group)}>编辑</button>
     </div>)}
-  </CatalogTabs>;
+  </>;
 }

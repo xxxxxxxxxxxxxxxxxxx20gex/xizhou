@@ -56,7 +56,11 @@
 .mcp-workspace .mcp-config-toolbar { padding-top: 0; }
 .mcp-workspace .mcp-config-toolbar strong { min-width: 0; margin-right: auto; }
 .mcp-workspace .mcp-config-toolbar button { flex: none; margin-left: 0; font-size: var(--text-label); }
-.mcp-workspace .mcp-managed-server { border-top: 1px solid var(--border-subtle); }
+.mcp-source-actions { display: flex; align-items: center; gap: var(--space-2); }
+.mcp-source-actions button { font-size: var(--text-label); }
+.mcp-workspace .mcp-managed-server + .mcp-managed-server { border-top: 1px solid var(--border-subtle); }
+.mcp-workspace .mcp-empty { text-align: center; font-size: var(--text-ui); }
+.mcp-workspace .mcp-server-heading :is(strong, small) { overflow-wrap: anywhere; }
 .mcp-workspace .mcp-server-entry { padding: var(--space-3) var(--space-2); }
 .mcp-workspace .mcp-server-details { margin-top: var(--space-2); }
 .mcp-workspace .mcp-config-form .extension-actions { background: var(--surface-canvas); }

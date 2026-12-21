@@ -5,6 +5,7 @@ import type { McpServerStatus } from "../../generated/app-server/v2/McpServerSta
 import type { ResourceContent } from "../../generated/app-server/ResourceContent";
 import { errorMessage } from "../../shared/errors";
 import { safeHttpUrl } from "../../shared/externalUrl";
+import type { CatalogSource } from "./CatalogTabs";
 import { McpConfigPanel } from "./McpConfigPanel";
 import "./ExtensionManagement.css";
 import "./McpManagement.css";
@@ -24,6 +25,8 @@ interface McpActions {
 export type McpWorkspaceActions = Required<McpActions>;
 interface Workspace {
   active: boolean;
+  source: CatalogSource;
+  onSource: (source: CatalogSource) => void;
   query: string;
   onFormChange: (state: { busy: boolean; editing: boolean }) => void;
   onAdded: () => void;
@@ -173,22 +176,23 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     }
   }
 
-  function renderServer(name: string, actions?: ReactNode, description?: string, disabled?: boolean) {
-    const matches = registrations.get(name) ?? [];
-    const shared = matches.find(entry => entry.environmentId == null);
+  function renderServer(name: string, matches: McpServerStatus[], actions?: ReactNode, description?: string, disabled?: boolean) {
+    const shared = matches.find(entry => entry.environmentId == null && !entry.pluginId);
     return [
-      ...(shared || actions || !matches.length ? [renderRegistration(name, shared, actions, description, disabled)] : []),
-      ...matches.filter(entry => entry.environmentId != null).map(entry => renderRegistration(name, entry, null, `环境：${entry.environmentId}`)),
+      ...(shared || actions ? [renderRegistration(name, shared, actions, description, disabled)] : []),
+      ...matches.filter(entry => entry !== shared).map(entry => renderRegistration(name, entry, null,
+        entry.environmentId != null ? `环境：${entry.environmentId}` : undefined)),
     ];
   }
 
   function renderRegistration(name: string, server?: McpServerStatus, actions?: ReactNode, description?: string, disabled?: boolean) {
-    const key = JSON.stringify([name, server?.environmentId]);
+    const key = JSON.stringify([name, server?.environmentId, server?.pluginId]);
+    const provider = server?.pluginId ? `插件 · ${server.pluginId.split("@")[0]}` : "由其他配置提供";
     const tools = Object.keys(server?.tools ?? {});
     const status = connectionStatus(server, disabled);
     const statusLabel = ({ notStarted: "未启动", starting: "连接中", connected: "已连接", authenticationRequired: "需要认证", failed: "连接失败", cancelled: "已取消", disabled: "已禁用" })[status];
     return <div className="mcp-server-entry" key={key}>
-      <div className="mcp-server-heading"><Server aria-hidden="true" /><div><strong title={name}>{name}</strong><small>{description ?? "由其他配置提供"}{server ? ` · ${AUTH_LABELS[server.authStatus]}` : ""}</small></div><span className="mcp-connection-state" data-state={status}>{statusLabel}</span>{actions}</div>
+      <div className="mcp-server-heading"><Server aria-hidden="true" /><div><strong title={name}>{name}</strong><small>{description ?? provider}{server ? ` · ${AUTH_LABELS[server.authStatus]}` : ""}</small></div><span className="mcp-connection-state" data-state={status}>{statusLabel}</span>{actions}</div>
       {server && <details className="mcp-server-details"><summary><ChevronRight aria-hidden="true" />工具与资源 <span>{tools.length} 个工具 · {server.resources.length} 个资源</span></summary>
         <div className="mcp-tool-list">{tools.length ? tools.map((tool) => <code key={tool}>{tool}</code>) : <small>暂无可用工具</small>}</div>
         {server.toolsError && <p className="error">{server.toolsError}</p>}
@@ -203,7 +207,14 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     if (!onChanged || revision === undefined) void refresh();
   }
 
-  const serverNames = [...registrations.keys()];
+  function selectSource(source: CatalogSource) {
+    if (!workspace || workspace.source === source) return;
+    setResourcePreview("");
+    setAuthorizationUrl("");
+    setError("");
+    workspace.onSource(source);
+  }
+
   const refreshButton = <button className="mcp-refresh" title="刷新连接状态和配置" disabled={configBusy || actionServer !== null}
     onClick={() => void reload()}><RefreshCw aria-hidden="true" />刷新</button>;
   const formChanged = workspace?.onFormChange;
@@ -211,18 +222,23 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     setConfigBusy(busy);
     formChanged?.({ busy, editing });
   }, [formChanged]);
+  const feedback = <>
+    {loading && <p>正在读取 MCP 状态…</p>}{(error || loadError) && <p className="error">{error || loadError}</p>}
+    {!readConfig && !loading && !error && !loadError && servers.length === 0 && <p>当前没有配置 MCP 服务器。</p>}
+    {authorizationUrl && <p className="mcp-auth-link">浏览器未打开？<a href={authorizationUrl} target="_blank" rel="noreferrer" onClick={(event) => { event.preventDefault(); void openUrl(authorizationUrl).catch((value) => setError(errorMessage(value))); }}>继续 OAuth 登录</a></p>}
+    {resourcePreview && <div className="mcp-resource-preview"><button onClick={() => setResourcePreview("")}>关闭预览</button><pre>{resourcePreview}</pre></div>}
+  </>;
   return <div ref={panelRef} className={workspace ? "mcp-panel mcp-workspace" : "agent-command-panel mcp-panel"}
     role={workspace ? "region" : "dialog"} aria-label="MCP 服务器">
     {onClose && <header><strong>MCP 服务器</strong><span>{refreshButton}<button className="mcp-close" disabled={configBusy} onClick={onClose} aria-label="关闭 MCP" title="关闭"><X aria-hidden="true" /></button></span></header>}
     <div className="command-panel-list">
-      {loading && <p>正在读取 MCP 状态…</p>}{(error || loadError) && <p className="error">{error || loadError}</p>}
-      {!readConfig && !loading && !error && !loadError && servers.length === 0 && <p>当前没有配置 MCP 服务器。</p>}
-      {authorizationUrl && <p className="mcp-auth-link">浏览器未打开？<a href={authorizationUrl} target="_blank" rel="noreferrer" onClick={(event) => { event.preventDefault(); void openUrl(authorizationUrl).catch((value) => setError(errorMessage(value))); }}>继续 OAuth 登录</a></p>}
-      {resourcePreview && <div className="mcp-resource-preview"><button onClick={() => setResourcePreview("")}>关闭预览</button><pre>{resourcePreview}</pre></div>}
+      {!workspace && feedback}
       {readConfig && writeConfig ? <McpConfigPanel refreshRevision={configRevision} read={readConfig} write={writeConfig}
-        reload={reloadServers} onFormChange={handleForm} onAdded={workspace?.onAdded} query={workspace?.query} refreshButton={workspace && refreshButton}
-        onChanged={configChanged} serverNames={serverNames} renderServer={renderServer} />
-        : serverNames.flatMap(name => renderServer(name))}
+        reload={reloadServers} onFormChange={handleForm} onAdded={workspace?.onAdded}
+        workspace={workspace && { source: workspace.source, onSource: selectSource, query: workspace.query,
+          refreshButton, feedback, pending: actionServer !== null, hasStatus: !loading && !loadError }}
+        onChanged={configChanged} registrations={registrations} renderServer={renderServer} />
+        : [...registrations].map(([name, group]) => renderServer(name, group))}
     </div>
   </div>;
 }

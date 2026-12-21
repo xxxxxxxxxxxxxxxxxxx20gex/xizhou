@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
+import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
 import { errorMessage } from "../../shared/errors";
 import { bearerEnv, mcpHttpUrl, mcpKey, type McpConfig, type UserMcpConfig } from "../extensions/mcpConfig";
+import { CatalogTabs, catalogSources, type CatalogSource } from "./CatalogTabs";
 
 const tokenRestartHint = "新 Token 需重启栖舟。请等任务结束后，右键托盘图标选择「退出栖舟」，再重新打开。";
 
@@ -13,14 +15,38 @@ interface Props {
   onFormChange: (busy: boolean, editing: boolean) => void;
   onAdded?: () => void;
   onChanged: () => void;
-  serverNames: string[];
+  registrations: Map<string, McpServerStatus[]>;
   refreshRevision: number;
-  query?: string;
-  refreshButton?: ReactNode;
-  renderServer: (name: string, actions?: ReactNode, endpoint?: string, disabled?: boolean) => ReactNode;
+  workspace?: {
+    source: CatalogSource;
+    onSource: (source: CatalogSource) => void;
+    query: string;
+    refreshButton: ReactNode;
+    feedback: ReactNode;
+    pending: boolean;
+    hasStatus: boolean;
+  };
+  renderServer: (name: string, servers: McpServerStatus[], actions?: ReactNode, endpoint?: string, disabled?: boolean) => ReactNode;
 }
 
-export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, onAdded, serverNames, renderServer, refreshRevision, query = "", refreshButton }: Props) {
+function serverRows(config: UserMcpConfig | null, registrations: Props["registrations"], workspace: Props["workspace"]) {
+  const system = workspace?.source === "系统内置";
+  const names = new Set([...Object.keys(config?.servers ?? {}), ...registrations.keys()]);
+  return [...names].sort((a, b) => a.localeCompare(b)).flatMap(name => {
+    if (workspace?.query && !name.toLowerCase().includes(workspace.query)) return [];
+    const value = !system && config && Object.prototype.hasOwnProperty.call(config.servers, name)
+      ? config.servers[name] : undefined;
+    const group = registrations.get(name) ?? [];
+    const servers = !workspace ? group : group.filter(server => {
+      const builtin = server.pluginId ? server.pluginId.endsWith("@openai-primary-runtime")
+        : server.environmentId == null && !!config?.systemServers?.has(name);
+      return builtin === system;
+    });
+    return value || servers.length ? [{ name, value, servers }] : [];
+  });
+}
+
+export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, onAdded, registrations, renderServer, refreshRevision, workspace }: Props) {
   const [config, setConfig] = useState<UserMcpConfig | null>(null);
   const [editor, setEditor] = useState<{ server: string | null; snapshot: UserMcpConfig } | null>(null);
   const editorOpen = editor !== null;
@@ -160,20 +186,40 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
   }
 
   const submitLabel = editing ? "保存修改" : "添加服务器";
-  const names = [...new Set([...Object.keys(config?.servers ?? {}), ...serverNames])];
-  const visible = names.filter(name => name.toLowerCase().includes(query)).sort((a, b) => a.localeCompare(b));
+  const visible = editorOpen || (!config && !readError) ? [] : serverRows(config, registrations, workspace);
+  const add = <button ref={addButton} className="mcp-primary" type="button" disabled={busy || !config}
+    onClick={() => edit(null)}><Plus aria-hidden="true" />添加服务器</button>;
+  const list = <>
+    {workspace?.feedback}
+    {error && !confirmDelete && <p className="error" role="alert">{error}</p>}
+    {failedReload === refreshRevision && <p className="error" role="alert">配置已保存，但 MCP 重新加载失败。请点击「刷新」重试。</p>}
+    {notice && <p role="status">{notice}</p>}
+    {!config && !readError && <p role="status">正在读取配置…</p>}
+    {readError && <p className="error" role="alert">{readError} <button type="button" disabled={busy} onClick={() => setRevision((value) => value + 1)}>重新读取配置</button></p>}
+    {visible.map(({ name, value, servers }) => <div key={name} className="mcp-managed-server">
+      {renderServer(name, servers, value && <div className="mcp-row-actions">
+        <button type="button" title="编辑" aria-label={`编辑 ${name}`} disabled={busy} onClick={() => edit(name)}><Pencil aria-hidden="true" /></button>
+        <button type="button" title="删除" aria-label={`删除 ${name}`} disabled={busy} onClick={() => setConfirmDelete(name)}><Trash2 aria-hidden="true" /></button>
+        <button className="skill-enable-switch" type="button" role="switch" aria-label={`启用 ${name}`} aria-checked={value.enabled !== false} disabled={busy} onClick={() => void change(name, { ...value, enabled: value.enabled === false })}><span /></button>
+      </div>, value ? value.url ? "HTTP" : "本地命令" : undefined, value?.enabled === false)}
+    </div>)}
+    {config && !readError && (!workspace || workspace.hasStatus) && !visible.length && <div className="mcp-empty" role="status">
+      {workspace?.query ? "没有匹配的 MCP 服务器" : workspace?.source === "系统内置"
+        ? "当前环境没有内置 MCP 服务。" : "尚未添加服务器。点击“添加服务器”连接本地工具或 HTTP 服务。"}
+    </div>}
+  </>;
   return <section className="mcp-config-panel">
-    <header className="mcp-config-toolbar">
-      {editorOpen ? <>
-        <button type="button" disabled={busy} onClick={closeEditor}><ArrowLeft aria-hidden="true" />返回列表</button>
-        <strong>{editing ? `编辑 ${editing}` : "添加服务器"}</strong>
-        {refreshButton}
-      </> : <>
-        {refreshButton && <strong>服务器</strong>}
-        {refreshButton}
-        <button ref={addButton} className="mcp-primary" type="button" disabled={busy || !config} onClick={() => edit(null)}><Plus aria-hidden="true" />添加服务器</button>
-      </>}
-    </header>
+    {!editorOpen && (workspace
+      ? <CatalogTabs label="MCP 来源" tabs={catalogSources} value={workspace.source} onSelect={workspace.onSource}
+          disabled={busy || workspace.pending}
+          actions={<div className="mcp-source-actions">{workspace.refreshButton}{add}</div>}>{list}</CatalogTabs>
+      : <><header className="mcp-config-toolbar">{add}</header>{list}</>)}
+    {editorOpen && <header className="mcp-config-toolbar">
+      <button type="button" disabled={busy} onClick={closeEditor}><ArrowLeft aria-hidden="true" />返回列表</button>
+      <strong>{editing ? `编辑 ${editing}` : "添加服务器"}</strong>
+      {workspace?.refreshButton}
+    </header>}
+    {editorOpen && workspace?.feedback}
     {editorOpen && <form className="mcp-config-form" onChange={() => setError("")} onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <fieldset disabled={busy || !config}>
         <label>服务器名称<input autoFocus={editing === null} required value={name} disabled={editing !== null} placeholder="例如：browser-tools" onChange={(event) => setName(event.target.value)} /></label>
@@ -188,29 +234,10 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
         <button className="mcp-primary" disabled={busy || !config} type="submit">{busy ? "正在保存" : submitLabel}</button>
       </div>
     </form>}
-    {!editorOpen && <>
-      {error && !confirmDelete && <p className="error" role="alert">{error}</p>}
-      {failedReload === refreshRevision && <p className="error" role="alert">配置已保存，但 MCP 重新加载失败。请点击「刷新」重试。</p>}
-      {notice && <p role="status">{notice}</p>}
-      {!config && !readError && <p role="status">正在读取配置…</p>}
-      {readError && <p className="error" role="alert">{readError} <button type="button" disabled={busy} onClick={() => setRevision((value) => value + 1)}>重新读取配置</button></p>}
-    </>}
-    {!editorOpen && visible.map(server => {
-      const value = config?.servers[server];
-      return <div key={server} className="mcp-managed-server">{renderServer(server, value && <div className="mcp-row-actions">
-        <button type="button" title="编辑" aria-label={`编辑 ${server}`} disabled={busy} onClick={() => edit(server)}><Pencil aria-hidden="true" /></button>
-        <button type="button" title="删除" aria-label={`删除 ${server}`} disabled={busy} onClick={() => setConfirmDelete(server)}><Trash2 aria-hidden="true" /></button>
-        <button className="skill-enable-switch" type="button" role="switch" aria-label={`启用 ${server}`} aria-checked={value.enabled !== false} disabled={busy} onClick={() => void change(server, { ...value, enabled: value.enabled === false })}><span /></button>
-      </div>, value ? value.url ? "HTTP" : "本地命令" : undefined, value?.enabled === false)}
-      </div>;
-    })}
     <dialog ref={deleteDialog} className="mcp-delete-confirm" aria-labelledby="mcp-delete-title" onKeyDown={(event) => event.stopPropagation()} onCancel={(event) => { event.preventDefault(); if (!busy) setConfirmDelete(null); }}>
       <h2 id="mcp-delete-title">删除 {confirmDelete}？</h2><p>将移除此服务器配置和栖舟保存的 Token，OAuth 授权仍由服务端管理。</p>
       {error && <p className="error" role="alert">{error}</p>}
       <footer><button autoFocus disabled={busy} onClick={() => setConfirmDelete(null)}>取消</button><button className="mcp-delete-action" disabled={busy} onClick={() => { if (confirmDelete) void change(confirmDelete, null); }}>确认删除</button></footer>
     </dialog>
-    {!editorOpen && config && !readError && !visible.length && <div className="mcp-empty">
-      {names.length ? "没有匹配的 MCP 服务器" : "尚未添加服务器。点击“添加服务器”连接本地工具或 HTTP 服务。"}
-    </div>}
   </section>;
 }

@@ -2,7 +2,11 @@ import type { JsonValue } from "../../generated/app-server/serde_json/JsonValue"
 import type { ConfigReadResponse } from "../../generated/app-server/v2/ConfigReadResponse";
 
 export type McpConfig = { [key: string]: JsonValue | undefined };
-export interface UserMcpConfig { version: string; servers: Record<string, McpConfig>; }
+export interface UserMcpConfig {
+  version: string;
+  servers: Record<string, McpConfig>;
+  systemServers?: ReadonlySet<string>;
+}
 
 export function mcpHttpUrl(endpoint: string) {
   const url = new URL(endpoint.trim());
@@ -12,8 +16,8 @@ export function mcpHttpUrl(endpoint: string) {
   return url.href;
 }
 
-export function userMcpConfig(response: ConfigReadResponse): UserMcpConfig {
-  const layer = response.layers?.find((item) => item.name.type === "user" && !item.name.profile);
+export function userMcpConfig({ layers }: Pick<ConfigReadResponse, "layers">): UserMcpConfig {
+  const layer = layers?.find((item) => item.name.type === "user" && !item.name.profile);
   if (!layer) throw new Error("未找到栖舟用户配置层，无法安全编辑 MCP。");
   const config = layer.config;
   if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("用户配置格式无效。");
@@ -22,7 +26,19 @@ export function userMcpConfig(response: ConfigReadResponse): UserMcpConfig {
   for (const server of Object.values(servers)) {
     if (!server || typeof server !== "object" || Array.isArray(server)) throw new Error("MCP 服务器配置格式无效。");
   }
-  return { version: layer.version, servers: servers as Record<string, McpConfig> };
+  // Keep only names from other layers. A shared name alone cannot establish system ownership.
+  const systemServers = new Set<string>();
+  const personal = new Set<string>();
+  for (const { name, config, disabledReason } of layers ?? []) {
+    if (disabledReason || !config || typeof config !== "object" || Array.isArray(config)) continue;
+    const entries = config.mcp_servers;
+    if (!entries || typeof entries !== "object" || Array.isArray(entries)) continue;
+    const system = ["packagedDefaults", "system", "mdm", "enterpriseManaged",
+      "legacyManagedConfigTomlFromFile", "legacyManagedConfigTomlFromMdm"].includes(name.type);
+    for (const key of Object.keys(entries)) (system ? systemServers : personal).add(key);
+  }
+  for (const key of personal) systemServers.delete(key);
+  return { version: layer.version, servers: servers as Record<string, McpConfig>, systemServers };
 }
 
 export function mcpKey(name: string) {
