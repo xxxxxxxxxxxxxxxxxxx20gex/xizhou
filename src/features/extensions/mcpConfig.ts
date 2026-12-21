@@ -15,6 +15,15 @@ export interface UserMcpConfig {
   declarations?: Declaration[];
 }
 
+export function matchMcpRegistration(registration: McpRegistration, rows: McpServerStatus[]): McpServerStatus | undefined {
+  const { name, pluginId, environmentId } = registration;
+  // A package only declares a name. Core supplies its environment on discovery.
+  const unresolved = !!pluginId && !("runtimeStatus" in registration) && environmentId === undefined;
+  const matches = rows.filter(row => row.name === name && (row.pluginId ?? null) === (pluginId ?? null)
+    && (unresolved || (row.environmentId ?? null) === (environmentId ?? null)));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 export function mcpHttpUrl(endpoint: string) {
   const url = new URL(endpoint.trim());
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("请输入不含账号密码的 HTTP/HTTPS 地址。");

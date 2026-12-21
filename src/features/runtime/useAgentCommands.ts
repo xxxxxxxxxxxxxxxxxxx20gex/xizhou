@@ -53,11 +53,12 @@ export function useAgentCommands(
     // Even toolsAndAuthOnly probes every enabled server when no thread exists.
     if (!threadId && !query) return null;
     const target = query && query !== "discover" ? query : null;
-    if (target?.environmentId != null && !threadId) throw Error("请重新打开会话后查看该环境的服务。");
     const client = await ensureConnected();
     return readCatalog("MCP 状态", page => client.listMcpServers({
       threadId, detail: target ? "full" : "toolsAndAuthOnly",
-      ...(target && { serverName: target.name, environmentId: target.environmentId }), ...page,
+      // A threadless lookup only accepts the name. The row still verifies the returned registration.
+      ...(target && { serverName: target.name }),
+      ...(target && threadId && { environmentId: target.environmentId }), ...page,
     }));
   }, [currentThreadId, ensureConnected]);
 

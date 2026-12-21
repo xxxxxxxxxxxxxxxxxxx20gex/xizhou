@@ -11,6 +11,47 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) })
 afterEach(cleanup);
 
 describe("McpStatusPanel", () => {
+  it("resolves the unique environment of a declared plugin and keeps its identity for resource reads", async () => {
+    const declaration = { name: "proof", pluginId: "sample@xizhou-local" };
+    const resource = { name: "guide", uri: "docs://guide" };
+    const local = { ...declaration, environmentId: "local", authStatus: "unsupported", runtimeStatus: null,
+      tools: {}, resources: [resource] };
+    const loadServers = vi.fn().mockResolvedValueOnce(null)
+      .mockResolvedValueOnce([{ ...local, pluginId: null }, local])
+      .mockResolvedValueOnce([local, { ...local, environmentId: "other" }]);
+    const readResource = vi.fn(async () => []);
+    render(<McpStatusPanel loadServers={loadServers} loginServer={vi.fn()} reloadServers={vi.fn()}
+      readResource={readResource} onClose={vi.fn()} writeConfig={vi.fn()}
+      readConfig={async () => ({ version: "1", servers: {}, declarations: [declaration] })} />);
+    const summary = await screen.findByText("工具与资源");
+    fireEvent.click(summary);
+    fireEvent.click(await screen.findByText("guide"));
+    expect(readResource).toHaveBeenCalledWith("proof", resource.uri, "local");
+    expect(screen.getByText("状态未知")).toBeTruthy();
+    fireEvent.click(summary);
+    await waitFor(() => expect(screen.queryByText("guide")).toBeNull());
+    fireEvent.click(summary);
+    await screen.findByRole("alert");
+    expect(screen.queryByText("guide")).toBeNull();
+  });
+
+  it("keeps a configured row's expanded details across unrelated renders but refreshes on a new list", async () => {
+    const server = { name: "docs", pluginId: null, runtimeStatus: null, authStatus: "unsupported",
+      tools: {}, resources: [{ name: "guide", uri: "docs://guide" }] };
+    const loadServers = vi.fn().mockImplementation(async query => query ? [server] : [{ ...server, pluginId: "other@provider" }]);
+    const props = { loadServers, loginServer: vi.fn(), reloadServers: vi.fn(), readResource: vi.fn(),
+      onClose: vi.fn(), writeConfig: vi.fn(), readConfig: async () => ({ version: "1", servers: { docs: { command: "node" } } }) };
+    const view = render(<McpStatusPanel {...props} />);
+    await screen.findByText("插件 · other · 无需登录");
+    fireEvent.click(screen.getAllByText("工具与资源")[0]);
+    await screen.findByText("guide");
+    view.rerender(<McpStatusPanel {...props} />);
+    expect(loadServers).toHaveBeenCalledTimes(2);
+    view.rerender(<McpStatusPanel {...props} revision={1} />);
+    await waitFor(() => expect(loadServers).toHaveBeenCalledTimes(4));
+    expect(screen.getByText("guide")).toBeTruthy();
+  });
+
   it("keeps inactive configuration separate from a successful temporary probe and a live session", async () => {
     const server = {
       name: "docs", authStatus: "unsupported" as const, runtimeStatus: null, pluginId: null,

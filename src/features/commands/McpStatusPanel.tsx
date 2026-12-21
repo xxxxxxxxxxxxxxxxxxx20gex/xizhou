@@ -7,7 +7,7 @@ import { errorMessage } from "../../shared/errors";
 import { safeHttpUrl } from "../../shared/externalUrl";
 import type { CatalogSource } from "./CatalogTabs";
 import { McpServerRow } from "./McpServerRow";
-import { groupRegistrations, McpConfigPanel } from "./McpConfigPanel";
+import { McpConfigPanel } from "./McpConfigPanel";
 import "./ExtensionManagement.css";
 import "./McpManagement.css";
 import type { UserMcpConfig, McpConfig, McpQuery, McpRegistration } from "../extensions/mcpConfig";
@@ -155,14 +155,12 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     }
   }
 
-  function renderServer(name: string, matches: McpRegistration[], actions?: ReactNode, description?: string, disabled?: boolean) {
-    const shared = matches.find(entry => entry.environmentId == null && !entry.pluginId);
-    const rows = shared || !actions ? matches : [{ name, pluginId: null }, ...matches];
+  function renderServer(rows: McpRegistration[], actions?: ReactNode, config?: McpConfig) {
     return rows.map(server => {
       const editable = server.environmentId == null && !server.pluginId;
-      const key = JSON.stringify([name, server.environmentId, server.pluginId]);
+      const key = JSON.stringify([server.name, server.environmentId, server.pluginId]);
       return <McpServerRow key={key} registration={server} actions={editable && actions}
-        description={editable ? description : undefined} disabled={editable && disabled}
+        config={editable ? config : undefined}
         loadServers={loadServers} busy={actionServer !== null} loggingIn={actionServer === key}
         login={entry => void login(entry, key)} preview={previewResource} />;
     });
@@ -205,7 +203,7 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
         workspace={workspace && { source: workspace.source, onSource: selectSource, query: workspace.query,
           refreshButton, feedback, pending: actionServer !== null, hasStatus: !loading && !loadError }}
         onChanged={configChanged} registrations={servers} renderServer={renderServer} />
-        : [...groupRegistrations(servers ?? [])].map(([name, group]) => renderServer(name, group))}
+        : renderServer(servers ?? [])}
     </div>
   </div>;
 }

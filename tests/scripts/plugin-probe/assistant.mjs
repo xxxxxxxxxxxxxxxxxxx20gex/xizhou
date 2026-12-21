@@ -72,6 +72,7 @@ export async function checkAssistant(ctx, candidate, updated, mixed, changed) {
     const { runPluginAgent, hasPluginTask } = await load("runtime/pluginAgent");
     const { planPluginChange } = await load("extensions/planPluginChange");
     const { applyPackage } = await load("extensions/pluginPackages");
+    const { matchMcpRegistration, userMcpConfig } = await load("extensions/mcpConfig");
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
       getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value),
     } });
@@ -143,6 +144,15 @@ export async function checkAssistant(ctx, candidate, updated, mixed, changed) {
     const addService = {previous:updated.package, candidate:mixed};
     await assert.rejects(applyPackage(client, home, addService), /允许/);
     await applyPackage(client, home, {...addService, approvedMcpDigest:mixed.package.digest});
+    const config = userMcpConfig(await client.extensions.readConfig(), client.extensions.packages());
+    const declaration = config.declarations.find(item => item.pluginId === pluginName + "@xizhou-local");
+    assert.equal(declaration?.name, "proof");
+    const details = await client.listMcpServers({ detail: "full", serverName: declaration.name });
+    const registration = matchMcpRegistration(declaration, details.data);
+    assert(registration?.tools.ping, "the declared MCP must resolve without creating a conversation");
+    assert.equal(registration.runtimeStatus, null);
+    const inventory = await client.listMcpServers({ detail: "toolsAndAuthOnly" });
+    assert(matchMcpRegistration(registration, inventory.data)?.tools.ping);
     await ordinaryTurn(client, ctx, "hello", null, false);
     await ordinaryTurn(client, ctx, "proof", null, "proof");
     const mentioned = await ordinaryTurn(client, ctx, "use the selected package",

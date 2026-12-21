@@ -2,7 +2,7 @@
 
 - 模块职责：把 app-server 的 Skill、MCP、上下文压缩、目标、计划和 Review 映射为 Composer `+` 菜单与 `/` 快捷命令体验。
 - 当前状态：工作台管理独立 Skill、用户级 MCP 和经确认安装的个人插件包，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：主对话 `@` 复用插件目录和原生引用，保留项目文件搜索。MCP 按会话读取列表、按注册读取详情。来源筛选不改变启停或授权。
+- 最近变更：无会话时，展开插件 MCP 服务可识别内核补全的环境。用户配置行随列表和配置一起生成，消除了无关重绘触发的重复详情查询。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
 - 最后更新：2026-12-21
 
@@ -42,7 +42,8 @@
 
 - 「插件 → MCP」与 `/mcp` 浮窗共用服务器状态和配置表单。MCP 启动状态、OAuth 结果及本地 MCP 配置写入只更新 `mcpRevision`。进入 MCP 标签时读取服务器，按名称过滤。切换标签保留编辑草稿及原始版本，隐藏期间暂停自动刷新状态。取消编辑时释放原始配置快照。退出管理页或切换会话不保留未提交的表单。
 - [状态读取](../../src/features/runtime/useAgentCommands.ts)在无会话时跳过自动探测，仅显示有效配置层中的名称、用户配置和可读取的托管包服务声明。此列表可能缺少只在运行时注册的服务。手动刷新会重新加载配置并主动发现服务。有会话时用 `mcpServerStatus/list` 的 `toolsAndAuthOnly` 列表，展开时才按名称和当前环境请求 `full`，不为查看列表新建会话。
-- [服务行](../../src/features/commands/McpServerRow.tsx)按名称、插件 ID 和环境核对详情，不复用其他来源的同名结果。OAuth 与资源读取携带注册的 `environmentId`。只以 `runtimeStatus` 判断连接，已移除 `serverInfo` 推断。未探测的声明显示配置状态，探测无运行状态显示「状态未知」。搜索可匹配服务名和所属插件名，编辑操作仅绑定用户配置。
+- 无会话时，[服务行](../../src/features/commands/McpServerRow.tsx)展开只按名称查询。托管包声明没有环境，按服务名和完整插件 ID [匹配唯一注册](../../src/features/extensions/mcpConfig.ts)。列表已指定环境时必须同时匹配该环境。未匹配或结果含糊时提示刷新。OAuth 与资源读取沿用匹配到的 `environmentId`。
+- 只以 `runtimeStatus` 判断连接。未探测的声明显示配置状态，探测无运行状态显示「状态未知」。搜索可匹配服务名和所属插件名。
 - 管理页默认打开「个人」。[配置读取](../../src/features/extensions/mcpConfig.ts)复用 `config/read` 已返回的层，只为分组提取名称。「系统内置」显示 `@openai-primary-runtime` 插件注册，以及仅由有效的随包、系统或管理层声明的共享服务。项目、用户、外部插件、其他环境和来源不明确的注册在「个人」。同名时插件与环境注册独立展示，编辑操作仅绑定用户配置记录。
 - `/mcp` 浮窗合并显示全部来源。工具和资源按需展开，新增或编辑时表单替换列表。浮窗表单独立滚动，底部固定保存和取消。删除需模态确认。
 - MCP 启动提示：启动失败按 Thread、环境和服务器名隔离为 8 秒警告，同一可见失败不延长计时。非失败状态刷新面板并清除对应警告；Runtime 停止清理启动警告。OAuth 结果仍提供反馈。

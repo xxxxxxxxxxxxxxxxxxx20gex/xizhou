@@ -15,7 +15,7 @@ describe("useAgentCommands", () => {
     expect(connect).not.toHaveBeenCalled();
     await result.current.listMcpServers({ name: "docs" });
     await result.current.listMcpServers("discover");
-    await expect(result.current.listMcpServers({ name: "docs", environmentId: "dev" })).rejects.toThrow("重新打开会话");
+    await result.current.listMcpServers({ name: "docs", environmentId: "local" });
     thread = "a";
     listMcpServers.mockResolvedValueOnce({ data: [], nextCursor: "next" });
     await result.current.listMcpServers();
@@ -24,6 +24,7 @@ describe("useAgentCommands", () => {
     expect(listMcpServers.mock.calls).toEqual([
       [{ ...page, threadId: null, detail: "full", serverName: "docs" }],
       [{ ...page, threadId: null, detail: "toolsAndAuthOnly" }],
+      [{ ...page, threadId: null, detail: "full", serverName: "docs" }],
       [{ ...page, threadId: "a", detail: "toolsAndAuthOnly" }],
       [{ ...page, threadId: "a", detail: "toolsAndAuthOnly", cursor: "next" }],
       [{ ...page, threadId: "a", detail: "full", serverName: "docs", environmentId: "dev" }],

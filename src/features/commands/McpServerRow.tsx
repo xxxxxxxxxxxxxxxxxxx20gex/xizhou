@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ChevronRight, Server } from "lucide-react";
 import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
 import { errorMessage } from "../../shared/errors";
-import type { McpQuery, McpRegistration } from "../extensions/mcpConfig";
+import { matchMcpRegistration, type McpConfig, type McpQuery, type McpRegistration } from "../extensions/mcpConfig";
 
 const authLabels: Record<McpServerStatus["authStatus"], string> = {
   unknown: "", unsupported: "无需登录", notLoggedIn: "未登录", bearerToken: "Token", oAuth: "OAuth",
@@ -15,8 +15,7 @@ const statusLabels = {
 interface Props {
   registration: McpRegistration;
   actions?: ReactNode;
-  description?: string;
-  disabled?: boolean;
+  config?: McpConfig;
   loadServers: (query?: McpQuery) => Promise<McpServerStatus[] | null>;
   busy: boolean;
   loggingIn: boolean;
@@ -24,8 +23,15 @@ interface Props {
   preview: (server: McpServerStatus, uri: string) => void;
 }
 
-export function McpServerRow({ registration, actions, description, disabled, loadServers, busy, loggingIn, login, preview }: Props) {
-  const { name, environmentId, pluginId } = registration;
+function sourceLabel(pluginId: string | null, config?: McpConfig): string {
+  if (pluginId) return "插件 · " + pluginId.split("@")[0];
+  if (!config) return "独立 · 其他配置";
+  return config.url ? "独立 · HTTP" : "独立 · 本地命令";
+}
+
+export function McpServerRow({ registration, actions, config, loadServers, busy, loggingIn, login, preview }: Props) {
+  const { name, pluginId } = registration;
+  const disabled = config?.enabled === false;
   const listed = "runtimeStatus" in registration ? registration : undefined;
   const inactive = listed?.runtimeStatus ? listed.runtimeStatus === "disabled" : disabled;
   const [open, setOpen] = useState(false);
@@ -37,22 +43,23 @@ export function McpServerRow({ registration, actions, description, disabled, loa
       return;
     }
     let current = true;
-    void loadServers({ name, environmentId }).then(rows => {
-      const data = rows?.find(row => row.name === name && (row.environmentId ?? null) === (environmentId ?? null)
-        && (row.pluginId ?? null) === (pluginId ?? null));
-      if (!data) throw Error("当前找不到此服务，请刷新列表。");
+    void loadServers({ name, environmentId: registration.environmentId }).then(rows => {
+      const data = matchMcpRegistration(registration, rows ?? []);
+      if (!data) throw Error("无法确定对应的服务，请刷新列表。");
       if (current) setResult({ forRow: registration, data });
     }).catch(error => {
       if (current) setResult({ forRow: registration, error: errorMessage(error) });
     });
     return () => { current = false; };
-  }, [open, inactive, registration, loadServers, name, environmentId, pluginId]);
+  }, [open, inactive, registration, loadServers, name]);
 
   const details = result?.forRow === registration ? result : undefined;
   const server = details?.data ?? listed;
   const tools = Object.keys(server?.tools ?? {});
-  const status = server?.runtimeStatus ?? listed?.runtimeStatus ?? (disabled ? "disabled" : server ? "unknown" : "configured");
-  const source = pluginId ? "插件 · " + pluginId.split("@")[0] : description ?? "独立 · 其他配置";
+  const fallback = server ? "unknown" : "configured";
+  const status = server?.runtimeStatus ?? listed?.runtimeStatus ?? (disabled ? "disabled" : fallback);
+  const source = sourceLabel(pluginId, config);
+  const environmentId = server?.environmentId ?? registration.environmentId;
   const subtitle = [source, environmentId != null && "环境：" + environmentId, server && authLabels[server.authStatus]].filter(Boolean).join(" · ");
   return <div className="mcp-server-entry">
     <div className="mcp-server-heading">
