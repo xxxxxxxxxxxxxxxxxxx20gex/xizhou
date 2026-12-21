@@ -34,6 +34,7 @@ try {
       const [text,setText] = React.useState("");
       const [skills,setSkills] = React.useState([]);
       window.insertPlugin = () => setSkills([{type:"mention",name:"video",label:"Remotion",path:"plugin://video@demo",offset:text.length}]);
+      window.insertOffice = ids => setSkills([{type:"pluginGroup",name:"栖舟办公",path:"group:office",pluginIds:ids,offset:text.length}]);
       window.insertSkill = () => setSkills([{name:"audit",label:"项目文档质量治理规范",path:"audit",offset:text.length}]);
       window.currentDraft = text;
       return React.createElement(ComposerInput,{inputRef,value:text,skills,placeholder:"输入下一条消息，当前回答完成后发送…",
@@ -253,6 +254,14 @@ try {
       await page.keyboard.insertText("生成视频");
       assert.equal(await page.evaluate(()=>window.currentDraft),"生成视频");
       await plugin.click();
+      assert.equal(await input.inputValue(),"生成视频");
+      await page.evaluate(()=>window.insertOffice(["documents@demo","pdf@demo"]));
+      const office = page.getByRole("button",{name:"移除插件 栖舟办公"});
+      await office.waitFor({timeout:2500});
+      assert.match(await office.getAttribute("title"),/documents、pdf/);
+      await page.evaluate(()=>window.insertOffice(["documents@demo"]));
+      await page.waitForFunction(()=>!document.querySelector(".plugin-reference")?.title.includes("pdf"));
+      await office.click();
       assert.equal(await input.inputValue(),"生成视频");
       await input.fill("请用");
       await input.focus();

@@ -69,7 +69,7 @@
 
 .composer-add-menu button:hover:not(:disabled),
 .composer-add-menu button:focus-visible,
-.file-mention-menu button[aria-selected="true"] {
+.mention-row:has([aria-selected="true"]) {
   background: color-mix(in srgb, var(--menu-selected) 95%, var(--text-primary));
 }
 .composer-add-menu button:focus-visible { outline: 2px solid var(--accent-info); outline-offset: -2px; }
@@ -95,7 +95,24 @@
 .file-mention-menu .lucide-sheet { color: var(--accent-success); }
 .file-mention-menu .lucide-files { color: var(--accent-danger); }
 .file-mention-menu .lucide-presentation { color: var(--accent-warning); }
-.file-mention-menu .mention-disclosure { margin-left: auto; width: 14px; color: var(--menu-detail); }
+.mention-row { display: flex; border-radius: var(--radius-panel); }
+.mention-row > [role="option"] { min-width: 0; }
+.file-mention-menu .mention-disclosure {
+  flex: none;
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+  color: var(--text-secondary);
+  position: relative;
+}
+.mention-disclosure::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 16px;
+  border-left: 1px solid var(--border-subtle);
+}
+.mention-disclosure:hover { background: var(--surface-selected); }
 .composer-add-menu button:disabled > * { color: inherit; }
 
 .composer-add-menu kbd,

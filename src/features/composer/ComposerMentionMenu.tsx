@@ -33,6 +33,7 @@ interface Choice {
   title: string;
   subtitle: string;
   choose: () => void;
+  expand?: () => void;
 }
 
 type LocalPlugins = Awaited<ReturnType<Props["listLocalPlugins"]>>;
@@ -55,7 +56,7 @@ function mentionCatalog(home: string, scope: Scope, skills: SkillMetadata[], pac
     const id = packageId(pkg.name);
     if (allowed.has(pkg.name) && !disabled.has(id) && pkg.mcpServers?.length) ids.add(id);
   }
-  const officeIds = new Set(office.map(row => row.skill.pluginId));
+  const officeIds = new Set(office.flatMap(row => row.skill.pluginId ?? []));
   const options = selectable.filter(skill => !officeMember(skill)).map(skill => skillOption(skill, home));
   return { office, officeIds, ids, titles, options, policyError };
 }
@@ -69,9 +70,11 @@ function extensionChoices(
 ): Choice[] {
   const term = query.toLocaleLowerCase();
   const rows: Choice[] = [];
-  const groupOffice = !showOffice && ("栖舟办公".includes(term) || "office".startsWith(term));
-  if (groupOffice && office.length) {
-    rows.push({ key: "office", Icon: BriefcaseBusiness, title: "栖舟办公", subtitle: office.map(item => item.title).join("、"), rank: 0, choose: openOffice });
+  const groupOffice = !showOffice && ("栖舟办公".includes(term) || "office".startsWith(term) || ["办公插件", "栖舟办公插件"].includes(term));
+  if (groupOffice && officeIds.size) {
+    rows.push({ key: "office", Icon: BriefcaseBusiness, title: "栖舟办公", subtitle: office.map(item => item.title).join("、"),
+      rank: 0, expand: openOffice,
+      choose: () => onExtension({ type: "pluginGroup", name: "栖舟办公", path: "group:office", pluginIds: [...officeIds] }) });
   }
   if (!showOffice) {
     for (const id of ids) {
@@ -178,6 +181,11 @@ export function ComposerMentionMenu(props: Props): ReactElement {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       if (!items.length) return false;
       setSelection(items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].key);
+    } else if (event.key === "ArrowRight" && items[index]?.expand) {
+      items[index].expand();
+    } else if (event.key === "ArrowLeft" && showOffice) {
+      setOfficeQuery(null);
+      setSelection("office");
     } else if (event.key === "Enter" || event.key === "Tab") {
       if (!items.length && !(loading && event.key === "Enter")) return false;
       items[index]?.choose();
@@ -196,16 +204,20 @@ export function ComposerMentionMenu(props: Props): ReactElement {
   }, [index, query, showOffice, items.length]);
 
   return <div ref={list} className="file-mention-menu" role="listbox" id="composer-mentions" aria-label={showOffice ? "栖舟办公" : "技能、插件与项目文件"}>
-    {items.map(({ key, section, Icon, title, subtitle, choose }, i) => <Fragment key={key}>
+    {items.map(({ key, section, Icon, title, subtitle, choose, expand }, i) => <Fragment key={key}>
       {section && <div className="mention-section" role="presentation">{section}</div>}
-      <button type="button" role="option" id={`mention-option-${i}`} aria-selected={i === index} tabIndex={-1}
-        title={subtitle ? title + " · " + subtitle : title} aria-keyshortcuts={key === "attach" ? "Control+U" : undefined}
-        onMouseMove={() => { if (i !== index) setSelection(key); }} onMouseDown={event => event.preventDefault()} onClick={choose}>
-        <Icon aria-hidden="true" />
-        <span><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</span>
-        {key === "attach" && <kbd>Ctrl+U</kbd>}
-        {key === "office" && <ChevronRight className="mention-disclosure" aria-hidden="true" />}
-      </button>
+      <div className="mention-row" role="presentation" onMouseDown={event => event.preventDefault()}
+        onMouseMove={() => { if (i !== index) setSelection(key); }}>
+        <button type="button" role="option" id={`mention-option-${i}`} aria-selected={i === index} tabIndex={-1}
+          title={expand ? "引用整组 · " + subtitle : subtitle ? title + " · " + subtitle : title}
+          aria-keyshortcuts={key === "attach" ? "Control+U" : undefined} onClick={choose}>
+          <Icon aria-hidden="true" />
+          <span><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</span>
+          {key === "attach" && <kbd>Ctrl+U</kbd>}
+        </button>
+        {expand && <button type="button" className="mention-disclosure" tabIndex={-1} onClick={expand}
+          aria-label="选择办公技能" title="选择办公技能 (→)" aria-keyshortcuts="ArrowRight"><ChevronRight aria-hidden="true" /></button>}
+      </div>
     </Fragment>)}
     {!items.length && <p role="status">{loading ? "搜索中…" : "没有匹配的技能、插件或文件"}</p>}
     {[...new Set([...(catalog?.errors ?? []), directory.policyError, matches?.error])].map(error =>

@@ -124,7 +124,8 @@ function select(skill) {
 }
 
 await check("V02", async (ctx) => {
-  const params = await fixture(ctx, true);
+  const params = await fixture(ctx, false, 2);
+  await writePackage(ctx.cwd, name, true);
   const client = await ctx.connect();
   const initial = markers("V02 absent", await client.turn(await client.start()));
   assert(!initial.catalog && !initial.skill && !initial.body);
@@ -136,6 +137,16 @@ await check("V02", async (ctx) => {
   assert(unused.catalog && !unused.body && !unused.skill && !unused.package);
   assert(mentioned.catalog && !mentioned.body && used.body && used.skill);
   assert([initial, unused, mentioned, used].every(result => !result.mcp));
+  const second = "probe-pack-1";
+  await client.rpc("plugin/install", { ...params, pluginName: second });
+  const { payload } = await client.turn(await client.start(), [name, second].map(name =>
+    ({ type: "mention", name, path: "plugin://" + name + "@local-probe" })));
+  const content = JSON.stringify(payload.input);
+  for (const plugin of [name, second]) {
+    assert.equal(content.split("Capabilities from the `" + plugin + "` plugin:").length - 1, 1);
+  }
+  assert(!content.includes("SKILL_BODY_987"));
+  console.log("V02: two plugin mentions in one turn, both capability hints, no skill bodies");
 });
 
 function launch(cwd) {

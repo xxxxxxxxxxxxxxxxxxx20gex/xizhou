@@ -2,7 +2,22 @@ import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata"
 import { errorMessage } from "../../shared/errors";
 import { effectiveMode, managedPackageName, readRules, type Scope } from "../extensions/pluginPolicy";
 import type { PersonalPackage } from "../extensions/pluginPackages";
-import { builtins, localFolder, matchesSkillQuery, skillInfo } from "./skillCatalog";
+import type { ExtensionMention } from "../runtime/sessionInput";
+import { builtins, localFolder, matchesSkillQuery, officeMember, skillInfo } from "./skillCatalog";
+
+export function refreshSelectedSkills(selected: ExtensionMention[], skills: SkillMetadata[]) {
+  const enabled = skills.filter(skill => skill.enabled);
+  const paths = new Set(enabled.map(skill => skill.path));
+  const office = new Set(enabled.filter(officeMember).map(skill => skill.pluginId));
+  return selected.flatMap<ExtensionMention>(item => {
+    if (item.type === "mention") return [item];
+    if (item.type !== "pluginGroup") return paths.has(item.path) ? [item] : [];
+    // Refresh can narrow a selection, but never implicitly add a new source.
+    const pluginIds = item.pluginIds.filter(id => office.has(id));
+    if (pluginIds.length === item.pluginIds.length) return [item];
+    return pluginIds.length ? [{ ...item, pluginIds }] : [];
+  });
+}
 
 // @ also has installation records, including packages with only MCP servers.
 export function selectableSkills(home: string, scope: Scope, skills: SkillMetadata[], packages?: PersonalPackage[]) {

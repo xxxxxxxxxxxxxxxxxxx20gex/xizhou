@@ -19,8 +19,12 @@ export interface FileMention {
   path: string;
 }
 
-// Label and insertion offset belong to the draft only. buildUserInput sends the native name and path.
-export type ExtensionMention = ({ type?: "skill"; name: string; path: string } | Extract<UserInput, { type: "mention" }>) & {
+// Groups, labels and insertion offsets exist only in the draft.
+export type ExtensionMention = (
+  | { type?: "skill"; name: string; path: string }
+  | Extract<UserInput, { type: "mention" }>
+  | { type: "pluginGroup"; name: string; path: "group:office"; pluginIds: readonly string[] }
+) & {
   label?: string;
   offset?: number;
 };
@@ -81,9 +85,25 @@ export function buildUserInput(
   skills: ExtensionMention[],
   images: ImageAttachment[] = [],
 ): UserInput[] {
+  const plugins = new Set<string>();
+  const extensions: UserInput[] = [];
+  function addPlugin(name: string, path: string) {
+    if (plugins.has(path)) return;
+    plugins.add(path);
+    extensions.push({ type: "mention", name, path });
+  }
+  for (const item of skills) {
+    if (item.type === "pluginGroup") {
+      for (const id of item.pluginIds) addPlugin(id.split("@")[0], "plugin://" + id);
+    } else if (item.type === "mention") {
+      addPlugin(item.name, item.path);
+    } else {
+      extensions.push({ type: "skill", name: item.name, path: item.path });
+    }
+  }
   return [
     textInput(message, mentions),
-    ...skills.map((item): UserInput => ({ type: item.type ?? "skill", name: item.name, path: item.path })),
+    ...extensions,
     ...images.flatMap((image): UserInput[] => {
       if ("path" in image && typeof image.path === "string") {
         return [{ type: "localImage", path: image.path }];

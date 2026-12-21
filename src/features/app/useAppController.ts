@@ -9,6 +9,7 @@ import {
   type PermissionMode,
 } from "../approvals/permissionModes";
 import { commandDisabled } from "../commands/SlashCommandMenu";
+import { refreshSelectedSkills } from "../commands/skillSelection";
 import { activeSlashCommandQuery, matchingSlashCommands } from "../commands/slashCommands";
 import { composerSubmitAction } from "../composer/SendModeControl";
 import { useComposerSubmission } from "../composer/useComposerSubmission";
@@ -97,7 +98,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     if (!session.codexHome || !hasSelectedSkills()) return;
     let active = true;
     void listAvailableSkills(true).then((items) => {
-      if (active) setSkills((selected) => selected.filter((skill) => skill.type === "mention" || items.some((item) => item.path === skill.path && item.enabled)));
+      if (active) setSkills(selected => refreshSelectedSkills(selected, items));
     }).catch((error) => { if (active) setUiError(errorMessage(error)); });
     return () => { active = false; };
   }, [session.skillsRevision, session.codexHome, listAvailableSkills, setSkills]);

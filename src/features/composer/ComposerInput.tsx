@@ -38,11 +38,13 @@ function renderEditor(editor: HTMLElement, text: string, skills: ExtensionMentio
     const offset = Math.min(text.length, skill.offset ?? 0);
     if (offset > start) fragment.append(text.slice(start, offset));
     const token = document.createElement("span");
-    const plugin = skill.type === "mention";
+    const plugin = skill.type === "mention" || skill.type === "pluginGroup";
     token.className = plugin ? "composer-reference plugin-reference" : "composer-reference";
     token.contentEditable = "false";
     token.textContent = skill.label || skill.name;
-    token.title = (plugin ? skill.path.slice("plugin://".length) : skill.name) + " · 点击移除";
+    const detail = skill.type === "pluginGroup" ? skill.pluginIds.map(id => id.split("@")[0]).join("、")
+      : skill.type === "mention" ? skill.path.slice("plugin://".length) : skill.name;
+    token.title = detail + " · 点击移除";
     token.tabIndex = 0;
     token.setAttribute("role", "button");
     token.setAttribute("aria-label", (plugin ? "移除插件 " : "移除技能 ") + token.textContent);
@@ -81,7 +83,11 @@ export function ComposerInput({ inputRef, value, skills, placeholder, controls, 
       // Leave native edits and IME composition in place. Rebuild only after external changes.
       const current = readEditor(input);
       if (current.text !== value || current.skills.length !== inline.length ||
-        inline.some((skill, i) => current.skills[i].path !== skill.path || current.skills[i].offset !== Math.min(value.length, skill.offset ?? 0))) {
+        inline.some((skill, i) => {
+          const token = current.skills[i];
+          return token.path !== skill.path || token.offset !== Math.min(value.length, skill.offset ?? 0)
+            || (skill.type === "pluginGroup" && (token.type !== "pluginGroup" || token.pluginIds !== skill.pluginIds));
+        })) {
         renderEditor(input, value, inline);
         if (focus) {
           input.focus({ preventScroll: true });

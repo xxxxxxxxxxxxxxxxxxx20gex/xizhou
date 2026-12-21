@@ -53,10 +53,47 @@ it("uses full plugin identities, filters disabled packages and loads the catalog
   expect(props.listSkills).toHaveBeenCalledOnce();
 });
 
-it("offers one office entry and selects only the requested enabled skill", async () => {
+it.each(["办公", "栖舟办公", "办公插件", "Office"])("selects office directly for @%s with distinct enabled sources", async query => {
+  const props = fixture();
+  const [word, , pdf] = await props.listSkills();
+  const sheet = { ...word, name: "spreadsheets:spreadsheets", path: "sheet", pluginId: "spreadsheets@openai-primary-runtime" };
+  const listSkills = async () => [word, sheet, { ...sheet, path: "live", name: "spreadsheets:excel-live-control" },
+    pdf, { ...word, pluginId: "documents@other" }, { ...word, name: "presentations", pluginId: "presentations@openai-primary-runtime" }];
+  const listLocalPlugins = async () => [{ id: "presentations@openai-primary-runtime", title: "Slides", enabled: false }];
+  render(<ComposerMentionMenu {...props} listSkills={listSkills} listLocalPlugins={listLocalPlugins} query={query} />);
+  const row = await screen.findByText("栖舟办公");
+  expect(screen.getAllByRole("option")[0].contains(row)).toBe(true);
+  fireEvent.click(row);
+  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({ type: "pluginGroup", name: "栖舟办公",
+    path: "group:office", pluginIds: [word.pluginId, sheet.pluginId] });
+});
+
+it("moves between the office group and its skills without submitting the draft", async () => {
+  const props = fixture();
+  render(<><input onKeyDown={event => props.ref.current?.(event)} /><ComposerMentionMenu {...props} query="办公" /></>);
+  const input = screen.getByRole("textbox");
+  await screen.findByText("栖舟办公");
+  expect(fireEvent.keyDown(input, { key: "ArrowRight" })).toBe(false);
+  expect(screen.getByText("Word 文档")).toBeTruthy();
+  expect(fireEvent.keyDown(input, { key: "ArrowLeft" })).toBe(false);
+  expect(props.onExtension).not.toHaveBeenCalled();
+  expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
+  expect(props.onExtension).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: "pluginGroup" }));
+});
+
+it("hides the office group when no enabled office member is available", async () => {
+  const props = fixture();
+  render(<ComposerMentionMenu {...props} query="办公"
+    listLocalPlugins={async () => [{ id: "documents@openai-primary-runtime", title: "Documents", enabled: false }]} />);
+  await screen.findByText("办公");
+  expect(screen.queryByText("栖舟办公")).toBeNull();
+  expect(screen.queryByRole("button", { name: "选择办公技能" })).toBeNull();
+});
+
+it("opens individual office skills from the disclosure", async () => {
   const props = fixture();
   render(<ComposerMentionMenu {...props} />);
-  fireEvent.click(await screen.findByText("栖舟办公"));
+  fireEvent.click(await screen.findByRole("button", { name: "选择办公技能" }));
   expect(screen.queryByText("PDF")).toBeNull();
   fireEvent.click(screen.getByText("Word 文档"));
   expect(props.onExtension).toHaveBeenCalledExactlyOnceWith({ name: "documents:documents", path: "C:/sample/word", label: "Word 文档" });

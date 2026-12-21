@@ -2,7 +2,7 @@
 
 - 模块职责：维护 app-server v2 调用面、生成类型和兼容门禁。
 - 当前状态：[生成类型](../../src/generated/app-server)与 `codex-cli 0.177.4` 的 `generate-ts --experimental` 对齐。初始化声明 `experimentalApi: true`，实验已读接口仅通过协议客户端调用。核对可用能力看源码实际调用和探针结果，不以生成文件数量判断；公开包见[测试与发布](testing-release-status.md#最近发布)。
-- 最近变更：主对话通过 `plugin/list` 查询本地目录，限定 `marketplaceKinds: ["local"]`，用 v2 `UserInput.mention` 传递完整插件 ID，舍弃草稿位置与显示名。`mcpServerStatus/list` 区分[列表与单项查询](agent-capabilities-status.md#mcp-配置与运行状态)。
+- 最近变更：主对话通过 `plugin/list` 查询本地目录，限定 `marketplaceKinds: ["local"]`，[输入序列化](../../src/features/runtime/sessionInput.ts)将办公组合展开为多条 v2 `UserInput.mention`，按完整插件 ID 去重，不传组合标识、草稿位置和显示名。`mcpServerStatus/list` 区分[列表与单项查询](agent-capabilities-status.md#mcp-配置与运行状态)。
 - 当前接口：[扩展客户端](../../src/features/runtime/extensionClient.ts)复用 `plugin/read`、`plugin/install`、`plugin/uninstall` 与 `turn/start.disabledPluginIds`。用 `config/read` 核对服务包注册，不主动探活。`plugin/read` 返回的来源版本不能证明已安装版本。
 - 仅[临时插件对话](app-server-client-status.md#连接和消息归属)使用实验字段 `thread/start.dynamicTools` 和反向请求 `item/tool/call`。动态工具列表不能限制内核的全部工具。
 - 权限与历史：通过 `permissionProfile/list`、`permissions`、`activePermissionProfile` 和 `thread/resume.initialTurnsPage` 同步。命名权限不能和 `sandbox` / `sandboxPolicy` 混传。见[审批](approvals-status.md)和[项目与线程](workspace-thread-status.md)。
@@ -11,7 +11,7 @@
 - 实验边界：为保留 legacy 会话编辑能力，在 Rust 启动参数中开启官方 `background_paginated_rollout_migration`；参数单测、CLI 迁移和启动后台迁移均有真实隔离证据。数据格式与回退边界见 [ADR-005](../decisions/ADR-005-native-history-migration.md)。
 - 已知问题：`turn/settings/update` 默认仍受 `step_model_switching` 限制，不能承诺当前运行回合立即换模；Core 会为栖舟主动开启的迁移实验参数发送一次开发功能提示，栖舟精确过滤该已知提示，其他 warning 仍进入诊断；AST 门禁只覆盖字面量调用，不能替代真实协议探针。无 CI 门禁。
 - 产品边界：`ThreadAttachment` 是 JSON 元数据接口；栖舟仍使用隔离 CODEX_HOME 中的本地图片存储，不假定 Core 会管理图片文件回收。账户、Gateway OAuth、Connector、插件市场及实时音频不接入。
-- 验证证据：2026-12-20，隔离 Core 0.177.4 与模拟网关验证插件动态工具往返。2026-12-21，`pnpm test:protocol-surface`、`pnpm runtime:probe-plugins I02` 和原生输入序列化测试通过。分页、回退、分叉与冷恢复等见[内核专项](testing-release-status.md#内核与技能)。
+- 验证证据：2026-12-20，隔离 Core 0.177.4 与模拟网关验证插件动态工具往返。2026-12-21，`pnpm test:protocol-surface`、插件探针 V02、I02 和原生输入序列化测试通过。V02 验证同一回合两条插件引用均产生能力说明，未附带技能正文。分页、回退、分叉与冷恢复等见[内核专项](testing-release-status.md#内核与技能)。
 - 下一步：真实 WebView2 的历史编辑与大型旧库迁移验收，再单独评估运行回合模型切换。
 - 相关决策：[ADR-003：Runtime 兼容更新](../decisions/ADR-003-compatible-runtime-updates.md)。
 - 最后更新：2026-12-21

@@ -29,7 +29,7 @@ const session = vi.hoisted(() => ({
   codexHome: "C:/CS",
   startNewTask: vi.fn(),
   skillsRevision: 0,
-  listSkills: vi.fn(async () => []),
+  listSkills: vi.fn(async (): Promise<import("../../generated/app-server/v2/SkillMetadata").SkillMetadata[]> => []),
   turns: [{ id: "t", status: "completed", items: [{ type: "userMessage", id: "u" }] }],
   revertLastMessage: vi.fn(async () => {}),
   send: vi.fn(async () => true),
@@ -149,6 +149,24 @@ it("only revalidates selected skills when their source changes", async () => {
   session.codexHome = "D:/new";
   await act(async () => { rerender(); });
   expect(session.listSkills).toHaveBeenCalledOnce();
+  expect(result.current.skills).toEqual([]);
+  session.skillsRevision = 0;
+});
+
+it("narrows an office draft after a skill change and removes it when no selected source remains", async () => {
+  const { result, rerender } = renderHook(useAppController);
+  const word = { name: "documents", pluginId: "documents@openai-primary-runtime", path: "word",
+    enabled: true, scope: "user" as const, description: "" };
+  const group = { type: "pluginGroup" as const, name: "栖舟办公", path: "group:office" as const,
+    pluginIds: [word.pluginId, "pdf@openai-primary-runtime"] };
+  act(() => result.current.selectExtension(group));
+  session.listSkills.mockResolvedValueOnce([word, { ...word, name: "pdf", pluginId: group.pluginIds[1], enabled: false },
+    { ...word, name: "presentations", pluginId: "presentations@openai-primary-runtime" }]);
+  session.skillsRevision++;
+  await act(async () => rerender());
+  expect(result.current.skills).toEqual([{ ...group, pluginIds: [word.pluginId], offset: 0 }]);
+  session.skillsRevision++;
+  await act(async () => rerender());
   expect(result.current.skills).toEqual([]);
   session.skillsRevision = 0;
 });
