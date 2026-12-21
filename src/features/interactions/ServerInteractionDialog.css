@@ -1,3 +1,10 @@
+.interaction-pending {
+  position: fixed; z-index: 20; top: 54px; right: var(--space-4);
+  padding: 8px 14px; color: var(--text-primary); background: var(--surface-panel);
+  box-shadow: var(--shadow-popover); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel); font-size: var(--text-ui); cursor: pointer;
+}
+
 .interaction-backdrop {
   position: fixed;
   z-index: 32;

@@ -7,7 +7,7 @@ import { sendOrQueue, type AgentSession } from "../runtime/useAgentSession";
 import { ThreadRevertHistoryError } from "../runtime/useThreadRevert";
 import { userMessagePresentation } from "../runtime/userMessagePresentation";
 import { extensionMentions, validatedUserInput } from "../runtime/sessionInput";
-import { collaborationModeForIntent, toggleComposerIntent, type ComposerIntent, type SelectableComposerIntent } from "./composerIntent";
+import { collaborationModeForIntent, toggleComposerIntent, type SelectableComposerIntent } from "./composerIntent";
 import type { useComposerDraft } from "./useComposerDraft";
 
 interface Props {
@@ -23,7 +23,7 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
   const [editingMessage, setEditingMessage] = useState<{ threadId: string; turnId: string } | null>(null);
   const [commandNotice, setCommandNotice] = useState("");
   const [commandPanel, setCommandPanel] = useState<"attachments" | "skills" | "mcp" | "review" | { plugins: string | PersonalPackage } | null>(null);
-  const [composerIntent, setComposerIntent] = useState<ComposerIntent>("default");
+  const { composerIntent, setComposerIntent } = composer;
   const editSubmittingRef = useRef(false);
   const composerRef = useRef<HTMLDivElement>(null);
   const collaborationMode = collaborationModeForIntent(composerIntent);

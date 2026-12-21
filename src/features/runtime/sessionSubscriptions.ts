@@ -56,6 +56,7 @@ import { reportActivity } from "../../plugins/workspaceActivity";
 interface Handlers {
   currentThreadId: () => string | null;
   dispatch: (action: AgentSessionAction) => void;
+  observeTurn?: (threadId: string, action: AgentSessionAction) => void;
   onTurnStarted: (notification: TurnStartedNotification) => void;
   onTurnCompleted: (notification: TurnCompletedNotification) => void;
   onError: (notification: ErrorNotification) => void;
@@ -110,8 +111,9 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
     mainAction: (notification: T) => AgentSessionAction,
   ) {
     const notification = params as T;
+    const action = mainAction(notification);
+    handlers.observeTurn?.(notification.threadId, action);
     if (notification.threadId === handlers.currentThreadId()) {
-      const action = mainAction(notification);
       handlers.dispatch(action);
       if (action.type === "itemCompleted" && action.notification.item.type === "userMessage") {
         reportActivity("messageAccepted");
@@ -121,7 +123,7 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
         if (kind === "agentMessage" || kind === "commandExecution" || kind === "fileChange") reportActivity("producing");
       }
     } else if (handlers.sideChat?.ownsThread(notification.threadId)) {
-      handlers.sideChat.dispatch(notification.threadId, mainAction(notification));
+      handlers.sideChat.dispatch(notification.threadId, action);
     }
   }
 

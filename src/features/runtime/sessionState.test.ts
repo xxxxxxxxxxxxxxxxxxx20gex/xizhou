@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { Turn } from "../../generated/app-server/v2/Turn";
+import { LiveTurns } from "./liveTurns";
 import { buildUserInput } from "./sessionInput";
 import { agentSessionReducer, initialAgentSessionState } from "./sessionState";
 
@@ -98,6 +99,30 @@ describe("optimistic steering", () => {
     expect(failed.turns[0].items.map((i) => i.id)).toEqual(["original", "local-user:steer:steer-2"]);
     expect(agentSessionReducer(state, { type: "steerFailed", threadId: "other", clientId: "steer-1" })).toBe(state);
     expect(agentSessionReducer(state, { type: "optimisticSteer", threadId: "other", turnId: "turn-1", clientId: "steer-3", userInput: input })).toBe(state);
+  });
+});
+
+describe("LiveTurns", () => {
+  it("merges background deltas once and refuses a late start after completion", () => {
+    const live = new LiveTurns();
+    const ongoing = turn("a");
+    const snapshot = thread([ongoing]);
+    snapshot.status = { type: "active", activeFlags: [] };
+    live.start(snapshot.id, ongoing);
+    for (const delta of ["你", "好"]) {
+      live.observe(snapshot.id, { type: "agentDelta", notification: { threadId: snapshot.id, turnId: "a", itemId: "answer", delta } });
+    }
+    live.restore(snapshot, true);
+    live.restore(snapshot, true);
+    expect(snapshot.turns[0].items).toEqual([expect.objectContaining({ text: "你好" })]);
+    expect(live.restore({ ...snapshot, id: "unrelated" }, true)).toBeUndefined();
+    live.finish(snapshot.id, { ...snapshot.turns[0], status: "completed" });
+    expect(live.start(snapshot.id, ongoing)).toBe(false);
+    live.restore(snapshot, false);
+    expect(snapshot.turns[0].status).toBe("completed");
+    expect(snapshot.status.type).toBe("idle");
+    live.reset();
+    expect(live.start(snapshot.id, ongoing)).toBe(true);
   });
 });
 

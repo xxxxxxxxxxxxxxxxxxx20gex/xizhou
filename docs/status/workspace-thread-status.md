@@ -2,7 +2,7 @@
 
 - 模块职责：管理项目目录、历史列表、主会话与侧聊的生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
-- 最近变更：排队前被插件规则拦截时提示「入队失败」，支持恢复编辑。未收到发送回执时仍提示核对会话。
+- 最近变更：草稿、模式和附件按数据目录与会话隔离。新建线程接手提交中的草稿，回执只能移除原提交版本。退出或切目录后不恢复草稿。
 - 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
 - 最后更新：2026-12-21
 
@@ -13,6 +13,7 @@
 - 切换数据目录后清空旧列表、回执、归档视图和分页游标；离线切换在下次连接后加载首页。普通内核重启保留列表和会话恢复逻辑。
 - 历史按活跃时间每页 30 条。标题优先 Core 名称，否则取首条预览的 Markdown 纯文本，再回退到“未命名会话”。显示上限 60 个字素，不截断写回。列表加载期间合并改名、分组、运行和已读通知，排除已删除行。
 - [智能命名](../../src/features/runtime/firstTurnTitles.ts)：仅在创建主会话且有首条文本时登记，首轮成功后最多触发一次[轻量请求](model-config-status.md#目录与参数)，不追加对话回合。写入前用 `thread/read` 复核名称，复用 `thread/name/set` 和 `thread/name/updated`。失败、中断、编辑重发或恢复不补跑。手动改名、回退、归档、删除及内核停止会使待处理结果失效。
+- [实时回合](../../src/features/runtime/liveTurns.ts)为最近 12 个主会话各保留一轮增量，恢复时与回执按 ID 合并。进程重置后清空，不据磁盘未完成标记开放停止或引导。断线时保留草稿并提示重新连接核对。审批只处理[当前展示的请求](approvals-status.md)。
 - `thread/resume` 同时恢复权限与 `initialTurnsPage`，按游标补齐最近 200 轮。切换成功后再退订上一空闲会话；重置使在途响应失效。普通分叉使用 `thread/fork(lastTurnId, excludeTurns: true)`，再分页读取历史。旧会话保留原生读取／恢复路径，不能假定[后台迁移](../decisions/ADR-005-native-history-migration.md)已经完成。
 - `thread/list.readStates` 与 `thread/readState/changed` 驱动蓝点。打开成功时标为已读；前台自动已读还要求窗口聚焦、页面可见、时间线到底且显示匹配的最新完成回合。手动未读 `threadStart` 不因聚焦清除。更新带 `expectedRevision`，冲突刷新，不盲重试。无回执或归档时不提供操作。
 

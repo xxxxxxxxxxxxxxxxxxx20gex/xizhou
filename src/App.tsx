@@ -155,6 +155,7 @@ function App() {
     setSkillEnabled,
     clearActiveGoal,
   } = useAppController({ onOpenSketch: () => setSketchOpen(true) });
+  const [positions] = useState(() => new Map<string, { id: string; offset: number }>());
   const typing = useComposerActivity(session.thread?.id, mainView === "conversation" && !!draft);
 
   useLayoutEffect(() => {
@@ -366,6 +367,8 @@ function App() {
           {session.turns.length > 0 ? (
             <ConversationTimeline
               key={session.thread?.id ?? "new"}
+              positions={positions}
+              storageScope={session.codexHome}
               turns={session.turns}
               running={session.running}
               retryingMessage={session.retryingMessage}
@@ -397,7 +400,7 @@ function App() {
               threadId={session.thread?.id}
               onShowStatus={(destination) => openPreferences(destination)}
             />
-            {session.error && <div className="composer-error" role="alert">{session.error}</div>}
+            {session.error && <div className="composer-error" role="alert">{session.error}{session.canRestore && <button type="button" className="secondary-button" onClick={() => void session.restart()}>重新连接</button>}</div>}
             <TransientNotice key={session.thread?.id ?? "new"} message={uiError} onDismiss={() => setUiError("")} />
             <TransientNotice message={commandNotice} onDismiss={() => setCommandNotice("")} tone="success" />
             {!session.thread && <WorkspaceSelector
@@ -584,7 +587,8 @@ function App() {
         onClose={() => setPreferencesOpen(false)}
         onSave={savePersonalization}
       />}
-      <ServerInteractionDialog store={session.interactionStore} />
+      <ServerInteractionDialog store={session.interactionStore} activeThreadId={session.thread?.id ?? null}
+        isMainThread={session.hasMainThread} onOpen={id => { setMainView("conversation"); void session.openThread(id); }} />
     </main>
     </ImageAnnotationContext.Provider>
   );

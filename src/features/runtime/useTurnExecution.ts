@@ -163,7 +163,10 @@ export function useTurnExecution(props: Props) {
         clientId,
         collaborationMode,
         props.settings,
-      );
+      ).catch(error => {
+        if (error instanceof RpcResponseError || error instanceof RpcNotSentError) throw error;
+        throw new Error("发送结果待核对，草稿已保留。请重新打开会话查看最近回复。 " + errorMessage(error));
+      });
       if (isCurrent() && firstModel) props.titles?.started(threadId, response.turn.id);
       if (!isCurrent() || props.threadIdRef.current !== threadId) return true;
       if (props.completedTurnIdRef.current !== response.turn.id && response.turn.status === "inProgress") {

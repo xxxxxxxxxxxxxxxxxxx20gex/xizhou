@@ -12,6 +12,8 @@ import "./ConversationTimeline.css";
 
 interface Props {
   turns: Turn[];
+  positions?: Map<string, { id: string; offset: number }>;
+  storageScope?: string;
   running: boolean;
   onEditMessage?: (item: Extract<ThreadItem, { type: "userMessage" }>) => void;
   onAnswerQuestions?: (text: string) => Promise<boolean> | boolean;
@@ -82,6 +84,7 @@ function isAtBottom(scroller: HTMLElement): boolean {
 
 export function ConversationTimeline({
   turns,
+  positions, storageScope,
   running,
   onEditMessage,
   onAnswerQuestions,
@@ -108,7 +111,14 @@ export function ConversationTimeline({
   const programmaticScrollRef = useRef(false);
   const manualScrollLockRef = useRef(false);
   const manualScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const anchorRef = useRef<{ index: number; offset: number } | null>(null);
+  const anchorRef = useRef<{ id: string; offset: number } | null>(null);
+  const positionKey = JSON.stringify([storageScope, threadId]);
+  useLayoutEffect(() => () => {
+    if (!positions || !threadId) return;
+    positions.delete(positionKey);
+    if (!followLatestRef.current && anchorRef.current) positions.set(positionKey, anchorRef.current);
+    if (positions.size > 64) positions.delete(positions.keys().next().value!);
+  }, [positions, positionKey, threadId]);
   const previousThreadIdRef = useRef(threadId);
   const [atBottom, setAtBottom] = useState(true);
   const attemptedReceipt = useRef<string | null>(null);
@@ -186,7 +196,7 @@ export function ConversationTimeline({
     const anchor = candidate && candidate.offsetTop + candidate.offsetHeight > top
       ? candidate : children[index + 1] as HTMLElement | undefined;
     if (anchor) anchorRef.current = {
-      index: Number(anchor.dataset.turnIndex ?? 0),
+      id: anchor.dataset.turnId ?? "",
       offset: anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top,
     };
   }, []);
@@ -323,7 +333,7 @@ export function ConversationTimeline({
       }
       const anchor = anchorRef.current;
       if (!anchor || followLatestRef.current || atBottomRef.current) return;
-      const target = scroller.querySelector<HTMLElement>(`[data-turn-index="${anchor.index}"]`);
+      const target = Array.from(scroller.children).find(el => (el as HTMLElement).dataset.turnId === anchor.id);
       if (!target) return;
       const nextOffset = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
       const delta = nextOffset - anchor.offset;
@@ -363,9 +373,27 @@ export function ConversationTimeline({
     }
     if (!initializedRef.current) {
       initializedRef.current = true;
+      const saved = positions?.get(positionKey);
+      if (saved) {
+        const index = turns.findIndex(turn => turn.id === saved.id);
+        const frame = scroller.children[index] as HTMLElement | undefined;
+        if (frame) {
+          anchorRef.current = saved;
+          followLatestRef.current = false;
+          scrollToTop(frame.offsetTop - saved.offset);
+          updateBottomState(false);
+          updateVisibleStart();
+          return;
+        }
+      }
       scrollToTop(Math.max(0, scroller.scrollHeight - scroller.clientHeight));
       updateBottomState(true);
       return;
+    }
+    const anchor = anchorRef.current;
+    if (!followLatestRef.current && anchor) {
+      const frame = scroller.children[turns.findIndex(turn => turn.id === anchor.id)] as HTMLElement | undefined;
+      if (frame && Math.abs(frame.offsetTop - anchor.offset - scroller.scrollTop) > 1) scrollToTop(frame.offsetTop - anchor.offset);
     }
     if ((running || latest?.status === "completed") && followLatestRef.current && atBottomRef.current && !manualScrollLockRef.current) {
       const bottom = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
@@ -373,7 +401,7 @@ export function ConversationTimeline({
       updateBottomState(true);
     }
     updateVisibleStart();
-  }, [activeItemTurnIds, latest?.status, mcpProgressByItemId, plansByTurnId, processEventsByTurnId, running, scrollToTop, threadId, turns, updateBottomState, updateVisibleStart]);
+  }, [positions, positionKey, activeItemTurnIds, latest?.status, mcpProgressByItemId, plansByTurnId, processEventsByTurnId, running, scrollToTop, threadId, turns, updateBottomState, updateVisibleStart]);
 
   return (
     <div className="timeline-shell">
@@ -389,6 +417,7 @@ export function ConversationTimeline({
           <div
             className={`conversation-turn-frame ${turnIndex === 0 ? "first" : "separated"} ${turnIndex === turns.length - 1 ? "last" : ""}`}
             data-turn-index={turnIndex}
+            data-turn-id={turn.id}
             key={turn.id}
           >
             <ConversationTurn

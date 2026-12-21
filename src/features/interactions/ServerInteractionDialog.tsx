@@ -12,6 +12,9 @@ import "./ServerInteractionDialog.css";
 
 interface Props {
   store: ServerInteractionStore;
+  activeThreadId?: string | null;
+  isMainThread?: (id: string) => boolean;
+  onOpen?: (id: string) => void;
 }
 
 function approvalLines(interaction: ServerInteraction) {
@@ -55,9 +58,9 @@ function ApprovalInteraction({ interaction, store }: Props & { interaction: Serv
         {approvalLines(interaction).map((line) => <code key={line}>{line}</code>)}
       </div>
       <footer>
-        <button className="secondary-button danger-button" onClick={store.declineCurrent}>拒绝</button>
-        <button className="secondary-button" onClick={() => store.approveCurrent("turn")}>仅本次允许</button>
-        <button className="primary-button" onClick={() => store.approveCurrent("session")}>本会话允许</button>
+        <button className="secondary-button danger-button" onClick={() => store.declineCurrent(interaction)}>拒绝</button>
+        <button className="secondary-button" onClick={() => store.approveCurrent("turn", interaction)}>仅本次允许</button>
+        <button className="primary-button" onClick={() => store.approveCurrent("session", interaction)}>本会话允许</button>
       </footer>
     </>
   );
@@ -84,7 +87,7 @@ function UserInputInteraction({ interaction, store }: Props & { interaction: Ser
         `${question.header}的回答`,
       ));
       assertModelVisibleInput(JSON.stringify(response), "全部回答");
-      store.resolveCurrent({ answers: response });
+      store.resolveCurrent({ answers: response }, interaction);
     } catch (submitError) {
       setInputError(errorMessage(submitError));
     }
@@ -127,7 +130,7 @@ function UserInputInteraction({ interaction, store }: Props & { interaction: Ser
       </div>
       {inputError && <p className="interaction-error">{inputError}</p>}
       <footer>
-        <button className="secondary-button danger-button" onClick={store.declineCurrent}>取消请求</button>
+        <button className="secondary-button danger-button" onClick={() => store.declineCurrent(interaction)}>取消请求</button>
         <button className="primary-button" disabled={!complete} onClick={submit}>提交回答</button>
       </footer>
     </>
@@ -249,7 +252,7 @@ function McpFormInteraction({ interaction, store }: Props & { interaction: Serve
       assertModelVisibleInput(jsonText, "MCP 表单回答");
       const content = JSON.parse(jsonText) as JsonValue;
       assertModelVisibleInput(JSON.stringify(content), "MCP 表单回答");
-      store.resolveCurrent({ action: "accept", content, _meta: null });
+      store.resolveCurrent({ action: "accept", content, _meta: null }, interaction);
     } catch (formError) {
       setJsonError(errorMessage(formError));
     }
@@ -259,7 +262,7 @@ function McpFormInteraction({ interaction, store }: Props & { interaction: Serve
     try {
       const content = validatedFormContent(typedProperties, required, values);
       assertModelVisibleInput(JSON.stringify(content), "MCP 表单回答");
-      store.resolveCurrent({ action: "accept", content, _meta: null });
+      store.resolveCurrent({ action: "accept", content, _meta: null }, interaction);
     } catch (formError) {
       setJsonError(errorMessage(formError));
     }
@@ -285,8 +288,8 @@ function McpFormInteraction({ interaction, store }: Props & { interaction: Serve
           ? <a className="interaction-url" href={url} target="_blank" rel="noreferrer" onClick={(event) => { event.preventDefault(); void openInteractionUrl(url); }}>{url}</a>
           : <p className="interaction-error">服务器返回了不安全的链接，已阻止打开。</p>}
         <footer>
-          <button className="secondary-button danger-button" onClick={store.declineCurrent}>拒绝</button>
-          <button className="primary-button" disabled={!url} onClick={() => store.resolveCurrent({ action: "accept", content: null, _meta: null })}>已打开，继续</button>
+          <button className="secondary-button danger-button" onClick={() => store.declineCurrent(interaction)}>拒绝</button>
+          <button className="primary-button" disabled={!url} onClick={() => store.resolveCurrent({ action: "accept", content: null, _meta: null }, interaction)}>已打开，继续</button>
         </footer>
       </>
     );
@@ -300,7 +303,7 @@ function McpFormInteraction({ interaction, store }: Props & { interaction: Serve
         <p>{params.description}</p>
         <p className="interaction-error">当前 API Key 模式不支持 OpenAI 账户用户验证。</p>
         <footer>
-          <button className="secondary-button danger-button" onClick={store.declineCurrent}>拒绝</button>
+          <button className="secondary-button danger-button" onClick={() => store.declineCurrent(interaction)}>拒绝</button>
         </footer>
       </>
     );
@@ -315,7 +318,7 @@ function McpFormInteraction({ interaction, store }: Props & { interaction: Serve
         <textarea className="interaction-json" value={jsonText} onChange={(event) => setJsonText(event.target.value)} />
         {jsonError && <p className="interaction-error">{jsonError}</p>}
         <footer>
-          <button className="secondary-button danger-button" onClick={store.declineCurrent}>拒绝</button>
+          <button className="secondary-button danger-button" onClick={() => store.declineCurrent(interaction)}>拒绝</button>
           <button className="primary-button" onClick={acceptOpenAiForm}>提交</button>
         </footer>
       </>
@@ -389,7 +392,7 @@ function McpFormInteraction({ interaction, store }: Props & { interaction: Serve
         })}
       </div>
       <footer>
-        <button className="secondary-button danger-button" onClick={store.declineCurrent}>拒绝</button>
+        <button className="secondary-button danger-button" onClick={() => store.declineCurrent(interaction)}>拒绝</button>
         <button className="primary-button" disabled={!complete} onClick={acceptTypedForm}>提交</button>
       </footer>
       {jsonError && <p className="interaction-error">{jsonError}</p>}
@@ -407,10 +410,16 @@ function InteractionContent({ interaction, store }: Props & { interaction: Serve
   return <ApprovalInteraction interaction={interaction} store={store} />;
 }
 
-export function ServerInteractionDialog({ store }: Props) {
-  const interactions = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+export function ServerInteractionDialog({ store, activeThreadId, isMainThread, onOpen }: Props) {
+  const all = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+  const interactions = all.filter(({ params }) => !isMainThread?.(params.threadId) || params.threadId === activeThreadId);
   const interaction = interactions[0];
-  if (!interaction) return null;
+  if (!interaction) {
+    const pending = all[0];
+    return pending && onOpen ? <button type="button" className="interaction-pending" onClick={() => onOpen(pending.params.threadId)}>
+      其他会话待处理 · {all.length}
+    </button> : null;
+  }
   return (
     <div className="interaction-backdrop" role="presentation">
       <section className="interaction-dialog" role="dialog" aria-modal="true" aria-labelledby="interaction-title">

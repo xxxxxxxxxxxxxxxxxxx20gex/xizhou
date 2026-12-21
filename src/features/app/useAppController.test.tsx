@@ -46,6 +46,28 @@ vi.mock("../runtime/useAgentSession", () => ({ useAgentSession: () => session, s
 vi.mock("../../shared/useDropPaths", () => ({ useDropPaths: vi.fn() }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.clearAllMocks(); session.thread = { id: "thread-1", cwd: "C:/work" }; session.codexHome = "C:/CS"; });
 
+it("keeps separate drafts and references through navigation and discards them on directory change", () => {
+  const { result, rerender } = renderHook(useAppController);
+  act(() => {
+    result.current.setDraft("A");
+    result.current.setImages([{ name: "a.png", path: "C:/a.png" }]);
+    result.current.setComposerIntent("plan");
+  });
+  session.thread = { id: "b", cwd: "C:/work" };
+  rerender();
+  expect(result.current.draft).toBe("");
+  expect(result.current.images).toEqual([]);
+  act(() => result.current.setDraft("B"));
+  session.thread = { id: "thread-1", cwd: "C:/work" };
+  rerender();
+  expect(result.current.draft).toBe("A");
+  expect(result.current.composerIntent).toBe("plan");
+  expect(result.current.images).toHaveLength(1);
+  session.codexHome = "D:/other";
+  rerender();
+  expect(result.current.draft).toBe("");
+});
+
 it("applies the new daily workspace only to ordinary drafts and leaves existing sessions and projects alone", () => {
   const { result, rerender } = renderHook(useAppController);
   const next = { rootPaths: ["C:/default", "D:/daily"], rootPath: "D:/daily", path: "D:/daily/2026-12-16", custom: true, error: null };
@@ -148,7 +170,7 @@ it("only revalidates selected skills when their source changes", async () => {
   expect(session.listSkills).not.toHaveBeenCalled();
   session.codexHome = "D:/new";
   await act(async () => { rerender(); });
-  expect(session.listSkills).toHaveBeenCalledOnce();
+  expect(session.listSkills).not.toHaveBeenCalled();
   expect(result.current.skills).toEqual([]);
   session.skillsRevision = 0;
 });

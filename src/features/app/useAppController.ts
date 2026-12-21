@@ -62,8 +62,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const [personalization, setPersonalization] = useState(initialPersonalization);
   const [preferenceState, setPreferenceState] = useState<"loading" | "ready" | "saving" | "failed">("loading");
   const [modelDisplayName, setModelDisplayName] = useState<string | null>(null);
-  const composer = useComposerDraft();
-  const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills } = composer;
+  const [createdId, onCreated] = useState<string>();
   const [draftMode, setDraftMode] = useState<PermissionMode>(DEFAULT_PERMISSION_MODE);
   const [draftReviewer, setDraftReviewer] = useState<ApprovalReviewerMode>(DEFAULT_APPROVAL_REVIEWER);
   const [pendingProjectPath, setPendingProjectPath] = useState<string | null>(null);
@@ -77,7 +76,9 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const panels = useResizablePanels();
   const newThreadCwd = pendingProjectPath ?? (loadingDirectory ? null : defaultProjectDirectory?.path ?? null);
   const conversation = activeConversation(settings);
-  const session = useAgentSession(conversation, draftMode, draftReviewer, newThreadCwd, personalization, settingsReady);
+  const session = useAgentSession(conversation, draftMode, draftReviewer, newThreadCwd, personalization, settingsReady, onCreated);
+  const composer = useComposerDraft(session.codexHome, session.thread?.id ?? "", createdId);
+  const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills } = composer;
   const listModels = session.listModels;
   const provider = activeChannel(settings);
   const modelVendor = provider?.vendor;
@@ -223,8 +224,9 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
 
   useEffect(() => {
     setUiError("");
-    setSkills([]);
-  }, [activeThreadId, setSkills]);
+    setCommandPanel(null);
+    setCommandNotice("");
+  }, [activeThreadId, setCommandNotice, setCommandPanel]);
 
   useEffect(() => {
     if (!activeThreadId) return;
@@ -244,14 +246,13 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   });
 
   function startNewTask() {
-    setDraft("");
-    setMentions([]);
-    setSkills([]);
-    setImages([]);
+    if (!session.thread) {
+      setDraft(""); setMentions([]); setSkills([]); setImages([]);
+      setComposerIntent("default");
+    }
     setCommandPanel(null);
     setSlashMenuDismissed(false);
     setCommandNotice("");
-    setComposerIntent("default");
     setPendingProjectPath(null);
     setWorkspaceExplorerInitialPath(null);
     if ("__TAURI_INTERNALS__" in window) void loadProjectDirectory();

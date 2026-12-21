@@ -87,6 +87,7 @@ export function useAgentSession(
   projectCwd: string | null,
   personalization?: PersonalizationSettings,
   settingsReady = true,
+  onCreated?: (threadId: string) => void,
 ) {
   const clientRef = useRef<AppServerClient | null>(null);
   clientRef.current ??= new AppServerClient();
@@ -174,7 +175,7 @@ export function useAgentSession(
   const threads = useThreadController({
     titles,
     codexHome,
-    onThreadCreated: sideChat.adoptDraft,
+    onThreadCreated: id => { sideChat.adoptDraft(id); onCreated?.(id); },
     onThreadDeleted: closeDeletedSideChat,
     onNewTask: sideChat.discardDraft,
     clientRef,
@@ -199,6 +200,7 @@ export function useAgentSession(
   const resetSideChat = sideChat.reset;
   const {
     currentThreadId,
+    liveTurns,
     ensureActiveThread,
     onTurnStarted,
     onTurnCompleted,
@@ -223,11 +225,12 @@ export function useAgentSession(
     return subscribeToSessionEvents(client, {
       currentThreadId,
       onSkillsChanged: skillsChanged,
+      observeTurn: (id, action) => liveTurns.observe(id, action),
       sideChat: sideChatSubscriptionHandlers,
       dispatch,
       onTurnStarted: (notification) => {
         titles.started(notification.threadId, notification.turn.id);
-        onTurnStarted(notification);
+        if (!ownsPluginThread(client, notification.threadId) && !sideChatSubscriptionHandlers.ownsThread(notification.threadId)) onTurnStarted(notification);
       },
       onTurnCompleted: (notification) => {
         void titles.complete(client, notification);
@@ -406,6 +409,10 @@ export function useAgentSession(
         runtimeNoticeStore.updateMcpStartup(notification);
       },
       onStopped: () => {
+        if (currentThreadId() && !restartThreadRef.current) {
+          restartThreadRef.current = currentThreadId();
+          setError("连接已断开，任务与发送结果待核对。重新连接后请确认进度，不会自动重发。");
+        }
         titles.clear();
         runtimeNoticeStore.dismissWhere((notice) => Boolean(notice.threadId) || notice.category === "mcpStartup");
         dispatchRetryingError({ type: "clear" });
@@ -428,6 +435,7 @@ export function useAgentSession(
   }, [
     clearRunningTurns,
     closeDeletedSideChat,
+    liveTurns,
     currentThreadId,
     interactionStore,
     markThreadStopped,
@@ -588,6 +596,7 @@ export function useAgentSession(
     running,
     canSteer,
     canInterrupt,
+    canRestore: !sessionState.thread && !!restartThreadRef.current,
     activityLabel,
     submitting,
     runningThreadIds,

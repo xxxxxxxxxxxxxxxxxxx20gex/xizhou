@@ -1,42 +1,82 @@
 import { useCallback, useState, type SetStateAction } from "react";
 import type { FileMention, ImageAttachment, ExtensionMention } from "../runtime/sessionInput";
 import type { QueuedTurnInput } from "../runtime/useQueuedTurns";
+import type { ComposerIntent } from "./composerIntent";
 
-export function useComposerDraft() {
-  // Identity distinguishes a retyped identical message from the submitted one.
-  const [{ revision, skills }, update] = useState({ revision: { text: "" }, skills: [] as ExtensionMention[] });
-  const [mentions, setMentions] = useState<FileMention[]>([]);
-  const [images, setImages] = useState<ImageAttachment[]>([]);
-  const setSkills = useCallback((value: SetStateAction<ExtensionMention[]>) => {
-    update(current => ({ ...current, skills: typeof value === "function" ? value(current.skills) : value }));
-  }, []);
-  const setDraft = useCallback((value: SetStateAction<string>) => {
-    update(current => ({ ...current, revision: { text: typeof value === "function" ? value(current.revision.text) : value } }));
-  }, []);
+function emptyDraft() {
+  return {
+    key: Symbol(), revision: { text: "" }, skills: [] as ExtensionMention[],
+    mentions: [] as FileMention[], images: [] as ImageAttachment[], intent: "default" as ComposerIntent,
+  };
+}
+
+type Draft = ReturnType<typeof emptyDraft>;
+type Drafts = { home: string; id: string; current: Draft; saved: Map<string, Draft>; adopted?: string };
+
+function switchDraft(state: Drafts, home: string, id: string, created?: string): Drafts {
+  const saved = new Map(state.saved);
+  const current = state.current;
+  if (state.home && home !== state.home) return { home, id, current: emptyDraft(), saved: new Map() };
+  if (state.id === id) return { ...state, home };
+  if (!state.id && created === id && state.adopted !== id) return { ...state, home, id, adopted: id };
+  if (current.revision.text || current.skills.length || current.images.length || current.mentions.length || current.intent !== "default") {
+    saved.set(state.id, current);
+  }
+  const next = saved.get(id) ?? emptyDraft();
+  saved.delete(id);
+  return { home, id, current: next, saved, adopted: state.adopted };
+}
+
+function apply<T>(next: SetStateAction<T>, value: T) {
+  return typeof next === "function" ? (next as (previous: T) => T)(value) : next;
+}
+
+export function useComposerDraft(directory: string, id: string, created?: string) {
+  const [state, setState] = useState<Drafts>(() => ({ home: directory, id, current: emptyDraft(), saved: new Map() }));
+  // A temporary disconnect has no home. Only a confirmed directory change discards the old scope.
+  const home = directory || state.home;
+  if (home !== state.home || id !== state.id) setState(switchDraft(state, home, id, created));
+  const { revision, mentions, images, skills, intent, key } = state.current;
+  const update = useCallback((change: (draft: Draft) => Draft) => {
+    setState(value => {
+      if (value.current.key === key) return { ...value, current: change(value.current) };
+      // Async acknowledgements belong to the submitting draft, even after adoption or navigation.
+      for (const [id, draft] of value.saved) {
+        if (draft.key === key) return { ...value, saved: new Map(value.saved).set(id, change(draft)) };
+      }
+      return value;
+    });
+  }, [key]);
+  const setDraft = useCallback((next: SetStateAction<string>) => update(d => ({ ...d, revision: { text: apply(next, d.revision.text) } })), [update]);
+  const setSkills = useCallback((next: SetStateAction<ExtensionMention[]>) => update(d => ({ ...d, skills: apply(next, d.skills) })), [update]);
+  const setMentions = useCallback((next: SetStateAction<FileMention[]>) => update(d => ({ ...d, mentions: apply(next, d.mentions) })), [update]);
+  const setImages = useCallback((next: SetStateAction<ImageAttachment[]>) => update(d => ({ ...d, images: apply(next, d.images) })), [update]);
+  const setComposerIntent = useCallback((next: SetStateAction<ComposerIntent>) => update(d => ({ ...d, intent: apply(next, d.intent) })), [update]);
 
   function clearSubmitted() {
-    update(current => ({
-      revision: current.revision === revision ? { text: "" } : current.revision,
-      skills: current.skills.filter(item => !skills.includes(item)),
+    update(d => ({
+      ...d,
+      revision: d.revision === revision ? { text: "" } : d.revision,
+      skills: d.skills.filter(item => !skills.includes(item)),
+      mentions: d.mentions.filter(item => !mentions.includes(item)),
+      images: d.images.filter(item => !images.includes(item)),
     }));
-    setMentions(current => current.filter(item => !mentions.includes(item)));
-    setImages(current => current.filter(item => !images.includes(item)));
   }
 
   function restoreQueued(item: QueuedTurnInput) {
-    // The user may have typed while the server was withdrawing the queued message.
-    update(current => {
-      const text = [current.revision.text, item.text].filter(Boolean).join("\n\n");
+    update(d => {
+      const text = [d.revision.text, item.text].filter(Boolean).join("\n\n");
       const start = text.length - item.text.length;
-      const added = item.skills.filter(skill => !current.skills.some(existing => existing.path === skill.path));
+      const added = item.skills.filter(skill => !d.skills.some(existing => existing.path === skill.path));
       return {
-        revision: { text },
-        skills: [...current.skills, ...added.map(skill => ({ ...skill, offset: start + (skill.offset ?? 0) }))],
+        ...d, revision: { text },
+        skills: [...d.skills, ...added.map(skill => ({ ...skill, offset: start + (skill.offset ?? 0) }))],
+        mentions: [...d.mentions, ...item.mentions],
+        images: [...d.images, ...(item.images ?? [])],
       };
     });
-    setMentions(current => [...current, ...item.mentions]);
-    setImages(current => [...current, ...(item.images ?? [])]);
   }
 
-  return { draft: revision.text, setDraft, mentions, setMentions, images, setImages, skills, setSkills, clearSubmitted, restoreQueued };
+  return { draft: revision.text, setDraft, mentions, setMentions, images, setImages, skills, setSkills,
+    composerIntent: intent, setComposerIntent, clearSubmitted, restoreQueued };
 }

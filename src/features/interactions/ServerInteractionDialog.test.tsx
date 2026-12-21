@@ -11,6 +11,24 @@ vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 afterEach(cleanup);
 
 describe("ServerInteractionDialog", () => {
+  it("answers only the displayed request and leaves background questions for their own thread", async () => {
+    const store = new ServerInteractionStore();
+    const request = (threadId: string) => store.request(threadId, { kind: "userInput", params: {
+      threadId, turnId: "turn", itemId: "item", isBlocking: true, autoResolutionMs: null,
+      questions: [{ id: "q", header: "选择", question: threadId, isOther: false, isSecret: false, options: null }],
+    } });
+    void request("A");
+    const b = request("B");
+    const onOpen = vi.fn();
+    render(<ServerInteractionDialog store={store} isMainThread={() => true} activeThreadId="B" onOpen={onOpen} />);
+    expect(screen.queryByText("A")).toBeNull();
+    fireEvent.click(screen.getByText("取消请求"));
+    await expect(b).resolves.toEqual({ answers: {} });
+    fireEvent.click(screen.getByText(/其他会话待处理/));
+    expect(onOpen).toHaveBeenCalledWith("A");
+    expect(store.getSnapshot().map(row => row.requestId)).toEqual(["A"]);
+  });
+
   it("returns structured answers for options and secret text", async () => {
     const store = new ServerInteractionStore();
     const result = store.request("input-1", {

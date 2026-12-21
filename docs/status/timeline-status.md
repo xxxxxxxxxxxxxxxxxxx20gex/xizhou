@@ -2,7 +2,7 @@
 
 - 模块职责：将主会话和侧聊的消息、计划、工具、命令与错误组织为多轮时间线。
 - 当前状态：[ConversationTimeline](../../src/features/threads/ConversationTimeline.tsx) 在单一滚动容器中渲染保留的回合（最多 200 轮）。可见起点用于定位导航，不是虚拟列表。
-- 最近变更：编辑末条消息时先检查替换内容和[插件引用](agent-capabilities-status.md#个人插件)。校验失败保留原问答、草稿和编辑目标。
+- 最近变更：主会话切回按回合 ID 和像素偏移恢复阅读位置，最多保留 64 个锚点。目标回合不在当前窗口时回到底部。
 - 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
 - 最后更新：2026-12-21
 

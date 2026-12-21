@@ -67,7 +67,7 @@ export type ThreadProcessEvent =
 export type AgentSessionAction =
   | { type: "clear" }
   | { type: "clearLiveProgress" }
-  | { type: "loadThread"; thread: Thread; permissions?: ThreadPermissions }
+  | { type: "loadThread"; thread: Thread; live?: AgentSessionState; permissions?: ThreadPermissions }
   | { type: "updateThread"; thread: Thread; permissions?: ThreadPermissions }
   | { type: "threadSectionChanged"; threadId: string; section: Thread["section"]; sectionEnteredAt: Thread["sectionEnteredAt"] }
   | { type: "renameThread"; threadId: string; name: string | null }
@@ -230,13 +230,13 @@ export function agentSessionReducer(
         thread: { ...action.thread, turns: [] },
         turns: visibleTurns,
         diffsByTurnId: reconstructedDiffs(visibleTurns),
-        plansByTurnId: {},
-        activeItemTurnIds: {},
-        mcpProgressByItemId: {},
-        tokenUsage: null,
+        plansByTurnId: action.live?.plansByTurnId ?? {},
+        activeItemTurnIds: action.live?.activeItemTurnIds ?? {},
+        mcpProgressByItemId: action.live?.mcpProgressByItemId ?? {},
+        tokenUsage: action.live?.tokenUsage ?? null,
         threadSettings: action.permissions ?? (state.thread?.id === action.thread.id ? state.threadSettings : null),
         threadGoal: state.thread?.id === action.thread.id ? state.threadGoal : null,
-        processEventsByTurnId: {},
+        processEventsByTurnId: action.live?.processEventsByTurnId ?? {},
       };
     }
     case "updateThread":

@@ -65,8 +65,8 @@ export class ServerInteractionStore {
     })
   );
 
-  approveCurrent = (scope: ApprovalScope) => {
-    const interaction = this.entries[0];
+  approveCurrent = (scope: ApprovalScope, interaction = this.entries[0]) => {
+    if (!this.entries.includes(interaction)) return;
     if (!interaction) return;
     if (interaction.kind === "commandApproval" || interaction.kind === "fileChangeApproval") {
       this.resolve(interaction.requestId, {
@@ -86,13 +86,13 @@ export class ServerInteractionStore {
     this.resolve(interaction.requestId, { permissions: granted as JsonValue, scope });
   };
 
-  declineCurrent = () => {
-    const interaction = this.entries[0];
+  declineCurrent = (interaction = this.entries[0]) => {
+    if (!this.entries.includes(interaction)) return;
     if (interaction) this.resolve(interaction.requestId, declineResult(interaction));
   };
 
-  resolveCurrent = (result: JsonValue) => {
-    const interaction = this.entries[0];
+  resolveCurrent = (result: JsonValue, interaction = this.entries[0]) => {
+    if (!this.entries.includes(interaction)) return;
     if (interaction) this.resolve(interaction.requestId, result);
   };
 

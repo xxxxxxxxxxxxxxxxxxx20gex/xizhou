@@ -31,6 +31,7 @@ import type { RunningTurn, RunningTurnKind } from "./useRunningTurns";
 import { useThreadActions } from "./useThreadActions";
 import { useThreadHistory } from "./useThreadHistory";
 import { useThreadReview } from "./useThreadReview";
+import { LiveTurns } from "./liveTurns";
 import { useTurnExecution } from "./useTurnExecution";
 
 type EnsureConnected = () => Promise<AppServerClient>;
@@ -85,6 +86,7 @@ export function useThreadController(props: Props) {
     personalization,
     submitting,
   } = props;
+  const [liveTurns] = useState(() => new LiveTurns());
   const threadIdRef = useRef<string | null>(null);
   const completedTurnIdRef = useRef<string | null>(null);
   const threadOperationRef = useRef(false);
@@ -122,9 +124,11 @@ export function useThreadController(props: Props) {
 
   const applyThreadRuntimeState = useCallback((thread: Thread) => {
     const runningTurn = activeTurn(thread);
-    if (runningTurn) markThreadRunning(thread.id, runningTurn.id, "unknown");
-    else markThreadStatus(thread.id, thread.status);
-  }, [markThreadRunning, markThreadStatus]);
+    if (thread.status.type === "active") markThreadStatus(thread.id, thread.status);
+    if (runningTurn && (thread.status.type === "active" || getRunningTurn(thread.id)?.turnId === runningTurn.id)) {
+      markThreadRunning(thread.id, runningTurn.id, "unknown");
+    } else if (thread.status.type !== "active") markThreadStatus(thread.id, thread.status);
+  }, [getRunningTurn, markThreadRunning, markThreadStatus]);
 
   const unsubscribeIfIdle = useCallback(async (threadId: string | null) => {
     const subscriptions = subscribedThreadIdsRef.current;
@@ -283,9 +287,11 @@ export function useThreadController(props: Props) {
       if (!isCurrent()) return false;
       subscriptions.add(openedThread.id);
       threadIdRef.current = openedThread.id;
+      const live = liveTurns.restore(openedThread, isThreadRunning(threadId));
       applyThreadRuntimeState(openedThread);
+      if (activeTurn(openedThread) && !isThreadRunning(threadId)) setError("仅恢复了历史，任务状态待核对。请检查最近回复后再操作。");
       setSubmitting(false);
-      dispatch({ type: "loadThread", thread: openedThread, permissions });
+      dispatch({ type: "loadThread", thread: openedThread, permissions, live });
       void refreshNativeQueue(openedThread.id).catch(error => {
         if (isCurrent() && threadIdRef.current === openedThread.id) setError(`队列状态同步失败：${errorMessage(error)}`);
       });
@@ -312,6 +318,7 @@ export function useThreadController(props: Props) {
     isActionInProgress,
     invalidateRevert,
     refreshNativeQueue,
+    isThreadRunning, liveTurns,
     unsubscribeIfIdle,
   ]);
 
@@ -331,6 +338,7 @@ export function useThreadController(props: Props) {
   });
 
   const onTurnStarted = useCallback((notification: TurnStartedNotification) => {
+    if (!liveTurns.start(notification.threadId, notification.turn)) return;
     if (notification.threadId === threadIdRef.current) invalidateRevert();
     markThreadRunning(notification.threadId, notification.turn.id, "unknown");
     if (notification.threadId === threadIdRef.current) {
@@ -341,10 +349,12 @@ export function useThreadController(props: Props) {
         startedAt: Date.now() / 1_000,
       });
     }
-  }, [dispatch, invalidateRevert, markThreadRunning, setSubmitting]);
+  }, [dispatch, invalidateRevert, liveTurns, markThreadRunning, setSubmitting]);
 
   const onTurnCompleted = useCallback((notification: TurnCompletedNotification) => {
-    markThreadStopped(notification.threadId);
+    liveTurns.finish(notification.threadId, notification.turn);
+    const running = getRunningTurn(notification.threadId);
+    if (!running?.turnId || running.turnId === notification.turn.id) markThreadStopped(notification.threadId);
     if (notification.threadId === threadIdRef.current) {
       completedTurnIdRef.current = notification.turn.id;
       setSubmitting(false);
@@ -361,7 +371,7 @@ export function useThreadController(props: Props) {
       void unsubscribeIfIdle(notification.threadId);
     }
     void refreshHistory();
-  }, [dispatch, markThreadStopped, setError, setSubmitting, getQueued, refreshHistory, unsubscribeIfIdle]);
+  }, [dispatch, getRunningTurn, liveTurns, markThreadStopped, setError, setSubmitting, getQueued, refreshHistory, unsubscribeIfIdle]);
 
   const onThreadQueueChanged = useCallback((notification: ThreadQueueChangedNotification) => {
     void refreshNativeQueue(notification.threadId).catch((error) => setError(`队列状态同步失败：${errorMessage(error)}`));
@@ -397,27 +407,30 @@ export function useThreadController(props: Props) {
   }, [dispatch, markThreadStatus, updateHistoryStatus]);
 
   const removeThread = useCallback((threadId: string) => {
+    liveTurns.forget(threadId);
     subscribedThreadIdsRef.current.delete(threadId);
     markThreadStopped(threadId);
     clearQueuedThread(threadId);
     removeFromHistory(threadId);
     if (threadId === threadIdRef.current) startNewTask();
-  }, [markThreadStopped, clearQueuedThread, removeFromHistory, startNewTask]);
+  }, [liveTurns, markThreadStopped, clearQueuedThread, removeFromHistory, startNewTask]);
 
   const onThreadUnarchived = useCallback((threadId: string) => {
     if (historyArchived) removeFromHistory(threadId);
   }, [historyArchived, removeFromHistory]);
 
   const onThreadClosed = useCallback((threadId: string) => {
+    liveTurns.forget(threadId);
     subscribedThreadIdsRef.current.delete(threadId);
     markThreadStopped(threadId);
     clearQueuedThread(threadId, true);
     const status = { type: "notLoaded" } as const;
     updateHistoryStatus(threadId, status);
     dispatch({ type: "threadStatusChanged", threadId, status });
-  }, [dispatch, markThreadStopped, clearQueuedThread, updateHistoryStatus]);
+  }, [liveTurns, dispatch, markThreadStopped, clearQueuedThread, updateHistoryStatus]);
 
   const reset = useCallback(() => {
+    liveTurns.reset();
     completedTurnIdRef.current = null;
     clearReceipts();
     invalidateActions();
@@ -431,7 +444,7 @@ export function useThreadController(props: Props) {
     clearQueued(true);
     setSubmitting(false);
     dispatch({ type: "clear" });
-  }, [clearQueued, clearReceipts, dispatch, invalidateActions, resetRevert, setSubmitting]);
+  }, [clearQueued, clearReceipts, liveTurns, dispatch, invalidateActions, resetRevert, setSubmitting]);
 
   const removeQueued = useCallback(async (queuedTurnId: string) => {
     const threadId = threadIdRef.current;
@@ -457,6 +470,8 @@ export function useThreadController(props: Props) {
   }, [isThreadRunning, submitting, startQueued]);
 
   return {
+    liveTurns,
+    hasMainThread: (id: string) => subscribedThreadIdsRef.current.has(id),
     currentThreadId,
     revertLastMessage,
     onThreadReverted,
