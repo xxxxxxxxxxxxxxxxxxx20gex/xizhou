@@ -9,6 +9,8 @@
 - 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
 - 最后更新：2026-12-22
 
+![从历史搜索到原文定位、回合明细与命令输出的读取路径](../diagrams/conversation-history.svg)
+
 ## 输入确认与历史编辑
 
 - 主会话和侧聊共用[回合合并逻辑](../../src/features/runtime/turnReconciliation.ts)。新输入以 `clientUserMessageId` 对应 Core `userMessage.clientId`，不按文本去重。首条确认原位替换，避免排到先到的工具活动之后；旧历史可没有 ID。
@@ -31,4 +33,4 @@
 
 - 已知问题：MCP／动态工具结果以截断 JSON 显示；单个超长命令日志尚未虚拟化。
 - 下一步：验证长活动性能、WebView2 剪贴板与真实模型下的编辑重发链路。
-- 验证证据：2026-12-19，时间线测试覆盖增量合并、延迟增高与手动滚动、历史回调、附件释放、时间缺失、生成中、完成态、隐藏与阻止。2026-12-14，会话状态测试覆盖首条输入迟到确认、有无客户端 ID 的轮前压缩和引导顺序。消息操作、历史回退、问答与附件专项见[测试与发布](testing-release-status.md#专项覆盖与边界)。
+- 验证证据：[分页、命令输出和定位专项](testing-release-status.md#对话能力隔离核对)记录 240 轮对照与真实桌面验收范围。2026-12-19，时间线测试覆盖增量合并、延迟增高与手动滚动、历史回调、附件释放、时间缺失、生成中、完成态、隐藏与阻止。2026-12-14，会话状态测试覆盖首条输入迟到确认、有无客户端 ID 的轮前压缩和引导顺序。消息操作、历史回退、问答与附件专项见[测试与发布](testing-release-status.md#专项覆盖与边界)。

@@ -1,0 +1,446 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "栖舟 · 如何定位原文和按需加载历史",
+    "locale": "zh-CN",
+    "output": "conversation-history.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
+      "revision": "d52eebfe3ee7c478d03b69931926bb17b3467f6b"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "search",
+      "type": "frontend",
+      "label": "历史搜索",
+      "sublabel": "先查标题，再查正文",
+      "sources": [
+        {
+          "path": "src/features/threads/HistorySearch.tsx",
+          "line": 103,
+          "end_line": 110
+        },
+        {
+          "path": "src/features/runtime/useThreadHistory.ts",
+          "line": 243,
+          "end_line": 249
+        }
+      ],
+      "icon": "search",
+      "pos": [
+        65,
+        65
+      ],
+      "size": [
+        176,
+        68
+      ]
+    },
+    {
+      "id": "preview",
+      "type": "frontend",
+      "label": "原文预览",
+      "sublabel": "只读命中回合的摘要",
+      "sources": [
+        {
+          "path": "src/features/threads/HistorySearch.tsx",
+          "line": 123,
+          "end_line": 143
+        },
+        {
+          "path": "src/features/runtime/useThreadHistory.ts",
+          "line": 250,
+          "end_line": 256
+        },
+        {
+          "path": "src/features/threads/HistorySearch.tsx",
+          "line": 29,
+          "end_line": 37
+        }
+      ],
+      "icon": "search",
+      "detail": "按回合与消息标识核对原文。归档会话停留在预览，不改变归档状态。",
+      "pos": [
+        395,
+        65
+      ],
+      "size": [
+        176,
+        68
+      ]
+    },
+    {
+      "id": "open",
+      "type": "frontend",
+      "label": "打开会话",
+      "sublabel": "列表与搜索共用入口",
+      "sources": [
+        {
+          "path": "src/App.tsx",
+          "line": 311,
+          "end_line": 315
+        },
+        {
+          "path": "src/App.tsx",
+          "line": 328,
+          "end_line": 333
+        },
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 286,
+          "end_line": 310
+        }
+      ],
+      "icon": "frontend",
+      "pos": [
+        725,
+        65
+      ],
+      "size": [
+        176,
+        68
+      ]
+    },
+    {
+      "id": "resume",
+      "type": "external",
+      "label": "Codex 会话恢复",
+      "sublabel": "返回权限与首批记录",
+      "sources": [
+        {
+          "path": "src/features/runtime/threadHistoryClient.ts",
+          "line": 31,
+          "end_line": 56
+        },
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 308,
+          "end_line": 322
+        }
+      ],
+      "icon": "server",
+      "pos": [
+        725,
+        250
+      ],
+      "size": [
+        176,
+        68
+      ]
+    },
+    {
+      "id": "legacy",
+      "type": "frontend",
+      "label": "完整读取",
+      "sublabel": "沿用旧记录的读取路径",
+      "sources": [
+        {
+          "path": "src/features/runtime/threadHistoryClient.ts",
+          "line": 39,
+          "end_line": 50
+        },
+        {
+          "path": "src/features/runtime/threadHistoryClient.ts",
+          "line": 57,
+          "end_line": 61
+        },
+        {
+          "path": "src/features/runtime/threadHistoryClient.ts",
+          "line": 68,
+          "end_line": 86
+        }
+      ],
+      "icon": "filter",
+      "pos": [
+        725,
+        435
+      ],
+      "size": [
+        176,
+        68
+      ]
+    },
+    {
+      "id": "window",
+      "type": "frontend",
+      "label": "分页与定位",
+      "sublabel": "每页 16 轮，最多 4 页",
+      "sources": [
+        {
+          "path": "src/features/runtime/useHistoryWindow.ts",
+          "line": 98,
+          "end_line": 114
+        },
+        {
+          "path": "src/features/runtime/useHistoryWindow.ts",
+          "line": 171,
+          "end_line": 186
+        },
+        {
+          "path": "src/features/threads/ConversationTimeline.tsx",
+          "line": 302,
+          "end_line": 317
+        }
+      ],
+      "icon": "frontend",
+      "detail": "命中游标和消息不一致时提示重新搜索。回到最新时清除旧页位置。",
+      "pos": [
+        395,
+        250
+      ],
+      "size": [
+        176,
+        68
+      ]
+    },
+    {
+      "id": "detail",
+      "type": "frontend",
+      "label": "可见回合明细",
+      "sublabel": "最多同时读取 3 轮",
+      "sources": [
+        {
+          "path": "src/features/threads/ConversationTimeline.tsx",
+          "line": 130,
+          "end_line": 141
+        },
+        {
+          "path": "src/features/runtime/useHistoryWindow.ts",
+          "line": 147,
+          "end_line": 168
+        },
+        {
+          "path": "src/features/runtime/useHistoryWindow.ts",
+          "line": 31,
+          "end_line": 45
+        }
+      ],
+      "icon": "filter",
+      "detail": "页面只为可见区附近的摘要补齐明细，单条读取失败可重试。",
+      "pos": [
+        65,
+        250
+      ],
+      "size": [
+        176,
+        68
+      ]
+    },
+    {
+      "id": "output",
+      "type": "external",
+      "label": "Codex 命令输出",
+      "sublabel": "按命令标识读取",
+      "sources": [
+        {
+          "path": "src/features/threads/TurnActivityItem.tsx",
+          "line": 210,
+          "end_line": 215
+        },
+        {
+          "path": "src/features/runtime/useHistoryWindow.ts",
+          "line": 46,
+          "end_line": 57
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 308,
+          "end_line": 310
+        }
+      ],
+      "icon": "server",
+      "detail": "内核不支持单项读取时，退回到读取该回合的完整明细。",
+      "pos": [
+        65,
+        435
+      ],
+      "size": [
+        176,
+        68
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "edge1",
+      "from": "search",
+      "to": "preview",
+      "label": "选择结果",
+      "citations": [
+        {
+          "path": "src/features/threads/HistorySearch.tsx",
+          "line": 123,
+          "end_line": 143
+        },
+        {
+          "path": "src/features/runtime/useThreadHistory.ts",
+          "line": 250,
+          "end_line": 256
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge2",
+      "from": "preview",
+      "to": "open",
+      "label": "未归档且确认",
+      "citations": [
+        {
+          "path": "src/features/threads/HistorySearch.tsx",
+          "line": 217,
+          "end_line": 225
+        },
+        {
+          "path": "src/App.tsx",
+          "line": 311,
+          "end_line": 315
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge3",
+      "from": "open",
+      "to": "resume",
+      "label": "切换会话",
+      "citations": [
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 286,
+          "end_line": 291
+        },
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 301,
+          "end_line": 310
+        },
+        {
+          "path": "src/features/runtime/threadHistoryClient.ts",
+          "line": 33,
+          "end_line": 39
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge4",
+      "from": "resume",
+      "to": "legacy",
+      "label": "旧记录等",
+      "citations": [
+        {
+          "path": "src/features/runtime/threadHistoryClient.ts",
+          "line": 39,
+          "end_line": 50
+        },
+        {
+          "path": "src/features/runtime/threadHistoryClient.ts",
+          "line": 57,
+          "end_line": 61
+        }
+      ]
+    },
+    {
+      "id": "edge5",
+      "from": "resume",
+      "to": "window",
+      "label": "摘要与游标",
+      "citations": [
+        {
+          "path": "src/features/runtime/threadHistoryClient.ts",
+          "line": 51,
+          "end_line": 56
+        },
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 317,
+          "end_line": 322
+        },
+        {
+          "path": "src/features/runtime/useHistoryWindow.ts",
+          "line": 68,
+          "end_line": 79
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge6",
+      "from": "open",
+      "to": "window",
+      "label": "当前会话内定位",
+      "citations": [
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 286,
+          "end_line": 291
+        },
+        {
+          "path": "src/features/runtime/useHistoryWindow.ts",
+          "line": 94,
+          "end_line": 114
+        }
+      ]
+    },
+    {
+      "id": "edge7",
+      "from": "window",
+      "to": "detail",
+      "label": "接近可见区",
+      "citations": [
+        {
+          "path": "src/features/threads/ConversationTimeline.tsx",
+          "line": 130,
+          "end_line": 141
+        },
+        {
+          "path": "src/features/runtime/useHistoryWindow.ts",
+          "line": 147,
+          "end_line": 168
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge8",
+      "from": "detail",
+      "to": "output",
+      "label": "展开延迟输出",
+      "citations": [
+        {
+          "path": "src/features/runtime/useHistoryWindow.ts",
+          "line": 44,
+          "end_line": 59
+        },
+        {
+          "path": "src/features/threads/TurnActivityItem.tsx",
+          "line": 192,
+          "end_line": 195
+        },
+        {
+          "path": "src/features/threads/TurnActivityItem.tsx",
+          "line": 210,
+          "end_line": 215
+        }
+      ],
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "阅读位置",
+      "items": [
+        "搜索预览不写已读。",
+        "定位失败可回到最新。"
+      ]
+    }
+  ]
+}

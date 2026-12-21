@@ -12,7 +12,7 @@
 
 - 验证证据：[完整门禁](PROJECT_STATUS.md#完整验证基线)和[专项检查](#专项覆盖与边界)按实际执行范围分别记录。2026-12-22 完整门禁包含主对话六项联测，不能代替真实 Windows 通知和上游模型验证。
 - 2026-12-20，Windows 下 `pnpm test:commit` 通过；另在隔离仓库验证 `git commit` 拒绝无类型标题并接受带范围和正文的提交。[本地钩子](../../AGENTS.md#提交与复查)不代表远端强制校验，也不判断提交是否应拆分。
-- `pnpm desktop:build` 固定覆盖 `src-tauri/target/debug/xizhou.exe`，与 Rust 检查缓存隔离。2026-12-20 验证构建路径、Runtime 与三个 helper 的 0.177.4 哈希、兼容组件与暂存文件哈希一致及 57 个技能资源条目；`pnpm rust:check` 未生成第二份桌面程序。`runtime:probe-tools` 验证隔离 PATH 下可使用随包 rg。
+- `pnpm desktop:build` 固定覆盖 `src-tauri/target/debug/xizhou.exe`，与 Rust 检查缓存隔离。2026-12-22 原位构建通过，核对 Core 0.177.4 和配套程序哈希、57 个技能资源条目。2026-12-20 另验兼容组件与暂存文件哈希一致，`pnpm rust:check` 未生成第二份桌面程序。`runtime:probe-tools` 验证隔离 PATH 下可使用随包 rg。
 - `pnpm test:protocol-surface` 通过。`check-brand-shortcuts.ps1` 在临时目录编译模板创建函数及迁移宏，验证桌面、开始菜单的冲突保护；`check-release-output.ps1` 覆盖缺失、空、同版本、残缺、版本不匹配和混合目录。2026-12-20，`check-installer-name.ps1` 复现并修正测试缺少必填摘要的问题，已验证安装器命名、签名配对、旧签名清理、更新地址和中文摘要往返。生产包验证见[最近发布](#最近发布)。
 
 ## 专项覆盖与边界
@@ -58,6 +58,8 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 | 待发队列 | 2026-12-21，`node tests/scripts/probe-conversation-queue.mjs` 验证编辑保留 ID、拒绝部分顺序、实际按 C、A、B′ 执行和同目录重连回读。输入区四尺寸双主题验证编辑与排序。 | 未验多客户端并发写。 |
 | 记录与恢复 | 2026-12-21，`pnpm runtime:probe-history` 在同一份 240 轮隔离会话核对分页、图片输入、失败命令、输出省略与回读、首轮中文原文。`pnpm test:conversation-history` 四尺寸双主题覆盖上翻锚点、输出失败重试、回到最新。 | 未测真实大库、MCP 输出和真实桌面点击到正文绘制耗时。 |
 | 后台提醒 | 2026-12-22，`pnpm test taskReminders ServerInteractionDialog conversationExperience` 覆盖前台、拒绝、自动续答、过期和去重。Hook 联测在 A 激活目标并编辑队列，B 定位首轮留草稿，模拟通知返回 A 再回 B，核对草稿和定位。四尺寸双主题验证圆点悬停和提醒开关。Rust 用隔离的临时注册表项验证登记显示名且不覆盖已有值。 | 本机 Windows 返回 `DisabledForUser`。仍需在允许通知的 Windows 分别验证免安装与安装版的实际投递、前台静默、失焦、托盘和双会话同时等待，点击有效、已处理和过期提醒，检查原窗口唯一、无敏感预览、无自动批准。 |
+
+2026-12-22，Windows Debug 实机通过 UI Automation 验证搜索无匹配和关闭、通知禁用提示与「打开系统设置」入口、取消修改后开关保持原值。最小化和收起到托盘后分别再次启动，均恢复同一进程和主窗口句柄。未更改 Windows 通知设置，未实测系统弹出、点击返回或真实模型跨会话联动。
 
 同机单次对照（0.177.4，回环模拟网关）。旧路径收齐 200 轮需 2 次请求、147257 字节，新路径首批 16 轮摘要 1 次、12580 字节。冷进程等待历史响应 203 → 112 ms，热进程 232 → 10 ms，内核工作集分别 75 → 72 MiB、75 → 73 MiB。只统计恢复至正文数据就绪，不含 WebView 绘制、可见回合的后续明细和模型调用，单次耗时不可外推。
 

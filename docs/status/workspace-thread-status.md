@@ -52,6 +52,7 @@
 
 - 已知问题：断线后不能自动恢复任务；大型目录监听、源端分段读取和真实桌面文件定位仍缺完整验收。
 - 下一步：用真实长会话和允许通知的 Windows 环境复查后台切回，另验证大项目文件浏览。
+- [会话控制](../../src/features/runtime/useThreadController.ts)和[待发队列](../../src/features/runtime/useNativeQueue.ts)分支较多。调整订阅与状态切换时，一起复测[断线、迟到响应和编辑期间出队](testing-release-status.md#对话能力隔离核对)。
 - 验证证据：2026-12-19，Hook 测试覆盖后台增量不刷新前台、回切恢复及预览大小边界；文本解码单测覆盖中文和四字节字符跨截断点。2026-12-15，Hook、组件与模拟传输覆盖离线切库、分页回执、权限、分叉、排队撤回、退订及迟到响应。2026-11-03，真实 Core 加本机模拟网关验证父会话退订后两个临时侧聊独立续聊。
 - [命名、侧聊换模与 PDF 预览](testing-release-status.md#对话与输入)和[普通对话目录、迁移与排序](testing-release-status.md#工作台与插件)的验证环境、日期与限制由测试与发布状态维护。
 - 相关决策：[运行数据隔离](../decisions/ADR-002-isolated-runtime-data.md)。

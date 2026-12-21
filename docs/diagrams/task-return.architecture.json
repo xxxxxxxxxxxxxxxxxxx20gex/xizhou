@@ -1,0 +1,371 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "栖舟 · 后台任务如何提醒与返回",
+    "locale": "zh-CN",
+    "output": "task-return.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
+      "revision": "0193c2f1086f3b10686d483dcad765d82fc48283"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "core",
+      "type": "external",
+      "label": "Codex 内核",
+      "sublabel": "回合事件与反向请求",
+      "sources": [
+        {
+          "path": "src/features/runtime/sessionSubscriptions.ts",
+          "line": 143,
+          "end_line": 151
+        },
+        {
+          "path": "src/features/runtime/sessionSubscriptions.ts",
+          "line": 208,
+          "end_line": 212
+        }
+      ],
+      "icon": "server"
+    },
+    {
+      "id": "session",
+      "type": "frontend",
+      "label": "主会话订阅",
+      "sublabel": "按会话分派事件",
+      "sources": [
+        {
+          "path": "src/features/runtime/useAgentSession.ts",
+          "line": 246,
+          "end_line": 253
+        },
+        {
+          "path": "src/features/runtime/useAgentSession.ts",
+          "line": 256,
+          "end_line": 263
+        },
+        {
+          "path": "src/features/runtime/useAgentSession.ts",
+          "line": 469,
+          "end_line": 473
+        }
+      ],
+      "icon": "filter"
+    },
+    {
+      "id": "inapp",
+      "type": "frontend",
+      "label": "应用内待办",
+      "sublabel": "圆点与待处理入口",
+      "sources": [
+        {
+          "path": "src/features/threads/ThreadIndicator.tsx",
+          "line": 13,
+          "end_line": 34
+        },
+        {
+          "path": "src/features/interactions/ServerInteractionDialog.tsx",
+          "line": 420,
+          "end_line": 435
+        }
+      ],
+      "icon": "waiting",
+      "detail": "Windows 未允许通知时，仍可从应用内查看进度和待办。"
+    },
+    {
+      "id": "reminder",
+      "type": "frontend",
+      "label": "提醒调度",
+      "sublabel": "检查偏好与前台状态",
+      "sources": [
+        {
+          "path": "src/features/runtime/taskReminders.ts",
+          "line": 35,
+          "end_line": 49
+        },
+        {
+          "path": "src/features/runtime/taskReminders.ts",
+          "line": 92,
+          "end_line": 106
+        },
+        {
+          "path": "src/features/runtime/useAgentSession.ts",
+          "line": 209,
+          "end_line": 211
+        }
+      ],
+      "icon": "clock",
+      "detail": "合并最终结果。仍有活动目标或排队任务时，避免每轮重复提醒。"
+    },
+    {
+      "id": "native",
+      "type": "backend",
+      "label": "Windows 系统通知",
+      "sublabel": "复核焦点与系统权限",
+      "sources": [
+        {
+          "path": "src-tauri/src/task_notifications.rs",
+          "line": 115,
+          "end_line": 143
+        },
+        {
+          "path": "src-tauri/src/task_notifications.rs",
+          "line": 38,
+          "end_line": 49
+        },
+        {
+          "path": "src-tauri/src/task_notifications.rs",
+          "line": 154,
+          "end_line": 170
+        }
+      ],
+      "icon": "bell",
+      "detail": "主窗口在后台且系统允许时，仅显示应用名和固定事件类型。"
+    },
+    {
+      "id": "target",
+      "type": "frontend",
+      "label": "返回会话",
+      "sublabel": "核对数据目录与可见性",
+      "sources": [
+        {
+          "path": "src/features/app/useTaskReturn.ts",
+          "line": 20,
+          "end_line": 39
+        },
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 302,
+          "end_line": 316
+        },
+        {
+          "path": "src/features/threads/historyGroups.ts",
+          "line": 15,
+          "end_line": 17
+        }
+      ],
+      "icon": "search",
+      "detail": "当会话已被删除、已隐藏或数据目录已变化时，结束本次返回。"
+    },
+    {
+      "id": "main",
+      "type": "backend",
+      "label": "栖舟原窗口",
+      "sublabel": "还原并请求聚焦",
+      "sources": [
+        {
+          "path": "src-tauri/src/task_notifications.rs",
+          "line": 84,
+          "end_line": 89
+        },
+        {
+          "path": "src-tauri/src/window_tray.rs",
+          "line": 11,
+          "end_line": 19
+        }
+      ],
+      "icon": "frontend"
+    },
+    {
+      "id": "blocked",
+      "type": "frontend",
+      "label": "保持当前会话",
+      "sublabel": "目标不可用时停止",
+      "sources": [
+        {
+          "path": "src/features/app/useTaskReturn.ts",
+          "line": 22,
+          "end_line": 35
+        },
+        {
+          "path": "src/features/threads/historyGroups.ts",
+          "line": 15,
+          "end_line": 17
+        }
+      ],
+      "icon": "stop"
+    }
+  ],
+  "connections": [
+    {
+      "id": "edge1",
+      "from": "core",
+      "to": "session",
+      "label": "订阅与请求",
+      "citations": [
+        {
+          "path": "src/features/runtime/sessionSubscriptions.ts",
+          "line": 143,
+          "end_line": 151
+        },
+        {
+          "path": "src/features/runtime/sessionSubscriptions.ts",
+          "line": 208,
+          "end_line": 212
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge2",
+      "from": "session",
+      "to": "inapp",
+      "label": "更新状态",
+      "citations": [
+        {
+          "path": "src/features/runtime/useAgentSession.ts",
+          "line": 469,
+          "end_line": 473
+        },
+        {
+          "path": "src/features/threads/ThreadIndicator.tsx",
+          "line": 13,
+          "end_line": 34
+        }
+      ]
+    },
+    {
+      "id": "edge3",
+      "from": "session",
+      "to": "reminder",
+      "label": "主会话事件",
+      "citations": [
+        {
+          "path": "src/features/runtime/useAgentSession.ts",
+          "line": 246,
+          "end_line": 253
+        },
+        {
+          "path": "src/features/runtime/useAgentSession.ts",
+          "line": 261,
+          "end_line": 263
+        },
+        {
+          "path": "src/features/runtime/useAgentSession.ts",
+          "line": 469,
+          "end_line": 473
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge4",
+      "from": "reminder",
+      "to": "native",
+      "label": "后台且开启",
+      "citations": [
+        {
+          "path": "src/features/runtime/taskReminders.ts",
+          "line": 12,
+          "end_line": 14
+        },
+        {
+          "path": "src/features/runtime/taskReminders.ts",
+          "line": 35,
+          "end_line": 49
+        },
+        {
+          "path": "src-tauri/src/task_notifications.rs",
+          "line": 115,
+          "end_line": 140
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge5",
+      "from": "native",
+      "to": "target",
+      "label": "点击有效通知",
+      "citations": [
+        {
+          "path": "src-tauri/src/task_notifications.rs",
+          "line": 154,
+          "end_line": 163
+        },
+        {
+          "path": "src/features/app/useTaskReturn.ts",
+          "line": 42,
+          "end_line": 54
+        },
+        {
+          "path": "src/features/runtime/taskReminders.ts",
+          "line": 52,
+          "end_line": 56
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "edge6",
+      "from": "inapp",
+      "to": "target",
+      "label": "点击待办",
+      "citations": [
+        {
+          "path": "src/features/interactions/ServerInteractionDialog.tsx",
+          "line": 420,
+          "end_line": 430
+        },
+        {
+          "path": "src/App.tsx",
+          "line": 609,
+          "end_line": 614
+        }
+      ]
+    },
+    {
+      "id": "edge7",
+      "from": "target",
+      "to": "blocked",
+      "label": "校验失败",
+      "citations": [
+        {
+          "path": "src/features/app/useTaskReturn.ts",
+          "line": 24,
+          "end_line": 35
+        },
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 302,
+          "end_line": 314
+        }
+      ]
+    },
+    {
+      "id": "edge8",
+      "from": "target",
+      "to": "main",
+      "label": "系统通知定位成功",
+      "citations": [
+        {
+          "path": "src/features/app/useTaskReturn.ts",
+          "line": 36,
+          "end_line": 46
+        },
+        {
+          "path": "src-tauri/src/task_notifications.rs",
+          "line": 84,
+          "end_line": 89
+        }
+      ],
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "通知只负责定位",
+      "items": [
+        "只传事件类别和一次性标识。",
+        "审批与回答仍需用户确认。"
+      ]
+    }
+  ]
+}
