@@ -201,14 +201,14 @@ export function useThreadActions({
       if (!isCurrent(token)) return false;
       const response = await client.forkThread({ threadId, lastTurnId, ephemeral: false, excludeTurns: true });
       if (!isCurrent(token)) return false;
-      const { thread } = await client.hydrateThreadHistory(response.thread, undefined);
+      const { thread, history } = await client.hydrateThreadHistory(response.thread, undefined);
       if (!isCurrent(token)) return false;
       await unsubscribeIfIdle(threadIdRef.current);
       if (!isCurrent(token)) return false;
       threadIdRef.current = thread.id;
       subscribedThreadIdsRef.current.add(thread.id);
       applyThreadRuntimeState(thread);
-      dispatch({ type: "loadThread", thread, permissions: threadPermissions(response) });
+      dispatch({ type: "loadThread", thread, history, permissions: threadPermissions(response) });
       showActiveWith(thread);
       return true;
     } catch (forkError) {

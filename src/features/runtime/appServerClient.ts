@@ -1,7 +1,7 @@
 import { APP_NAME, APP_VERSION } from "../../appVersion";
 import { ExtensionClient } from "./extensionClient";
 import { managedPackageName } from "../extensions/pluginPolicy";
-import { hydrateThreadHistory as hydratePaginatedThreadHistory, relocatePastedImages } from "./threadHistoryClient";
+import { HISTORY_PAGE_SIZE, hydrateThreadHistory as hydratePaginatedThreadHistory, relocatePastedImages } from "./threadHistoryClient";
 import type { SkillsConfigWriteParams } from "../../generated/app-server/v2/SkillsConfigWriteParams";
 import type { SkillsConfigWriteResponse } from "../../generated/app-server/v2/SkillsConfigWriteResponse";
 import type { InitializeResponse } from "../../generated/app-server/InitializeResponse";
@@ -52,6 +52,7 @@ import type { ThreadGoalSetParams } from "../../generated/app-server/v2/ThreadGo
 import type { ThreadGoalSetResponse } from "../../generated/app-server/v2/ThreadGoalSetResponse";
 import type { ThreadListParams } from "../../generated/app-server/v2/ThreadListParams";
 import type { ThreadListResponse } from "../../generated/app-server/v2/ThreadListResponse";
+import type { ThreadItemsListParams, ThreadItemsListResponse, ThreadItemsReadParams, ThreadItemsReadResponse } from "../../generated/app-server/v2";
 import type { ThreadTurnsListParams } from "../../generated/app-server/v2/ThreadTurnsListParams";
 import type { ThreadTurnsListResponse } from "../../generated/app-server/v2/ThreadTurnsListResponse";
 import type { ThreadSettingsUpdateParams } from "../../generated/app-server/v2/ThreadSettingsUpdateParams";
@@ -255,7 +256,7 @@ export class AppServerClient {
     return this.withStoredImages(this.request<ThreadResumeResponse>("thread/resume", params), r => r.initialTurnsPage?.data ?? r.thread.turns);
   }
 
-  private withStoredImages<T>(request: Promise<T>, turns: (result: T) => ThreadReadResponse["thread"]["turns"]) {
+  private withStoredImages<T>(request: Promise<T>, turns: (result: T) => Array<Pick<ThreadReadResponse["thread"]["turns"][number], "items">>) {
     const origins = this.activeProcess?.previousHomes;
     const home = this.serverInfo?.codexHome;
     if (!origins?.length || !home) return request;
@@ -278,11 +279,25 @@ export class AppServerClient {
   }
 
   async hydrateThreadHistory(thread: ThreadReadResponse["thread"], cursor: string | null | undefined, limit = 200) {
-    return hydratePaginatedThreadHistory(this.listThreadTurns.bind(this), thread, cursor, limit);
+    if (thread.historyMode === "paginated" && cursor !== null) {
+      const page = await this.listThreadTurns({ threadId: thread.id, cursor, limit: Math.min(HISTORY_PAGE_SIZE, limit), sortDirection: "desc", itemsView: "summary" });
+      return { thread: { ...thread, turns: [...page.data].reverse() }, history: { older: page.nextCursor } };
+    }
+    return { ...await hydratePaginatedThreadHistory(this.listThreadTurns.bind(this), thread, cursor, limit), history: undefined };
   }
 
   listThreadTurns(params: ThreadTurnsListParams) {
     return this.withStoredImages(this.request<ThreadTurnsListResponse>("thread/turns/list", params), r => r.data);
+  }
+
+  listThreadItems(params: ThreadItemsListParams) {
+    return this.withStoredImages(this.request<ThreadItemsListResponse>("thread/items/list", params), result => [
+      { items: result.data.map(entry => entry.item) },
+    ]);
+  }
+
+  readThreadItems(params: ThreadItemsReadParams) {
+    return this.request<ThreadItemsReadResponse>("thread/items/read", params);
   }
 
   listPermissionProfiles(params: PermissionProfileListParams) {

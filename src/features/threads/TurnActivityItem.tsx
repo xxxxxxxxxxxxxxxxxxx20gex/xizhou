@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import type { SavedCommand } from "../runtime/useHistoryWindow";
+import { errorMessage } from "../../shared/errors";
 import {
   Bot,
   CheckCircle2,
@@ -171,7 +174,24 @@ function ActivityBody({ item, readFile }: Props) {
   }
 }
 
+function SavedOutput({ load }: { load: () => Promise<string> }) {
+  const [result, setResult] = useState<{ text?: string; error?: string }>({});
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let current = true;
+    void load().then(text => { if (current) setResult({ text }); })
+      .catch(error => { if (current) setResult({ error: errorMessage(error) }); });
+    return () => { current = false; };
+  }, [load, attempt]);
+  return result.text !== undefined ? <pre>{result.text}</pre> :
+    result.error ? <div role="alert">{result.error}
+      <button type="button" className="secondary-button" onClick={() => { setResult({}); setAttempt(n => n + 1); }}>重试</button>
+    </div> : <small role="status">正在读取输出…</small>;
+}
+
 export function TurnActivityItem({ item, readFile }: Props) {
+  const [expanded, setExpanded] = useState(false);
+  const readOutput = item.type === "commandExecution" ? (item as SavedCommand).readOutput : undefined;
   if (item.type === "userMessage" || item.type === "agentMessage") return null;
   if (item.type === "reasoning" && item.content.length === 0) {
     return <div className="activity-reasoning-note">{item.summary.join("\n")}</div>;
@@ -184,14 +204,14 @@ export function TurnActivityItem({ item, readFile }: Props) {
     ? " activity-command-card"
     : item.type === "reasoning" ? " activity-reasoning-card" : "";
   return (
-    <details className={`activity-card${itemClass}`}>
+    <details className={`activity-card${itemClass}`} onToggle={event => { if (event.currentTarget.open) setExpanded(true); }}>
       <summary>
         <span className="activity-icon">{activityIcon(item)}</span>
         <strong>{activityTitle(item)}</strong>
         {statusText(item) && <small>{statusText(item)}</small>}
         <i><ChevronDown aria-hidden="true" /></i>
       </summary>
-      <div className="activity-body"><ActivityBody item={item} readFile={readFile} /></div>
+      <div className="activity-body"><ActivityBody item={item} readFile={readFile} />{expanded && readOutput && <SavedOutput load={readOutput} />}</div>
     </details>
   );
 }

@@ -1,8 +1,8 @@
 # 任务时间线状态
 
 - 模块职责：将主会话和侧聊的消息、计划、工具、命令与错误组织为多轮时间线。
-- 当前状态：[ConversationTimeline](../../src/features/threads/ConversationTimeline.tsx) 在单一滚动容器中渲染保留的回合（最多 200 轮）。可见起点用于定位导航，不是虚拟列表。
-- 最近变更：主会话切回按回合 ID 和像素偏移恢复阅读位置，最多保留 64 个锚点。目标回合不在当前窗口时回到底部。
+- 当前状态：[时间线](../../src/features/threads/ConversationTimeline.tsx)保留回合 ID 与像素偏移，最多记忆 64 个阅读位置。上翻翻页时保持可见锚点，浏览旧页时可以返回最新。
+- 最近变更：[历史窗口](../../src/features/runtime/useHistoryWindow.ts)单次读 16 轮，分页最多保留 4 页，实时回合另受 reducer 的 200 轮上限约束。进入可视区附近后并发最多 3 项补齐明细。成功命令的非空输出展开时读取，失败就在该项重试。只对最新窗口开放末轮编辑和自动已读。
 - 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
 - 最后更新：2026-12-21
 

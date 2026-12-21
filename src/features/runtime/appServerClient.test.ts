@@ -120,7 +120,7 @@ describe("AppServerClient", () => {
     await expect(responsePromise).resolves.toEqual({ ok: true });
   });
 
-  it("uses the resume page first and only requests the remaining history from its cursor", async () => {
+  it("exposes the older cursor without preloading the rest of history", async () => {
     const { resumeWithHistory } = await import("./threadHistoryClient");
     const transport = new FakeTransport();
     const client = new AppServerClient(transport);
@@ -128,14 +128,10 @@ describe("AppServerClient", () => {
     const pending = resumeWithHistory(client, "thread-1");
     const request = transport.sent[transport.sent.length - 1];
     expect(request.params).toEqual({ threadId: "thread-1", excludeTurns: true,
-      initialTurnsPage: { sortDirection: "desc", itemsView: "full", limit: 200 } });
+      initialTurnsPage: { sortDirection: "desc", itemsView: "summary", limit: 16 } });
     transport.emit({ id: request.id, result: { thread: { id: "thread-1" }, activePermissionProfile: { id: ":workspace" },
       initialTurnsPage: { data: [{ id: "new" }], nextCursor: "older" } } });
-    await Promise.resolve();
-    const next = transport.sent[transport.sent.length - 1];
-    expect(next.params).toMatchObject({ cursor: "older", limit: 199 });
-    transport.emit({ id: next.id, result: { data: [{ id: "old" }], nextCursor: null } });
-    await expect(pending).resolves.toMatchObject({ thread: { turns: [{ id: "old" }, { id: "new" }] },
+    await expect(pending).resolves.toMatchObject({ thread: { turns: [{ id: "new" }] }, history: { older: "older" },
       permissions: { activePermissionProfile: { id: ":workspace" } } });
   });
 
@@ -537,6 +533,8 @@ describe("AppServerClient", () => {
     await client.start();
 
     const cases = [
+      { run: () => client.listThreadItems({ threadId: "t", turnId: "x", deferOutput: { commandExecution: true } }), method: "thread/items/list", result: { data: [] } },
+      { run: () => client.readThreadItems({ threadId: "t", turnId: "x", itemIds: ["cmd"] }), method: "thread/items/read", result: { data: [] } },
       { run: () => client.updateQueuedSubmission({ threadId: "t", queuedSubmissionId: "q", input: [] }), method: "thread/queue/update", result: { queuedSubmission: {} } },
       { run: () => client.reorderQueuedSubmissions({ threadId: "t", queuedSubmissionIds: ["c","a","b"] }), method: "thread/queue/reorder", result: {} },
       { run: () => client.listSkills({ cwds: ["C:\\work"], forceReload: false }), method: "skills/list", result: { data: [] } },

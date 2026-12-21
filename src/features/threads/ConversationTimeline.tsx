@@ -5,6 +5,7 @@ import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { ThreadReadState } from "../../generated/app-server/v2/ThreadReadState";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { TurnPlanUpdatedNotification } from "../../generated/app-server/v2/TurnPlanUpdatedNotification";
+import type { HistoryWindow } from "../runtime/useHistoryWindow";
 import { userMessageText, type ThreadProcessEvent } from "../runtime/sessionState";
 import { ConversationTurn } from "./ConversationTurn";
 import { parseQuestionReply } from "./asyncQuestionReply";
@@ -12,6 +13,7 @@ import "./ConversationTimeline.css";
 
 interface Props {
   turns: Turn[];
+  historyWindow?: HistoryWindow;
   positions?: Map<string, { id: string; offset: number }>;
   storageScope?: string;
   running: boolean;
@@ -84,7 +86,7 @@ function isAtBottom(scroller: HTMLElement): boolean {
 
 export function ConversationTimeline({
   turns,
-  positions, storageScope,
+  positions, storageScope, historyWindow,
   running,
   onEditMessage,
   onAnswerQuestions,
@@ -120,6 +122,24 @@ export function ConversationTimeline({
     if (positions.size > 64) positions.delete(positions.keys().next().value!);
   }, [positions, positionKey, threadId]);
   const previousThreadIdRef = useRef(threadId);
+  const reportFrame = historyWindow?.reveal;
+  const frameKeys = JSON.stringify(turns.filter(turn => turn.itemsView === "summary").map(turn => turn.id));
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller || !reportFrame || frameKeys === "[]") return;
+    const ids = new Set<string>(JSON.parse(frameKeys));
+    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(events => {
+      for (const entry of events) reportFrame((entry.target as HTMLElement).dataset.turnId!, entry.isIntersecting);
+    }, { root: scroller, rootMargin: "180px" });
+    for (const frame of scroller.children) {
+      const id = (frame as HTMLElement).dataset.turnId;
+      if (id && ids.has(id)) {
+        if (observer) observer.observe(frame);
+        else reportFrame(id, true);
+      }
+    }
+    return () => { observer?.disconnect(); for (const id of ids) reportFrame(id, false); };
+  }, [reportFrame, frameKeys]);
   const [atBottom, setAtBottom] = useState(true);
   const attemptedReceipt = useRef<string | null>(null);
   const latest = turns[turns.length - 1];
@@ -231,7 +251,8 @@ export function ConversationTimeline({
     updateBottomState(nextAtBottom);
     updateVisibleStart();
     if (userInitiated && nextAtBottom) setHasNewActivity(false);
-  }, [markManualScroll, updateBottomState, updateVisibleStart]);
+    if (userInitiated && scroller.scrollTop <= 2 && historyWindow?.older && !historyWindow.error) void historyWindow.load("older");
+  }, [historyWindow, markManualScroll, updateBottomState, updateVisibleStart]);
 
   const scrollToTop = useCallback((top: number) => {
     const scroller = scrollerRef.current;
@@ -256,10 +277,11 @@ export function ConversationTimeline({
     const scroller = scrollerRef.current;
     if (!scroller) return;
     followLatestRef.current = true;
+    if (historyWindow?.newer) historyWindow.goLatest();
     setHasNewActivity(false);
     scrollToTop(Math.max(0, scroller.scrollHeight - scroller.clientHeight));
     updateBottomState(true);
-  }, [scrollToTop, updateBottomState]);
+  }, [historyWindow, scrollToTop, updateBottomState]);
 
   const activeLinkIndex = useMemo(() => {
     if (atBottom) return Math.max(0, links.length - 1);
@@ -420,6 +442,10 @@ export function ConversationTimeline({
             data-turn-id={turn.id}
             key={turn.id}
           >
+            {turnIndex === 0 && historyWindow?.older && <button type="button" className="history-page-link earlier"
+              disabled={historyWindow.busy} onClick={() => { followLatestRef.current = false; updateVisibleStart(); void historyWindow.load("older"); }}>
+              {historyWindow.busy ? "正在读取…" : "加载更早消息"}
+            </button>}
             <ConversationTurn
               turn={turn}
               active={running && turn.status === "inProgress"}
@@ -439,6 +465,14 @@ export function ConversationTimeline({
               onOpenInExplorer={reveal}
               onOpenError={openError}
             />
+            {historyWindow?.issue(turn) && <div className="history-detail-error" role="alert">
+              {historyWindow.issue(turn)}
+              <button type="button" className="secondary-button" onClick={() => historyWindow.retry(turn)}>重试明细</button>
+            </div>}
+            {turnIndex === turns.length - 1 && historyWindow?.newer && <button type="button" className="history-page-link"
+              disabled={historyWindow.busy} onClick={() => { followLatestRef.current = false; updateVisibleStart(); void historyWindow.load("newer"); }}>
+              加载后续消息
+            </button>}
           </div>
         ))}
       </div>
@@ -456,7 +490,8 @@ export function ConversationTimeline({
           ))}
         </nav>
       )}
-      {!atBottom && (
+      {historyWindow?.error && <div className="history-page-error" role="alert">{historyWindow.error}</div>}
+      {(!atBottom || historyWindow?.newer) && (
         <nav className="timeline-scroll-controls" aria-label="消息滚动控制">
           <button
             className="timeline-scroll-button"

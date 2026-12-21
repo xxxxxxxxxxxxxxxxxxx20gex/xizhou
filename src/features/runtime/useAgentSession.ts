@@ -16,6 +16,7 @@ import { changeStorage, type StorageChange } from "./changeStorage";
 import { RuntimeLogStore } from "./runtimeLogStore";
 import { RuntimeNoticeStore } from "./runtimeNoticeStore";
 import { sandboxSetupFailure, windowsSandboxSetupMessage, type SandboxSetup } from "./windowsSandbox";
+import { useHistoryWindow } from "./useHistoryWindow";
 import { agentSessionReducer, initialAgentSessionState } from "./sessionState";
 import type { FileMention, ImageAttachment, ExtensionMention } from "./sessionInput";
 import { subscribeToSessionEvents } from "./sessionSubscriptions";
@@ -92,6 +93,7 @@ export function useAgentSession(
   const clientRef = useRef<AppServerClient | null>(null);
   clientRef.current ??= new AppServerClient();
   const [sessionState, dispatch] = useReducer(agentSessionReducer, initialAgentSessionState);
+  const historyWindow = useHistoryWindow(clientRef.current, sessionState);
   const goalRevision = useRef(0);
   const [codexHome, setCodexHome] = useState("");
   const [skillsRevision, skillsChanged] = useReducer((value: number) => value + 1, 0);
@@ -604,6 +606,7 @@ export function useAgentSession(
     runningThreadCount: runningThreadIds.size,
     thread: sessionState.thread,
     turns: sessionState.turns,
+    historyWindow,
     diffsByTurnId: sessionState.diffsByTurnId,
     plansByTurnId: sessionState.plansByTurnId,
     activeItemTurnIds: sessionState.activeItemTurnIds,

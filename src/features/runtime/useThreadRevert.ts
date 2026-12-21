@@ -42,8 +42,8 @@ export function useThreadRevert(props: Props) {
     if (threadId !== threadIdRef.current) { void refreshHistory(); return; }
     const token = ++revision.current;
     void ensureConnected().then((client) => client.readThreadWithHistory(threadId))
-      .then(({ thread }) => {
-        if (token === revision.current && threadIdRef.current === threadId) dispatch({ type: "loadThread", thread });
+      .then(({ thread, history }) => {
+        if (token === revision.current && threadIdRef.current === threadId) dispatch({ type: "loadThread", thread, history });
       }).catch((error) => {
         if (token === revision.current && threadIdRef.current === threadId) setError(`回退后的会话同步失败：${errorMessage(error)}`);
       });
@@ -76,12 +76,12 @@ export function useThreadRevert(props: Props) {
       // Apply the committed boundary before fetching display history. A read
       // failure must not leave an already-deleted turn editable in the UI.
       dispatch({ type: "loadThread", thread: response.thread });
-      const { thread } = await client.hydrateThreadHistory(response.thread, response.turnsBackwardsCursor).catch((error: unknown) => {
+      const { thread, history } = await client.hydrateThreadHistory(response.thread, response.turnsBackwardsCursor).catch((error: unknown) => {
         assertCurrent();
         throw new ThreadRevertHistoryError(errorMessage(error));
       });
       assertCurrent();
-      dispatch({ type: "loadThread", thread });
+      dispatch({ type: "loadThread", thread, history });
     } finally {
       if (revision.current === token) {
         threadOperationRef.current = false;

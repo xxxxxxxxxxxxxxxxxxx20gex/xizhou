@@ -8,7 +8,7 @@ import { threadPermissions } from "../approvals/permissionModes";
 type ListTurns = (params: ThreadTurnsListParams) => Promise<ThreadTurnsListResponse>;
 
 // Adapt fresh RPC responses only. Never rewrite saved turns or project references.
-export function relocatePastedImages(turns: Thread["turns"], origins: string[], home: string) {
+export function relocatePastedImages(turns: Array<Pick<Thread["turns"][number], "items">>, origins: string[], home: string) {
   const normalize = (path: string) => path.replace(/^\\\\\?\\/, "").replace(/\//g, "\\").toLowerCase();
   const previous = new Set(origins.map(normalize));
   for (const turn of turns) for (const item of turn.items) {
@@ -28,12 +28,14 @@ function historyUnavailable(error: unknown) {
     || message.includes("ephemeral threads do not support includeTurns");
 }
 
+export const HISTORY_PAGE_SIZE = 16;
+
 export async function resumeWithHistory(client: AppServerClient, threadId: string) {
   const params = { threadId, excludeTurns: true };
-  const limit = 200;
+  const limit = HISTORY_PAGE_SIZE;
   let response;
   try {
-    response = await client.resumeThread({ ...params, initialTurnsPage: { limit, sortDirection: "desc", itemsView: "full" } });
+    response = await client.resumeThread({ ...params, initialTurnsPage: { limit, sortDirection: "desc", itemsView: "summary" } });
   } catch (error) {
     if (!historyUnavailable(error) && !errorMessage(error).includes("list_turns is not supported yet")) throw error;
     // An unpersisted first turn cannot be paged. Keep the live metadata and settings.
@@ -47,8 +49,16 @@ export async function resumeWithHistory(client: AppServerClient, threadId: strin
     return { thread, permissions: threadPermissions(response) };
   }
   const page = response.initialTurnsPage;
-  const { thread } = await hydrateThreadHistory(client.listThreadTurns.bind(client), response.thread, page?.nextCursor, limit, page?.data);
-  return { thread, permissions: threadPermissions(response) };
+  const permissions = threadPermissions(response);
+  if (page && response.thread.historyMode !== "legacy") {
+    const thread = { ...response.thread, turns: [...page.data].reverse() };
+    return { thread, permissions, history: { older: page.nextCursor } };
+  }
+  if (page && !page.nextCursor && page.data.every(turn => turn.itemsView === "full")) {
+    return { thread: { ...response.thread, turns: [...page.data].reverse() }, permissions };
+  }
+  const { thread } = await hydrateThreadHistory(client.listThreadTurns.bind(client), response.thread, undefined);
+  return { thread, permissions };
 }
 
 /**
@@ -60,9 +70,8 @@ export async function hydrateThreadHistory(
   thread: Thread,
   cursor: string | null | undefined,
   limit = 200,
-  initial: Thread["turns"] = [],
 ) {
-  const turns = initial.slice(0, limit);
+  const turns: Thread["turns"] = [];
   while (cursor !== null && turns.length < limit) {
     const page = await listTurns({
       threadId: thread.id,

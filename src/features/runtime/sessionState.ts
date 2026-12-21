@@ -33,6 +33,7 @@ const MAX_VISIBLE_TURNS = 200;
 
 export interface AgentSessionState {
   thread: Thread | null;
+  history?: { older: string | null };
   turns: Turn[];
   diffsByTurnId: Record<string, string>;
   plansByTurnId: Record<string, TurnPlanUpdatedNotification>;
@@ -67,7 +68,7 @@ export type ThreadProcessEvent =
 export type AgentSessionAction =
   | { type: "clear" }
   | { type: "clearLiveProgress" }
-  | { type: "loadThread"; thread: Thread; live?: AgentSessionState; permissions?: ThreadPermissions }
+  | { type: "loadThread"; thread: Thread; live?: AgentSessionState; history?: AgentSessionState["history"]; permissions?: ThreadPermissions }
   | { type: "updateThread"; thread: Thread; permissions?: ThreadPermissions }
   | { type: "threadSectionChanged"; threadId: string; section: Thread["section"]; sectionEnteredAt: Thread["sectionEnteredAt"] }
   | { type: "renameThread"; threadId: string; name: string | null }
@@ -228,6 +229,7 @@ export function agentSessionReducer(
       const visibleTurns = boundedTurns(action.thread.turns);
       return {
         thread: { ...action.thread, turns: [] },
+        history: action.history,
         turns: visibleTurns,
         diffsByTurnId: reconstructedDiffs(visibleTurns),
         plansByTurnId: action.live?.plansByTurnId ?? {},

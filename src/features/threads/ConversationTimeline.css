@@ -1,3 +1,7 @@
+.history-page-link { display: block; margin: 8px auto; padding: 4px 10px; background: var(--surface-input); color: var(--text-secondary); border: 0; border-radius: var(--radius-panel); font-size: var(--text-label); cursor: pointer; }
+.history-page-link:hover { color: var(--text-primary); background: var(--surface-raised); }
+.history-detail-error, .history-page-error { color: var(--accent-danger); font-size: var(--text-meta); }
+.history-page-error { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); padding: 6px 10px; background: var(--surface-panel); border-radius: var(--radius-panel); }
 .timeline-shell { position: relative; min-width: 0; min-height: 0; }
 .timeline { min-height: 0; height: 100%; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .conversation-turn-frame { position: relative; width: min(100%, calc(var(--column-content-width) + 2 * var(--column-gutter))); margin: 0 auto; padding-right: var(--column-gutter); padding-left: var(--column-gutter); }

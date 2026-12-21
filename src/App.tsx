@@ -363,21 +363,22 @@ function App() {
                 manage: pkg => setCommandPanel({ plugins: pkg ?? "" }) }}
               onClose={() => openPage("conversation")} />
           : <>
-          {session.turns.length > 0 ? (
+          {session.historyWindow.turns.length > 0 ? (
             <ConversationTimeline
               key={session.thread?.id ?? "new"}
               positions={positions}
               storageScope={session.codexHome}
-              turns={session.turns}
+              turns={session.historyWindow.turns}
+              historyWindow={session.historyWindow}
               running={session.running}
               retryingMessage={session.retryingMessage}
               threadId={session.thread?.id}
-              readState={session.thread && !settingsOpen && !preferencesOpen && !sideChatMaximized && !session.historyArchived
+              readState={!session.historyWindow.newer && session.thread && !settingsOpen && !preferencesOpen && !sideChatMaximized && !session.historyArchived
                 ? session.historyReadStates.get(session.thread.id) : undefined}
               onMarkRead={session.markThreadRead}
               forkDisabled={session.submitting || session.openingThreadId !== null || session.threadActionId !== null}
               onFork={(threadId, lastTurnId) => void session.forkThread(threadId, lastTurnId)}
-              onEditMessage={editLastMessage}
+              onEditMessage={session.historyWindow.newer ? undefined : editLastMessage}
               onAnswerQuestions={(text) => session.running ? session.steer(text) : session.send(text)}
               plansByTurnId={session.plansByTurnId}
               activeItemTurnIds={session.activeItemTurnIds}

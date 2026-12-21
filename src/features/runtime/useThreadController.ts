@@ -285,7 +285,7 @@ export function useThreadController(props: Props) {
     try {
       const client = await ensureConnected();
       if (!isCurrent()) return false;
-      const { thread: openedThread, permissions } = await resumeWithHistory(client, threadId);
+      const { thread: openedThread, permissions, history } = await resumeWithHistory(client, threadId);
       if (!isCurrent()) return false;
       subscriptions.add(openedThread.id);
       threadIdRef.current = openedThread.id;
@@ -293,7 +293,7 @@ export function useThreadController(props: Props) {
       applyThreadRuntimeState(openedThread);
       if (activeTurn(openedThread) && !isThreadRunning(threadId)) setError("仅恢复了历史，任务状态待核对。请检查最近回复后再操作。");
       setSubmitting(false);
-      dispatch({ type: "loadThread", thread: openedThread, permissions, live });
+      dispatch({ type: "loadThread", thread: openedThread, permissions, live, history });
       void refreshNativeQueue(openedThread.id).catch(error => {
         if (isCurrent() && threadIdRef.current === openedThread.id) setError(`队列状态同步失败：${errorMessage(error)}`);
       });

@@ -1,0 +1,71 @@
+// @vitest-environment happy-dom
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import type { Thread, Turn } from "../../generated/app-server/v2";
+import type { AppServerClient } from "./appServerClient";
+import { initialAgentSessionState } from "./sessionState";
+import { useHistoryWindow, type SavedCommand } from "./useHistoryWindow";
+
+const turn = (id: number): Turn => ({
+  id: String(id), status: "completed", startedAt: 0, durationMs: 10, completedAt: 1, error: null,
+  itemsView: "summary", clientTurnId: null, rootTurnId: null, items: [],
+});
+const initial = () => ({ ...initialAgentSessionState, thread: { id: "thread" } as Thread,
+  turns: Array.from({ length: 16 }, (_, i) => turn(i + 224)), history: { older: "223" } });
+
+it("pages from turn 240 through turn 1 and back with inclusive reverse cursors", async () => {
+  const state = initial();
+  const client = { listThreadTurns: vi.fn(async ({ cursor, sortDirection, limit }) => {
+    const step = sortDirection === "asc" ? 1 : -1;
+    const data = Array.from({ length: limit }, (_, i) => Number(cursor) + step * i).filter(id => id >= 0 && id < 240).map(turn);
+    const next = Number(cursor) + step * limit;
+    return { data, nextCursor: next >= 0 && next < 240 ? String(next) : null, backwardsCursor: cursor };
+  }) };
+  const { result } = renderHook(() => useHistoryWindow(client as unknown as AppServerClient, state));
+  expect(client.listThreadTurns).not.toHaveBeenCalled();
+  const visited = new Set<string>();
+  function check() {
+    const turns = result.current.turns;
+    expect(turns.length).toBeLessThanOrEqual(80);
+    expect(turns.map(t => +t.id)).toEqual(turns.map((_, i) => +turns[0].id + i));
+    turns.forEach(t => visited.add(t.id));
+  }
+  for (const side of ["older", "newer"] as const) {
+    visited.clear(); check();
+    for (let i = 0; i < 24 && result.current[side]; i++) {
+      await act(async () => result.current.load(side));
+      check();
+    }
+    expect(result.current.error).toBe("");
+    expect(visited.size).toBe(240);
+  }
+});
+
+it("keeps loaded turns on a stuck cursor and ignores responses after a switch", async () => {
+  const client = { listThreadTurns: vi.fn(async () => ({ data: [], nextCursor: "223" })) };
+  const { result, rerender } = renderHook(state => useHistoryWindow(client as unknown as AppServerClient, state), { initialProps: initial() });
+  await act(() => result.current.load("older"));
+  expect(result.current.turns.length).toBe(16);
+  expect(result.current.error).toContain("未前进");
+  rerender({ ...initial(), thread: { id: "another" } as Thread });
+  expect(result.current.error).toBe("");
+});
+
+it("hydrates only visible items and requests the omitted output on demand", async () => {
+  const state = initial();
+  const item = { type: "commandExecution", id: "command", status: "completed", aggregatedOutput: null };
+  const client = {
+    listThreadItems: vi.fn(async () => ({ data: [{ turnId: "239", item, outputDeferred: true }], nextCursor: null })),
+    readThreadItems: vi.fn(async () => ({ data: [{ turnId: "239", item: { ...item, aggregatedOutput: "ok" } }] })),
+  };
+  const { result, rerender } = renderHook(s => useHistoryWindow(client as unknown as AppServerClient, s), { initialProps: state });
+  act(() => result.current.reveal("239", true));
+  await waitFor(() => expect(result.current.turns[15].items).toHaveLength(1));
+  expect(client.listThreadItems).toHaveBeenCalledOnce();
+  expect(client.readThreadItems).not.toHaveBeenCalled();
+  const read = (result.current.turns[15].items[0] as SavedCommand).readOutput!;
+  await expect(read()).resolves.toBe("ok");
+  expect(client.readThreadItems).toHaveBeenCalledWith({ threadId: "thread", turnId: "239", itemIds: ["command"] });
+  rerender({ ...initial(), thread: { id: "other" } as Thread });
+  await expect(read()).rejects.toThrow("切换");
+});

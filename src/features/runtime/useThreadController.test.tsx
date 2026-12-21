@@ -384,7 +384,7 @@ describe("useThreadController", () => {
       expect(await result.current.send("continue")).toBe(true);
     });
     expect(client.resumeThread).toHaveBeenCalledExactlyOnceWith({ threadId: "thread-a", excludeTurns: true,
-      initialTurnsPage: { sortDirection: "desc", itemsView: "full", limit: 200 } });
+      initialTurnsPage: { sortDirection: "desc", itemsView: "summary", limit: 16 } });
     expect(client.listThreadTurns).not.toHaveBeenCalled();
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "loadThread",
       permissions: expect.objectContaining({ activePermissionProfile: { id: ":read-only", extends: null } }) }));
