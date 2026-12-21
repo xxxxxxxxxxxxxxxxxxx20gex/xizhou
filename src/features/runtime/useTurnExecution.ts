@@ -3,7 +3,6 @@ import type { ModeKind } from "../../generated/app-server/ModeKind";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
 import { errorMessage } from "../../shared/errors";
-import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
 import {
   permissionParams,
   threadPermissions,
@@ -12,7 +11,7 @@ import {
 } from "../approvals/permissionModes";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { AppServerClient } from "./appServerClient";
-import { buildUserInput, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
+import { validatedUserInput, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
 import { buildHostInstructions } from "./hostInstructions";
 import type { AgentSessionAction } from "./sessionState";
 import { canSteerRunningTurn, type RunningTurn, type RunningTurnKind } from "./useRunningTurns";
@@ -66,19 +65,6 @@ function startTurn(
   }, collaboration);
 }
 
-function validatedUserInput(
-  message: string,
-  mentions: FileMention[],
-  skills: ExtensionMention[],
-  images: ImageAttachment[],
-  label: string,
-) {
-  const input = buildUserInput(message, mentions, skills, images);
-  const text = input[0];
-  if (text?.type === "text" && text.text) assertModelVisibleInput(text.text, label);
-  return input;
-}
-
 export function useTurnExecution(props: Props) {
   const send = useCallback(async (
     text: string,
@@ -102,7 +88,7 @@ export function useTurnExecution(props: Props) {
     props.setError("");
     try {
       if (!activeThreadId && !props.projectCwd) throw new Error("工作目录未就绪，请检查运行环境中的普通对话工作目录，或选择项目。");
-      const input = validatedUserInput(message, mentions, skills, images, "消息和附件路径");
+      const input = validatedUserInput(message, mentions, skills, images);
       const client = await props.ensureConnected();
       if (!isCurrent()) return false;
       let threadId = props.threadIdRef.current;

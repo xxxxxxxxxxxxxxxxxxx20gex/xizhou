@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import type { UserInput } from "../../generated/app-server/v2/UserInput";
 import type { AppServerClient } from "./appServerClient";
 import type { AgentSessionAction } from "./sessionState";
 import { errorMessage } from "../../shared/errors";
@@ -48,7 +49,7 @@ export function useThreadRevert(props: Props) {
       });
   }, [dispatch, ensureConnected, refreshHistory, setError, threadIdRef]);
 
-  const revertLastMessage = useCallback(async (threadId: string, turnId: string) => {
+  const revertLastMessage = useCallback(async (threadId: string, turnId: string, replacement: UserInput[]) => {
     if (threadIdRef.current !== threadId || threadOperationRef.current || isThreadRunning(threadId)) throw new Error("会话已切换或正在运行，不能编辑历史消息。");
     const token = ++revision.current;
     const assertCurrent = () => {
@@ -63,6 +64,10 @@ export function useThreadRevert(props: Props) {
       assertCurrent();
       if (page.data[0]?.id !== turnId || page.data[0].status === "inProgress") throw new Error("只能编辑最后一个已结束回合的用户消息。");
       if (page.data[0].items.filter((item) => item.type === "userMessage").length !== 1) throw new Error("该回合包含追加指令，不能单独替换消息。");
+      // Revert permanently removes the old turn. Check the replacement as a new turn, not a continuation.
+      if (replacement.some(item => item.type === "skill" || item.type === "mention")) {
+        client.extensions.filterTurn({ threadId, input: replacement }, client.serverInfo?.codexHome);
+      }
       expectedNotifications.current.add(threadId);
       let response;
       try { response = await client.revertThread({ threadId, beforeTurnId: turnId }); }

@@ -6,7 +6,7 @@ import { parseSlashCommand, type SlashCommandId } from "../commands/slashCommand
 import { sendOrQueue, type AgentSession } from "../runtime/useAgentSession";
 import { ThreadRevertHistoryError } from "../runtime/useThreadRevert";
 import { userMessagePresentation } from "../runtime/userMessagePresentation";
-import { extensionMentions } from "../runtime/sessionInput";
+import { extensionMentions, validatedUserInput } from "../runtime/sessionInput";
 import { collaborationModeForIntent, toggleComposerIntent, type ComposerIntent, type SelectableComposerIntent } from "./composerIntent";
 import type { useComposerDraft } from "./useComposerDraft";
 
@@ -129,7 +129,8 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
       if (editSubmittingRef.current) return;
       editSubmittingRef.current = true;
       try {
-        await session.revertLastMessage(editingMessage.threadId, editingMessage.turnId);
+        const replacement = validatedUserInput(message, mentions, skills, images);
+        await session.revertLastMessage(editingMessage.threadId, editingMessage.turnId, replacement);
         setEditingMessage(null);
         if (await session.send(message, mentions, skills, collaborationMode, images)) {
           clearSubmitted(); setCommandNotice("");

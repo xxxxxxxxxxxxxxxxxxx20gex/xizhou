@@ -1,14 +1,17 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { AppServerClient } from "./appServerClient";
+import { AppServerClient } from "./appServerClient";
 import type { Thread } from "../../generated/app-server/v2/Thread";
+import { writeRule } from "../extensions/pluginPolicy";
 import { ThreadRevertHistoryError, useThreadRevert } from "./useThreadRevert";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); localStorage.clear(); });
 const thread = { id: "t", turns: [] } as unknown as Thread;
 function setup() {
   const client = {
+    extensions: new AppServerClient().extensions,
+    serverInfo: { codexHome: "C:/demo" },
     listThreadTurns: vi.fn(async () => ({ data: [{ id: "last", status: "completed", items: [{ type: "userMessage" }] }] })),
     revertThread: vi.fn(async () => ({ thread, turnsBackwardsCursor: "retained" })),
     hydrateThreadHistory: vi.fn(async () => ({ thread })),
@@ -23,9 +26,37 @@ function setup() {
   return { client, props, ...renderHook(() => useThreadRevert(props)) };
 }
 
+it("keeps the original turn if its replacement refers to a removed plugin", async () => {
+  const { result, client, props } = setup();
+  const plugin = { type: "mention" as const, name: "gone", path: "plugin://gone@xizhou-local" };
+  await act(async () => {
+    await expect(result.current.revertLastMessage("t", "last", [plugin])).rejects.toThrow("个人插件不可用");
+  });
+  expect(client.revertThread).not.toHaveBeenCalled();
+  expect(props.dispatch).not.toHaveBeenCalled();
+  expect(props.threadOperationRef.current).toBe(false);
+});
+
+it("checks the replacement against current rules and lets a new turn select a previously excluded package", async () => {
+  const { result, client } = setup();
+  const home = client.serverInfo.codexHome;
+  const plugin = { type: "mention" as const, name: "docs", path: "plugin://docs@xizhou-local" };
+  client.extensions.setPackages({ Ok: [{ name: "docs", version: "1", source: "local", digest: "d",
+    skills: [], resources: 0, mcpServers: ["proof"] }] });
+  client.extensions.track({ thread, cwd: "C:/work", disabledPluginIds: ["docs@xizhou-local"] });
+  writeRule(home, "docs", "global", "off");
+  await act(async () => {
+    await expect(result.current.revertLastMessage("t", "last", [plugin])).rejects.toThrow("已禁用");
+  });
+  expect(client.revertThread).not.toHaveBeenCalled();
+  writeRule(home, "docs", "global", "auto");
+  await act(async () => { await result.current.revertLastMessage("t", "last", [plugin]); });
+  expect(client.revertThread).toHaveBeenCalledOnce();
+});
+
 it("uses the revert cursor once and consumes the local notification without another read", async () => {
   const { client, result } = setup();
-  await act(async () => { await result.current.revertLastMessage("t", "last"); });
+  await act(async () => { await result.current.revertLastMessage("t", "last", []); });
   act(() => result.current.onThreadReverted({ threadId: "t" }));
   expect(client.hydrateThreadHistory).toHaveBeenCalledWith(thread, "retained");
   expect(client.readThreadWithHistory).not.toHaveBeenCalled();
@@ -36,7 +67,7 @@ it("rejects late hydration after reset even when the same thread is selected aga
   let finish!: (value: { thread: Thread }) => void;
   client.hydrateThreadHistory.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   let pending!: Promise<void>;
-  act(() => { pending = result.current.revertLastMessage("t", "last"); });
+  act(() => { pending = result.current.revertLastMessage("t", "last", []); });
   await waitFor(() => expect(finish).toBeDefined());
   act(() => result.current.reset());
   props.dispatch.mockClear(); props.setSubmitting.mockClear();
@@ -59,7 +90,7 @@ it("discards notification hydration after a newer turn invalidates it", async ()
 it("distinguishes committed revert from hydration failure so a retry cannot delete another turn", async () => {
   const { client, props, result } = setup();
   client.hydrateThreadHistory.mockRejectedValueOnce(new Error("offline"));
-  await act(async () => { await expect(result.current.revertLastMessage("t", "last")).rejects.toBeInstanceOf(ThreadRevertHistoryError); });
+  await act(async () => { await expect(result.current.revertLastMessage("t", "last", [])).rejects.toBeInstanceOf(ThreadRevertHistoryError); });
   expect(props.dispatch).toHaveBeenCalledWith({ type: "loadThread", thread });
   expect(props.threadOperationRef.current).toBe(false);
 });

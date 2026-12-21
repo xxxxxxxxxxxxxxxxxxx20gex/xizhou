@@ -1,4 +1,5 @@
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
+import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
 import type { ModelSettings } from "../models/types";
 
 export function turnModelParams(settings: ModelSettings) {
@@ -91,4 +92,17 @@ export function buildUserInput(
       return [];
     }),
   ];
+}
+
+export function validatedUserInput(
+  message: string,
+  mentions: FileMention[],
+  skills: ExtensionMention[],
+  images: ImageAttachment[],
+  label = "消息和附件路径",
+): UserInput[] {
+  const input = buildUserInput(message, mentions, skills, images);
+  const text = input[0];
+  if (text?.type === "text" && text.text) assertModelVisibleInput(text.text, label);
+  return input;
 }

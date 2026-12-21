@@ -266,7 +266,9 @@ it("reverts before resending the edited message", async () => {
   act(() => result.current.editLastMessage(message));
   act(() => result.current.setDraft("edited"));
   await act(() => result.current.submitWithMode("queue"));
-  expect(session.revertLastMessage).toHaveBeenCalledWith("thread-1", "t");
+  expect(session.revertLastMessage).toHaveBeenCalledWith("thread-1", "t", [
+    { type: "text", text: "edited", text_elements: [] },
+  ]);
   expect(session.send.mock.invocationCallOrder[0]).toBeGreaterThan(session.revertLastMessage.mock.invocationCallOrder[0]);
   expect(result.current.draft).toBe("");
 });
@@ -279,6 +281,25 @@ it("keeps the edit draft when history revert fails", async () => {
   expect(session.send).not.toHaveBeenCalled();
   expect(result.current.draft).toBe("keep");
   expect(result.current.editingMessage).not.toBeNull();
+});
+
+it("checks the replacement size before reverting a message with an attached plugin", async () => {
+  const { result } = renderHook(useAppController);
+  const plugin = { type: "mention" as const, name: "docs", path: "plugin://docs@xizhou-local" };
+  act(() => result.current.editLastMessage({ type: "userMessage", id: "u", clientId: null, content: [
+    { type: "text", text: "original", text_elements: [] }, plugin,
+  ] }));
+  act(() => result.current.setDraft("字".repeat(2700)));
+  await act(() => result.current.submitWithMode("queue"));
+  expect(session.revertLastMessage).not.toHaveBeenCalled();
+  expect(result.current.uiError).toContain("UTF-8");
+  expect(result.current.editingMessage).not.toBeNull();
+  expect(result.current.skills).toEqual([plugin]);
+  act(() => result.current.setDraft("short"));
+  await act(() => result.current.submitWithMode("queue"));
+  expect(session.revertLastMessage).toHaveBeenCalledWith("thread-1", "t", [
+    { type: "text", text: "short", text_elements: [] }, plugin,
+  ]);
 });
 
 it("clears the edit target but keeps the draft when revert committed and hydration failed", async () => {

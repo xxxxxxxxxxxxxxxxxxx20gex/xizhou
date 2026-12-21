@@ -264,7 +264,7 @@ describe("useThreadController", () => {
     await act(async () => { await result.current.openThread("thread-a"); });
     const retained = thread("thread-a", { turns: [turn("retained", "completed")] });
     client.hydrateThreadHistory.mockResolvedValueOnce({ thread: retained });
-    await act(async () => { await result.current.revertLastMessage("thread-a", "last"); });
+    await act(async () => { await result.current.revertLastMessage("thread-a", "last", []); });
     expect(client.revertThread).toHaveBeenCalledWith({ threadId: "thread-a", beforeTurnId: "last" });
     expect(dispatch).toHaveBeenLastCalledWith({ type: "loadThread", thread: retained });
     expect(client.hydrateThreadHistory.mock.invocationCallOrder[0]).toBeGreaterThan(client.revertThread.mock.invocationCallOrder[0]);
@@ -280,7 +280,7 @@ describe("useThreadController", () => {
     const { result } = renderHook(() => useThreadController(props));
     await act(async () => { await result.current.openThread("thread-a"); });
     dispatch.mockClear();
-    await act(async () => { await expect(result.current.revertLastMessage("thread-a", "last")).rejects.toThrow("Core revert failed"); });
+    await act(async () => { await expect(result.current.revertLastMessage("thread-a", "last", [])).rejects.toThrow("Core revert failed"); });
     expect(dispatch.mock.calls.some(([action]) => action.type === "loadThread")).toBe(false);
     expect(client.resumeThread).toHaveBeenCalledTimes(1);
     expect(props.setSubmitting).toHaveBeenLastCalledWith(false);
