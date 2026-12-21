@@ -1,9 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
 import { errorMessage } from "../../shared/errors";
-import { bearerEnv, mcpHttpUrl, mcpKey, type McpConfig, type UserMcpConfig } from "../extensions/mcpConfig";
+import { bearerEnv, mcpHttpUrl, mcpKey, type McpConfig, type McpRegistration, type UserMcpConfig } from "../extensions/mcpConfig";
 import { CatalogTabs, catalogSources, type CatalogSource } from "./CatalogTabs";
 
 const tokenRestartHint = "新 Token 需重启栖舟。请等任务结束后，右键托盘图标选择「退出栖舟」，再重新打开。";
@@ -15,7 +14,7 @@ interface Props {
   onFormChange: (busy: boolean, editing: boolean) => void;
   onAdded?: () => void;
   onChanged: () => void;
-  registrations: Map<string, McpServerStatus[]>;
+  registrations: McpRegistration[] | null;
   refreshRevision: number;
   workspace?: {
     source: CatalogSource;
@@ -26,18 +25,29 @@ interface Props {
     pending: boolean;
     hasStatus: boolean;
   };
-  renderServer: (name: string, servers: McpServerStatus[], actions?: ReactNode, endpoint?: string, disabled?: boolean) => ReactNode;
+  renderServer: (name: string, servers: McpRegistration[], actions?: ReactNode, endpoint?: string, disabled?: boolean) => ReactNode;
 }
 
-function serverRows(config: UserMcpConfig | null, registrations: Props["registrations"], workspace: Props["workspace"]) {
+export function groupRegistrations(servers: McpRegistration[]) {
+  const groups = new Map<string, McpRegistration[]>();
+  for (const server of servers) {
+    const group = groups.get(server.name);
+    if (group) group.push(server);
+    else groups.set(server.name, [server]);
+  }
+  return groups;
+}
+
+function serverRows(config: UserMcpConfig | null, groups: Map<string, McpRegistration[]>, workspace: Props["workspace"]) {
   const system = workspace?.source === "系统内置";
-  const names = new Set([...Object.keys(config?.servers ?? {}), ...registrations.keys()]);
+  const names = new Set([...Object.keys(config?.servers ?? {}), ...groups.keys()]);
   return [...names].sort((a, b) => a.localeCompare(b)).flatMap(name => {
-    if (workspace?.query && !name.toLowerCase().includes(workspace.query)) return [];
-    const value = !system && config && Object.prototype.hasOwnProperty.call(config.servers, name)
+    const matches = !workspace?.query || name.toLowerCase().includes(workspace.query);
+    const value = matches && !system && config && Object.prototype.hasOwnProperty.call(config.servers, name)
       ? config.servers[name] : undefined;
-    const group = registrations.get(name) ?? [];
+    const group = groups.get(name) ?? [];
     const servers = !workspace ? group : group.filter(server => {
+      if (!matches && !server.pluginId?.split("@")[0].toLowerCase().includes(workspace.query)) return false;
       const builtin = server.pluginId ? server.pluginId.endsWith("@openai-primary-runtime")
         : server.environmentId == null && !!config?.systemServers?.has(name);
       return builtin === system;
@@ -186,7 +196,8 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
   }
 
   const submitLabel = editing ? "保存修改" : "添加服务器";
-  const visible = editorOpen || (!config && !readError) ? [] : serverRows(config, registrations, workspace);
+  const groups = useMemo(() => groupRegistrations(registrations ?? config?.declarations ?? []), [registrations, config]);
+  const visible = editorOpen || (!config && !readError) ? [] : serverRows(config, groups, workspace);
   const add = <button ref={addButton} className="mcp-primary" type="button" disabled={busy || !config}
     onClick={() => edit(null)}><Plus aria-hidden="true" />添加服务器</button>;
   const list = <>
@@ -201,7 +212,7 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
         <button type="button" title="编辑" aria-label={`编辑 ${name}`} disabled={busy} onClick={() => edit(name)}><Pencil aria-hidden="true" /></button>
         <button type="button" title="删除" aria-label={`删除 ${name}`} disabled={busy} onClick={() => setConfirmDelete(name)}><Trash2 aria-hidden="true" /></button>
         <button className="skill-enable-switch" type="button" role="switch" aria-label={`启用 ${name}`} aria-checked={value.enabled !== false} disabled={busy} onClick={() => void change(name, { ...value, enabled: value.enabled === false })}><span /></button>
-      </div>, value ? value.url ? "HTTP" : "本地命令" : undefined, value?.enabled === false)}
+      </div>, value ? value.url ? "独立 · HTTP" : "独立 · 本地命令" : undefined, value?.enabled === false)}
     </div>)}
     {config && !readError && (!workspace || workspace.hasStatus) && !visible.length && <div className="mcp-empty" role="status">
       {workspace?.query ? "没有匹配的 MCP 服务器" : workspace?.source === "系统内置"

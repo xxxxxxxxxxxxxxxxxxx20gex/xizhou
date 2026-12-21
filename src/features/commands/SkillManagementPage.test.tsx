@@ -515,7 +515,7 @@ it("loads MCP on demand and keeps search and unsaved changes local across tabs a
   selectTab("MCP");
   const panel = within(await screen.findByRole("region", { name: "MCP 服务器" }));
   await panel.findByText("已禁用");
-  expect(panel.getAllByText("未启动")).toHaveLength(1);
+  expect(panel.getAllByText("已配置")).toHaveLength(1);
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: " NoTes " } });
   expect(panel.queryByText("disabled")).toBeNull();
   fireEvent.click(panel.getByRole("button", { name: "编辑 notes" }));

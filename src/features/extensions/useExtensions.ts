@@ -4,7 +4,11 @@ import { applyPackage, type PackageChange } from "./pluginPackages";
 import { mcpHttpUrl, mcpKey, userMcpConfig, type McpConfig } from "./mcpConfig";
 
 export function useExtensions(ensureConnected: () => Promise<AppServerClient>) {
-  const readMcpConfig = useCallback(async () => userMcpConfig(await (await ensureConnected()).extensions.readConfig()), [ensureConnected]);
+  const readMcpConfig = useCallback(async () => {
+    const { extensions } = await ensureConnected();
+    const config = await extensions.readConfig();
+    return userMcpConfig(config, extensions.catalogUnavailable ? [] : extensions.packages());
+  }, [ensureConnected]);
   const writeMcpConfig = useCallback(async (name: string, value: McpConfig | null, version: string) => {
     if (value?.url && value.enabled !== false) {
       if (typeof value.url !== "string") throw new Error("MCP 地址必须是字符串。");

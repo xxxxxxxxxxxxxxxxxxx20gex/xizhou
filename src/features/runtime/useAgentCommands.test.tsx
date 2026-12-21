@@ -6,6 +6,30 @@ import type { AppServerClient } from "./appServerClient";
 import { useAgentCommands } from "./useAgentCommands";
 
 describe("useAgentCommands", () => {
+  it("avoids automatic MCP probes without a thread and scopes detail requests to one registration", async () => {
+    let thread: string | null = null;
+    const listMcpServers = vi.fn().mockResolvedValue({ data: [], nextCursor: null });
+    const connect = vi.fn(async () => ({ listMcpServers } as unknown as AppServerClient));
+    const { result } = renderHook(() => useAgentCommands(connect, vi.fn(), () => thread, null, vi.fn(), vi.fn()));
+    await expect(result.current.listMcpServers()).resolves.toBeNull();
+    expect(connect).not.toHaveBeenCalled();
+    await result.current.listMcpServers({ name: "docs" });
+    await result.current.listMcpServers("discover");
+    await expect(result.current.listMcpServers({ name: "docs", environmentId: "dev" })).rejects.toThrow("重新打开会话");
+    thread = "a";
+    listMcpServers.mockResolvedValueOnce({ data: [], nextCursor: "next" });
+    await result.current.listMcpServers();
+    await result.current.listMcpServers({ name: "docs", environmentId: "dev" });
+    const page = { cursor: null, limit: 100 };
+    expect(listMcpServers.mock.calls).toEqual([
+      [{ ...page, threadId: null, detail: "full", serverName: "docs" }],
+      [{ ...page, threadId: null, detail: "toolsAndAuthOnly" }],
+      [{ ...page, threadId: "a", detail: "toolsAndAuthOnly" }],
+      [{ ...page, threadId: "a", detail: "toolsAndAuthOnly", cursor: "next" }],
+      [{ ...page, threadId: "a", detail: "full", serverName: "docs", environmentId: "dev" }],
+    ]);
+  });
+
   it("resolves profiles in the project and preserves denied entries across pages", async () => {
     const listPermissionProfiles = vi.fn().mockResolvedValueOnce({ data: [], nextCursor: "more" })
       .mockResolvedValueOnce({ data: [{ id: ":workspace", allowed: false }], nextCursor: null });

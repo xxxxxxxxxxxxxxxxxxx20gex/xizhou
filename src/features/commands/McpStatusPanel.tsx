@@ -1,18 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, RefreshCw, Server, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { RefreshCw, X } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
 import type { ResourceContent } from "../../generated/app-server/ResourceContent";
 import { errorMessage } from "../../shared/errors";
 import { safeHttpUrl } from "../../shared/externalUrl";
 import type { CatalogSource } from "./CatalogTabs";
-import { McpConfigPanel } from "./McpConfigPanel";
+import { McpServerRow } from "./McpServerRow";
+import { groupRegistrations, McpConfigPanel } from "./McpConfigPanel";
 import "./ExtensionManagement.css";
 import "./McpManagement.css";
-import type { UserMcpConfig, McpConfig } from "../extensions/mcpConfig";
+import type { UserMcpConfig, McpConfig, McpQuery, McpRegistration } from "../extensions/mcpConfig";
 
 interface McpActions {
-  loadServers: () => Promise<McpServerStatus[]>;
+  loadServers: (query?: McpQuery) => Promise<McpServerStatus[] | null>;
   loginServer: (name: string, environmentId?: string | null) => Promise<string>;
   reloadServers: () => Promise<void>;
   readResource: (server: string, uri: string, environmentId?: string | null) => Promise<ResourceContent[]>;
@@ -36,31 +37,7 @@ type Props = McpActions & (
   | { onClose?: never; workspace: Workspace } & McpWorkspaceActions
 );
 
-const AUTH_LABELS: Record<McpServerStatus["authStatus"], string> = {
-  unknown: "未知",
-  unsupported: "无需登录",
-  notLoggedIn: "未登录",
-  bearerToken: "Token",
-  oAuth: "OAuth",
-};
-
 const MAX_RESOURCE_PREVIEW_CHARS = 100_000;
-
-function groupRegistrations(servers: McpServerStatus[]): Map<string, McpServerStatus[]> {
-  const groups = new Map<string, McpServerStatus[]>();
-  for (const server of servers) {
-    const group = groups.get(server.name);
-    if (group) group.push(server);
-    else groups.set(server.name, [server]);
-  }
-  return groups;
-}
-
-function connectionStatus(server?: McpServerStatus, disabled?: boolean) {
-  if (server?.runtimeStatus) return server.runtimeStatus;
-  if (server?.serverInfo) return "connected";
-  return disabled ? "disabled" : "notStarted";
-}
 
 function buildResourcePreview(contents: ResourceContent[]) {
   let text = "";
@@ -96,8 +73,7 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, [onClose, configBusy]);
-  const [servers, setServers] = useState<McpServerStatus[]>([]);
-  const registrations = useMemo(() => groupRegistrations(servers), [servers]);
+  const [servers, setServers] = useState<McpServerStatus[] | null>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
@@ -106,17 +82,20 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
   const [resourcePreview, setResourcePreview] = useState("");
   const [configRevision, setConfigRevision] = useState(0);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (discover = false) => {
     if (!mounted.current) return;
     const request = ++requestSequence.current;
     try {
-      const result = await loadServers();
+      const result = await loadServers(discover ? "discover" : undefined);
       if (mounted.current && request === requestSequence.current) {
         setServers(result);
         setLoadError("");
       }
     } catch (value) {
-      if (mounted.current && request === requestSequence.current) setLoadError(errorMessage(value));
+      if (mounted.current && request === requestSequence.current) {
+        setServers(null);
+        setLoadError(errorMessage(value));
+      }
     } finally {
       if (mounted.current && request === requestSequence.current) setLoading(false);
     }
@@ -152,7 +131,7 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     try {
       await reloadServers();
       if (generation !== lifecycle.current) return;
-      await refresh();
+      await refresh(true);
       if (generation === lifecycle.current) setConfigRevision((value) => value + 1);
     } catch (value) {
       if (generation === lifecycle.current) setError(errorMessage(value));
@@ -176,30 +155,17 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     }
   }
 
-  function renderServer(name: string, matches: McpServerStatus[], actions?: ReactNode, description?: string, disabled?: boolean) {
+  function renderServer(name: string, matches: McpRegistration[], actions?: ReactNode, description?: string, disabled?: boolean) {
     const shared = matches.find(entry => entry.environmentId == null && !entry.pluginId);
-    return [
-      ...(shared || actions ? [renderRegistration(name, shared, actions, description, disabled)] : []),
-      ...matches.filter(entry => entry !== shared).map(entry => renderRegistration(name, entry, null,
-        entry.environmentId != null ? `环境：${entry.environmentId}` : undefined)),
-    ];
-  }
-
-  function renderRegistration(name: string, server?: McpServerStatus, actions?: ReactNode, description?: string, disabled?: boolean) {
-    const key = JSON.stringify([name, server?.environmentId, server?.pluginId]);
-    const provider = server?.pluginId ? `插件 · ${server.pluginId.split("@")[0]}` : "由其他配置提供";
-    const tools = Object.keys(server?.tools ?? {});
-    const status = connectionStatus(server, disabled);
-    const statusLabel = ({ notStarted: "未启动", starting: "连接中", connected: "已连接", authenticationRequired: "需要认证", failed: "连接失败", cancelled: "已取消", disabled: "已禁用" })[status];
-    return <div className="mcp-server-entry" key={key}>
-      <div className="mcp-server-heading"><Server aria-hidden="true" /><div><strong title={name}>{name}</strong><small>{description ?? provider}{server ? ` · ${AUTH_LABELS[server.authStatus]}` : ""}</small></div><span className="mcp-connection-state" data-state={status}>{statusLabel}</span>{actions}</div>
-      {server && <details className="mcp-server-details"><summary><ChevronRight aria-hidden="true" />工具与资源 <span>{tools.length} 个工具 · {server.resources.length} 个资源</span></summary>
-        <div className="mcp-tool-list">{tools.length ? tools.map((tool) => <code key={tool}>{tool}</code>) : <small>暂无可用工具</small>}</div>
-        {server.toolsError && <p className="error">{server.toolsError}</p>}
-        {server.resources.length > 0 && <div className="mcp-resource-list">{server.resources.map((resource) => <button key={resource.uri} title={resource.uri} disabled={actionServer !== null} onClick={() => void previewResource(server, resource.uri)}>{resource.title ?? resource.name}</button>)}</div>}
-      </details>}
-      {server?.authStatus === "notLoggedIn" && <button className="secondary-button" disabled={actionServer !== null} onClick={() => void login(server, key)}>{actionServer === key ? "正在登录…" : "OAuth 登录"}</button>}
-    </div>;
+    const rows = shared || !actions ? matches : [{ name, pluginId: null }, ...matches];
+    return rows.map(server => {
+      const editable = server.environmentId == null && !server.pluginId;
+      const key = JSON.stringify([name, server.environmentId, server.pluginId]);
+      return <McpServerRow key={key} registration={server} actions={editable && actions}
+        description={editable ? description : undefined} disabled={editable && disabled}
+        loadServers={loadServers} busy={actionServer !== null} loggingIn={actionServer === key}
+        login={entry => void login(entry, key)} preview={previewResource} />;
+    });
   }
 
   function configChanged() {
@@ -215,7 +181,7 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     workspace.onSource(source);
   }
 
-  const refreshButton = <button className="mcp-refresh" title="刷新连接状态和配置" disabled={configBusy || actionServer !== null}
+  const refreshButton = <button className="mcp-refresh" title="重新加载配置并检查已启用的服务" disabled={configBusy || actionServer !== null}
     onClick={() => void reload()}><RefreshCw aria-hidden="true" />刷新</button>;
   const formChanged = workspace?.onFormChange;
   const handleForm = useCallback((busy: boolean, editing: boolean) => {
@@ -224,7 +190,8 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
   }, [formChanged]);
   const feedback = <>
     {loading && <p>正在读取 MCP 状态…</p>}{(error || loadError) && <p className="error">{error || loadError}</p>}
-    {!readConfig && !loading && !error && !loadError && servers.length === 0 && <p>当前没有配置 MCP 服务器。</p>}
+    {servers === null && !loadError && <p className="mcp-config-hint">当前仅显示配置，刷新会连接已启用的服务。</p>}
+    {!readConfig && !loading && !error && !loadError && !servers?.length && <p>当前没有配置 MCP 服务器。</p>}
     {authorizationUrl && <p className="mcp-auth-link">浏览器未打开？<a href={authorizationUrl} target="_blank" rel="noreferrer" onClick={(event) => { event.preventDefault(); void openUrl(authorizationUrl).catch((value) => setError(errorMessage(value))); }}>继续 OAuth 登录</a></p>}
     {resourcePreview && <div className="mcp-resource-preview"><button onClick={() => setResourcePreview("")}>关闭预览</button><pre>{resourcePreview}</pre></div>}
   </>;
@@ -237,8 +204,8 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
         reload={reloadServers} onFormChange={handleForm} onAdded={workspace?.onAdded}
         workspace={workspace && { source: workspace.source, onSource: selectSource, query: workspace.query,
           refreshButton, feedback, pending: actionServer !== null, hasStatus: !loading && !loadError }}
-        onChanged={configChanged} registrations={registrations} renderServer={renderServer} />
-        : [...registrations].map(([name, group]) => renderServer(name, group))}
+        onChanged={configChanged} registrations={servers} renderServer={renderServer} />
+        : [...groupRegistrations(servers ?? [])].map(([name, group]) => renderServer(name, group))}
     </div>
   </div>;
 }

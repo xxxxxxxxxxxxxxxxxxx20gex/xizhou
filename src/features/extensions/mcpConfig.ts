@@ -1,11 +1,18 @@
 import type { JsonValue } from "../../generated/app-server/serde_json/JsonValue";
 import type { ConfigReadResponse } from "../../generated/app-server/v2/ConfigReadResponse";
+import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
+import type { PersonalPackage } from "./pluginPackages";
+import { packageId } from "./pluginPolicy";
 
 export type McpConfig = { [key: string]: JsonValue | undefined };
+export type McpQuery = "discover" | Pick<McpServerStatus, "name" | "environmentId">;
+type Declaration = Pick<McpServerStatus, "name" | "pluginId" | "environmentId">;
+export type McpRegistration = McpServerStatus | Declaration;
 export interface UserMcpConfig {
   version: string;
   servers: Record<string, McpConfig>;
   systemServers?: ReadonlySet<string>;
+  declarations?: Declaration[];
 }
 
 export function mcpHttpUrl(endpoint: string) {
@@ -16,7 +23,7 @@ export function mcpHttpUrl(endpoint: string) {
   return url.href;
 }
 
-export function userMcpConfig({ layers }: Pick<ConfigReadResponse, "layers">): UserMcpConfig {
+export function userMcpConfig({ layers }: Pick<ConfigReadResponse, "layers">, packages: PersonalPackage[] = []): UserMcpConfig {
   const layer = layers?.find((item) => item.name.type === "user" && !item.name.profile);
   if (!layer) throw new Error("未找到栖舟用户配置层，无法安全编辑 MCP。");
   const config = layer.config;
@@ -38,7 +45,11 @@ export function userMcpConfig({ layers }: Pick<ConfigReadResponse, "layers">): U
     for (const key of Object.keys(entries)) (system ? systemServers : personal).add(key);
   }
   for (const key of personal) systemServers.delete(key);
-  return { version: layer.version, servers: servers as Record<string, McpConfig>, systemServers };
+  const declarations: Declaration[] = [...systemServers, ...personal].map(name => ({ name, pluginId: null }));
+  for (const pkg of packages) {
+    for (const name of pkg.mcpServers ?? []) declarations.push({ name, pluginId: packageId(pkg.name) });
+  }
+  return { version: layer.version, servers: servers as Record<string, McpConfig>, systemServers, declarations };
 }
 
 export function mcpKey(name: string) {

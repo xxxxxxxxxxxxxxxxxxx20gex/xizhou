@@ -45,6 +45,7 @@ it("distinguishes active system MCP names from overlapping project and user conf
     { ...layer, name: { type: "project", dotCodexFolder: "C:/project/.codex" }, config: { mcp_servers: { project: {} } } },
   ] });
   expect(result.systemServers).toEqual(new Set(["included", "managed"]));
+  expect(result.declarations?.map(row => row.name).sort()).toEqual(["included", "managed", "own", "project"]);
   expect(result.servers).toEqual({ own: { command: "node" } });
 });
 

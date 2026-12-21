@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
+import type { McpQuery } from "../extensions/mcpConfig";
 import type { ResourceContent } from "../../generated/app-server/ResourceContent";
 import type { Model } from "../../generated/app-server/v2/Model";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
@@ -47,10 +48,17 @@ export function useAgentCommands(
     return (await client.writeSkillConfig({ path, enabled })).effectiveEnabled;
   }, [ensureConnected]);
 
-  const listMcpServers = useCallback(async (): Promise<McpServerStatus[]> => {
+  const listMcpServers = useCallback(async (query?: McpQuery): Promise<McpServerStatus[] | null> => {
     const threadId = currentThreadId();
+    // Even toolsAndAuthOnly probes every enabled server when no thread exists.
+    if (!threadId && !query) return null;
+    const target = query && query !== "discover" ? query : null;
+    if (target?.environmentId != null && !threadId) throw Error("请重新打开会话后查看该环境的服务。");
     const client = await ensureConnected();
-    return readCatalog("MCP 状态", page => client.listMcpServers({ threadId, detail: "full", ...page }));
+    return readCatalog("MCP 状态", page => client.listMcpServers({
+      threadId, detail: target ? "full" : "toolsAndAuthOnly",
+      ...(target && { serverName: target.name, environmentId: target.environmentId }), ...page,
+    }));
   }, [currentThreadId, ensureConnected]);
 
   const loginMcpServer = useCallback(async (name: string, environmentId?: string | null) => {

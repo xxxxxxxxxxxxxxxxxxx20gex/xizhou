@@ -11,6 +11,55 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) })
 afterEach(cleanup);
 
 describe("McpStatusPanel", () => {
+  it("keeps inactive configuration separate from a successful temporary probe and a live session", async () => {
+    const server = {
+      name: "docs", authStatus: "unsupported" as const, runtimeStatus: null, pluginId: null,
+      serverInfo: { name: "docs", title: null, version: "1", description: null, icons: null, websiteUrl: null },
+      serverCapabilities: null, httpOrigin: null, tools: {}, toolListMeta: null, toolsError: null,
+      resourceTemplates: [], resources: [{ name: "guide", uri: "docs://guide" }],
+    };
+    const loadServers = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce([server])
+      .mockResolvedValue([{ ...server, runtimeStatus: "connected" }]);
+    const read = async () => ({ version: "1", servers: { docs: { command: "node" }, off: { enabled: false } },
+      declarations: [{ name: "docs", pluginId: null }, { name: "off", pluginId: null }, { name: "tools", pluginId: "code@xizhou-local" }] });
+    render(<McpStatusPanel loadServers={loadServers} loginServer={vi.fn()} reloadServers={vi.fn()}
+      readResource={vi.fn()} onClose={vi.fn()} writeConfig={vi.fn()} readConfig={read} />);
+    await screen.findByText("插件 · code");
+    expect(screen.getByText("已禁用")).toBeTruthy();
+    expect(screen.getAllByText("已配置")).toHaveLength(2);
+    expect(screen.getAllByRole("switch")).toHaveLength(2);
+    expect(loadServers).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getAllByText("工具与资源")[0]);
+    await screen.findByText("guide");
+    expect(loadServers).toHaveBeenLastCalledWith({ name: "docs", environmentId: undefined });
+    expect(screen.queryByText("已连接")).toBeNull();
+    expect(screen.getByText("状态未知")).toBeTruthy();
+    fireEvent.click(screen.getAllByText("工具与资源")[0]);
+    fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+    await screen.findByText("已连接");
+    expect(loadServers).toHaveBeenCalledWith("discover");
+  });
+
+  it("ignores mismatched details and allows reopening after an error", async () => {
+    const server = { name: "docs", environmentId: "a", pluginId: "code@xizhou-local", runtimeStatus: "connected",
+      authStatus: "unsupported", tools: {}, resources: [] };
+    const resource = { name: "guide", uri: "docs://guide" };
+    const loadServers = vi.fn().mockResolvedValueOnce([server])
+      .mockResolvedValueOnce([{ ...server, pluginId: null, resources: [resource] }])
+      .mockResolvedValueOnce([{ ...server, resources: [resource] }]);
+    render(<McpStatusPanel loadServers={loadServers} loginServer={vi.fn()} reloadServers={vi.fn()}
+      readResource={vi.fn()} onClose={vi.fn()} />);
+    const toggle = await screen.findByText("工具与资源");
+    fireEvent.click(toggle);
+    await screen.findByRole("alert");
+    expect(loadServers).toHaveBeenLastCalledWith({ name: "docs", environmentId: "a" });
+    expect(screen.queryByText("guide")).toBeNull();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    fireEvent.click(toggle);
+    await screen.findByText("guide");
+  });
+
   it("routes same-name registrations to their own environment", async () => {
     const login = vi.fn(async () => "https://example.com/authorize");
     const read = vi.fn(async () => []);
@@ -21,6 +70,7 @@ describe("McpStatusPanel", () => {
       resources: [{ name: environmentId, uri: "docs://same" }],
     }));
     render(<McpStatusPanel loadServers={async () => servers} loginServer={login} reloadServers={vi.fn()} readResource={read} onClose={vi.fn()} />);
+    fireEvent.click((await screen.findAllByText("工具与资源"))[1]);
     fireEvent.click(await screen.findByText("two"));
     await waitFor(() => expect(read).toHaveBeenCalledWith("docs", "docs://same", "two"));
     fireEvent.click(screen.getAllByRole("button", { name: "OAuth 登录" })[0]);
@@ -109,6 +159,7 @@ describe("McpStatusPanel", () => {
       />,
     );
 
+    fireEvent.click(await screen.findByText("工具与资源"));
     fireEvent.click(await screen.findByText("Large docs"));
     await waitFor(() => expect(readResource).toHaveBeenCalledWith("docs", "docs://large", null));
     const preview = screen.getByText((_, element) => (
