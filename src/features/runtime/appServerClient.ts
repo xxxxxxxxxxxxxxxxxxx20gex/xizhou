@@ -98,6 +98,7 @@ import {
 } from "./appServerTransport";
 
 export type JsonRpcId = number | string;
+export class RpcNotSentError extends Error {}
 export class RpcResponseError extends Error {}
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 export const REVERSE_REQUEST_DISMISSED = Symbol("reverse-request-dismissed");
@@ -207,9 +208,9 @@ export class AppServerClient {
   }
 
   request<T>(method: string, params?: unknown) {
-    if (this.executionPaused && EXECUTION_METHODS.has(method)) return Promise.reject<T>(new Error("运行环境正在切换，请稍后发送"));
+    if (this.executionPaused && EXECUTION_METHODS.has(method)) return Promise.reject<T>(new RpcNotSentError("运行环境正在切换，请稍后发送"));
     if (this.status !== "ready") {
-      return Promise.reject(new Error("app-server 尚未完成初始化"));
+      return Promise.reject(new RpcNotSentError("app-server 尚未完成初始化"));
     }
     return this.requestRaw<T>(method, params);
   }
@@ -296,7 +297,11 @@ export class AppServerClient {
   }
 
   async addQueuedSubmission(params: ThreadQueueAddParams) {
-    this.extensions.checkContinuation(params, this.serverInfo?.codexHome);
+    try {
+      this.extensions.checkContinuation(params, this.serverInfo?.codexHome);
+    } catch (error) {
+      throw new RpcNotSentError(errorMessage(error));
+    }
     return this.request<ThreadQueueAddResponse>("thread/queue/add", params);
   }
 

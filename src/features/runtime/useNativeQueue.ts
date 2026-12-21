@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { RpcResponseError, type AppServerClient } from "./appServerClient";
+import { RpcNotSentError, RpcResponseError, type AppServerClient } from "./appServerClient";
 import { localCopies, useQueuedTurns, type QueuedTurnInput } from "./useQueuedTurns";
 import { buildUserInput, extensionMentions } from "./sessionInput";
 import { errorMessage } from "../../shared/errors";
@@ -83,8 +83,9 @@ export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) 
     let attempted = false;
     const promise = ensureConnected().then(async (client) => {
       if (epoch !== generation.current || threadEpoch !== threadGeneration(threadId)) throw new Error("会话已重置");
+      const submission = buildUserInput(input.text, input.mentions, input.skills, input.images);
       attempted = true;
-      const response = await client.addQueuedSubmission({ threadId, clientUserMessageId: id, input: buildUserInput(input.text, input.mentions, input.skills, input.images ?? []) });
+      const response = await client.addQueuedSubmission({ threadId, clientUserMessageId: id, input: submission });
       if (epoch === generation.current && threadEpoch === threadGeneration(threadId)) setServerId(threadId, id, response.queuedSubmission.id);
       return response.queuedSubmission.id;
     });
@@ -92,7 +93,7 @@ export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) 
     void promise.catch((error) => {
       if (epoch === generation.current && threadEpoch === threadGeneration(threadId)) {
         if (get(threadId).some(item => item.id === id && item.serverId)) return;
-        const rejected = !attempted || error instanceof RpcResponseError;
+        const rejected = !attempted || error instanceof RpcNotSentError || error instanceof RpcResponseError;
         replaceThread(threadId, get(threadId).map(item => item.id === id
           ? { ...item, addFailure: rejected ? "rejected" : "unknown" } : item));
         setError(`${rejected ? "入队失败，可恢复编辑" : "入队未确认，请先核对会话，避免重复发送"}：${errorMessage(error)}`);

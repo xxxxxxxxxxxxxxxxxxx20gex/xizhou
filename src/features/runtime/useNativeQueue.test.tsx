@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { RpcResponseError, type AppServerClient } from "./appServerClient";
+import { AppServerClient, RpcResponseError } from "./appServerClient";
 import type { ThreadQueueListResponse } from "../../generated/app-server/v2/ThreadQueueListResponse";
 import { useNativeQueue } from "./useNativeQueue";
 import { watchActivity } from "../../plugins/workspaceActivity";
@@ -36,6 +36,19 @@ it("restores a queued plugin as an extension and never turns its URI into a file
   ] });
   await act(async () => { await result.current.refresh("t"); });
   expect(result.current.get("t")[0]).toMatchObject({ skills: [plugin], mentions: [] });
+});
+
+it("marks a plugin rejected before queue submission as recoverable without claiming an uncertain send", async () => {
+  const client = new AppServerClient();
+  const request = vi.spyOn(client, "request");
+  vi.spyOn(client, "listQueuedSubmissions").mockResolvedValue({ data: [], nextCursor: null });
+  const setError = vi.fn();
+  const { result } = renderHook(() => useNativeQueue({ ensureConnected: async () => client, setError }));
+  const message = { ...input, skills: [{ type: "mention" as const, name: "removed", path: "plugin://removed@xizhou-local" }] };
+  await act(async () => { result.current.add("t", message); });
+  expect(request).not.toHaveBeenCalled();
+  expect(result.current.get("t")[0]).toMatchObject({ ...message, addFailure: "rejected" });
+  expect(setError).toHaveBeenCalledWith(expect.stringContaining("入队失败，可恢复编辑"));
 });
 
 it("retains an unconfirmed add across snapshots without resending, then reconciles by client id", async () => {
