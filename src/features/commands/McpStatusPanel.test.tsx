@@ -27,6 +27,25 @@ describe("McpStatusPanel", () => {
     await waitFor(() => expect(login).toHaveBeenCalledWith("docs", "one"));
   });
 
+  it("keeps the shared row editable once alongside registrations from different environments", async () => {
+    const shared = {
+      name: "docs", environmentId: null, runtimeStatus: "connected" as const, authStatus: "unsupported" as const,
+      pluginId: null, serverInfo: null, httpOrigin: null, serverCapabilities: null,
+      tools: {}, toolListMeta: null, toolsError: null, resourceTemplates: [], resources: [],
+    };
+    const servers = [{ ...shared, environmentId: "first" }, { ...shared, name: "viewer" }, shared,
+      { ...shared, environmentId: "second" }];
+    render(<McpStatusPanel loadServers={async () => servers} loginServer={vi.fn()} reloadServers={vi.fn()}
+      readResource={vi.fn()} onClose={vi.fn()} writeConfig={vi.fn()}
+      readConfig={async () => ({ version: "1", servers: { docs: { command: "node" } } })} />);
+    await screen.findByRole("button", { name: "编辑 docs" });
+    await screen.findByText(/环境：second/);
+    expect(screen.getAllByText("docs")).toHaveLength(3);
+    expect(screen.getByText(/环境：first/)).toBeTruthy();
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "编辑 viewer" })).toBeNull();
+  });
+
   it("starts with one server row, edits on demand, and preserves config on toggle", async () => {
     const write = vi.fn(async () => undefined);
     const read = vi.fn(async () => ({ version: "v1", servers: { browser: { command: "npx", args: ["browser"], enabled: false } } }));

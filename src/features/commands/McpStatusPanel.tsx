@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, RefreshCw, Server, X } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
@@ -43,6 +43,22 @@ const AUTH_LABELS: Record<McpServerStatus["authStatus"], string> = {
 
 const MAX_RESOURCE_PREVIEW_CHARS = 100_000;
 
+function groupRegistrations(servers: McpServerStatus[]): Map<string, McpServerStatus[]> {
+  const groups = new Map<string, McpServerStatus[]>();
+  for (const server of servers) {
+    const group = groups.get(server.name);
+    if (group) group.push(server);
+    else groups.set(server.name, [server]);
+  }
+  return groups;
+}
+
+function connectionStatus(server?: McpServerStatus, disabled?: boolean) {
+  if (server?.runtimeStatus) return server.runtimeStatus;
+  if (server?.serverInfo) return "connected";
+  return disabled ? "disabled" : "notStarted";
+}
+
 function buildResourcePreview(contents: ResourceContent[]) {
   let text = "";
   for (const content of contents) {
@@ -78,6 +94,7 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, [onClose, configBusy]);
   const [servers, setServers] = useState<McpServerStatus[]>([]);
+  const registrations = useMemo(() => groupRegistrations(servers), [servers]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
@@ -157,7 +174,7 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
   }
 
   function renderServer(name: string, actions?: ReactNode, description?: string, disabled?: boolean) {
-    const matches = servers.filter(entry => entry.name === name);
+    const matches = registrations.get(name) ?? [];
     const shared = matches.find(entry => entry.environmentId == null);
     return [
       ...(shared || actions || !matches.length ? [renderRegistration(name, shared, actions, description, disabled)] : []),
@@ -168,7 +185,7 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
   function renderRegistration(name: string, server?: McpServerStatus, actions?: ReactNode, description?: string, disabled?: boolean) {
     const key = JSON.stringify([name, server?.environmentId]);
     const tools = Object.keys(server?.tools ?? {});
-    const status = server?.runtimeStatus ?? (server?.serverInfo ? "connected" : disabled ? "disabled" : "notStarted");
+    const status = connectionStatus(server, disabled);
     const statusLabel = ({ notStarted: "未启动", starting: "连接中", connected: "已连接", authenticationRequired: "需要认证", failed: "连接失败", cancelled: "已取消", disabled: "已禁用" })[status];
     return <div className="mcp-server-entry" key={key}>
       <div className="mcp-server-heading"><Server aria-hidden="true" /><div><strong title={name}>{name}</strong><small>{description ?? "由其他配置提供"}{server ? ` · ${AUTH_LABELS[server.authStatus]}` : ""}</small></div><span className="mcp-connection-state" data-state={status}>{statusLabel}</span>{actions}</div>
@@ -181,6 +198,12 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     </div>;
   }
 
+  function configChanged() {
+    onChanged?.();
+    if (!onChanged || revision === undefined) void refresh();
+  }
+
+  const serverNames = [...registrations.keys()];
   const refreshButton = <button className="mcp-refresh" title="刷新连接状态和配置" disabled={configBusy || actionServer !== null}
     onClick={() => void reload()}><RefreshCw aria-hidden="true" />刷新</button>;
   const formChanged = workspace?.onFormChange;
@@ -198,9 +221,8 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
       {resourcePreview && <div className="mcp-resource-preview"><button onClick={() => setResourcePreview("")}>关闭预览</button><pre>{resourcePreview}</pre></div>}
       {readConfig && writeConfig ? <McpConfigPanel refreshRevision={configRevision} read={readConfig} write={writeConfig}
         reload={reloadServers} onFormChange={handleForm} onAdded={workspace?.onAdded} query={workspace?.query} refreshButton={workspace && refreshButton}
-        onChanged={() => { if (onChanged && revision !== undefined) onChanged(); else { onChanged?.(); void refresh(); } }}
-        serverNames={servers.map(server => server.name)} renderServer={renderServer} />
-        : [...new Set(servers.map(server => server.name))].flatMap(name => renderServer(name))}
+        onChanged={configChanged} serverNames={serverNames} renderServer={renderServer} />
+        : serverNames.flatMap(name => renderServer(name))}
     </div>
   </div>;
 }
