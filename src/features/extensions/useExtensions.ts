@@ -18,10 +18,8 @@ export function useExtensions(ensureConnected: () => Promise<AppServerClient>) {
     const response = await (await ensureConnected()).readFile({ path });
     return new TextDecoder().decode(Uint8Array.from(atob(response.dataBase64), (character) => character.charCodeAt(0)));
   }, [ensureConnected]);
-  const setSkillEnabled = useCallback(async (path: string, enabled: boolean) =>
-    (await (await ensureConnected()).writeSkillConfig({ path, enabled })).effectiveEnabled, [ensureConnected]);
   const listPackages = useCallback(async () => (await ensureConnected()).extensions.packages(), [ensureConnected]);
   const changePackage = useCallback(async (home: string, change: PackageChange) =>
     applyPackage(await ensureConnected(), home, change), [ensureConnected]);
-  return { readMcpConfig, writeMcpConfig, readSkillContent, setSkillEnabled, listPackages, changePackage };
+  return { readMcpConfig, writeMcpConfig, readSkillContent, listPackages, changePackage };
 }

@@ -1,5 +1,12 @@
 import { useId, type ReactNode } from "react";
 
+export function CatalogError({ message, retry }: { message: string; retry: () => void }) {
+  if (!message) return null;
+  return <p className="error" role="alert">{message}
+    <button type="button" className="skill-management-install" onClick={retry}>重试</button>
+  </p>;
+}
+
 interface Props<T extends string> {
   label: string;
   tabs: readonly T[];

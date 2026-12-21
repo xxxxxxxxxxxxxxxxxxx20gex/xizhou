@@ -105,7 +105,7 @@ it("manages an installed service directly and resets consent when reopening an u
     marketplacePath:"C:/preview", services:{ lookup:{command:"node",args:["demo.js"]} } };
   const extensions = {
     listPackages: async () => [installed], readMcpConfig:vi.fn(), writeMcpConfig:vi.fn(),
-    readSkillContent:vi.fn(), setSkillEnabled:vi.fn(), changePackage:vi.fn(),
+    readSkillContent:vi.fn(), changePackage:vi.fn(),
   };
   const session = { codexHome: home, listSkills:props.loadSkills, extensions, extensionsChanged:vi.fn() };
   const ask = vi.fn();
@@ -138,7 +138,7 @@ it("keeps package queries usable without an editable MCP layer and reports missi
   const extensions = {
     listPackages: async () => [{ name: "docs", version: "1", source: "C:/docs", digest: "test", skills: ["find"], resources: 0 }],
     readMcpConfig: vi.fn().mockRejectedValue(Error("未找到栖舟用户配置层")),
-    writeMcpConfig: vi.fn(), readSkillContent: vi.fn(), setSkillEnabled: vi.fn(), changePackage: vi.fn(),
+    writeMcpConfig: vi.fn(), readSkillContent: vi.fn(), changePackage: vi.fn(),
   };
   const session = { codexHome: home, listSkills: props.loadSkills, extensions, extensionsChanged: vi.fn() };
   render(<PluginAssistant session={session} onClose={vi.fn()} initial="查看插件和成员" ask={async ({ tools }) => {
