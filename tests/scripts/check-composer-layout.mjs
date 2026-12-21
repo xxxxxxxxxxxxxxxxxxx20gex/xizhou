@@ -74,7 +74,7 @@ try {
       React.createElement(RuntimeNoticeBanner,{store,onShowStatus:()=>{}}),
       React.createElement(TransientNotice,{message:"已保存当前任务的设置",tone:"success",onDismiss:()=>{}}),
       React.createElement(QueuedMessageList,{items:queued,running:true,canSteer:true,readFile:async()=>"",onEdit:()=>{},onSteer:async()=>{},onRemove:()=>{},onResume:()=>{},onError:()=>{}}),
-      React.createElement(ComposerGoalStatus,{goal,onClear:()=>{window.__cleared=true;}}),
+      React.createElement(ComposerGoalStatus,{goal,onChange:async()=>goal,onClear:()=>{window.__cleared=true;}}),
       React.createElement("div",{className:"composer"},
         React.createElement(ComposerResizeHandle,{inputRef}),
         React.createElement(DraftAttachments),
@@ -100,6 +100,13 @@ try {
     const projectButton=page.locator('.composer-workspace-button');
     for (const theme of ['light','dark']) {
       await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      await strip.locator(".goal-summary").click();
+      const editor = page.getByRole('dialog',{name:'管理目标'});
+      await editor.waitFor();
+      assert(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().bottom<=innerHeight));
+      await editor.getByLabel("Token 预算").fill("0");
+      assert(await editor.getByText("保存").isDisabled());
+      await page.keyboard.press("Escape");
       await page.evaluate(()=>window.setProjectPath(null));
       await page.getByRole('button',{name:'选择项目',exact:true}).waitFor();
       assert((await selector.boundingBox()).width<150,'empty project selector stretches across the composer');
@@ -124,7 +131,7 @@ try {
       assert.equal(await orbit.evaluate(el=>getComputedStyle(el).animationName),'task-orbit');
       const offset = await orbit.evaluate(el=>getComputedStyle(el).strokeDashoffset);
       await page.waitForFunction(initial => getComputedStyle(document.querySelector('.task-orbit rect')).strokeDashoffset !== initial, offset, {timeout:2000});
-      await page.locator('textarea').fill('也看看和现有工作台怎么集成。');
+      await page.locator('.composer-input').fill('也看看和现有工作台怎么集成。');
       await page.evaluate(()=>window.setDraft(true));
       await queue.hover();
       assert.deepEqual(await stop.boundingBox(), beforeStop);
@@ -137,7 +144,7 @@ try {
       await queue.waitFor({state:'detached'});
       assert.deepEqual(await stop.boundingBox(), beforeStop);
       assert.equal(await page.evaluate(()=>!!(window.interrupted || window.guided)),false);
-      await page.locator('textarea').fill('');
+      await page.locator('.composer-input').fill('');
       const usage = page.locator('.context-usage');
       assert.equal(await usage.innerText(),'12%');
       await usage.hover();
@@ -151,6 +158,7 @@ try {
     assert.equal(await page.locator(".composer-goal-status strong").evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 11), true);
     assert.equal(await page.getByText("2m 11s").count(), 1);
     await strip.locator("strong").click();
+    await page.keyboard.press("Escape");
     assert.equal(await page.evaluate(() => window.__cleared ?? false), false);
     const clear = page.getByRole("button", { name: /清除当前目标/ });
     await page.keyboard.press('Tab');
@@ -181,9 +189,9 @@ try {
     assert.equal(await menu.count(), 0);
     assert.equal(await trigger.evaluate((el) => el === document.activeElement), true);
     await trigger.click();
-    await page.locator("textarea").click();
+    await page.locator(".composer-input").click();
     assert.equal(await menu.count(), 0);
-    const input = page.locator("textarea");
+    const input = page.locator(".composer-input");
     const handle = page.getByRole("button", {name:"调整输入框高度"});
     const composerBefore = await page.locator(".composer").boundingBox();
     const toolbarBefore = await page.locator(".composer-toolbar").boundingBox();
@@ -196,7 +204,7 @@ try {
     await page.mouse.move(grip.x + 14, grip.y + 14);
     await page.mouse.down();
     await page.mouse.move(grip.x + 14, grip.y + 14 - 80, {steps:8});
-    await page.waitForFunction(height => document.querySelector("textarea").getBoundingClientRect().height === height, inputBefore.height + 80);
+    await page.waitForFunction(height => document.querySelector(".composer-input").getBoundingClientRect().height === height, inputBefore.height + 80);
     assert.equal(await input.evaluate(el => el.getBoundingClientRect().height), inputBefore.height + 80);
     assert.equal(await page.locator(".composer").evaluate(el => el.getBoundingClientRect().y), composerBefore.y - 80);
     assert.equal(await page.locator(".composer-toolbar").evaluate(el => el.getBoundingClientRect().y), toolbarBefore.y);
@@ -211,14 +219,14 @@ try {
     await page.mouse.move(grip.x + 14, grip.y + 14);
     await page.mouse.down();
     await page.mouse.move(grip.x + 14, grip.y - 350, {steps:8});
-    await page.waitForFunction(() => document.querySelector("textarea").getBoundingClientRect().height === 320);
+    await page.waitForFunction(() => document.querySelector(".composer-input").getBoundingClientRect().height === 320);
     assert.equal(await input.evaluate(el => el.getBoundingClientRect().height), 320);
     await page.mouse.move(grip.x + 14, grip.y + 50, {steps:8});
-    await page.waitForFunction(() => document.querySelector("textarea").getBoundingClientRect().height === 64);
+    await page.waitForFunction(() => document.querySelector(".composer-input").getBoundingClientRect().height === 64);
     assert.equal(await input.evaluate(el => el.getBoundingClientRect().height), 64);
     await page.mouse.up();
     await page.locator('.composer').evaluate(el=>el.style.width='320px');
-    await page.locator('textarea').evaluate(el=>el.style.height='320px');
+    await page.locator('.composer-input').evaluate(el=>el.style.height='320px');
     await page.evaluate(()=>window.setDraft(true));
     await page.getByRole('button',{name:'排队发送'}).hover();
     assert.equal(await page.locator('.task-orbit rect').evaluate(el=>getComputedStyle(el).animationName),'none');

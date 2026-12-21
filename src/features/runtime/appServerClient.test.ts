@@ -3,6 +3,25 @@ import { AppServerClient, REVERSE_REQUEST_DISMISSED } from "./appServerClient";
 import { FakeTransport } from "./appServerClientTestSupport";
 
 describe("AppServerClient", () => {
+  it("configures model and plugin scope before granting goal execution", async () => {
+    const transport = new FakeTransport();
+    const client = new AppServerClient(transport);
+    await client.start();
+    const pending = client.activateGoal({ threadId: "a", input: [], model: "test", effort: "high", disabledPluginIds: ["demo@local"] }, "summary");
+    const setup = transport.sent[transport.sent.length - 1]!;
+    expect(setup).toMatchObject({ method: "thread/settings/update", params: {
+      threadId: "a", model: "test", effort: "high", disabledPluginIds: ["demo@local"],
+      collaborationMode: { mode: "default" },
+    } });
+    transport.emit({ id: setup.id, result: {} });
+    await vi.waitFor(() => expect(transport.sent[transport.sent.length - 1]?.method).toBe("thread/goal/set"));
+    const start = transport.sent[transport.sent.length - 1]!;
+    expect(start.params).toEqual({ threadId: "a", objective: "summary", status: "active", origin: "user" });
+    transport.emit({ id: start.id, result: { goal: {} } });
+    await pending;
+    expect(transport.sent.some(row => row.method === "turn/start")).toBe(false);
+  });
+
   it("does not resurrect a process that exits during initialized", async () => {
     class ExitingTransport extends FakeTransport {
       override async send(line: string) {

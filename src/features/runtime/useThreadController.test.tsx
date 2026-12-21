@@ -103,6 +103,8 @@ function setup() {
         turns: lastTurnId ? [turn(lastTurnId, "completed")] : [],
       }),
     })),
+    getThreadGoal: vi.fn(async () => ({ goal: null })),
+    activateGoal: vi.fn(async () => ({ goal: { threadId: "thread-a", status: "active" } })),
     startTurn: vi.fn(async (params: unknown, collaboration?: unknown) => {
       void params;
       void collaboration;
@@ -175,6 +177,33 @@ function setup() {
 }
 
 describe("useThreadController", () => {
+  it.each([true, false])("activates a goal once without a second user turn (existing=%s)", async existing => {
+    const { client, props, dispatch } = setup();
+    const { result } = renderHook(() => useThreadController(props));
+    await act(async () => {
+      if (existing) await result.current.openThread("thread-a");
+      const submit = () => result.current.send("sample", [], [], "default", [], "sample");
+      expect(await Promise.all([submit(), submit()])).toEqual([true, false]);
+    });
+    expect(client.activateGoal).toHaveBeenCalledOnce();
+    expect(client.startTurn).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "optimisticTurnSubmitted" }));
+  });
+
+  it("checks the last turn and goal after an ambiguous submission without replaying it", async () => {
+    const { client, props } = setup();
+    const { result } = renderHook(() => useThreadController(props));
+    client.activateGoal.mockRejectedValueOnce(new Error("timeout"));
+    await act(async () => {
+      const submit = () => result.current.send("uncertain", [], [], "default", [], "uncertain");
+      expect(await submit()).toBe(false);
+      expect(await submit()).toBe(false);
+    });
+    expect(client.getThreadGoal).toHaveBeenCalledOnce();
+    expect(client.listThreadTurns).toHaveBeenCalledOnce();
+    expect(client.activateGoal).toHaveBeenCalledOnce();
+  });
+
   it("never starts a new chat in the process directory if the workspace is unavailable", async () => {
     const { client, props } = setup();
     const { result } = renderHook(() => useThreadController({ ...props, projectCwd: null }));

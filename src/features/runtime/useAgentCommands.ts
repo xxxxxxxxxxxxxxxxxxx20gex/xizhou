@@ -5,6 +5,7 @@ import { installOfficePlugin } from "../extensions/installOffice";
 import type { ResourceContent } from "../../generated/app-server/ResourceContent";
 import type { Model } from "../../generated/app-server/v2/Model";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
+import type { ThreadGoalSetParams } from "../../generated/app-server/v2/ThreadGoalSetParams";
 import type { ThreadGoal } from "../../generated/app-server/v2/ThreadGoal";
 import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
 import type { AppServerClient } from "./appServerClient";
@@ -98,10 +99,11 @@ export function useAgentCommands(
     return (await client.getThreadGoal({ threadId })).goal;
   }, [ensureActiveThread]);
 
-  const setThreadGoal = useCallback(async (objective: string): Promise<ThreadGoal> => {
-    assertModelVisibleInput(objective, "长期目标");
+  const setThreadGoal = useCallback(async (change: Omit<ThreadGoalSetParams, "origin">): Promise<ThreadGoal> => {
+    if (change.objective != null) assertModelVisibleInput(change.objective, "长期目标");
     const { client, threadId } = await ensureActiveThread();
-    return (await client.setThreadGoal({ threadId, objective, status: "active" })).goal;
+    if (change.threadId !== threadId) throw new Error("会话已切换，请重新打开原目标。");
+    return (await client.setThreadGoal({ ...change, origin: "user" })).goal;
   }, [ensureActiveThread]);
 
   const clearThreadGoal = useCallback(async () => {

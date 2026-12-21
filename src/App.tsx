@@ -407,7 +407,7 @@ function App() {
               onError={setUiError}
             />}
             <QueuedMessageList items={session.queuedTurns} running={session.running} canSteer={session.canSteer} readFile={session.readWorkspaceFile} onEdit={editQueuedTurn} onSteer={steerQueuedTurn} onRemove={session.removeQueued} onResume={() => void session.resumeQueued()} onError={(error) => setUiError(errorMessage(error))} />
-            {composerIntent === "default" && session.threadGoal && <ComposerGoalStatus goal={session.threadGoal} onClear={() => void clearActiveGoal()} />}
+            {session.threadGoal && <ComposerGoalStatus key={session.threadGoal.threadId} goal={session.threadGoal} running={session.running} onChange={session.setThreadGoal} onClear={() => void clearActiveGoal()} />}
             <div ref={composerRef} className="composer">
               <ComposerResizeHandle inputRef={composerInputRef} />
               <AttachmentGallery

@@ -35,7 +35,7 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
     const next = toggle ? toggleComposerIntent(composerIntent, selected) : selected;
     if (next === "plan" && composerIntent !== "plan" && session.thread) {
       const activeGoal = session.threadGoal ?? await session.getThreadGoal();
-      if (activeGoal) await session.clearThreadGoal();
+      if (activeGoal?.status === "active") throw new Error("请先在目标栏暂停当前目标，再切换到计划模式。");
     }
     setComposerIntent(next);
     setCommandNotice("");
@@ -46,23 +46,20 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
     if (mentions.length > 0 || images.length > 0 || skills.length > 0) {
       throw new Error("目标模式目前只支持文字，请移除附件、插件和技能后再提交目标");
     }
-    if (!session.thread) {
-      const sent = await session.send(objective, [], [], "default", [], objective);
-      if (!sent) throw new Error("目标消息未能发送，请重试");
-    } else {
-      await session.setThreadGoal(objective);
-      const sent = await session.send(objective, [], [], "default");
-      if (!sent) throw new Error("目标消息未能发送，请重试");
-    }
+    if (session.threadGoal) throw new Error("当前会话已有目标，请在目标栏继续、修改或清除。");
+    if (session.running || session.submitting) return;
+    setCommandNotice("正在确认目标…");
+    try {
+      if (!await session.send(objective, [], [], "default", [], objective)) return;
+    } finally { setCommandNotice(""); }
     clearSubmitted();
     setComposerIntent("default");
-    setCommandNotice("");
   }
 
   async function clearActiveGoal() {
     try {
       if (await session.clearThreadGoal()) {
-        setCommandNotice("当前 Session 的长期目标已清除。");
+        setCommandNotice("目标已清除。");
       }
     } catch (error) {
       setUiError(errorMessage(error));
@@ -112,7 +109,7 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
         if (!session.thread) throw new Error("当前没有可清除目标的 Session");
         await session.clearThreadGoal();
         setComposerIntent("default");
-        setCommandNotice("当前 Session 的长期目标已清除。");
+        setCommandNotice("目标已清除。");
       } else {
         await selectComposerIntent("goal", false);
         await submitGoal(args);

@@ -1,4 +1,4 @@
-import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { ModeKind } from "../../generated/app-server/ModeKind";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
@@ -10,7 +10,7 @@ import {
   type PermissionMode,
 } from "../approvals/permissionModes";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
-import type { AppServerClient } from "./appServerClient";
+import { RpcNotSentError, RpcResponseError, type AppServerClient } from "./appServerClient";
 import { validatedUserInput, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
 import { buildHostInstructions } from "./hostInstructions";
 import type { AgentSessionAction } from "./sessionState";
@@ -66,6 +66,7 @@ function startTurn(
 }
 
 export function useTurnExecution(props: Props) {
+  const unconfirmed = useRef(new Set<string>());
   const send = useCallback(async (
     text: string,
     mentions: FileMention[] = [],
@@ -122,25 +123,39 @@ export function useTurnExecution(props: Props) {
         await props.ensureActiveThread();
       }
 
-      if (goal?.trim()) {
-        const goalResponse = await client.setThreadGoal({
-          threadId,
-          objective: goal.trim(),
-          status: "active",
-        });
-        props.dispatch({
-          type: "threadGoalUpdated",
-          notification: { threadId, goal: goalResponse.goal },
-        });
+      if (!isCurrent() || props.threadIdRef.current !== threadId) return false;
+      if (goal && activeThreadId) {
+        const existing = await client.getThreadGoal({ threadId });
+        if (!isCurrent()) return false;
+        if (existing.goal) props.dispatch({ type: "threadGoalUpdated", notification: { threadId, goal: existing.goal } });
+        if (unconfirmed.current.has(threadId)) {
+          const { data } = await client.listThreadTurns({ threadId, limit: 1, itemsView: "full", sortDirection: "desc" });
+          if (!isCurrent()) return false;
+          unconfirmed.current.delete(threadId);
+          throw new Error(existing.goal || data[0]?.status === "inProgress"
+            ? "已找到目标或正在执行的回合，请查看进度。"
+            : "暂未找到活动目标，请核对最近回复，确认需要后再提交。");
+        }
+        if (existing.goal) throw new Error("当前会话已有目标，请在目标栏继续、修改或清除。");
       }
-
-      if (!isCurrent()) return false;
-      const submittedAt = Date.now() / 1_000;
-      props.dispatch({ type: "optimisticTurnSubmitted", clientId, userInput: input, submittedAt });
-      // A fast completion notification can precede the turn/start acknowledgement.
+      // A fast completion notification can precede the request acknowledgement.
       if (firstModel && client.generation !== undefined) {
         props.titles?.prepare(threadId, client.generation, firstModel, message);
       }
+      if (goal?.trim()) {
+        try {
+          const result = await client.activateGoal({ threadId, input, ...turnModelParams(props.settings) }, goal.trim());
+          if (isCurrent()) props.dispatch({ type: "threadGoalUpdated", notification: { threadId, goal: result.goal } });
+          return isCurrent();
+        } catch (error) {
+          if (error instanceof RpcNotSentError || error instanceof RpcResponseError) throw error;
+          unconfirmed.current.add(threadId);
+          throw new Error("目标提交待核对，请重新打开会话确认目标和进度后再决定是否重试。");
+        }
+      }
+
+      const submittedAt = Date.now() / 1_000;
+      props.dispatch({ type: "optimisticTurnSubmitted", clientId, userInput: input, submittedAt });
       const response = await startTurn(
         client,
         threadId,

@@ -94,7 +94,7 @@ export async function isolated(run, executable = runtime) {
     return server;
   }
 
-  async function connect() {
+  async function connect(onEvent) {
     const server = await launch();
     const pending = new Map();
     const completed = new Map();
@@ -103,6 +103,7 @@ export async function isolated(run, executable = runtime) {
     createInterface({ input: server.stdout }).on("line", (line) => {
       const msg = JSON.parse(line);
       if (msg.method) {
+        onEvent?.(msg);
         if (msg.method === "turn/completed") completed.set(msg.params.turn.id, msg.params.turn);
         if (msg.id != null) send({ id: msg.id, error: { code: -32601, message: "No interactive approvals" } });
         return;

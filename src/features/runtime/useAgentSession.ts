@@ -91,6 +91,7 @@ export function useAgentSession(
   const clientRef = useRef<AppServerClient | null>(null);
   clientRef.current ??= new AppServerClient();
   const [sessionState, dispatch] = useReducer(agentSessionReducer, initialAgentSessionState);
+  const goalRevision = useRef(0);
   const [codexHome, setCodexHome] = useState("");
   const [skillsRevision, skillsChanged] = useReducer((value: number) => value + 1, 0);
   const [mcpRevision, mcpChanged] = useReducer((value: number) => value + 1, 0);
@@ -265,8 +266,14 @@ export function useAgentSession(
       onReadStateChanged,
       onSectionChanged,
       onThreadSettings: (notification) => dispatch({ type: "threadSettingsUpdated", notification }),
-      onThreadGoalUpdated: (notification) => dispatch({ type: "threadGoalUpdated", notification }),
-      onThreadGoalCleared: (notification) => dispatch({ type: "threadGoalCleared", threadId: notification.threadId }),
+      onThreadGoalUpdated: (notification) => {
+        if (notification.threadId === currentThreadId()) goalRevision.current++;
+        dispatch({ type: "threadGoalUpdated", notification });
+      },
+      onThreadGoalCleared: (notification) => {
+        if (notification.threadId === currentThreadId()) goalRevision.current++;
+        dispatch({ type: "threadGoalCleared", threadId: notification.threadId });
+      },
       onThreadStarted,
       onThreadStatus,
       onThreadArchived: (notification) => {
@@ -475,21 +482,24 @@ export function useAgentSession(
   } = agentCommands;
   const getThreadGoal = useCallback(async () => {
     const threadId = currentThreadId();
+    const revision = ++goalRevision.current;
     const goal = await readThreadGoal();
-    if (threadId) {
+    if (threadId && revision === goalRevision.current) {
       dispatch(goal
         ? { type: "threadGoalUpdated", notification: { threadId, goal } }
         : { type: "threadGoalCleared", threadId });
     }
     return goal;
   }, [currentThreadId, readThreadGoal]);
-  const setThreadGoal = useCallback(async (objective: string) => {
-    const goal = await writeThreadGoal(objective);
+  const setThreadGoal = useCallback(async (change: Parameters<typeof writeThreadGoal>[0]) => {
+    goalRevision.current++;
+    const goal = await writeThreadGoal(change);
     dispatch({ type: "threadGoalUpdated", notification: { threadId: goal.threadId, goal } });
     return goal;
   }, [writeThreadGoal]);
   const clearThreadGoal = useCallback(async () => {
     const threadId = currentThreadId();
+    goalRevision.current++;
     const cleared = await removeThreadGoal();
     if (cleared && threadId) dispatch({ type: "threadGoalCleared", threadId });
     return cleared;
