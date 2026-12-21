@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "1c953bf55b4f528e65986108646f5d0a5ce97b0e"
+      "revision": "7bf3b44a4252ae8dcde6de0f4f3f317d3d747b55"
     },
     "locale": "zh-CN",
     "output": "architecture.html",
@@ -18,8 +18,8 @@
       "sources": [
         {
           "path": "src/App.tsx",
-          "line": 274,
-          "end_line": 275
+          "line": 268,
+          "end_line": 269
         },
         {
           "path": "src/features/commands/PluginAssistant.tsx",
@@ -152,8 +152,8 @@
       "sources": [
         {
           "path": "src/App.tsx",
-          "line": 447,
-          "end_line": 451
+          "line": 431,
+          "end_line": 449
         },
         {
           "path": "src/features/commands/skillSelection.ts",
@@ -161,12 +161,12 @@
           "end_line": 36
         },
         {
-          "path": "src/features/composer/ComposerMentionMenu.tsx",
+          "path": "src/features/composer/ComposerInput.tsx",
           "line": 34,
-          "end_line": 82
+          "end_line": 53
         }
       ],
-      "detail": "按启用状态和当前范围过滤。选择单个技能时附加原始名称和路径，选择插件时保留完整插件 ID。独立 MCP 不进入候选。"
+      "detail": "单个技能嵌入草稿，发送时只传原名和路径。整包引用保留完整插件 ID。独立 MCP 不进入候选。"
     }
   ],
   "connections": [
@@ -322,8 +322,8 @@
         },
         {
           "path": "src/features/runtime/sessionInput.ts",
-          "line": 73,
-          "end_line": 82
+          "line": 83,
+          "end_line": 92
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
@@ -360,13 +360,13 @@
       "citations": [
         {
           "path": "src/features/composer/ComposerMentionMenu.tsx",
-          "line": 61,
-          "end_line": 81
+          "line": 62,
+          "end_line": 82
         },
         {
           "path": "src/features/runtime/sessionInput.ts",
-          "line": 73,
-          "end_line": 82
+          "line": 83,
+          "end_line": 92
         },
         {
           "path": "src/features/extensions/pluginPolicy.ts",
