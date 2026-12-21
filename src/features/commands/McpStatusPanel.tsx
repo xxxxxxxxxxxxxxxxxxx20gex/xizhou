@@ -21,7 +21,7 @@ interface McpActions {
   revision?: number;
 }
 
-export type McpWorkspaceActions = Required<Omit<McpActions, "onChanged" | "revision">>;
+export type McpWorkspaceActions = Required<McpActions>;
 interface Workspace {
   active: boolean;
   query: string;

@@ -92,8 +92,12 @@ export function useAgentSession(
   clientRef.current ??= new AppServerClient();
   const [sessionState, dispatch] = useReducer(agentSessionReducer, initialAgentSessionState);
   const [codexHome, setCodexHome] = useState("");
-  const [skillsRevision, setSkillsRevision] = useState(0);
-  const extensionsChanged = useCallback(() => setSkillsRevision((value) => value + 1), []);
+  const [skillsRevision, skillsChanged] = useReducer((value: number) => value + 1, 0);
+  const [mcpRevision, mcpChanged] = useReducer((value: number) => value + 1, 0);
+  const extensionsChanged = useCallback(() => {
+    skillsChanged();
+    mcpChanged();
+  }, []);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [retryingError, dispatchRetryingError] = useReducer(updateRetryingError, null);
@@ -217,7 +221,7 @@ export function useAgentSession(
     if (!client) return;
     return subscribeToSessionEvents(client, {
       currentThreadId,
-      onSkillsChanged: () => setSkillsRevision((value) => value + 1),
+      onSkillsChanged: skillsChanged,
       sideChat: sideChatSubscriptionHandlers,
       dispatch,
       onTurnStarted: (notification) => {
@@ -381,14 +385,17 @@ export function useAgentSession(
             : "app-server 正在等待安全检查完成。",
         });
       },
-      onMcpOauthLoginCompleted: (notification) => { setSkillsRevision((value) => value + 1); runtimeNoticeStore.push({
-        kind: notification.success ? "info" : "warning",
-        destination: "diagnostics",
-        title: notification.success ? `MCP ${notification.name} 登录成功` : `MCP ${notification.name} 登录失败`,
-        message: notification.error ?? (notification.success ? "app-server 已完成 OAuth 登录。" : "请重新发起 OAuth 登录。"),
-      }); },
+      onMcpOauthLoginCompleted: (notification) => {
+        mcpChanged();
+        runtimeNoticeStore.push({
+          kind: notification.success ? "info" : "warning",
+          destination: "diagnostics",
+          title: notification.success ? `MCP ${notification.name} 登录成功` : `MCP ${notification.name} 登录失败`,
+          message: notification.error ?? (notification.success ? "app-server 已完成 OAuth 登录。" : "请重新发起 OAuth 登录。"),
+        });
+      },
       onMcpServerStatusUpdated: (notification) => {
-        setSkillsRevision((value) => value + 1);
+        mcpChanged();
         runtimeNoticeStore.updateMcpStartup(notification);
       },
       onStopped: () => {
@@ -564,6 +571,9 @@ export function useAgentSession(
     },
     codexHome,
     skillsRevision,
+    skillsChanged,
+    mcpRevision,
+    mcpChanged,
     extensionsChanged,
     running,
     canSteer,

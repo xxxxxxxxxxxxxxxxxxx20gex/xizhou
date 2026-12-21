@@ -127,7 +127,7 @@ function Host({view}) {
    h(SkillPicker,{codexHome:'C:/fixture',scope:{cwd:'C:/work',threadId:'thread'},selected:[],revision:0,onToggle:noop,onClose:close,
      loadSkills:async()=>[skills[0],...skills.filter(skill=>skill.pluginId)]}));
  if(view==='skills')return h('div',{style:{height:'100%',display:'grid',gridTemplateRows:'0 minmax(0,1fr) 0',gridTemplateColumns:'minmax(0,1fr)'}},h(SkillManagementPage,{catalog:{listPackages:async()=>[pkg],manage:item=>{window.managed=item.name},scope:{}},
-   mcp:{readConfig:async()=>({version:"1",servers:{docs:{enabled:false},browser:{command:"npx"}}}),
+   mcp:{revision:0,onChanged:noop,readConfig:async()=>({version:"1",servers:{docs:{enabled:false},browser:{command:"npx"}}}),
      loadServers:async()=>[{name:"browser",runtimeStatus:"connected",authStatus:"unsupported",tools:{navigate:{},screenshot:{}},resources:[]}],
      reloadServers:async()=>{},writeConfig:async()=>{},loginServer:noop,readResource:noop},
    loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async(_path,enabled)=>enabled,onChanged:noop,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));

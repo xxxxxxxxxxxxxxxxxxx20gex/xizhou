@@ -19,7 +19,7 @@ const local: SkillMetadata = {
 const packaged = { ...local, path: home + "/plugins/skills/shared/SKILL.md", pluginId: "shared@fixture" };
 const disabled = { ...local, name: "off", path: "C:/fixture/skills/off/SKILL.md", enabled: false };
 const props = { catalog: { listPackages: async () => [], manage: vi.fn(), scope: {} }, codexHome: home, revision: 0, onClose: vi.fn(), loadSkills: async () => [local, packaged, disabled] };
-const mcp = { loadServers: vi.fn(), loginServer: vi.fn(), reloadServers: vi.fn(), readResource: vi.fn(), writeConfig: vi.fn() };
+const mcp = { revision: 0, onChanged: vi.fn(), loadServers: vi.fn(), loginServer: vi.fn(), reloadServers: vi.fn(), readResource: vi.fn(), writeConfig: vi.fn() };
 const group: PluginGroup = { id: "a", name: "Shared", members: [skillMember(local), { type: "mcp", name: "docs" }] };
 
 it("separates data roots and rejects conflicts, corrupt records and stale writes", () => {

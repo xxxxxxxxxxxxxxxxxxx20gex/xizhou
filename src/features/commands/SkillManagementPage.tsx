@@ -349,7 +349,7 @@ export function SkillManagementPage({ loadSkills, mcp, catalog, revision, codexH
               setSelectedPackage(id);
             }} />}
           {(mcpActive || mcpForm.editing) && <div hidden={!mcpActive}>
-            <McpStatusPanel key={catalog.scope.threadId} {...mcp} revision={revision} onChanged={onChanged}
+            <McpStatusPanel key={catalog.scope.threadId} {...mcp}
               workspace={{ active: mcpActive, query: queries.MCP.trim().toLowerCase(), onFormChange: setMcpForm,
                 onAdded: () => setQueries(current => ({ ...current, MCP: "" })) }} />
           </div>}

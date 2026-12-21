@@ -257,6 +257,7 @@ function App() {
   }
 
   const mcp = {
+    revision: session.mcpRevision, onChanged: session.mcpChanged,
     loadServers: session.listMcpServers, loginServer: session.loginMcpServer, reloadServers: session.reloadMcpServers,
     readResource: session.readMcpResource, readConfig: session.extensions.readMcpConfig, writeConfig: session.extensions.writeMcpConfig,
   };
@@ -363,7 +364,9 @@ function App() {
             channelId={settings.activeChannelId} settings={conversation} loadModels={loadModels}
             onClose={() => setMainView("conversation")} />)}
           {page ? null : mainView === "skills" ?
-            <SkillManagementPage key={session.codexHome} mcp={mcp} loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged}
+            <SkillManagementPage key={session.codexHome} mcp={mcp} loadSkills={session.listSkills} revision={session.skillsRevision}
+              codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent}
+              onOpenSkillPath={openResourceInExplorer} onChanged={session.skillsChanged}
               catalog={{ listPackages: session.extensions.listPackages, scope: { cwd: currentProjectPath, threadId: session.thread?.id },
                 manage: pkg => setCommandPanel({ plugins: pkg ?? "" }) }}
               onClose={() => openPage("conversation")} />
@@ -444,8 +447,7 @@ function App() {
               {commandPanel === "skills" && <SkillPicker key={session.codexHome} codexHome={session.codexHome}
                 scope={{ cwd: currentProjectPath, threadId: session.thread?.id }} selected={skills} revision={session.skillsRevision}
                 loadSkills={session.listSkills} onToggle={toggleSkill} onClose={() => setCommandPanel(null)} />}
-              {commandPanel === "mcp" && <McpStatusPanel key={session.thread?.id} {...mcp} revision={session.skillsRevision}
-                onChanged={session.extensionsChanged} onClose={() => setCommandPanel(null)} />}
+              {commandPanel === "mcp" && <McpStatusPanel key={session.thread?.id} {...mcp} onClose={() => setCommandPanel(null)} />}
               {commandPanel === "review" && <ReviewPanel startReview={session.startReview} onStarted={() => { setCommandPanel(null); setCommandNotice("已在当前会话启动代码审查。"); }} onClose={() => setCommandPanel(null)} />}
               <div className="composer-toolbar">
                 <div className="composer-tools">

@@ -32,6 +32,7 @@ const defaults = () => ({
   codexHome: "C:/cs-home", onClose: vi.fn(),
   catalog: { listPackages: async () => [], manage: vi.fn(), scope: {} },
   mcp: {
+    revision: 0, onChanged: vi.fn(),
     readConfig: vi.fn(async () => ({ version: "1", servers: {} })), writeConfig: vi.fn(),
     loadServers: vi.fn(async () => []), loginServer: vi.fn(), reloadServers: vi.fn(), readResource: vi.fn(),
   },
@@ -408,6 +409,30 @@ it("reports a failed package refresh in the open detail and only manages the rec
   expect(catalog.manage).toHaveBeenCalledWith(current);
 });
 
+it("refreshes only the active catalog and suspends MCP reads while its draft is hidden", async () => {
+  const props = defaults();
+  const listPackages = vi.fn(async () => []);
+  const page = (revision: number, mcpRevision: number) => <Page {...props} catalog={{ ...props.catalog, listPackages }}
+    mcp={{ ...props.mcp, revision: mcpRevision }} revision={revision} onChanged={vi.fn()} />;
+  const view = render(page(0, 0));
+  view.rerender(page(0, 1));
+  expect(listPackages).toHaveBeenCalledOnce();
+  selectTab("MCP");
+  await screen.findByText(/尚未添加服务器/);
+  view.rerender(page(0, 2));
+  expect(props.mcp.loadServers).toHaveBeenCalledTimes(2);
+  view.rerender(page(1, 2));
+  fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
+  selectTab("技能");
+  view.rerender(page(1, 3));
+  expect(props.mcp.loadServers).toHaveBeenCalledTimes(2);
+  expect(props.loadSkills).toHaveBeenCalledTimes(2);
+  expect(invoke).toHaveBeenCalledOnce();
+  selectTab("MCP");
+  expect(props.mcp.loadServers).toHaveBeenCalledTimes(3);
+  expect(props.mcp.readConfig).toHaveBeenCalledOnce();
+});
+
 it("loads MCP on demand and keeps search and unsaved changes local across tabs and a failed save", async () => {
   const props = defaults();
   const readConfig = vi.fn(async () => ({ version: "1", servers: {
@@ -462,6 +487,7 @@ it("blocks switching while MCP saves, then shows the new service outside the old
   expect(screen.getByRole("tab", { name: "技能" })).toHaveProperty("disabled", true);
   complete();
   await screen.findByRole("button", { name: "编辑 second" });
+  expect(props.mcp.onChanged).toHaveBeenCalledOnce();
   expect(screen.getByRole("searchbox")).toHaveProperty("value", "");
   expect(screen.getByRole("tab", { name: "技能" })).toHaveProperty("disabled", false);
   expect(props.loadSkills).toHaveBeenCalledOnce();
