@@ -57,7 +57,7 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 | 历史定位 | 2026-12-22，`pnpm runtime:probe-history` 用中文、英文、表情及相同回复核对首轮、消息 ID 和命中游标，搜索未调用模型。隔离 Core 可搜索和读取归档，但拒绝直接恢复归档。 | 四尺寸双主题浏览器验证定位和返回，未验真实大库。 |
 | 待发队列 | 2026-12-21，`node tests/scripts/probe-conversation-queue.mjs` 验证编辑保留 ID、拒绝部分顺序、实际按 C、A、B′ 执行和同目录重连回读。输入区四尺寸双主题验证编辑与排序。 | 未验多客户端并发写。 |
 | 记录与恢复 | 2026-12-21，`pnpm runtime:probe-history` 在同一份 240 轮隔离会话核对分页、图片输入、失败命令、输出省略与回读、首轮中文原文。`pnpm test:conversation-history` 四尺寸双主题覆盖上翻锚点、输出失败重试、回到最新。 | 未测真实大库、MCP 输出和真实桌面点击到正文绘制耗时。 |
-| 后台提醒 | 2026-12-22，`pnpm test taskReminders ServerInteractionDialog conversationExperience` 覆盖前台、拒绝、自动续答、过期和去重。Hook 联测在 A 激活目标并编辑队列，B 定位首轮留草稿，模拟通知返回 A 再回 B，核对草稿和定位。四尺寸浏览器验证状态圆点和设置开关。 | 本机 Windows 返回 `DisabledForUser`。仍需在允许通知的 Windows 验证失焦、托盘、双会话同时等待、已处理及过期通知的真实点击，检查原窗口唯一、无敏感预览、无自动批准。 |
+| 后台提醒 | 2026-12-22，`pnpm test taskReminders ServerInteractionDialog conversationExperience` 覆盖前台、拒绝、自动续答、过期和去重。Hook 联测在 A 激活目标并编辑队列，B 定位首轮留草稿，模拟通知返回 A 再回 B，核对草稿和定位。四尺寸双主题验证圆点悬停和提醒开关。Rust 用隔离的临时注册表项验证登记显示名且不覆盖已有值。 | 本机 Windows 返回 `DisabledForUser`。仍需在允许通知的 Windows 分别验证免安装与安装版的实际投递、前台静默、失焦、托盘和双会话同时等待，点击有效、已处理和过期提醒，检查原窗口唯一、无敏感预览、无自动批准。 |
 
 同机单次对照（0.177.4，回环模拟网关）。旧路径收齐 200 轮需 2 次请求、147257 字节，新路径首批 16 轮摘要 1 次、12580 字节。冷进程等待历史响应 203 → 112 ms，热进程 232 → 10 ms，内核工作集分别 75 → 72 MiB、75 → 73 MiB。只统计恢复至正文数据就绪，不含 WebView 绘制、可见回合的后续明细和模型调用，单次耗时不可外推。
 
