@@ -10,7 +10,7 @@ import "./QueuedMessageList.css";
 interface Props {
   items: QueuedTurnInput[];
   editing?: QueuedTurnInput | null;
-  onEditing?: (item: QueuedTurnInput | null) => void;
+  onEditing?: (item: QueuedTurnInput | null, expected?: QueuedTurnInput) => void;
   onSave?: (item: QueuedTurnInput) => Promise<void>;
   onReorder?: (ids: string[]) => Promise<void>;
   running: boolean;
@@ -40,14 +40,14 @@ export function QueuedMessageList({ items, editing, onEditing, onSave, onReorder
 
   const confirmed = items.filter(item => item.serverId && !item.addFailure);
   const sorted = confirmed.map(item => item.serverId!);
-  const sortable = !!onReorder && sorted.length > 1 && !pendingId && !editing;
+  const sortable = !!onReorder && sorted.length > 1 && !editing;
   const move = (id: string, target: string, after: boolean) => {
-    if (!sortable || !target || !sorted.includes(id)) return;
+    if (pendingId || !sortable || !target || !sorted.includes(id)) return;
     const ids = sorted.filter(key => key !== id);
     ids.splice(ids.indexOf(target) + Number(after), 0, id);
     if (ids.some((key, i) => key !== sorted[i])) void perform(id, () => onReorder(ids));
   };
-  const drag = useHistoryDrag(sorted.map(id => ({ id, group: "queue" })), sortable, move, "data-queued-id", JSON.stringify(sorted));
+  const drag = useHistoryDrag(sorted.map(id => ({ id, group: "queue" })), sortable && !pendingId, move, "data-queued-id", JSON.stringify(sorted));
   const menuIndex = menuItem?.serverId ? sorted.indexOf(menuItem.serverId) : -1;
   if (items.length === 0 && !editing) return null;
   const queuedCount = items.filter(item => !item.addFailure).length;
@@ -55,7 +55,7 @@ export function QueuedMessageList({ items, editing, onEditing, onSave, onReorder
     <section className="queued-message-panel" aria-label="待发送消息">
       {editing && onEditing && <QueuedEditor value={editing} change={onEditing} busy={pendingId !== null}
         queued={confirmed.some(row => row.id === editing.id && row.serverId === editing.serverId)}
-        save={onSave && (() => void perform(editing.id, async () => { await onSave(editing); onEditing(null); }))} />}
+        save={onSave && (() => void perform(editing.id, async () => { await onSave(editing); onEditing(null, editing); }))} />}
       {!running && queuedCount > 0 && <div className="queued-message-heading"><span>待发送 · {queuedCount}</span><button type="button" disabled={!!pendingId} onClick={onResume}>继续发送</button></div>}
       <ul className="queued-message-list" aria-label={`${items.length} 条待发送消息`} onScroll={closeMenu}>
         {items.map((item) => {

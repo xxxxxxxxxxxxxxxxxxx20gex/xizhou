@@ -92,6 +92,7 @@ export function useThreadController(props: Props) {
   const threadOperationRef = useRef(false);
   const queueRemovalRef = useRef<symbol | null>(null);
   const subscribedThreadIdsRef = useRef(new Set<string>());
+  const openingRef = useRef<string | null>(null);
   const [openingThreadId, setOpeningThreadId] = useState<string | null>(null);
   const { modify, unsupported, queuedTurns: queuedTurnsByThread, get: getQueued, clearThread: clearQueuedThread, clear: clearQueued, add: addQueued, remove: removeNativeQueued, start: startQueued, refresh: refreshNativeQueue } = useNativeQueue({
     codexHome: props.codexHome, ensureConnected, setError,
@@ -275,6 +276,7 @@ export function useThreadController(props: Props) {
     if (threadId === threadIdRef.current) return true;
     threadOperationRef.current = true;
     invalidateRevert();
+    openingRef.current = threadId;
     setOpeningThreadId(threadId);
     setError("");
     const previousThreadId = threadIdRef.current;
@@ -306,6 +308,7 @@ export function useThreadController(props: Props) {
     } finally {
       if (isCurrent()) {
         threadOperationRef.current = false;
+        openingRef.current = null;
         setOpeningThreadId(null);
       }
     }
@@ -367,7 +370,7 @@ export function useThreadController(props: Props) {
       if (completedError) {
         setError((current) => current === completedError ? "" : current);
       }
-    } else if (notification.turn.status !== "completed" || !getQueued(notification.threadId).some(item => !item.addFailure)) {
+    } else if (openingRef.current !== notification.threadId && (notification.turn.status !== "completed" || !getQueued(notification.threadId).some(item => !item.addFailure))) {
       void unsubscribeIfIdle(notification.threadId);
     }
     void refreshHistory();
@@ -437,6 +440,7 @@ export function useThreadController(props: Props) {
     threadIdRef.current = null;
     // The set's identity scopes outstanding starts/resumes to this runtime.
     subscribedThreadIdsRef.current = new Set();
+    openingRef.current = null;
     setOpeningThreadId(null);
     resetRevert();
     queueRemovalRef.current = null;

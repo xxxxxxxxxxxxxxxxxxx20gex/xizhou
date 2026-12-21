@@ -113,6 +113,7 @@ export function useAgentSession(
   const runtimeNoticeStore = useStableStore(() => new RuntimeNoticeStore());
   const interactionStore: ServerInteractionStore = useStableStore(() => new InteractionStore());
   const sandboxCheck = useRef<symbol | null>(null);
+  const changingHome = useRef(false);
   const restartThreadRef = useRef<string | null>(null);
   const {
     runningTurns,
@@ -409,7 +410,7 @@ export function useAgentSession(
         runtimeNoticeStore.updateMcpStartup(notification);
       },
       onStopped: () => {
-        if (currentThreadId() && !restartThreadRef.current) {
+        if (!changingHome.current && currentThreadId() && !restartThreadRef.current) {
           restartThreadRef.current = currentThreadId();
           setError("连接已断开，任务与发送结果待核对。重新连接后请确认进度，不会自动重发。");
         }
@@ -501,10 +502,10 @@ export function useAgentSession(
   }, [currentThreadId, readThreadGoal]);
   const setThreadGoal = useCallback(async (change: Parameters<typeof writeThreadGoal>[0]) => {
     goalRevision.current++;
-    const goal = await writeThreadGoal(change);
+    const goal = await writeThreadGoal(change, settings);
     dispatch({ type: "threadGoalUpdated", notification: { threadId: goal.threadId, goal } });
     return goal;
-  }, [writeThreadGoal]);
+  }, [writeThreadGoal, settings]);
   const clearThreadGoal = useCallback(async () => {
     const threadId = currentThreadId();
     goalRevision.current++;
@@ -641,8 +642,11 @@ export function useAgentSession(
       }
       const client = clientRef.current;
       if (!client || client.connectionStatus === "starting") throw new Error("执行核心正在初始化");
-      await changeStorage(client, change, reconnect, threads.resetHistory);
-      restartThreadRef.current = null;
+      changingHome.current = true;
+      try {
+        await changeStorage(client, change, reconnect, threads.resetHistory);
+        restartThreadRef.current = null;
+      } finally { changingHome.current = false; }
     },
     sideChat,
   };

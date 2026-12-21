@@ -8,6 +8,8 @@ import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata"
 import type { ThreadGoalSetParams } from "../../generated/app-server/v2/ThreadGoalSetParams";
 import type { ThreadGoal } from "../../generated/app-server/v2/ThreadGoal";
 import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
+import type { ModelSettings } from "../models/types";
+import { turnModelParams } from "./sessionInput";
 import type { AppServerClient } from "./appServerClient";
 import type { RunningTurnKind } from "./useRunningTurns";
 
@@ -99,10 +101,13 @@ export function useAgentCommands(
     return (await client.getThreadGoal({ threadId })).goal;
   }, [ensureActiveThread]);
 
-  const setThreadGoal = useCallback(async (change: Omit<ThreadGoalSetParams, "origin">): Promise<ThreadGoal> => {
+  const setThreadGoal = useCallback(async (change: Omit<ThreadGoalSetParams, "origin">, settings: ModelSettings): Promise<ThreadGoal> => {
     if (change.objective != null) assertModelVisibleInput(change.objective, "长期目标");
     const { client, threadId } = await ensureActiveThread();
     if (change.threadId !== threadId) throw new Error("会话已切换，请重新打开原目标。");
+    if (change.status === "active") {
+      return (await client.activateGoal({ threadId, input: [], ...turnModelParams(settings) }, change.objective ?? undefined)).goal;
+    }
     return (await client.setThreadGoal({ ...change, origin: "user" })).goal;
   }, [ensureActiveThread]);
 

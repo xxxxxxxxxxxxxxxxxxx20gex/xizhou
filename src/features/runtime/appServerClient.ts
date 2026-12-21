@@ -443,17 +443,17 @@ export class AppServerClient {
   }
 
   private async unavailablePlugins() {
-      const generation = this.generation;
-      // A service-only package has no skills. Read the registration without probing running services.
-      const {config} = await this.extensions.readConfig();
-      const plugins = config.plugins;
-      if ((plugins != null && (typeof plugins !== "object" || Array.isArray(plugins))) || this.generation !== generation)
-        throw Error("无法核对个人插件，请检查插件记录。");
-      return Object.keys(plugins ?? {}).filter(id => managedPackageName(id));
+    const generation = this.generation;
+    // Service-only packages are registered even when there are no skills.
+    const { config } = await this.extensions.readConfig();
+    const plugins = config.plugins;
+    if ((plugins != null && (typeof plugins !== "object" || Array.isArray(plugins))) || this.generation !== generation)
+      throw new RpcNotSentError("无法核对个人插件，请检查插件记录。");
+    return Object.keys(plugins ?? {}).filter(id => managedPackageName(id));
   }
 
   // Activating a goal starts Core's own turn. Apply the same per-thread policy first.
-  async activateGoal(params: TurnStartParams & { model: string }, objective: string) {
+  async activateGoal(params: TurnStartParams & { model: string }, objective?: string) {
     const generation = this.generation;
     const unavailable = this.extensions.catalogUnavailable ? await this.unavailablePlugins() : undefined;
     const { threadId, model, effort, serviceTier, summary, disabledPluginIds } = this.extensions.filterTurn(params, this.serverInfo?.codexHome, unavailable);

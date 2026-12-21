@@ -103,6 +103,8 @@ try {
       const handles = page.locator(".queue-grip");
       await handles.nth(1).press("Alt+ArrowUp");
       assert.deepEqual(await page.evaluate(()=>window.order),["q1","q0","q4","q5"]);
+      assert(await handles.nth(1).evaluate(el=>el === document.activeElement));
+      await page.evaluate(()=>window.order=null);
       const first=await handles.first().boundingBox(), second=await handles.nth(1).boundingBox();
       await page.mouse.move(first.x+6,first.y+6);
       await page.mouse.down();

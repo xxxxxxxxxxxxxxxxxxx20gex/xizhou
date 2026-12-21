@@ -30,7 +30,7 @@ describe("package activation", () => {
     const turn = client.startTurn({threadId:"a",input:[text("hello")]});
     expect(last().method).toBe("config/read");
     transport.emit({id:last().id,result:{config:{plugins:{[id]:{},[packageId("service")]:{}, "unmanaged@other":{}}}}});
-    await Promise.resolve();
+    await vi.waitFor(() => expect(last().method).toBe("turn/start"));
     expect(last().params).toMatchObject({ disabledPluginIds:["foreign",id,packageId("service")] });
     transport.emit({id:last().id,result:{}});
     await turn;

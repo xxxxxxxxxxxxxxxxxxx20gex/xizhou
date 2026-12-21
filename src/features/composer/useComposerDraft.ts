@@ -20,8 +20,15 @@ function switchDraft(state: Drafts, home: string, id: string, created?: string):
   if (state.home && home !== state.home) return { home, id, current: emptyDraft(), saved: new Map() };
   if (state.id === id) return { ...state, home };
   if (!state.id && created === id && state.adopted !== id) return { ...state, home, id, adopted: id };
-  if (current.queuedEdit || current.revision.text || current.skills.length || current.images.length || current.mentions.length || current.intent !== "default") {
-    saved.set(state.id, current);
+  saved.set(state.id, current);
+  // Keep recent empty drafts too: file selection or clipboard import may still be pending.
+  if (saved.size > 64) {
+    for (const [id, d] of saved) {
+      if (!d.queuedEdit && !d.revision.text && !d.images.length && !d.skills.length && !d.mentions.length && d.intent === "default") {
+        saved.delete(id);
+        break;
+      }
+    }
   }
   const next = saved.get(id) ?? emptyDraft();
   saved.delete(id);
@@ -48,7 +55,7 @@ export function useComposerDraft(directory: string, id: string, created?: string
       return value;
     });
   }, [key]);
-  const setQueuedEdit = useCallback((queuedEdit: QueuedTurnInput | null) => update(d => ({ ...d, queuedEdit })), [update]);
+  const setQueuedEdit = useCallback((queuedEdit: QueuedTurnInput | null, expected?: QueuedTurnInput) => update(d => expected && expected !== d.queuedEdit ? d : ({ ...d, queuedEdit })), [update]);
   const setDraft = useCallback((next: SetStateAction<string>) => update(d => ({ ...d, revision: { text: apply(next, d.revision.text) } })), [update]);
   const setSkills = useCallback((next: SetStateAction<ExtensionMention[]>) => update(d => ({ ...d, skills: apply(next, d.skills) })), [update]);
   const setMentions = useCallback((next: SetStateAction<FileMention[]>) => update(d => ({ ...d, mentions: apply(next, d.mentions) })), [update]);

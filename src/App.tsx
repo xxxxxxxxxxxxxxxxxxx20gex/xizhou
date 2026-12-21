@@ -312,7 +312,6 @@ function App() {
             hasMore={session.historyHasMore}
             onOpen={async (threadId) => {
               setMainView("conversation");
-              setComposerIntent("default");
               const receipt = session.historyReadStates.get(threadId);
               if (await session.openThread(threadId) && receipt?.firstUnread) void session.markThreadRead(threadId, receipt, true);
             }}
