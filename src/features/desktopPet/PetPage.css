@@ -3,6 +3,20 @@
   font: var(--text-ui)/var(--space-5) var(--font-ui);
 }
 .pet-page .workspace-page-content { container-type: inline-size; }
+.pet-page-feedback { position: sticky; top: var(--space-2); height: 0; z-index: 4; }
+.pet-notice {
+  display: flex; align-items: center; gap: var(--space-2); width: fit-content; max-width: 100%;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  background: var(--surface-panel); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel); box-shadow: var(--shadow-popover); font-size: var(--text-label);
+}
+.pet-notice > div { min-width: 0; max-height: 6em; overflow: auto; overscroll-behavior: contain; }
+.pet-page .pet-notice p { color: var(--text-primary); line-height: var(--space-5); }
+.pet-page .pet-notice button { flex: none; font-size: var(--text-label); gap: var(--space-1); }
+.pet-page .pet-notice .compact-icon-button { padding: 0; justify-content: center; }
+.pet-page-feedback .pet-notice { margin-inline: auto; }
+.pet-studio footer > .pet-notice { position: absolute; left: 0; bottom: calc(100% + var(--space-1)); }
+.pet-studio > .pet-notice { margin-top: var(--space-2); }
 .pet-page :is(header, footer, .pet-row, .pet-options, button) {
   display: flex;
   align-items: center;

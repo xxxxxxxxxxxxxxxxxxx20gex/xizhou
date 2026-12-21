@@ -12,6 +12,7 @@ import type { SpriteStore } from "./useSprite";
 import { whiteDog } from "./whiteDog";
 import type { Flow } from "./workshop/graph";
 import type { SpritePack } from "./spriteTiming";
+import { exportPetFile, PetNotice, type Notice } from "./PetNotice";
 
 type Draft = { sprite: Sprite; revision: number; row: number; rehearse: boolean };
 
@@ -66,8 +67,7 @@ export function SpriteStudio({ clips, store, off, visible, suspended, onArrange 
   const [sources, setSources] = useState<GifSources>([]);
   const [removing, setRemoving] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
+  const [result, setResult] = useState<Notice>();
   const input = useRef<HTMLInputElement>(null);
   const sample = useRef<AbortController | null>(null);
   useEffect(() => () => sample.current?.abort(), []);
@@ -79,9 +79,10 @@ export function SpriteStudio({ clips, store, off, visible, suspended, onArrange 
   const active = off ? "桌宠已关闭" : `当前使用：${store.active ? artwork(store.active) : "GIF 表情"}`;
 
   async function run(task: () => Promise<void>) {
-    setLoading(true); setError(""); setStatus("");
+    if (busy) return;
+    setLoading(true); setResult(undefined);
     try { await task(); }
-    catch (reason) { setError(errorMessage(reason)); }
+    catch (reason) { setResult({ message: errorMessage(reason), error: true }); }
     finally { setLoading(false); }
   }
   function pick(kind: "portrait" | "sheet" | number) {
@@ -104,19 +105,14 @@ export function SpriteStudio({ clips, store, off, visible, suspended, onArrange 
     void run(async () => {
       await store.save(sprite, active);
       setDraft(undefined); setRemoving(false);
-      if (!active) setStatus(sprite ? "已切回 GIF" : "已移除精灵图");
+      setResult({ message: active ? off ? "精灵图已保存，请选择桌宠显示位置" : "已启用精灵图"
+        : sprite ? "已切回 GIF" : "已移除精灵图" });
     });
-  }
-  function download(sprite: Sprite) {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(spriteFile(sprite));
-    link.download = "xizhou-pet.png";
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
   const activePack = off ? undefined : store.active?.pack;
   const disabled = removing || making;
+  const feedback = result && <PetNotice notice={result} dismiss={() => setResult(undefined)} />;
   return <>
     <div className="pet-options pet-sources" role="group" aria-label="精灵图素材">
       <SpriteMenu label="素材包" menuLabel="试用素材包" icon={<Package />} disabled={disabled} busy={busy}>
@@ -132,7 +128,7 @@ export function SpriteStudio({ clips, store, off, visible, suspended, onArrange 
       <SpriteMenu label="制作与导入" icon={<Plus />} disabled={disabled} busy={busy}>
         <button role="menuitem" tabIndex={-1} onClick={() => pick("portrait")}><ImagePlus />从立绘生成</button>
         <button role="menuitem" tabIndex={-1} onClick={() => {
-          setMaking(true); setError(""); setStatus("");
+          setMaking(true); setResult(undefined);
         }}><Film />从 GIF 制作</button>
         <button role="menuitem" tabIndex={-1} onClick={() => pick("sheet")}><Import />导入精灵图</button>
       </SpriteMenu>
@@ -146,7 +142,7 @@ export function SpriteStudio({ clips, store, off, visible, suspended, onArrange 
           if (typeof target === "number") {
             if (!preview) throw new Error("请先选择角色");
             show(await replaceLoop(preview, target, file), target);
-            setStatus(`已替换${spriteLabels[target]}循环帧，请预览后启用`);
+            setResult({ message: `已替换${spriteLabels[target]}循环帧，请预览后启用` });
           } else {
             show(await prepareSprite(file, target));
           }
@@ -154,25 +150,28 @@ export function SpriteStudio({ clips, store, off, visible, suspended, onArrange 
       }} />
       {making && <GifMaker sources={sources} clips={clips} onChange={setSources} onCancel={() => setMaking(false)}
         onPreview={sprite => { show(sprite); setMaking(false); }} />}
-      {(error || store.error) && <p role="alert">{error || store.error}</p>}
-      {busy ? <p role="status">处理中…</p> : status && <p role="status">{status}</p>}
+      {store.error && <p role="alert">{store.error}</p>}
+      {!preview && (busy ? <p role="status">处理中…</p> : feedback)}
       {!making && preview && <Activity mode={suspended ? "hidden" : "visible"}>
         <SpritePreview key={`${preview.pack ?? preview.tracks.length}:${draft?.revision ?? 0}`} sprite={preview} rehearse={!!draft?.rehearse} initialRow={draft?.row ?? 0}
           onReplace={pick} onArrange={preview.pack || preview === store.active ? onArrange : undefined}
           title={artwork(preview)} status={draft ? `仅预览\n${active}` : !store.active ? `已保存\n${active}` : off ? "已选用，桌宠已关闭" : "使用中"} disabled={busy || removing}
           onTrack={(row, next) => {
-            setStatus("");
+            setResult(undefined);
             const tracks = preview.tracks.slice();
             tracks[row] = preview.pack ? { ...next, customTiming: true } : next;
             setDraft({ sprite: { ...preview, tracks }, row, revision: draft?.revision ?? 0, rehearse: false });
           }} />
         <footer>
-          <button className="pet-export" onClick={() => download(preview)}><Download />导出 PNG</button>
-          {draft ? <button disabled={busy} onClick={() => { setDraft(undefined); setError(""); setStatus(""); }}>取消预览</button> : removing ? <>
+          {busy ? <div className="pet-notice" role="status">处理中…</div> : feedback}
+          {!removing && <button className="pet-export" disabled={busy} onClick={() => void run(async () => {
+            setResult(await exportPetFile(spriteFile(preview)));
+          })}><Download />导出 PNG</button>}
+          {draft ? <button disabled={busy} onClick={() => { setDraft(undefined); setResult(undefined); }}>取消预览</button> : removing ? <>
             <p>仅删除本地副本，保留原文件。</p>
             <button disabled={busy} onClick={() => setRemoving(false)}>取消</button>
             <button disabled={busy} onClick={() => commit(undefined, false)}>确认移除</button>
-          </> : <button disabled={busy} onClick={() => setRemoving(true)}><Trash2 />移除精灵图</button>}
+          </> : <button disabled={busy} onClick={() => { setResult(undefined); setRemoving(true); }}><Trash2 />移除精灵图</button>}
           {!removing && (draft || !store.active ? <button className="pet-apply" disabled={busy} onClick={() => commit(preview, true)}>
             {draft && store.saved ? "替换并启用" : "启用精灵图"}</button> : <button disabled={busy} onClick={() => commit(preview, false)}>切回 GIF</button>)}
         </footer>

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { exportFile } from './pet-export.mjs';
 import { screenshot } from './screenshot.mjs';
 
 // Check the real bundled drawings with the same WebCodecs and IPC reader as
@@ -111,9 +111,7 @@ export async function checkFriends(page, panel, button, choose, player) {
     }
   }
   await verifyPages(page);
-  const pending = page.waitForEvent('download');
-  await button('导出 PNG').click();
-  const file = await readFile(await (await pending).path());
+  const file = await exportFile(page, button('导出 PNG'), 'png');
   assert(file.includes('friends-v1'));
   await button('取消预览').click();
   await choose('导入精灵图', file);

@@ -62,6 +62,17 @@ try {
           return {src:match.src,durationMs:2000};
         }
         if(cmd==='plugin:desktop-pet|count') return window.clips.length+custom().length;
+        if(cmd==='plugin:desktop-pet|export_file') {
+          if(!(args instanceof ArrayBuffer)) throw Error('应直接传递文件字节');
+          window.exportBytes=args;
+          if(window.cancelExport) return new Promise(resolve=>{
+            window.exportAttempts++;
+            window.cancelDialog=()=>resolve(null);
+          });
+          if(window.failExport) throw Error('文件被占用');
+          return window.exportPath;
+        }
+        if(cmd==='plugin:opener|reveal_item_in_dir') {window.revealed=args.paths;return;}
         if(cmd==='plugin:desktop-pet|show_menu') {
           (window.petMenus??=[]).push(args);
           return null;
@@ -106,7 +117,7 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1441}/pet-test`);
   const pet = page.locator('.pet-player');
-  await pet.waitFor();
+  await pet.waitFor({timeout:15000});
   if (process.env.XIZHOU_TEST_WORKSHOP) {
     const { checkWorkshop } = await import('./pet-workshop.mjs');
     const tags = [...new Set(Object.values(picks).flat())];
@@ -258,13 +269,15 @@ try {
   }
   await page.evaluate(()=>window.mount('main',-1));
   await page.getByRole('spinbutton').fill('120');
-  await page.getByText('应用规则').click();
+  await page.getByRole('button',{name:'应用规则'}).click();
+  await page.getByText('规则已应用').waitFor();
   await page.getByText('返回会话').click();
   await page.locator('.conversation-empty .pet-player').waitFor();
   await page.evaluate(()=>window.mount('main',-1));
   assert.equal(await page.getByRole('spinbutton').inputValue(),'120');
   await page.getByText('恢复默认').click();
-  await page.getByText('应用规则').click();
+  await page.getByText('已还原默认值，尚未应用').waitFor();
+  await page.getByRole('button',{name:'应用规则'}).click();
   assert.equal(await page.getByRole('spinbutton').inputValue(),'60');
   await page.getByText('桌面悬浮').click();
   await pet.waitFor({state:'detached'});
@@ -306,9 +319,10 @@ try {
   await overlay.keyboard.press('Enter');
   assert.notEqual(await floating.locator('img').getAttribute('src'),initial);
   await page.getByText('导入 GIF').click();
+  await page.getByText('已导入 1 个新动作').waitFor();
   await page.getByRole('button',{name:'我的表情'}).click();
   await page.getByRole('switch').click();
-  await page.getByText('应用规则').click();
+  await page.getByRole('button',{name:'应用规则'}).click();
   await overlay.waitForFunction(src=>document.querySelector('.pet-player img')?.src===src, clips[1]);
   await page.getByRole('button',{name:'删除表情'}).click();
   await page.getByText('确认删除').click();
@@ -404,7 +418,7 @@ try {
     }
   }
   await role.selectOption('双狗');
-  await settings.getByText('应用规则').click();
+  await settings.getByRole('button',{name:'应用规则'}).click();
   await settings.getByText('窗口内').click();
   await settings.getByRole('button',{name:'窗口内',pressed:true}).waitFor();
   await settings.getByText('返回会话').click();

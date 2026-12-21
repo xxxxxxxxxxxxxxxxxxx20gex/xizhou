@@ -18,7 +18,11 @@
 .pw-bar input:not([type=checkbox]), .pw-bar select { max-width: 150px; }
 .pw-bar p { text-align: center; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .pw-bar select[aria-label="选择工作流"] { width: 150px; font-weight: 500; }
-.pw-error { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); position: absolute; top: var(--space-3); left: 50%; transform: translateX(-50%); z-index: 10; background: var(--surface-panel); border-radius: var(--radius-panel); box-shadow: var(--shadow-popover); }
+.pw-body > .pet-notice {
+  grid-column: 2;
+  position: absolute; top: var(--space-3); left: 50%; transform: translateX(-50%); z-index: 10;
+  width: max-content; max-width: calc(100% - 2 * var(--space-3));
+}
 .pw-space { flex: 1; }
 .pw-bar button[aria-expanded=true] { background: var(--surface-selected); color: var(--text-primary); }
 .pw-design {

@@ -69,6 +69,7 @@ fn main() {
         "clip_media",
         "count",
         "edit_library",
+        "export_file",
         "show_menu",
         "set_visible",
     ]);

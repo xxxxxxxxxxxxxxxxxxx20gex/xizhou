@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { invoke } from "@tauri-apps/api/core";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import type { PluginAgent } from "@xizhou/plugin-api";
 import { readPlan, savePlan } from "./plans";
 import { templates } from "./templates";
@@ -18,9 +20,49 @@ vi.mock("./Canvas", async () => ({
 }));
 vi.mock("./Palette", () => ({ Palette: () => null }));
 vi.mock("../whiteDog", () => ({ stageDog: async () => undefined }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn() }));
 
 const pet = { clips: [], mode: "inline" as const, editLibrary: vi.fn() };
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
+
+it("waits for a confirmed export, keeps edits after cancellation or failure and reveals only the actual file", async () => {
+  vi.mocked(readPlan).mockResolvedValue(templates());
+  const destination = "D:/exports/新方案.json";
+  vi.mocked(invoke).mockResolvedValueOnce(null).mockRejectedValueOnce("写入失败").mockResolvedValueOnce(destination);
+  render(<Workshop visible pet={pet} close={vi.fn()} />);
+  const input = await screen.findByLabelText<HTMLInputElement>("方案名称");
+  fireEvent.change(input, { target: { value: "新方案" } });
+  const start = () => fireEvent.click(screen.getByLabelText("导出分享"));
+  async function confirm() {
+    start();
+    await act(async () => fireEvent.click(screen.getByText("确认导出分享")));
+  }
+  start();
+  fireEvent.click(screen.getByText("取消"));
+  expect(invoke).not.toHaveBeenCalled();
+  await confirm();
+  expect(invoke).toHaveBeenCalledOnce();
+  expect(screen.queryByText(/已保存到/)).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  await confirm();
+  expect(screen.getByRole("alert").textContent).toBe("写入失败");
+  await confirm();
+  expect(screen.getByText(`已保存到 ${destination}`)).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(input.value).toBe("新方案");
+  expect(screen.getByText("未保存")).toBeTruthy();
+  expect(savePlan).not.toHaveBeenCalled();
+  vi.mocked(revealItemInDir).mockRejectedValueOnce("目录不可用");
+  await act(async () => fireEvent.click(screen.getByText("在文件夹中显示")));
+  expect(screen.getByRole("alert").textContent).toContain("目录不可用");
+  expect(screen.getByText(`已保存到 ${destination}`)).toBeTruthy();
+  await act(async () => fireEvent.click(screen.getByText("在文件夹中显示")));
+  expect(revealItemInDir).toHaveBeenLastCalledWith(destination);
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(screen.getByLabelText("关闭提示"));
+  expect(screen.queryByText(/已保存到/)).toBeNull();
+});
 
 it.each(["active", "draft"])("does not offer a writable fallback after a failed %s read", async slot => {
   const draft = { ...templates(), name: "原草稿" };

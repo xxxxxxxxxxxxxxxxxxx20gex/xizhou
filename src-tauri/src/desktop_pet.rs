@@ -4,6 +4,7 @@ use std::{fs, io, io::Read, path::Path};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 mod collection;
+mod export;
 mod gif_data;
 mod library;
 mod media;
@@ -165,6 +166,7 @@ pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
             media::clip_media,
             count,
             library::edit_library,
+            export::export_file,
             menu::show_menu,
             set_visible
         ])

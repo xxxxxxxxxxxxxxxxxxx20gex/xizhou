@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { exportFile } from './pet-export.mjs';
 import { screenshot } from './screenshot.mjs';
 import { checkFriends } from './pet-friends.mjs';
 
@@ -56,9 +56,7 @@ async function checkGifMaker(page,panel,button,choose,player) {
   assert.equal(await panel.getByLabel('待机时长（秒）').inputValue(),'5.5');
   await button('工作').click();
   assert.equal(await speed.inputValue(),'2.64');
-  const pending=page.waitForEvent('download');
-  await button('导出 PNG').click();
-  const file=await readFile(await (await pending).path());
+  const file=await exportFile(page, button('导出 PNG'), 'png');
   const at=file.indexOf('xzFT');
   assert(at>4);
   const tracks=JSON.parse(file.subarray(at+4,at+4+file.readUInt32BE(at-4)).toString());
@@ -201,9 +199,7 @@ async function checkTransitions(page,panel,button,choose,player) {
       await screenshot(panel,`${theme}-transition-${width}.png`);
     }
   }
-  const pending=page.waitForEvent('download');
-  await button('导出 PNG').click();
-  const png=await readFile(await (await pending).path());
+  const png=await exportFile(page, button('导出 PNG'), 'png', true);
   const timing=png.indexOf('xzFT');
   assert(timing>4);
   const tracks=JSON.parse(png.subarray(timing+4,timing+4+png.readUInt32BE(timing-4)).toString());
@@ -345,10 +341,22 @@ export async function checkSprites(page,overlay) {
     await button(name).click();
     assert.equal(await canvas.getAttribute('aria-label'),name);
   }
-  const pending=page.waitForEvent('download');
-  await button('导出 PNG').click();
-  const file=await pending;
-  const sheet=await readFile(await file.path());
+  await page.evaluate(()=>{window.cancelExport=true;window.exportAttempts=0;});
+  const save = button('导出 PNG');
+  await save.click();
+  await page.waitForFunction(()=>!!window.cancelDialog);
+  assert(await save.isDisabled());
+  await save.evaluate(el=>el.click());
+  assert.equal(await page.evaluate(()=>window.exportAttempts),1);
+  await page.evaluate(()=>window.cancelDialog());
+  await save.click({trial:true});
+  assert.equal(await panel.getByText(/已保存到/).count(),0);
+  await page.evaluate(()=>{window.cancelExport=false;window.failExport=true;});
+  await save.click();
+  await panel.getByRole('alert').filter({hasText:'文件被占用'}).waitFor();
+  assert(await canvas.isVisible());
+  await page.evaluate(()=>{window.failExport=false;});
+  const sheet=await exportFile(page, save, 'png');
   assert.equal(sheet.readUInt32BE(16),2048);
   assert.equal(sheet.readUInt32BE(20),1536);
   await button('工作 第 4 帧').click();

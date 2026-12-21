@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import { exportFile } from './pet-export.mjs';
 import { screenshot } from './screenshot.mjs';
 
 const sizes = [[1440,900],[1280,780],[1024,720],[900,700]];
@@ -396,6 +396,9 @@ export async function checkWorkshop(page, bundled, originals) {
   assert.equal(await tools.count(),0);
   await button('替换选中动作').click();
   await checkAction('挥手');
+  await button('查看挥手').first().click();
+  assert.equal(await button('替换选中动作').count(),0);
+  await button('关闭预览').click();
   await button('撤销').click();
   await root.getByText('默认行为',{exact:true}).waitFor();
   await checkAction('探头');
@@ -537,16 +540,15 @@ export async function checkWorkshop(page, bundled, originals) {
   await button('保存草稿').click();
   await root.getByText('草稿已保存').waitFor();
   await button('导出分享').click();
-  const [download] = await Promise.all([page.waitForEvent('download'), button('确认导出分享').click()]);
-  const path = await download.path();
-  const data = JSON.parse(await readFile(path,'utf8'));
+  const buffer = await exportFile(page, button('确认导出分享'), 'json', true);
+  const data = JSON.parse(buffer.toString());
   assert.equal(Object.keys(data.media).length,1);
   assert(!JSON.stringify(data).includes('custom:1'));
   const file = root.locator('input[type=file]');
   await file.setInputFiles({name:'bad.json', mimeType:'application/json', buffer:Buffer.from('{}')});
   await root.getByRole('alert').waitFor();
   assert.equal(await cards.count(),5);
-  await file.setInputFiles(path);
+  await file.setInputFiles({name:'栖舟.json', mimeType:'application/json', buffer});
   await root.getByText('已载入，尚未启用').waitFor();
   await button('查看我的表情').last().click();
   await root.locator('.pw-screen canvas[aria-label="我的表情"]').waitFor();

@@ -229,6 +229,8 @@ MCP 的 reload、OAuth 和已配置服务器可能主动连接各自服务端；
 
 在[精灵图](src/features/desktopPet/README.md#精灵图)打开「素材包」，从「线条小狗」中选择「小白」或「双狗联动」试用。点动作模板试播，再点「在工坊编排」调整节点和触发条件。打开「参与调度」并点「启用方案」后才自动触发。「启用精灵图」或「替换并启用」只切换形象。「制作与导入」可从立绘或 GIF 制作，也可直接导入精灵图。支持编辑循环、替换循环帧与导出 PNG 基础包。扩展动作从内置库按需读取，不联网。
 
+「导出 PNG」和工坊的「导出分享」都会打开系统保存窗口。选好文件名和位置后，栖舟会显示保存路径，点「在文件夹中显示」即可定位文件。
+
 图库内置 72 个精选动作，无需联网或导入。可按角色、场景或关键词筛选，也可拖入自己的 GIF 或导入文件夹。右键悬浮桌宠可换动作、临时固定动作、显示栖舟或只关闭桌宠。详见[桌宠使用与配置](src/features/desktopPet/README.md#使用与配置)。
 
 **桌宠致谢**：感谢 [remake1026/desktop-pets](https://github.com/remake1026/desktop-pets) 分享桌宠交互与时段设计，感谢 [n0tssss/maltese-gif](https://github.com/n0tssss/maltese-gif/tree/49319d2467d0f5211ac18883b7d701370141bb88) 整理表情包。[内置 GIF](bundled/desktop-pets) 仅供非商业使用，「线条小狗 / Maltese」角色、美术及 GIF 版权归 Moonlab Studio 和 Myeongmi Lee 所有。详见[原始版权与使用说明](licenses/MALTESE-NOTICE.txt)。

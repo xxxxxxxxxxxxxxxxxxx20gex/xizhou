@@ -149,6 +149,8 @@ it("imports multiple GIFs without an original pack, recovers after cancellation 
   await act(async () => click("导入 GIF"));
   expect(invoke).toHaveBeenLastCalledWith("plugin:desktop-pet|edit_library", { change: { type: "import", paths } });
   expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("status").textContent).toBe("已导入 2 个新动作");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "恢复默认" }).disabled).toBe(true);
   expect(screen.getByText(/2 个动作/)).toBeTruthy();
   expect(screen.queryByLabelText("切换桌宠动作")).toBeNull();
   expect(localStorage.getItem(modeKey)).toBe("off");
@@ -182,6 +184,9 @@ it("uses saved bindings, retains them across rename, and only removes deleted re
   fireEvent.change(screen.getByRole("spinbutton"), {target:{value:"91"}});
   click("招手");
   click("重命名");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "保存" }).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("表情名称"), {target:{value:" 招手 "}});
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "保存" }).disabled).toBe(true);
   fireEvent.change(screen.getByLabelText("表情名称"), {target:{value:"挥手"}});
   await act(async () => click("保存"));
   expect(screen.getByRole("button", {name:"挥手"})).toBeTruthy();

@@ -10,6 +10,7 @@ import { errorMessage } from "../../../shared/errors";
 import { useDropPaths } from "../../../shared/useDropPaths";
 import type { PetState } from "../petController";
 import type { Sprite } from "../sprite";
+import { exportPetFile, PetNotice, type Notice } from "../PetNotice";
 import { phases } from "../petRules";
 import { maxFlows, maxSteps, sequence, start, triggers, validateFlow, type Flow, type Plan, type Step } from "./graph";
 import { library, sheet, type Motion } from "./library";
@@ -92,6 +93,7 @@ function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sp
   const [saved, setSaved] = useState(initial.saved);
   const dirty = plan !== saved;
   const [message, status] = useState("");
+  const [exported, setExported] = useState<Notice>();
   const [error, fail] = useState("");
   const [confirm, ask] = useState<"离开" | "恢复默认" | "删除工作流" | "导出分享" | "载入方案" | "替换触发">();
   const history = useRef<{undo: Snapshot[]; redo: Snapshot[]}>({
@@ -135,7 +137,7 @@ function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sp
     if (busy) return;
     const controller = new AbortController();
     request.current = controller;
-    setBusy(true); status(""); fail("");
+    setBusy(true); status(""); fail(""); setExported(undefined);
     try { await job(controller.signal); }
     catch (e) { if (!controller.signal.aborted) fail(errorMessage(e)); }
     finally { if (!controller.signal.aborted) setBusy(false); }
@@ -261,10 +263,7 @@ function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sp
     });
     if (confirm === "导出分享") void task(async signal => {
       const blob = await portable(plan, items, signal);
-      signal.throwIfAborted();
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob); a.download = "xizhou-pet.json"; a.click();
-      window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      setExported(await exportPetFile(blob, signal));
     });
   }
   function exit() { if (dirty) ask("离开"); else close(); }
@@ -369,7 +368,8 @@ function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sp
         <CompactIconButton label="自动排列" icon={<LayoutList />} onClick={() => { update(arrange(flow)); requestAnimationFrame(() => graph.fitView({maxZoom:1})); }} />
       </div>
       <Stage.Provider value={base}><div className="pw-body" data-library={libraryOpen}>
-        {error && <p role="alert" className="pw-error">{error}<CompactIconButton label="关闭提示" icon={<X />} onClick={() => fail("")} /></p>}
+        {error ? <PetNotice notice={{ message: error, error: true }} dismiss={() => fail("")} />
+          : exported && <PetNotice notice={exported} dismiss={() => setExported(undefined)} />}
         <Palette searchRef={search} items={items} used={used} add={add} choose={folder => importGifs(folder)} inspect={inspectAction} highlight={highlight} />
         <Canvas key={index} flow={flow} items={items} selected={selected} active={nodeRun ? selected : item ? undefined : playing} drop={drop} change={change} connect={connect} preview={previewNode}
           select={id => { end(); select(id); inspect(undefined); }}>
@@ -389,7 +389,7 @@ function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sp
               </div>
               <div className="pw-row"><CompactIconButton label="重新播放" icon={<Play />} onClick={() => inspectAction(item)} />
                 <button onClick={() => add(item.id)}><Plus />{node ? "插到选中节点后" : "添加到画布"}</button>
-                {node?.kind === "play" && <button onClick={() => replace(node.id,item.id)}>替换选中动作</button>}
+                {node?.kind === "play" && node.action !== item.id && <button onClick={() => replace(node.id,item.id)}>替换选中动作</button>}
               </div>
             </div> : <label>模拟状态<select value={phase} onChange={e => simulate(e.target.value as WorkspacePhase)}>
               {phases.map(p => <option key={p} value={p}>{triggers[p]}</option>)}

@@ -9,6 +9,7 @@ import { actionKeys, actions, clipLabel, defaultRules, editBinding, isMealPreset
 import { curated, groupOf } from "./petCatalog";
 import { PetGallery, PetPicker } from "./PetGallery";
 import { PetImage } from "./PetImage";
+import { PetNotice, type Notice } from "./PetNotice";
 import { SpriteStudio } from "./SpriteStudio";
 import { PetContext } from "./petContext";
 import type { Flow } from "./workshop/graph";
@@ -26,9 +27,8 @@ export default function PetPage({ onClose, askAgent, renderModelPicker, active =
   const ready = pet && !pet.busy && !pet.error && pet.count !== 0 && !pet.clips.length;
   useEffect(() => { if (ready) inspect?.(); }, [inspect, ready]);
   const page = useRef<HTMLElement>(null);
-  const [error, setError] = useState("");
   const [picking, setPicking] = useState(false);
-  const [status, setStatus] = useState("");
+  const [notice, setNotice] = useState<Notice>();
   const [folder, setFolder] = useState(false);
   const [studio, setStudio] = useState<boolean>();
   const [offset, setOffset] = useState(0);
@@ -53,56 +53,53 @@ export default function PetPage({ onClose, askAgent, renderModelPicker, active =
     setOffset(page.current?.scrollTop ?? 0);
     setStudio(sprite);
     setFolder(false);
+    setNotice(undefined);
   }
   const available = pet && !pet.busy && (pet.count === 0 || pet.clips.length > 0);
-  async function importGifs(paths: string[]) {
-    if (!available || !paths.length) return;
-    setError("");
-    setStatus("");
-    page.current?.scrollTo({ top: 0 });
+  function failed(reason: unknown) {
+    setNotice({ error: true, message: errorMessage(reason) });
+  }
+  async function importGifs(source: "files" | "folder" | "curated" | string[]) {
+    if (!available || picking) return;
+    setPicking(true);
+    setNotice(undefined);
+    setFolder(false);
     try {
-      await pet.editLibrary({ type: "import", paths });
-    } catch (reason) { setError(errorMessage(reason)); }
+      let added: Clip[];
+      if (Array.isArray(source) || source === "files") {
+        const paths = Array.isArray(source) ? source : await open({ multiple: true, filters: [{ name: "GIF", extensions: ["gif"] }] });
+        if (!paths?.length) return;
+        added = await pet.editLibrary({ type: "import", paths });
+      } else {
+        const path = await open({ directory: true, multiple: false });
+        if (!path) return;
+        added = await pet.editLibrary({ type: "folder", path, selected: source === "curated" ? [...curated] : null });
+      }
+      setNotice({ message: added.length ? `已导入 ${added.length} 个新动作` : "所选动作已在素材库中" });
+    } catch (reason) { failed(reason); }
+    finally { setPicking(false); }
   }
   useDropPaths(page, paths => {
     if (workshop) return;
-    if (editingSprite) setError("请通过「制作与导入」选择 GIF 或 PNG 文件");
+    if (editingSprite) failed("请通过「制作与导入」选择 GIF 或 PNG 文件");
     else void importGifs(paths);
-  }, setError);
-  async function choose() {
-    setPicking(true);
-    try {
-      const paths = await open({ multiple: true, filters: [{ name: "GIF", extensions: ["gif"] }] });
-      if (paths) await importGifs(paths);
-    } catch (reason) { setError(errorMessage(reason)); }
-    finally { setPicking(false); }
-  }
-  async function importFolder(selected: boolean) {
-    if (!available) return;
-    setPicking(true);
-    setFolder(false);
-    setError("");
-    setStatus("");
-    try {
-      const path = await open({ directory: true, multiple: false });
-      if (!path) return;
-      const { length: count } = await pet.editLibrary({ type: "folder", path, selected: selected ? [...curated] : null });
-      setStatus(count ? `已导入 ${count} 个新动作` : "所选动作已在素材库中");
-    } catch (reason) { setError(errorMessage(reason)); }
-    finally { setPicking(false); }
-  }
+  }, failed);
   const add = <div className="pet-options">
     <button disabled={!available || picking} aria-expanded={folder} onClick={()=>setFolder(!folder)}><FolderOpen />导入文件夹</button>
-    <button className="pet-import" disabled={!available || picking} onClick={choose}><Import />导入 GIF</button>
+    <button className="pet-import" disabled={!available || picking} onClick={() => importGifs("files")}><Import />导入 GIF</button>
   </div>;
   const folderActions = folder && <div className="pet-row">
     <p>精选按「角色 / 场景 / 文件名」匹配，重复内容跳过。</p>
-    <div className="pet-options"><button onClick={()=>importFolder(false)}>全部 GIF</button>
-      <button className="pet-apply" onClick={()=>importFolder(true)}>仅精选 · {curated.size}</button></div>
+    <div className="pet-options"><button disabled={!available || picking} onClick={() => importGifs("folder")}>全部 GIF</button>
+      <button className="pet-apply" disabled={!available || picking} onClick={() => importGifs("curated")}>仅精选 · {curated.size}</button></div>
   </div>;
   return <>
   <section ref={page} className="workspace-page pet-page" aria-label="桌宠管理" hidden={!!workshop}>
     <div className="workspace-page-content" style={{ minHeight: `calc(100% + ${offset}px)` }}>
+      <div className="pet-page-feedback">
+        {picking && pet?.busy ? <div className="pet-notice" role="status">正在校验并导入素材…</div>
+          : notice && <PetNotice notice={notice} dismiss={() => setNotice(undefined)} />}
+      </div>
       <header>
         <button className="pet-back" onClick={onClose}><ArrowLeft />返回会话</button>
         {pet?.rules && <button className="pet-workshop" onClick={() => enterWorkshop()}><Workflow aria-hidden="true" />桌宠工坊</button>}
@@ -114,10 +111,7 @@ export default function PetPage({ onClose, askAgent, renderModelPicker, active =
             disabled={pet.busy || (value !== "off" && !pet.clips.length)} onClick={() => pet.selectMode(value)}>{label}</button>)}
         </div>
       </div>}
-      {!editingSprite && status && <p role="status">{status}</p>}
-      {picking && pet?.busy && <p role="status">正在校验并导入素材…</p>}
       {pet?.error && <p role="alert">{pet.error}</p>}
-      {error && <p role="alert">{error}</p>}
       {!pet?.clips.length && <div className="pet-empty">
         {!pet || pet.busy || (pet.count !== 0 && !pet.error) ? <h2>正在读取桌宠素材</h2> : <>
           <h2>{pet.error ? "无法读取桌宠素材" : "未找到桌宠素材"}</h2>
@@ -140,11 +134,12 @@ export default function PetPage({ onClose, askAgent, renderModelPicker, active =
         {!!pet.clips.length && !editingSprite && folderActions}
         {!editingSprite && sprites.active && <div className="pet-row">
           <p>正在使用精灵图，GIF 规则已保留。</p>
-          <button className="pet-import" disabled={sprites.busy} onClick={() => sprites.save(sprites.saved, false).catch(reason => setError(errorMessage(reason)))}>切回 GIF</button>
+          <button className="pet-import" disabled={sprites.busy} onClick={() => sprites.save(sprites.saved, false)
+            .then(() => setNotice({ message: "已切回 GIF" }), failed)}>切回 GIF</button>
         </div>}
         {!editingSprite && sprites.error && <p role="alert">{sprites.error}</p>}
       </>}
-      {pet?.rules && <div hidden={editingSprite}><RuleEditor pet={pet} rules={pet.rules} /></div>}
+      {pet?.rules && <div hidden={editingSprite}><RuleEditor pet={pet} rules={pet.rules} notify={setNotice} /></div>}
     </div>
   </section>
   {pet?.rules && workshop && <div className="workspace-page pet-page pet-workshop-page">
@@ -159,8 +154,10 @@ function CustomClip({ clip, pet, onDeleted }: { clip: Clip; pet: PetState; onDel
   const [mode, setMode] = useState<"rename" | "delete" | null>(null);
   const [label, setLabel] = useState(clipLabel(clip));
   const [error, setError] = useState("");
+  const disabled = pet.busy || (mode === "rename" && (!label.trim() || label.trim() === clipLabel(clip)));
   function cancel() { setMode(null); setError(""); setLabel(clipLabel(clip)); }
   async function confirm() {
+    if (disabled) return;
     try {
       const id = clip.name;
       if (mode === "delete") {
@@ -185,15 +182,17 @@ function CustomClip({ clip, pet, onDeleted }: { clip: Clip; pet: PetState; onDel
       : <p>删除副本和关联规则？原文件保留。</p>}
     {error && <p role="alert">{error}</p>}
     <div className="pet-tools"><button type="button" disabled={pet.busy} onClick={cancel}>取消</button>
-      <button className={mode === "delete" ? "pet-delete" : ""} disabled={pet.busy || (mode === "rename" && !label.trim())}>{mode === "delete" ? "确认删除" : "保存"}</button></div>
+      <button className={mode === "delete" ? "pet-delete" : ""} disabled={disabled}>{mode === "delete" ? "确认删除" : "保存"}</button></div>
   </form>;
 }
 
-function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
+function RuleEditor({ pet, rules, notify }: { pet: PetState; rules: PetRules; notify: (notice: Notice | undefined) => void }) {
   const { clips, applyRules: save, busy: disabled } = pet;
   const galleryId = useId();
   const [expanded, setExpanded] = useState(true);
   const [draft, setDraft] = useState(rules);
+  const defaults = defaultRules(clips);
+  const current = JSON.stringify(draft);
   const [error, setError] = useState("");
   const [picker, setPicker] = useState<Action | PetRules["windows"][number] | null>(null);
   const { initial: selected, pools, byName } = poolsFor(clips,draft);
@@ -206,7 +205,14 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
     setError("");
   }
   function apply() {
-    try { setDraft(save(draft)); setError(""); } catch (reason) { setError(errorMessage(reason)); }
+    try {
+      setDraft(save(draft));
+      setError("");
+      notify({ message: "规则已应用" });
+    } catch (reason) {
+      notify(undefined);
+      setError(errorMessage(reason));
+    }
   }
   return <>
     <div className="pet-row"><h2 className="pet-default-heading">
@@ -271,8 +277,12 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
     <footer>
       {pet.recovery && <p role="alert">{pet.recovery}</p>}
       {error && <p role="alert">{error}</p>}
-      <button onClick={()=>change(defaultRules(clips))}>恢复默认</button>
-      <button className="pet-apply" disabled={disabled || (!pet.recovery && JSON.stringify(draft)===JSON.stringify(rules))} onClick={apply}>应用规则</button>
+      <button disabled={disabled || current === JSON.stringify(defaults)} onClick={() => {
+        change(defaults);
+        notify({ message: JSON.stringify(defaults) === JSON.stringify(rules) && !pet.recovery
+          ? "已还原默认规则" : "已还原默认值，尚未应用" });
+      }}>恢复默认</button>
+      <button className="pet-apply" disabled={disabled || (!pet.recovery && current === JSON.stringify(rules))} onClick={apply}>应用规则</button>
     </footer>
   </>;
 }
