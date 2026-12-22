@@ -92,6 +92,7 @@ export function useThreadController(props: Props) {
   const queueRemovalRef = useRef<symbol | null>(null);
   const subscribedThreadIdsRef = useRef(new Set<string>());
   const openingRef = useRef<string | null>(null);
+  const detaching = useRef(new Map<string, Promise<void>>());
   const [openingThreadId, setOpeningThreadId] = useState<string | null>(null);
   const { modify, unsupported, queuedTurns: queuedTurnsByThread, get: getQueued, clearThread: clearQueuedThread, clear: clearQueued, add: addQueued, remove: removeNativeQueued, start: startQueued, refresh: refreshNativeQueue } = useNativeQueue({
     codexHome: props.codexHome, ensureConnected, setError,
@@ -123,6 +124,7 @@ export function useThreadController(props: Props) {
     enabled: settingsReady,
   });
   const {
+    activeThreads: activeHistory,
     archived: historyArchived,
     error: historyError,
     hasMore: historyHasMore,
@@ -150,15 +152,16 @@ export function useThreadController(props: Props) {
   const unsubscribeIfIdle = useCallback(async (threadId: string | null) => {
     const subscriptions = subscribedThreadIdsRef.current;
     if (!threadId || hasActiveGoal(threadId) || isThreadRunning(threadId) || !subscriptions.delete(threadId)) return;
-    try {
-      const client = await ensureConnected();
-      if (subscriptions !== subscribedThreadIdsRef.current) return;
-      await client.unsubscribeThread({ threadId });
-    } catch (unsubscribeError) {
+    const pending = ensureConnected().then(async client => {
+      if (subscriptions === subscribedThreadIdsRef.current) await client.unsubscribeThread({ threadId });
+    }).catch(reason => {
       if (subscriptions !== subscribedThreadIdsRef.current) return;
       subscriptions.add(threadId);
-      setError(errorMessage(unsubscribeError));
-    }
+      setError(errorMessage(reason));
+    });
+    detaching.current.set(threadId, pending);
+    try { await pending; }
+    finally { if (detaching.current.get(threadId) === pending) detaching.current.delete(threadId); }
   }, [ensureConnected, hasActiveGoal, isThreadRunning, setError]);
 
   const trackGoal = useCallback((id: string, active: boolean) => {
@@ -311,13 +314,19 @@ export function useThreadController(props: Props) {
     const isCurrent = () => subscriptions === subscribedThreadIdsRef.current;
     try {
       const client = await ensureConnected();
+      // Switching away needn't wait for the old subscription to close. Switching
+      // straight back to that same thread must not race its pending unsubscribe.
+      const closing = detaching.current.get(threadId);
+      if (closing) await closing;
       if (!isCurrent()) return false;
+      let mode = activeHistory.find(row => row.id === threadId)?.historyMode;
       if (target) {
         const { thread } = await client.readThread({ threadId, includeTurns: false });
         if (!isCurrent() || thread.id !== threadId || !target.allow(thread)) return false;
         if (previousThreadId === threadId) return true;
+        mode = thread.historyMode;
       }
-      const { thread: openedThread, permissions, history } = await resumeWithHistory(client, threadId);
+      const { thread: openedThread, permissions, history } = await resumeWithHistory(client, threadId, mode);
       if (!isCurrent()) return false;
       if (target && (openedThread.id !== threadId || !target.allow(openedThread))) {
         subscriptions.add(openedThread.id);
@@ -335,7 +344,7 @@ export function useThreadController(props: Props) {
       void refreshNativeQueue(openedThread.id).catch(error => {
         if (isCurrent() && threadIdRef.current === openedThread.id) setError(`队列状态同步失败：${errorMessage(error)}`);
       });
-      await unsubscribeIfIdle(previousThreadId);
+      void unsubscribeIfIdle(previousThreadId);
       return isCurrent();
     } catch (readError) {
       if (isCurrent()) {
@@ -351,6 +360,7 @@ export function useThreadController(props: Props) {
       }
     }
   }, [
+    activeHistory,
     applyThreadRuntimeState,
     dispatch,
     ensureConnected,
@@ -482,6 +492,7 @@ export function useThreadController(props: Props) {
     threadIdRef.current = null;
     // The set's identity scopes outstanding starts/resumes to this runtime.
     subscribedThreadIdsRef.current = new Set();
+    detaching.current.clear();
     openingRef.current = null;
     setOpeningThreadId(null);
     resetRevert();
@@ -523,7 +534,7 @@ export function useThreadController(props: Props) {
     onThreadReverted,
     ensureActiveThread,
     history,
-    activeHistory: threadHistory.activeThreads,
+    activeHistory,
     historyArchived,
     historyLoading,
     historyError,

@@ -18,6 +18,19 @@ function ThreadHistoryList(props: Omit<ComponentProps<typeof HistoryList>, "proj
   return <HistoryList {...props} projects={projects} />;
 }
 
+it("identifies only the pending row without treating it as selected, running or unread", () => {
+  const values = props({ threads: [thread("A"), thread("B")], activeThreadId: "A" });
+  const view = render(<ThreadHistoryList {...values} disabled openingThreadId="B" />);
+  const row = view.container.querySelector('[aria-busy="true"]');
+  expect(row?.getAttribute("data-history-thread")).toBe("B");
+  expect(row?.textContent).toContain("打开中");
+  expect(view.container.querySelector('[aria-current="page"]')?.textContent).toBe("A");
+  expect(row?.querySelector(".thread-indicator")).toBeNull();
+  view.rerender(<ThreadHistoryList {...values} />);
+  expect(screen.queryByText("打开中")).toBeNull();
+  expect(view.container.querySelector('[aria-current="page"]')?.textContent).toBe("A");
+});
+
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function thread(id: string): Thread {

@@ -207,6 +207,46 @@ describe("useThreadController", () => {
     await waitFor(() => expect(client.listThreads).toHaveBeenCalled());
   });
 
+  it("opens a listed legacy session in a single full page and keeps its older cursor", async () => {
+    const { props, client, dispatch } = setup();
+    const resume = client.resumeThread.getMockImplementation()!;
+    client.resumeThread.mockImplementation(async params => {
+      const response = await resume(params);
+      return { ...response, initialTurnsPage: {
+        data: [turn("new", "completed"), turn("old", "completed")], nextCursor: "earlier",
+      } };
+    });
+    const { result } = renderHook(() => useThreadController(props));
+    await waitFor(() => expect(result.current.history).toHaveLength(3));
+    await act(async () => { expect(await result.current.openThread("thread-a")).toBe(true); });
+    expect(client.resumeThread).toHaveBeenCalledExactlyOnceWith({ threadId: "thread-a", excludeTurns: true,
+      initialTurnsPage: { sortDirection: "desc", itemsView: "full", limit: 16 } });
+    expect(client.listThreadTurns).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "loadThread",
+      thread: expect.objectContaining({ turns: [turn("old", "completed"), turn("new", "completed")] }),
+      history: { older: "earlier" } }));
+  });
+
+  it("unlocks the new session before detaching the old one and serializes a return to it", async () => {
+    const { props, client } = setup();
+    const { result } = renderHook(() => useThreadController(props));
+    await act(async () => { await result.current.openThread("thread-a"); });
+    let detach!: () => void;
+    client.unsubscribeThread.mockImplementationOnce(() => new Promise(resolve => { detach = () => resolve({}); }));
+    let switched!: Promise<boolean>;
+    await act(async () => { switched = result.current.openThread("thread-b"); });
+    expect(result.current.openingThreadId).toBeNull();
+    expect(result.current.currentThreadId()).toBe("thread-b");
+    expect(await switched).toBe(true);
+    let returning!: Promise<boolean>;
+    await act(async () => { returning = result.current.openThread("thread-a"); });
+    expect(client.resumeThread).toHaveBeenCalledTimes(2);
+    expect(result.current.openingThreadId).toBe("thread-a");
+    await act(async () => { detach(); expect(await returning).toBe(true); });
+    expect(client.resumeThread).toHaveBeenCalledTimes(3);
+    expect(result.current.currentThreadId()).toBe("thread-a");
+  });
+
   it("restores permissions with history once and never applies the previous draft to a resumed turn", async () => {
     const { client, props, dispatch } = setup();
     props.permissionMode = "full";

@@ -40,6 +40,7 @@ export function WorkspaceHistory({ session, projects, defaultProjectRoots, indic
     onMarkRead={markThreadRead}
     archived={session.historyArchived}
     activeThreadId={session.thread?.id ?? null}
+    openingThreadId={session.openingThreadId}
     loading={session.historyLoading}
     error={session.historyError}
     disabled={session.submitting || session.openingThreadId !== null || session.threadActionId !== null}

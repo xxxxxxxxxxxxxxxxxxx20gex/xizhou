@@ -135,6 +135,22 @@ describe("AppServerClient", () => {
       permissions: { activePermissionProfile: { id: ":workspace" } } });
   });
 
+  it("limits the legacy fallback to one full page when resume returned only a summary", async () => {
+    const { resumeWithHistory } = await import("./threadHistoryClient");
+    const transport = new FakeTransport();
+    const client = new AppServerClient(transport);
+    await client.start();
+    const result = resumeWithHistory(client, "t");
+    transport.emit({ id: transport.sent[transport.sent.length - 1]?.id, result: { thread: { id: "t", historyMode: "legacy" },
+      initialTurnsPage: { data: [{ id: "one", itemsView: "summary" }], nextCursor: "old" } } });
+    await Promise.resolve();
+    expect(transport.sent[transport.sent.length - 1]?.params).toMatchObject({ threadId: "t", limit: 16, itemsView: "full" });
+    transport.emit({ id: transport.sent[transport.sent.length - 1]?.id, result: {
+      data: [{ id: "one", itemsView: "full" }], nextCursor: "older", backwardsCursor: null,
+    } });
+    await expect(result).resolves.toMatchObject({ history: { older: "older" }, thread: { turns: [{ id: "one" }] } });
+  });
+
   it("hydrates the newest history and restores chronological order", async () => {
     const transport = new FakeTransport();
     const client = new AppServerClient(transport);

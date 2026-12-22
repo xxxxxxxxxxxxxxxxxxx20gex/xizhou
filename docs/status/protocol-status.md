@@ -9,6 +9,7 @@
 - 仅[临时插件对话](app-server-client-status.md#连接和消息归属)使用实验字段 `thread/start.dynamicTools` 和反向请求 `item/tool/call`。动态工具列表不能限制内核的全部工具。
 - 权限与历史：通过 `permissionProfile/list`、`permissions`、`activePermissionProfile` 和 `thread/resume.initialTurnsPage` 同步。命名权限不能和 `sandbox` / `sandboxPolicy` 混传。见[审批](approvals-status.md)和[项目与线程](workspace-thread-status.md)。
 - [升级流程](../../README.md#升级内核)：`protocol:generate` 在临时目录生成类型再同步到源码。`runtime:stage` 必须核对源码实际调用、订阅和已有生成文件，通过后才替换暂存文件组。完整门禁中的[四协议探针](../../tests/scripts/probe-model-bridge.mjs)使用已暂存的内核。新增类型仍需接入和验证。
+- 读取范围：[会话恢复](../../src/features/runtime/threadHistoryClient.ts)和翻页依据 `historyMode` 选择 `itemsView`。`paginated` 用 `summary` 加可见区 `thread/items/list`，`legacy` 用 `full`。若收到旧格式摘要，再读一页完整回合。隔离验证见[对话能力](testing-release-status.md#对话能力隔离核对)。
 - 历史语义：`turn/start` 返回时首轮可能尚未持久化。验证运行中历史前应等待模拟网关收到请求。此时短暂出现 `list_turns is not supported yet` 不足以判定分页能力。仅明确的未持久化或历史不可读错误允许尝试原生读取或恢复，网络错误按原路径上报。
 - 实验边界：为保留 legacy 会话编辑能力，在 Rust 启动参数中开启官方 `background_paginated_rollout_migration`；参数单测、CLI 迁移和启动后台迁移均有真实隔离证据。数据格式与回退边界见 [ADR-005](../decisions/ADR-005-native-history-migration.md)。
 - 已知问题：`turn/settings/update` 默认仍受 `step_model_switching` 限制，不能承诺当前运行回合立即换模；Core 会为栖舟主动开启的迁移实验参数发送一次开发功能提示，栖舟精确过滤该已知提示，其他 warning 仍进入诊断；AST 门禁只覆盖字面量调用，不能替代真实协议探针。无 CI 门禁。

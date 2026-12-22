@@ -4,7 +4,7 @@ import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { AppServerClient } from "./appServerClient";
 import type { AgentSessionState, HistoryAnchor } from "./sessionState";
 import { errorMessage } from "../../shared/errors";
-import { HISTORY_PAGE_SIZE } from "./threadHistoryClient";
+import { HISTORY_PAGE_SIZE, historyItemsView } from "./threadHistoryClient";
 
 type TurnList = Awaited<ReturnType<AppServerClient["listThreadTurns"]>>;
 type PageRequest = { cursor: string; sortDirection: "asc" | "desc" };
@@ -67,6 +67,7 @@ async function savedItems(client: AppServerClient, threadId: string, turnId: str
 
 export function useHistoryWindow(client: AppServerClient, state: AgentSessionState) {
   const id = state.thread?.id;
+  const itemsView = historyItemsView(state.thread?.historyMode);
   const seed = state.history;
   const remembered = useRef(new Map<string, Location>());
   const generation = client.generation;
@@ -100,7 +101,7 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
     active.current = token;
     setBusy(true);
     const request: PageRequest = "request" in hit ? hit.request : { cursor: hit.turnCursor, sortDirection: "desc" };
-    void client.listThreadTurns({ threadId: id, ...request, limit: HISTORY_PAGE_SIZE, itemsView: "summary" }).then(page => {
+    void client.listThreadTurns({ threadId: id, ...request, limit: HISTORY_PAGE_SIZE, itemsView }).then(page => {
       if (token !== active.current || generation !== client.generation) return;
       const target = page.data.find(turn => turn.id === hit.turnId);
       if (!target || ("itemId" in hit && (target !== page.data[0] || !target.items.some(item => item.id === hit.itemId)))) {
@@ -116,7 +117,7 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
       if (token === active.current) { active.current = null; setBusy(false); }
     });
     return () => { active.current = null; };
-  }, [client, generation, id, key, remember, seed, view]);
+  }, [client, generation, id, itemsView, key, remember, seed, view]);
 
   const newer = pages[pages.length - 1]?.newer ?? null;
   const older = pages.length ? pages[0].older : latest.older;
@@ -189,7 +190,7 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
     try {
       const descending = side === "older";
       const request: PageRequest = { cursor, sortDirection: descending ? "desc" : "asc" };
-      const response = await client.listThreadTurns({ threadId: id, ...request, limit: HISTORY_PAGE_SIZE, itemsView: "summary" });
+      const response = await client.listThreadTurns({ threadId: id, ...request, limit: HISTORY_PAGE_SIZE, itemsView });
       if (token !== active.current || generation !== client.generation) return;
       const page = historyPage(request, response, visible);
       const previous = pages.length ? pages : [latest];
@@ -199,7 +200,7 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
     } finally {
       if (token === active.current) { active.current = null; setBusy(false); }
     }
-  }, [client, generation, id, latest, newer, older, pages, restoring, visible]);
+  }, [client, generation, id, itemsView, latest, newer, older, pages, restoring, visible]);
   const savePage = useCallback((turnId: string) => {
     if (focus || restoring) return;
     const request = pages.find(page => page.turns.some(turn => turn.id === turnId))?.request;

@@ -30,12 +30,17 @@ function historyUnavailable(error: unknown) {
 
 export const HISTORY_PAGE_SIZE = 16;
 
-export async function resumeWithHistory(client: AppServerClient, threadId: string) {
+// Legacy sessions accept turn cursors but cannot retrieve individual items.
+export function historyItemsView(mode?: Thread["historyMode"]) {
+  return mode === "legacy" ? "full" : "summary";
+}
+
+export async function resumeWithHistory(client: AppServerClient, threadId: string, mode?: Thread["historyMode"]) {
   const params = { threadId, excludeTurns: true };
-  const limit = HISTORY_PAGE_SIZE;
+  const initialTurnsPage = { limit: HISTORY_PAGE_SIZE, sortDirection: "desc", itemsView: historyItemsView(mode) } as const;
   let response;
   try {
-    response = await client.resumeThread({ ...params, initialTurnsPage: { limit, sortDirection: "desc", itemsView: "summary" } });
+    response = await client.resumeThread({ ...params, initialTurnsPage });
   } catch (error) {
     if (!historyUnavailable(error) && !errorMessage(error).includes("list_turns is not supported yet")) throw error;
     // An unpersisted first turn cannot be paged. Keep the live metadata and settings.
@@ -50,15 +55,12 @@ export async function resumeWithHistory(client: AppServerClient, threadId: strin
   }
   const page = response.initialTurnsPage;
   const permissions = threadPermissions(response);
-  if (page && response.thread.historyMode !== "legacy") {
+  // The mode can change during background migration or be absent from a search hit.
+  if (page && (response.thread.historyMode !== "legacy" || page.data.every(turn => turn.itemsView === "full"))) {
     const thread = { ...response.thread, turns: [...page.data].reverse() };
     return { thread, permissions, history: { older: page.nextCursor } };
   }
-  if (page && !page.nextCursor && page.data.every(turn => turn.itemsView === "full")) {
-    return { thread: { ...response.thread, turns: [...page.data].reverse() }, permissions };
-  }
-  const { thread } = await hydrateThreadHistory(client.listThreadTurns.bind(client), response.thread, undefined);
-  return { thread, permissions };
+  return { ...await client.hydrateThreadHistory(response.thread, undefined), permissions };
 }
 
 /**

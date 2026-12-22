@@ -46,6 +46,7 @@ interface Props {
   onMarkRead?: (threadId: string, receipt: ThreadReadState, read: boolean) => Promise<void>;
   archived: boolean;
   activeThreadId: string | null;
+  openingThreadId?: string | null;
   loading: boolean;
   error: string;
   disabled: boolean;
@@ -187,10 +188,11 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
       const menuOpen = menu?.threadId === thread.id;
       const state: Indicator | undefined = props.archived ? undefined : props.indicator?.(thread)
         ?? (running ? { kind: "running" } : props.readStates?.get(thread.id)?.firstUnread ? { kind: "unread" } : undefined);
+      const opening = thread.id === props.openingThreadId;
       const feedback = copyFeedback?.threadId === thread.id ? copyFeedback.label : null;
       return (
         <div className={`thread-row ${thread.id === props.activeThreadId ? "active" : ""} ${running ? "running" : ""} ${thread.forkedFromId ? "branched" : ""} ${menuOpen ? "action-open" : ""}`} style={{ "--thread-depth": Math.min(2, threadBranchDepth(thread, group.threads)) } as CSSProperties} key={thread.id} onContextMenu={(event) => openMenu(event, thread.id)}
-          data-history-thread={thread.id}
+          data-history-thread={thread.id} aria-busy={opening || undefined}
         >
           {drag.target?.id === thread.id && <span aria-hidden="true" className={`thread-drop-marker ${drag.target.after ? "after" : "before"}`} />}
           <button
@@ -217,7 +219,8 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
           >
             <span className="thread-copy">
               <span className="thread-title">{isThreadPinned(thread) && <Pin className="thread-pin-indicator" aria-hidden="true" fill="currentColor" />}<span className="thread-title-text">{threadTitle(thread)}</span></span>
-              {feedback && <small role="status" className="thread-feedback">{feedback}</small>}
+              {opening ? <small role="status" className="thread-opening">打开中</small>
+                : feedback && <small role="status" className="thread-feedback">{feedback}</small>}
             </span>
             <ThreadIndicator state={state} />
           </button>

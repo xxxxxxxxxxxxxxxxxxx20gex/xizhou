@@ -13,9 +13,11 @@ const turn = (id: number): Turn => ({
 const initial = () => ({ ...initialAgentSessionState, thread: { id: "thread" } as Thread,
   turns: Array.from({ length: 16 }, (_, i) => turn(i + 224)), history: { older: "223" } });
 
-it("pages from turn 240 through turn 1 and back with inclusive reverse cursors", async () => {
+it.each(["legacy", "paginated"] as const)("pages %s history from turn 240 through turn 1 and back", async mode => {
   const state = initial();
-  const client = { listThreadTurns: vi.fn(async ({ cursor, sortDirection, limit }) => {
+  state.thread.historyMode = mode;
+  const client = { listThreadTurns: vi.fn(async ({ cursor, sortDirection, limit, itemsView }) => {
+    expect(itemsView).toBe(mode === "legacy" ? "full" : "summary");
     const step = sortDirection === "asc" ? 1 : -1;
     const data = Array.from({ length: limit }, (_, i) => Number(cursor) + step * i).filter(id => id >= 0 && id < 240).map(turn);
     const next = Number(cursor) + step * limit;

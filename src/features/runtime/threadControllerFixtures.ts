@@ -90,7 +90,7 @@ export function setup() {
     revertThread: vi.fn(async () => ({ thread: thread("thread-a"), turnsBackwardsCursor: "retained", itemsBackwardsCursor: null })),
     hydrateThreadHistory: vi.fn(async (value: Thread) => ({ thread: value })),
     resumeThread: vi.fn(async ({ threadId }: { threadId: string }) => ({
-      thread: threads.get(threadId)!, initialTurnsPage: { data: [] as Turn[], nextCursor: null },
+      thread: threads.get(threadId)!, initialTurnsPage: { data: [] as Turn[], nextCursor: null as string | null },
       activePermissionProfile: { id: ":read-only", extends: null }, sandbox: { type: "readOnly", networkAccess: false },
       approvalPolicy: "on-request", approvalsReviewer: "user",
     })),

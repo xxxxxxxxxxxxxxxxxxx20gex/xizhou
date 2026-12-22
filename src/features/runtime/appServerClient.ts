@@ -1,7 +1,7 @@
 import { APP_NAME, APP_VERSION } from "../../appVersion";
 import { ExtensionClient } from "./extensionClient";
 import { managedPackageName } from "../extensions/pluginPolicy";
-import { HISTORY_PAGE_SIZE, hydrateThreadHistory as hydratePaginatedThreadHistory, relocatePastedImages } from "./threadHistoryClient";
+import { HISTORY_PAGE_SIZE, historyItemsView, hydrateThreadHistory as hydratePaginatedThreadHistory, relocatePastedImages } from "./threadHistoryClient";
 import type { SkillsConfigWriteParams } from "../../generated/app-server/v2/SkillsConfigWriteParams";
 import type { SkillsConfigWriteResponse } from "../../generated/app-server/v2/SkillsConfigWriteResponse";
 import type { InitializeResponse } from "../../generated/app-server/InitializeResponse";
@@ -288,8 +288,8 @@ export class AppServerClient {
   }
 
   async hydrateThreadHistory(thread: ThreadReadResponse["thread"], cursor: string | null | undefined, limit = 200) {
-    if (thread.historyMode === "paginated" && cursor !== null) {
-      const page = await this.listThreadTurns({ threadId: thread.id, cursor, limit: Math.min(HISTORY_PAGE_SIZE, limit), sortDirection: "desc", itemsView: "summary" });
+    if (thread.historyMode && cursor !== null) {
+      const page = await this.listThreadTurns({ threadId: thread.id, cursor, limit: Math.min(HISTORY_PAGE_SIZE, limit), sortDirection: "desc", itemsView: historyItemsView(thread.historyMode) });
       return { thread: { ...thread, turns: [...page.data].reverse() }, history: { older: page.nextCursor } };
     }
     return { ...await hydratePaginatedThreadHistory(this.listThreadTurns.bind(this), thread, cursor, limit), history: undefined };
