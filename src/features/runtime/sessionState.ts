@@ -71,7 +71,7 @@ export type AgentSessionAction =
   | { type: "clear" }
   | { type: "focusHistory"; focus: HistoryAnchor }
   | { type: "clearLiveProgress" }
-  | { type: "loadThread"; thread: Thread; live?: AgentSessionState; history?: AgentSessionState["history"]; permissions?: ThreadPermissions }
+  | { type: "loadThread"; thread: Thread; pendingClientId?: string; live?: AgentSessionState; history?: AgentSessionState["history"]; permissions?: ThreadPermissions }
   | { type: "updateThread"; thread: Thread; permissions?: ThreadPermissions }
   | { type: "threadSectionChanged"; threadId: string; section: Thread["section"]; sectionEnteredAt: Thread["sectionEnteredAt"] }
   | { type: "renameThread"; threadId: string; name: string | null }
@@ -231,7 +231,11 @@ export function agentSessionReducer(
     case "clearLiveProgress":
       return { ...state, activeItemTurnIds: {}, mcpProgressByItemId: {} };
     case "loadThread": {
-      const visibleTurns = boundedTurns(action.thread.turns);
+      // Only the start that owns the pending message can adopt it into a new thread.
+      const pending = action.pendingClientId && !state.thread
+        ? state.turns.find(turn => turn.id === `local-turn:${action.pendingClientId}`)
+        : undefined;
+      const visibleTurns = boundedTurns(pending ? [...action.thread.turns, pending] : action.thread.turns);
       return {
         thread: { ...action.thread, turns: [] },
         history: action.history,

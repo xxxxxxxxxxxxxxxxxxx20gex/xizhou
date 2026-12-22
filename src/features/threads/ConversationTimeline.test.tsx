@@ -79,6 +79,13 @@ describe("conversation timing", () => {
     expect(html).toContain("当地心理援助热线");
   });
 
+  it("renders the first local message without showing model activity before acceptance", () => {
+    const turn = completedTurn();
+    const html = renderTurn({ ...turn, id: "local-turn:first", status: "inProgress", items: turn.items.slice(0, 1) }, true);
+    expect(html).toContain("测试");
+    expect(html).not.toContain("正在处理");
+  });
+
   it("renders pending steering immediately without claiming model receipt", () => {
     const turn = completedTurn();
     turn.items.push({ type: "userMessage", id: "local-user:steer:test", clientId: "test", content: [{ type: "text", text: "follow up now", text_elements: [] }] });

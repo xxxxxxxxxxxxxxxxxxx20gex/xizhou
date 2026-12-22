@@ -410,9 +410,9 @@ function App() {
               onOpenError={setUiError}
             />
           ) : (
-            <div className="timeline"><EmptyWorkspace intent={composerIntent} onSelect={!session.thread && !session.running ? setComposerIntent : undefined} /></div>
+            <div className="timeline"><EmptyWorkspace intent={composerIntent} disabled={session.running} onSelect={!session.thread ? setComposerIntent : undefined} /></div>
           )}
-          {session.turns.length > 0 && <PluginSlot slot="conversationDock" />}
+          {session.thread && session.turns.length > 0 && <PluginSlot slot="conversationDock" />}
           <div className="composer-wrap">
             <RuntimeNoticeBanner
               store={session.runtimeNoticeStore}
@@ -422,7 +422,7 @@ function App() {
             {session.error && <div className="composer-error" role="alert">{session.error}{session.canRestore && <button type="button" className="secondary-button" onClick={() => void session.restart()}>重新连接</button>}</div>}
             <TransientNotice key={session.thread?.id ?? "new"} message={uiError} onDismiss={() => setUiError("")} />
             <TransientNotice message={commandNotice} onDismiss={() => setCommandNotice("")} tone="success" />
-            {!session.thread && <WorkspaceSelector
+            {!session.thread && !session.turns.length && <WorkspaceSelector
               path={pendingProjectPath}
               disabled={session.submitting || session.openingThreadId !== null}
               onChange={changeProject}
@@ -452,7 +452,8 @@ function App() {
                   setUiError(""); setCommandNotice(""); setSlashMenuDismissed(false);
                 }} onBlur={typing.stop} onPaste={event => void handleComposerPaste(event)}
                 onKeyDown={event => { if (!mentionKey.current?.(event)) handleComposerKeyDown(event); }}
-                placeholder={session.running ? "输入下一条消息，当前回答完成后发送…"
+                placeholder={session.running && !session.thread ? "可以继续输入下一条消息…"
+                  : session.running ? "输入下一条消息，当前回答完成后发送…"
                   : !currentProjectPath && defaultProjectDirectory?.error ? "工作目录不可用，请选择项目或在运行环境中更改位置"
                   : composerIntent === "goal" ? "描述你的目标，最好包含可衡量的结果…"
                   : composerIntent === "plan" ? "描述需要分析和规划的任务…"

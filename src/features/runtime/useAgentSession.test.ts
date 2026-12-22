@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   isModelMetadataFallbackWarning,
   isOmittedServiceTierWarning,
   isExpectedDevelopmentFeatureWarning,
-  sendOrQueue,
   updateRetryingError,
   visibleRetryingMessage,
 } from "./useAgentSession";
@@ -76,27 +75,5 @@ describe("retrying error lifecycle", () => {
 
     expect(visibleRetryingMessage(retrying, "thread-2")).toBe("");
     expect(updateRetryingError(retrying, { type: "settled", threadId: "thread-2" })).toEqual(retrying);
-  });
-});
-
-describe("sendOrQueue", () => {
-  it("queues a follow-up while the active Turn is running", async () => {
-    const send = vi.fn(async () => true);
-    const queue = vi.fn(() => true);
-
-    await expect(sendOrQueue({ running: true, send, queue }, "next task", [], [], "default"))
-      .resolves.toBe(true);
-    expect(queue).toHaveBeenCalledWith("next task", [], [], "default", []);
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("starts a Turn while the Session is idle", async () => {
-    const send = vi.fn(async () => true);
-    const queue = vi.fn(() => true);
-
-    await expect(sendOrQueue({ running: false, send, queue }, "new task", [], [], "plan"))
-      .resolves.toBe(true);
-    expect(send).toHaveBeenCalledWith("new task", [], [], "plan", []);
-    expect(queue).not.toHaveBeenCalled();
   });
 });

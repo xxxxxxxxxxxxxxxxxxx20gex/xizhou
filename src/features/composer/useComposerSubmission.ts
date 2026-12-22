@@ -4,7 +4,7 @@ import type { PersonalPackage } from "../extensions/pluginPackages";
 import { refreshSelectedSkills } from "../commands/skillSelection";
 import { errorMessage } from "../../shared/errors";
 import { parseSlashCommand, type SlashCommandId } from "../commands/slashCommands";
-import { sendOrQueue, type AgentSession } from "../runtime/useAgentSession";
+import type { AgentSession } from "../runtime/useAgentSession";
 import { ThreadRevertHistoryError } from "../runtime/useThreadRevert";
 import { userMessagePresentation } from "../runtime/userMessagePresentation";
 import { extensionMentions, validatedUserInput } from "../runtime/sessionInput";
@@ -20,7 +20,7 @@ interface Props {
 }
 
 export function useComposerSubmission({ session, composer, setUiError, setSlashMenuDismissed, onOpenSketch }: Props) {
-  const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills, clearSubmitted, restoreQueued } = composer;
+  const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills, clearSubmitted, appendDraft } = composer;
   const [editingMessage, setEditingMessage] = useState<{ threadId: string; turnId: string } | null>(null);
   const [commandNotice, setCommandNotice] = useState("");
   const [commandPanel, setCommandPanel] = useState<"attachments" | "skills" | "mcp" | "review" | { plugins: string | PersonalPackage } | null>(null);
@@ -41,6 +41,19 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
     setComposerIntent(next);
     setCommandNotice("");
     return next;
+  }
+
+  async function sendDraft(message: string, mode = collaborationMode) {
+    const receipt = session.send(message, mentions, skills, mode, images);
+    clearSubmitted();
+    let accepted = false;
+    try {
+      accepted = await receipt;
+      return accepted;
+    } finally {
+      // Restore to the same draft even if thread/start assigned its ID in the meantime.
+      if (!accepted) appendDraft({ text: draft, mentions, skills, images });
+    }
   }
 
   async function submitGoal(objective: string) {
@@ -89,8 +102,7 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
       if (id === "plan") {
         await selectComposerIntent("plan", !args);
         if (!args) return;
-        if (await session.send(args, mentions, skills, "plan", images)) {
-          clearSubmitted();
+        if (await sendDraft(args, "plan")) {
           setCommandNotice("计划请求已发送，Codex 将先输出计划而不是直接实施。");
         }
         return;
@@ -153,10 +165,14 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
       }
       return;
     }
-    if (await sendOrQueue(session, message, mentions, skills, collaborationMode, images)) {
+    if (!session.running) {
+      if (await sendDraft(message)) setCommandNotice("");
+    } else if (!session.thread) {
+      setUiError("会话正在创建，请稍后发送下一条消息。");
+    } else if (session.queue(message, mentions, skills, collaborationMode, images)) {
       clearSubmitted();
       setCommandNotice("");
-    } else if (session.running) {
+    } else {
       setUiError("当前消息未能加入发送队列");
     }
   }
@@ -177,7 +193,7 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
     if (!session.canSteer) return;
     await session.removeQueued(queued.id);
     if (!await session.steer(queued.text, queued.mentions, queued.skills, queued.images)) {
-      restoreQueued(queued);
+      appendDraft(queued);
       throw new Error("引导发送失败，消息已保留在输入框，请重新发送。");
     }
   }
@@ -211,7 +227,7 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
   async function editQueuedTurn(turn: (typeof session.queuedTurns)[number]) {
     if (draft.trim() || mentions.length || images.length || skills.length) throw new Error("请先处理当前草稿，再编辑待发送消息。");
     await session.removeQueued(turn.id);
-    restoreQueued(turn);
+    appendDraft(turn);
     if (turn.addFailure) return;
     setComposerIntent(turn.collaborationMode === "plan" ? "plan" : "default");
   }

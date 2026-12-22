@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import type { ModeKind } from "../../generated/app-server/ModeKind";
 import type { WindowsSandboxReadiness } from "../../generated/app-server/v2/WindowsSandboxReadiness";
 import type { WindowsSandboxSetupMode } from "../../generated/app-server/v2/WindowsSandboxSetupMode";
 import type { ThreadProjectUpdatedNotification } from "../../generated/app-server/v2/ThreadProjectUpdatedNotification";
@@ -19,7 +18,6 @@ import { RuntimeNoticeStore } from "./runtimeNoticeStore";
 import { sandboxSetupFailure, windowsSandboxSetupMessage, type SandboxSetup } from "./windowsSandbox";
 import { useHistoryWindow } from "./useHistoryWindow";
 import { agentSessionReducer, initialAgentSessionState } from "./sessionState";
-import type { FileMention, ImageAttachment, ExtensionMention } from "./sessionInput";
 import { subscribeToSessionEvents } from "./sessionSubscriptions";
 import { useAgentCommands } from "./useAgentCommands";
 import { useExtensions } from "../extensions/useExtensions";
@@ -28,8 +26,6 @@ import { useThreadController } from "./useThreadController";
 import { useWorkspaceFiles } from "./useWorkspaceFiles";
 import { useSideChat } from "./useSideChat";
 import { useExecutionActivity } from "../../plugins/workspaceActivity";
-
-export type { FileMention, ImageAttachment, ExtensionMention } from "./sessionInput";
 
 export interface RetryingError {
   threadId: string;
@@ -696,16 +692,3 @@ export function useAgentSession(
 }
 
 export type AgentSession = ReturnType<typeof useAgentSession>;
-
-export async function sendOrQueue(
-  session: Pick<AgentSession, "running" | "send" | "queue">,
-  text: string,
-  mentions: FileMention[],
-  skills: ExtensionMention[],
-  collaborationMode: ModeKind,
-  images: ImageAttachment[] = [],
-) {
-  return session.running
-    ? session.queue(text, mentions, skills, collaborationMode, images)
-    : session.send(text, mentions, skills, collaborationMode, images);
-}

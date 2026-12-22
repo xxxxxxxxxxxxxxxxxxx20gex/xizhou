@@ -310,7 +310,7 @@ export const ConversationTurn = memo(function ConversationTurn({
         </Fragment>
       ))}
       {!active && <TurnResourceOutputs items={items} readFile={readFile} pathExists={pathExists} onOpenPath={onOpenPath} onOpenInExplorer={onOpenInExplorer} />}
-      {active && answerItems.length === 0 && activityItems.length === 0 && (
+      {active && !turn.id.startsWith("local-turn:") && answerItems.length === 0 && activityItems.length === 0 && (
         <TurnActivityGroup
           items={[]}
           active

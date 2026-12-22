@@ -22,7 +22,8 @@ import { gatewayModels } from "../models/gatewayModels";
 import { useProviderSettingsSave } from "../models/useProviderSettingsSave";
 import type { ModelSettings, PersonalizationSettings, ProviderSettings } from "../models/types";
 import type { PreferencesSection } from "../preferences/PreferencesPanel";
-import { type ExtensionMention, useAgentSession } from "../runtime/useAgentSession";
+import { useAgentSession } from "../runtime/useAgentSession";
+import type { ExtensionMention } from "../runtime/sessionInput";
 import {
   activeFileMentionQuery,
   type DefaultProjectDirectory,

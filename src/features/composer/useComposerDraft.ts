@@ -72,14 +72,14 @@ export function useComposerDraft(directory: string, id: string, created?: string
     }));
   }
 
-  function restoreQueued(item: QueuedTurnInput) {
+  function appendDraft(item: Pick<QueuedTurnInput, "text" | "mentions" | "skills" | "images">) {
     update(d => {
       const text = [d.revision.text, item.text].filter(Boolean).join("\n\n");
       const start = text.length - item.text.length;
       const added = item.skills.filter(skill => !d.skills.some(existing => existing.path === skill.path));
       return {
         ...d, revision: { text },
-        skills: [...d.skills, ...added.map(skill => ({ ...skill, offset: start + (skill.offset ?? 0) }))],
+        skills: [...d.skills, ...added.map(skill => start ? { ...skill, offset: start + (skill.offset ?? 0) } : skill)],
         mentions: [...d.mentions, ...item.mentions],
         images: [...d.images, ...(item.images ?? [])],
       };
@@ -87,5 +87,5 @@ export function useComposerDraft(directory: string, id: string, created?: string
   }
 
   return { queuedEdit: state.current.queuedEdit, setQueuedEdit, draft: revision.text, setDraft, mentions, setMentions, images, setImages, skills, setSkills,
-    composerIntent: intent, setComposerIntent, clearSubmitted, restoreQueued };
+    composerIntent: intent, setComposerIntent, clearSubmitted, appendDraft };
 }

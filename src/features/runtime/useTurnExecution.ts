@@ -90,9 +90,14 @@ export function useTurnExecution(props: Props) {
     try {
       if (!activeThreadId && !props.projectCwd) throw new Error("工作目录未就绪，请检查运行环境中的普通对话工作目录，或选择项目。");
       const input = validatedUserInput(message, mentions, skills, images);
-      const client = await props.ensureConnected();
+      const submittedAt = Date.now() / 1_000;
+      const objective = goal?.trim();
+      if (!objective) {
+        props.dispatch({ type: "optimisticTurnSubmitted", clientId, userInput: input, submittedAt });
+      }
+      const client = activeThreadId ? (await props.ensureActiveThread()).client : await props.ensureConnected();
       if (!isCurrent()) return false;
-      let threadId = props.threadIdRef.current;
+      let threadId = activeThreadId;
       if (!threadId) {
         const permissions = permissionParams(props.permissionMode, props.approvalReviewer);
         const response = await client.startThread({
@@ -117,14 +122,15 @@ export function useTurnExecution(props: Props) {
         const preview = message || mentions[0]?.name || images[0]?.name || "附件";
         const optimisticThread = { ...response.thread, preview: response.thread.preview || preview };
         props.onThreadCreated?.(threadId);
-        props.dispatch({ type: "loadThread", thread: optimisticThread, permissions: threadPermissions(response) });
+        props.dispatch({
+          type: "loadThread", thread: optimisticThread, permissions: threadPermissions(response),
+          pendingClientId: objective ? undefined : clientId,
+        });
         props.showActiveWith(optimisticThread);
-      } else if (!subscriptions.has(threadId)) {
-        await props.ensureActiveThread();
       }
 
       if (!isCurrent() || props.threadIdRef.current !== threadId) return false;
-      if (goal && activeThreadId) {
+      if (objective && activeThreadId) {
         const existing = await client.getThreadGoal({ threadId });
         if (!isCurrent()) return false;
         if (existing.goal) props.dispatch({ type: "threadGoalUpdated", notification: { threadId, goal: existing.goal } });
@@ -142,9 +148,9 @@ export function useTurnExecution(props: Props) {
       if (firstModel && client.generation !== undefined) {
         props.titles?.prepare(threadId, client.generation, firstModel, message);
       }
-      if (goal?.trim()) {
+      if (objective) {
         try {
-          const result = await client.activateGoal({ threadId, input, ...turnModelParams(props.settings) }, goal.trim());
+          const result = await client.activateGoal({ threadId, input, ...turnModelParams(props.settings) }, objective);
           if (isCurrent()) props.dispatch({ type: "threadGoalUpdated", notification: { threadId, goal: result.goal } });
           return isCurrent();
         } catch (error) {
@@ -154,8 +160,6 @@ export function useTurnExecution(props: Props) {
         }
       }
 
-      const submittedAt = Date.now() / 1_000;
-      props.dispatch({ type: "optimisticTurnSubmitted", clientId, userInput: input, submittedAt });
       const response = await startTurn(
         client,
         threadId,

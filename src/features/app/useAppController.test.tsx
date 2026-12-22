@@ -6,7 +6,6 @@ import type { Thread } from "../../generated/app-server/v2/Thread";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ProviderSettings } from "../models/types";
 import { useAppController } from "./useAppController";
-import { sendOrQueue } from "../runtime/useAgentSession";
 import { ThreadRevertHistoryError } from "../runtime/useThreadRevert";
 import type { KeyboardEvent } from "react";
 
@@ -33,6 +32,9 @@ const session = vi.hoisted(() => ({
   turns: [{ id: "t", status: "completed", items: [{ type: "userMessage", id: "u" }] }],
   revertLastMessage: vi.fn(async () => {}),
   send: vi.fn(async () => true),
+  queue: vi.fn(() => true),
+  running: false,
+  onThreadCreated: undefined as ((id: string) => void) | undefined,
   canSteer: true,
   steer: vi.fn(async () => true),
   updateThreadSettings: vi.fn(async () => true),
@@ -42,9 +44,14 @@ const session = vi.hoisted(() => ({
   listModels: vi.fn(async () => []),
   removeQueued: vi.fn(async () => {}),
 }));
-vi.mock("../runtime/useAgentSession", () => ({ useAgentSession: () => session, sendOrQueue: vi.fn() }));
+vi.mock("../runtime/useAgentSession", () => ({
+  useAgentSession: (...args: Parameters<typeof import("../runtime/useAgentSession").useAgentSession>) => {
+    session.onThreadCreated = args[6];
+    return session;
+  },
+}));
 vi.mock("../../shared/useDropPaths", () => ({ useDropPaths: vi.fn() }));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.clearAllMocks(); session.thread = { id: "thread-1", cwd: "C:/work" }; session.codexHome = "C:/CS"; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.clearAllMocks(); session.running = false; session.thread = { id: "thread-1", cwd: "C:/work" }; session.codexHome = "C:/CS"; });
 
 it("keeps separate drafts and references through navigation and discards them on directory change", () => {
   const { result, rerender } = renderHook(useAppController);
@@ -357,7 +364,7 @@ it.each(["queue", "steer"] as const)("preserves newer text and attachments after
   act(() => { result.current.setDraft("A"); result.current.setImages([{ name: "old", path: "C:/old.png" }]); });
   let finish!: (value: boolean) => void;
   const response = new Promise<boolean>(resolve => { finish = resolve; });
-  if (mode === "queue") vi.mocked(sendOrQueue).mockReturnValueOnce(response);
+  if (mode === "queue") session.send.mockReturnValueOnce(response);
   else session.steer.mockReturnValueOnce(response);
   let done!: Promise<void>;
   act(() => { done = result.current.submitWithMode(mode); });
@@ -365,6 +372,53 @@ it.each(["queue", "steer"] as const)("preserves newer text and attachments after
   await act(async () => { finish(true); await done; });
   expect(result.current.draft).toBe("B");
   expect(result.current.images.map(image => image.name)).toEqual(["new"]);
+});
+
+it("clears the draft immediately and restores a failed submission to its owner with new edits", async () => {
+  const { result, rerender } = renderHook(useAppController);
+  let finish!: (value: boolean) => void;
+  session.send.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  act(() => {
+    result.current.setDraft("original");
+    result.current.setImages([{ name: "a", path: "a.png" }]);
+    result.current.setComposerIntent("plan");
+  });
+  let receipt!: Promise<void>;
+  act(() => { receipt = result.current.submitWithMode("queue"); });
+  expect(session.send).toHaveBeenCalledWith("original", [], [], "plan", [{ name: "a", path: "a.png" }]);
+  expect(session.queue).not.toHaveBeenCalled();
+  expect(result.current.draft).toBe("");
+  expect(result.current.images).toEqual([]);
+  act(() => { result.current.setDraft("new"); });
+  session.thread = { id: "other", cwd: "C:/work" };
+  rerender();
+  await act(async () => { finish(false); await receipt; });
+  expect(result.current.draft).toBe("");
+  session.thread = { id: "thread-1", cwd: "C:/work" };
+  rerender();
+  expect(result.current.draft).toBe("new\n\noriginal");
+  expect(result.current.images).toEqual([{ name: "a", path: "a.png" }]);
+});
+
+it("keeps follow-ups while creating a thread and only clears them after local enqueue", async () => {
+  session.running = true;
+  session.thread = null;
+  const { result } = renderHook(useAppController);
+  act(() => result.current.setDraft("next"));
+  await act(() => result.current.submitWithMode("queue"));
+  expect(session.queue).not.toHaveBeenCalled();
+  expect(result.current.draft).toBe("next");
+  act(() => {
+    session.thread = { id: "started", cwd: "C:/work" };
+    session.onThreadCreated!("started");
+  });
+  session.queue.mockReturnValueOnce(false);
+  await act(() => result.current.submitWithMode("queue"));
+  expect(result.current.draft).toBe("next");
+  await act(() => result.current.submitWithMode("queue"));
+  expect(session.queue).toHaveBeenCalledWith("next", [], [], "default", []);
+  expect(session.send).not.toHaveBeenCalled();
+  expect(result.current.draft).toBe("");
 });
 
 it("keeps both messages if typing begins during withdrawal", async () => {
@@ -425,7 +479,7 @@ it.each(["full", "workspace", "read"] as const)("preserves %s permission when sw
 });
 it("does not clear identical text retyped while the first send is pending", async () => {
   const { result } = renderHook(useAppController);
-  vi.mocked(sendOrQueue).mockResolvedValueOnce(true);
+  session.send.mockResolvedValueOnce(true);
   act(() => result.current.setDraft("same"));
   await act(async () => {
     const sent = result.current.submitWithMode("queue");
