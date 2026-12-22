@@ -1,3 +1,4 @@
+import { REVERSE_REQUEST_DISMISSED, type JsonRpcId, type JsonValue, type ReverseRequestResult } from "../../shared/jsonRpc";
 import { APP_NAME, APP_VERSION } from "../../shared/appVersion";
 import { ExtensionClient } from "./extensionClient";
 import { managedPackageName } from "../extensions/pluginPolicy";
@@ -100,12 +101,8 @@ import {
   type DisposeListener,
 } from "./appServerTransport";
 
-export type JsonRpcId = number | string;
 export class RpcNotSentError extends Error {}
 export class RpcResponseError extends Error {}
-export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
-export const REVERSE_REQUEST_DISMISSED = Symbol("reverse-request-dismissed");
-export type ReverseRequestResult = JsonValue | typeof REVERSE_REQUEST_DISMISSED;
 type AppServerClientStatus = "stopped" | "starting" | "ready" | "stopping";
 
 interface JsonRpcMessage {

@@ -48,7 +48,8 @@ import type { WarningNotification } from "../../generated/app-server/v2/WarningN
 import type { WindowsSandboxSetupCompletedNotification } from "../../generated/app-server/v2/WindowsSandboxSetupCompletedNotification";
 import type { WindowsWorldWritableWarningNotification } from "../../generated/app-server/v2/WindowsWorldWritableWarningNotification";
 import type { ServerInteractionPayload } from "../interactions/serverInteractionStore";
-import type { AppServerClient, JsonRpcId, ReverseRequestResult } from "./appServerClient";
+import type { AppServerClient } from "./appServerClient";
+import type { JsonRpcId, ReverseRequestResult } from "../../shared/jsonRpc";
 import type { AgentSessionAction } from "./sessionState";
 import { reportActivity } from "../../plugins/workspaceActivity";
 

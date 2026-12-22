@@ -9,7 +9,7 @@ import {
   type JsonRpcId,
   type JsonValue,
   type ReverseRequestResult,
-} from "../runtime/appServerClient";
+} from "../../shared/jsonRpc";
 
 export type ApprovalScope = "turn" | "session";
 

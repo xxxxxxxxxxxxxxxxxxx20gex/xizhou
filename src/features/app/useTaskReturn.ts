@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { AgentSession } from "../runtime/useAgentSession";
-import type { JsonRpcId } from "../runtime/appServerClient";
+import type { JsonRpcId } from "../../shared/jsonRpc";
 import { visibleMainThread } from "../threads/historyGroups";
 
 interface Options {

@@ -5,7 +5,7 @@ import { inputContextActions } from "./inputContextActions";
 import { writeClipboardText } from "../../shared/clipboard";
 import { errorMessage } from "../../shared/errors";
 import { TransientNotice } from "../../shared/TransientNotice";
-import { resolveAbsoluteLinkedPath } from "../workspaces/workspaceState";
+import { resolveAbsoluteLinkedPath } from "../../shared/projectPath";
 
 export function ContextMenuPolicy({ projectPath }: { projectPath?: string | null }) {
   const [selectionMenu, setSelectionMenu] = useState<{ x: number; y: number; actions: ContextMenuAction[]; anchor: HTMLElement } | null>(null);

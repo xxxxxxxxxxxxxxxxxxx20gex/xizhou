@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Turn } from "../../generated/app-server/v2";
 import type { ServerInteractionPayload } from "../interactions/serverInteractionStore";
 import { unansweredQuestion } from "./asyncQuestionReply";
-import type { JsonRpcId } from "./appServerClient";
+import type { JsonRpcId } from "../../shared/jsonRpc";
 
 type Kind = "approval" | "question" | "completed" | "failed";
 type Target = { threadId: string; requestId?: JsonRpcId };

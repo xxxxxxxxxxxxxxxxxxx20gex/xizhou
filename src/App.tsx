@@ -61,7 +61,7 @@ import { QueuedMessageList } from "./features/composer/QueuedMessageList";
 import { ComposerInput } from "./features/composer/ComposerInput";
 import { ComposerResizeHandle } from "./features/composer/ComposerResizeHandle";
 import { errorMessage } from "./shared/errors";
-import { isPathWithinRoot, resolveLinkedProjectPath } from "./features/workspaces/workspaceState";
+import { isPathWithinRoot, resolveLinkedProjectPath } from "./shared/projectPath";
 import { defaultInspectorWidth, PANEL_LIMITS, type InspectorView } from "./features/layout/panelLayout";
 
 function App() {

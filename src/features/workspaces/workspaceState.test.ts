@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  activeFileMentionQuery,
   isPathWithinRoot,
-  isDefaultProjectPath,
   joinProjectPath,
-  replaceActiveMention,
-  resolveFileSearchPath,
   resolveAbsoluteLinkedPath,
   resolveLinkedProjectPath,
   resolveProjectRelativePath,
+} from "../../shared/projectPath";
+import {
+  activeFileMentionQuery,
+  isDefaultProjectPath,
+  replaceActiveMention,
+  resolveFileSearchPath,
   projectRelativePath,
 } from "./workspaceState";
 

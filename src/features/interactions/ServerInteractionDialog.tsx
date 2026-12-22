@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { errorMessage } from "../../shared/errors";
-import type { JsonValue } from "../runtime/appServerClient";
+import type { JsonValue } from "../../shared/jsonRpc";
 import { safeHttpUrl } from "../../shared/externalUrl";
 import { assertModelVisibleInput, MAX_MODEL_VISIBLE_INPUT_BYTES } from "../../shared/modelVisibleInput";
 import type {

@@ -26,7 +26,8 @@ import { errorMessage } from "../../shared/errors";
 import type { WatchWorkspacePath } from "../runtime/useWorkspaceFiles";
 import { decodeFilePreview, formatFileSize, type FilePreview } from "../../shared/filePreview";
 import { useWorkspaceDirectoryWatches } from "./useWorkspaceDirectoryWatches";
-import { isPathWithinRoot, joinProjectPath, projectName, projectRelativePath } from "./workspaceState";
+import { isPathWithinRoot, joinProjectPath } from "../../shared/projectPath";
+import { projectName, projectRelativePath } from "./workspaceState";
 import "./WorkspaceExplorer.css";
 import { AttachmentPreviewDialog } from "../attachments/AttachmentGallery";
 

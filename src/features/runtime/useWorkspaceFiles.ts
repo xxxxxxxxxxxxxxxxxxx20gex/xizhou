@@ -3,7 +3,7 @@ import type { FuzzyFileSearchResult } from "../../generated/app-server/FuzzyFile
 import type { FsReadDirectoryEntry } from "../../generated/app-server/v2/FsReadDirectoryEntry";
 import type { FsChangedNotification } from "../../generated/app-server/v2/FsChangedNotification";
 import type { AppServerClient } from "./appServerClient";
-import { resolveLinkedProjectPath } from "../workspaces/workspaceState";
+import { resolveLinkedProjectPath } from "../../shared/projectPath";
 import { formatFileSize, MAX_PREVIEW_BYTES } from "../../shared/filePreview";
 
 type EnsureConnected = () => Promise<AppServerClient>;

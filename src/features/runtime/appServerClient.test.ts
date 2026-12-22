@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { AppServerClient, REVERSE_REQUEST_DISMISSED } from "./appServerClient";
+import { AppServerClient } from "./appServerClient";
+import { REVERSE_REQUEST_DISMISSED } from "../../shared/jsonRpc";
 import { FakeTransport } from "./appServerClientTestSupport";
 
 describe("AppServerClient", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REVERSE_REQUEST_DISMISSED } from "../runtime/appServerClient";
+import { REVERSE_REQUEST_DISMISSED } from "../../shared/jsonRpc";
 import { ServerInteractionStore } from "./serverInteractionStore";
 
 describe("ServerInteractionStore", () => {

@@ -24,7 +24,7 @@
 - [多协议验证](testing-release-status.md#多协议验证)区分本机模拟和真实服务。切换模型可能将原历史交给另一上游，工具、图片与长上下文能力不保证等价；v0.5.0 整包增量见[发布验证](testing-release-status.md#最近发布)。
 - Core 可能后台迁移旧会话。升级前备份完整 `CODEX_HOME`，降级不保证能读取已迁移数据。隔离探针不能代表大型旧库、忙文件或损坏数据，见 [ADR-005](../decisions/ADR-005-native-history-migration.md)。
 - [客户端](app-server-client-status.md)隔离旧进程事件，但不会自动恢复崩溃时的任务。渠道配置和系统凭据跨存储写入只有失败补偿，不能保证崩溃原子性。
-- 2026-12-22，Archify 在手写 TypeScript 中未发现文件导入环。按本地前端分层规则，插件宿主与应用入口的两组反向引用均已移除。移出侧聊界面并共用预览、剪贴板和路径逻辑后，深度 3 的模块循环组从 15 个模块缩至 6 个，包含类型引用，不能推断为运行时死循环。[会话切换与队列](workspace-thread-status.md#风险与验证)仍是改动时的重点。
+- 2026-12-22，Archify 复查 224 个手写 TypeScript 文件，未发现文件导入环或分层违规。路径解析和 JSON-RPC 基础类型移至共享层后，深度 3 的相互依赖组由 6 个模块减至 3 个。剩余的会话、模型和扩展模块之间含类型引用。改动[会话控制与队列](workspace-thread-status.md#风险与验证)时优先复测状态切换、迟到回执和失败恢复。
 - 文件大小未知或检查后变大时，预览仍可能完整传输；超长活动、大型变更及完整 WebView2 操作仍需验证。浏览器专项不等于真实桌面验收。
 - Runtime 二进制不进入 Git。打包会重新暂存，`release:verify` 不比对 Git 提交；上传前须按[发布步骤](../../README.md#发布-windows-安装包)核对候选提交的清单。目前没有 CI；Updater 验签不能替代 Windows Authenticode。
 
@@ -36,5 +36,5 @@
 
 ## 完整验证基线
 
-- 2026-12-22，`pnpm test:quality` 通过，113 个前端测试文件共 1005 项、34 项高德离线、104 项 Rust（另 3 项按需运行）、Go test/vet 和四协议隔离探针，以及类型、静态分析和生产前端构建检查。
+- 2026-12-22，`VITEST_MAX_WORKERS=4` 下 `pnpm test:quality` 通过，115 个前端测试文件共 1022 项、34 项高德离线、104 项 Rust（另 3 项按需运行）、Go test/vet 和四协议隔离探针，以及类型、静态分析和生产前端构建检查。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。
