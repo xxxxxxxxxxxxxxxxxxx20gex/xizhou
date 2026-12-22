@@ -15,7 +15,14 @@
 .pet-page .pet-notice button { flex: none; font-size: var(--text-label); gap: var(--space-1); }
 .pet-page .pet-notice .compact-icon-button { padding: 0; justify-content: center; }
 .pet-page-feedback .pet-notice { margin-inline: auto; }
-.pet-studio footer > .pet-notice { position: absolute; left: 0; bottom: calc(100% + var(--space-1)); }
+.pet-studio footer > .pet-notice {
+  flex: 1 0 100%;
+  min-width: 0;
+  justify-content: space-between;
+  box-shadow: none;
+}
+.pet-studio footer > .pet-notice > div { margin-right: auto; }
+.pet-studio:has(footer > .pet-notice) .pet-frame-toggle { scroll-margin-bottom: calc(3 * var(--space-5)); }
 .pet-studio > .pet-notice { margin-top: var(--space-2); }
 .pet-page :is(header, footer, .pet-row, .pet-options, button) {
   display: flex;

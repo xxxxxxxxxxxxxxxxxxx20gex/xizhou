@@ -276,7 +276,14 @@ async function checkTransitions(page,panel,button,choose,player) {
   await choose('替换循环帧',strip);
   await button('暂停').waitFor();
   await showing('思考');
-  await panel.locator('.pet-frame-toggle[aria-expanded=false]').click();
+  const toggle = panel.locator('.pet-frame-toggle[aria-expanded=false]');
+  await toggle.waitFor();
+  const notice = panel.locator('.pet-studio footer .pet-notice');
+  await notice.waitFor();
+  const box = await toggle.boundingBox();
+  const statusBox = await notice.boundingBox();
+  assert(box.y + box.height <= statusBox.y, 'the sprite notice must not cover the frame toggle');
+  await toggle.click();
   assert.equal(await speed.inputValue(),original);
   await button('取消预览').click();
   await button('移除精灵图').click();
