@@ -2,13 +2,13 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "栖舟 · 会话打开、原文定位与按需读取",
+    "title": "栖舟 · 打开历史与按需恢复会话",
     "locale": "zh-CN",
     "output": "conversation-history.html",
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "879ea49dee1d307d6462161abe7953b7bd4e8666"
+      "revision": "c5e8b687d8b08dc794e805e36b8a837e67f85fb1"
     }
   },
   "layout": {
@@ -28,8 +28,8 @@
         },
         {
           "path": "src/features/runtime/useThreadHistory.ts",
-          "line": 262,
-          "end_line": 268
+          "line": 271,
+          "end_line": 277
         }
       ],
       "icon": "search",
@@ -38,7 +38,7 @@
         65
       ],
       "size": [
-        176,
+        190,
         68
       ]
     },
@@ -55,8 +55,8 @@
         },
         {
           "path": "src/features/runtime/useThreadHistory.ts",
-          "line": 269,
-          "end_line": 275
+          "line": 278,
+          "end_line": 284
         },
         {
           "path": "src/features/threads/HistorySearch.tsx",
@@ -71,7 +71,7 @@
         65
       ],
       "size": [
-        176,
+        190,
         68
       ]
     },
@@ -79,7 +79,7 @@
       "id": "open",
       "type": "frontend",
       "label": "打开会话",
-      "sublabel": "列表与搜索共用入口",
+      "sublabel": "列表或搜索结果",
       "sources": [
         {
           "path": "src/features/app/WorkspaceHistory.tsx",
@@ -88,31 +88,31 @@
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 301,
-          "end_line": 322
+          "line": 278,
+          "end_line": 311
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 337,
-          "end_line": 354
+          "line": 315,
+          "end_line": 344
         }
       ],
       "icon": "frontend",
       "pos": [
-        725,
-        65
+        395,
+        225
       ],
       "size": [
-        176,
+        190,
         68
       ],
-      "detail": "点选后先显示打开中。换到新会话后在后台退订前一空闲会话，切回时只等目标自己的退订。恢复失败不切换。"
+      "detail": "检查主会话来源和目标标识。未订阅且未运行时先读取最新状态，打开失败时保留原会话和草稿。"
     },
     {
       "id": "resume",
       "type": "external",
-      "label": "Codex 会话恢复",
-      "sublabel": "权限与最近 16 轮",
+      "label": "同步已加载会话",
+      "sublabel": "恢复权限和最近 16 轮",
       "sources": [
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
@@ -126,20 +126,20 @@
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 329,
-          "end_line": 347
+          "line": 312,
+          "end_line": 337
         }
       ],
       "icon": "server",
       "pos": [
         725,
-        250
+        225
       ],
       "size": [
-        176,
+        190,
         68
       ],
-      "detail": "分页格式取摘要，旧格式取完整页。若后台迁移导致格式变化，以恢复回执为准。"
+      "detail": "已加载、运行中或已订阅的会话走 thread/resume 并携带 initialTurnsPage。格式以恢复回执为准。"
     },
     {
       "id": "fallback",
@@ -159,17 +159,17 @@
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 290,
-          "end_line": 295
+          "line": 287,
+          "end_line": 292
         }
       ],
       "icon": "filter",
       "pos": [
         725,
-        435
+        413
       ],
       "size": [
-        176,
+        190,
         68
       ],
       "detail": "未持久化或临时会话没有可读历史时，保留恢复的会话与权限。"
@@ -200,10 +200,10 @@
       "detail": "每页 16 轮，最多保留 4 页。完整页直接展示，摘要在可见区补齐明细。按游标、回合和消息定位，失败可回到最新。",
       "pos": [
         395,
-        250
+        413
       ],
       "size": [
-        176,
+        190,
         68
       ]
     },
@@ -232,11 +232,11 @@
       "icon": "filter",
       "detail": "仅为可见区附近的摘要补齐过程。完整记录无需逐项补读。离开页面后不再继续请求该页明细。",
       "pos": [
-        65,
-        250
+        395,
+        575
       ],
       "size": [
-        176,
+        190,
         68
       ]
     },
@@ -258,18 +258,84 @@
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 308,
-          "end_line": 310
+          "line": 303,
+          "end_line": 306
         }
       ],
       "icon": "server",
       "detail": "内核不支持单项读取时，退回到读取该回合的完整明细。",
       "pos": [
-        65,
-        435
+        725,
+        575
       ],
       "size": [
-        176,
+        190,
+        68
+      ]
+    },
+    {
+      "id": "local",
+      "type": "external",
+      "label": "本地阅读",
+      "sublabel": "取最近 16 轮，不启动智能体",
+      "icon": "server",
+      "detail": "会话未订阅、未运行且内核返回 notLoaded 时，用 thread/read 读取元数据，再用 thread/turns/list 读取首屏。新格式取摘要，旧格式取完整回合。",
+      "sources": [
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 300,
+          "end_line": 317
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 287,
+          "end_line": 297
+        },
+        {
+          "path": "src/features/runtime/threadHistoryClient.ts",
+          "line": 31,
+          "end_line": 36
+        }
+      ],
+      "pos": [
+        65,
+        225
+      ],
+      "size": [
+        190,
+        68
+      ]
+    },
+    {
+      "id": "activate",
+      "type": "frontend",
+      "label": "按需恢复订阅",
+      "sublabel": "更新权限，保留已读页面",
+      "icon": "frontend",
+      "detail": "同一会话共用一次只取元数据的恢复请求。切到其他会话时释放迟到的空闲订阅，连接重置时丢弃旧结果。",
+      "sources": [
+        {
+          "path": "src/features/runtime/useThreadSubscriptions.ts",
+          "line": 43,
+          "end_line": 76
+        },
+        {
+          "path": "src/features/runtime/sessionState.ts",
+          "line": 238,
+          "end_line": 241
+        },
+        {
+          "path": "src/features/runtime/useThreadSubscriptions.ts",
+          "line": 77,
+          "end_line": 82
+        }
+      ],
+      "pos": [
+        65,
+        413
+      ],
+      "size": [
+        190,
         68
       ]
     }
@@ -288,8 +354,8 @@
         },
         {
           "path": "src/features/runtime/useThreadHistory.ts",
-          "line": 269,
-          "end_line": 275
+          "line": 278,
+          "end_line": 284
         }
       ],
       "variant": "emphasis"
@@ -317,25 +383,19 @@
       "id": "edge3",
       "from": "open",
       "to": "resume",
-      "label": "切换会话",
+      "label": "已加载或已订阅",
       "citations": [
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 301,
-          "end_line": 311
+          "line": 300,
+          "end_line": 317
         },
         {
-          "path": "src/features/runtime/useThreadController.ts",
-          "line": 315,
-          "end_line": 329
-        },
-        {
-          "path": "src/features/runtime/useThreadController.ts",
-          "line": 337,
-          "end_line": 347
+          "path": "src/features/runtime/threadHistoryClient.ts",
+          "line": 38,
+          "end_line": 43
         }
-      ],
-      "variant": "emphasis"
+      ]
     },
     {
       "id": "edge4",
@@ -354,7 +414,7 @@
       "id": "edge5",
       "from": "resume",
       "to": "window",
-      "label": "摘要或完整页",
+      "label": "同步成功",
       "citations": [
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
@@ -368,22 +428,21 @@
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 339,
-          "end_line": 347
+          "line": 315,
+          "end_line": 337
         }
-      ],
-      "variant": "emphasis"
+      ]
     },
     {
       "id": "edge6",
       "from": "open",
       "to": "window",
-      "label": "当前会话内定位",
+      "label": "会话内定位",
       "citations": [
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 301,
-          "end_line": 305
+          "line": 278,
+          "end_line": 283
         },
         {
           "path": "src/features/runtime/useHistoryWindow.ts",
@@ -439,6 +498,85 @@
         }
       ],
       "variant": "emphasis"
+    },
+    {
+      "id": "read",
+      "from": "open",
+      "to": "local",
+      "label": "未加载且未订阅",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 300,
+          "end_line": 316
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 287,
+          "end_line": 297
+        }
+      ]
+    },
+    {
+      "id": "readPage",
+      "from": "local",
+      "to": "window",
+      "label": "历史首屏",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 315,
+          "end_line": 335
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 287,
+          "end_line": 292
+        }
+      ]
+    },
+    {
+      "id": "begin",
+      "from": "local",
+      "to": "activate",
+      "label": "执行、权限或 MCP",
+      "citations": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 96,
+          "end_line": 99
+        },
+        {
+          "path": "src/features/runtime/useAgentCommands.ts",
+          "line": 57,
+          "end_line": 67
+        },
+        {
+          "path": "src/features/runtime/useAgentCommands.ts",
+          "line": 133,
+          "end_line": 136
+        }
+      ]
+    },
+    {
+      "id": "recovered",
+      "from": "fallback",
+      "to": "window",
+      "label": "可用回合",
+      "citations": [
+        {
+          "path": "src/features/runtime/threadHistoryClient.ts",
+          "line": 44,
+          "end_line": 54
+        },
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 329,
+          "end_line": 337
+        }
+      ]
     }
   ],
   "cards": [
@@ -447,6 +585,7 @@
       "title": "阅读位置",
       "items": [
         "归档结果只可预览。",
+        "打开失败保留原会话。",
         "定位失败可返回最新。"
       ]
     }
