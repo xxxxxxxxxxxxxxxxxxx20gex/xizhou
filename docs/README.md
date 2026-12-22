@@ -8,7 +8,8 @@
 - 安装、配置或恢复数据：[v0.5.0 安装版指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.5.0/README.md) · [开发版快速开始](../README.md#快速开始) · [默认路径与隔离](../README.md#默认路径与隔离) · [Windows 安装兼容](../src-tauri/installer/README.md)。
 - 换机开发、更新内核或准备发布：[从源码运行](../README.md#从源码运行) · [升级内核](../README.md#升级内核) · [发布 Windows 安装包](../README.md#发布-windows-安装包)。
 - 接手跨模块工作：[项目总状态](status/PROJECT_STATUS.md)。核对某项能力是否已交付时，分开看[全量门禁结果](status/PROJECT_STATUS.md#完整验证基线)、[专项覆盖与限制](status/testing-release-status.md#专项覆盖与边界)和[发布记录](status/testing-release-status.md#最近发布)。
-- 规划对话改进：[对话候选工作单](../design-plans/conversation-experience.md)列出 23 项后续方向。已交付范围与未验项见[对话能力隔离核对](status/testing-release-status.md#对话能力隔离核对)。
+- 排查会话问题可从[输入与历史编辑](status/timeline-status.md#输入确认与历史编辑)、[定位与已读](status/timeline-status.md#历史读取与定位)、[待发队列与侧聊](status/workspace-thread-status.md#排队引导与临时侧聊)或[后台提醒](status/ui-shell-status.md#后台任务提醒)进入。复测环境见[对话能力隔离核对](status/testing-release-status.md#对话能力隔离核对)。
+- 规划对话改进：[对话候选工作单](../design-plans/conversation-experience.md)列出 23 项后续方向。
 - 修改界面：先读 [DESIGN.md](../DESIGN.md)，再查对应模块和[测试脚本](../tests/scripts/README.md)。设计方案不是验收记录。
 - 开发内置 UI 插件：[通用开发规范与接入示例](plugin-development.md) · [公共类型](../src/plugins/api/index.d.ts)。插件功能文档：[桌宠](../src/features/desktopPet/README.md)。
 
@@ -35,7 +36,7 @@
 | 个人插件安装授权、失败回退、`@` 引用栖舟办公、其他插件包或单项技能与编辑校验 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
 | 插件管理页刷新、MCP 按需查询与环境匹配 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |
 | 首次发送的即时显示、权限核对与草稿恢复 | [SVG](diagrams/first-send.svg) | [Archify JSON](diagrams/first-send.architecture.json) | [输入确认与历史编辑](status/timeline-status.md#输入确认与历史编辑) |
-| 打开会话、定位原文与按需读取历史 | [SVG](diagrams/conversation-history.svg) | [Archify JSON](diagrams/conversation-history.architecture.json) | [任务时间线](status/timeline-status.md) · [目录与历史](status/workspace-thread-status.md#目录与历史) |
+| 打开会话、定位原文与按需读取历史 | [SVG](diagrams/conversation-history.svg) | [Archify JSON](diagrams/conversation-history.architecture.json) | [历史读取与定位](status/timeline-status.md#历史读取与定位) · [目录与历史](status/workspace-thread-status.md#目录与历史) |
 | 会话红点、应用内待办、后台通知和返回原窗口 | [SVG](diagrams/task-return.svg) | [Archify JSON](diagrams/task-return.architecture.json) | [后台任务提醒](status/ui-shell-status.md#后台任务提醒) |
 
 [图文件目录](diagrams/) · [维护约定](../AGENTS.md#动态更新触发矩阵) · [Archify 图库](https://archify.si/zh/gallery)
