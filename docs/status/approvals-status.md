@@ -5,7 +5,7 @@
 - 最近变更：未加载的历史会话在[权限按钮](../../src/features/approvals/PermissionModeSelector.tsx)上显示上次保存的访问范围及对应图标。没有可识别的记录时显示「权限待确认」，不套用新对话默认值。
 - 后台会话显示「其他会话待处理」。通过[系统通知](ui-shell-status.md#后台任务提醒)返回时，按会话与请求定位，未提交的问答或 MCP 表单按请求对象在内存中隔离。提交、拒绝只响应当前展示的请求，已关闭或被替换的请求不可操作。
 - [临时插件对话](app-server-client-status.md#连接和消息归属)要求只读、禁网和 `never` 回执，匹配该线程的审批及结构化交互直接拒绝，不进入主队列。插件工具调用由宿主单独路由。
-- 历史标识：[本地查询](../../src-tauri/src/app_server/saved_permission.rs)只在当前内核的数据目录中按会话 ID 只读查询 `state_5.sqlite` 的 `sandbox_policy` 和 `cwd`。返回只读、工作区写入、完全访问或自定义范围。索引不提供命名档位的身份，自定义档位可能与内置档位具有相同的访问范围。该值只供按钮展示，不用于勾选菜单、设置审批人或发送执行参数。打开菜单或继续执行时仍按内核回执核对。
+- [历史标识与恢复流程](../diagrams/conversation-history.svg)中的[本地查询](../../src-tauri/src/app_server/saved_permission.rs)只在当前内核的数据目录中按会话 ID 只读查询 `state_5.sqlite` 的 `sandbox_policy` 和 `cwd`。返回只读、工作区写入、完全访问或自定义范围。索引不提供命名档位的身份，自定义档位可能与内置档位具有相同的访问范围。该值只供按钮展示，不用于勾选菜单、设置审批人或发送执行参数。打开菜单或继续执行时仍按内核回执核对。
 - 权限选择：打开权限菜单时按项目调用 `permissionProfile/list`，只开放 Core 明确允许的三个内置档位。新建或主动切换时传 `permissions`（`:read-only`、`:workspace`、`:danger-full-access`）与审批策略，不再手工合成沙箱。新建回执与请求的档位或审批策略不符时不发首条消息，保留草稿。侧聊单独要求只读、无网络、`never`，不满足时释放临时会话。
 - 权限回显：新建、恢复、分叉使用响应中的 `activePermissionProfile`，旧会话无标识时按生效沙箱显示，自定义档位和外部沙箱不假冒只读。已有会话修改只由 `thread/settings/updated` 更新选择；拒绝时保留原显示。审批人独立于权限，完全访问预设使用 `never`。未提供自定义配置编辑器。
 - 自动审批：消费 `autoApprovalReview` started/completed，只保留审查 ID、状态、风险、目标 Item 和时间。迟到的 started 不覆盖 completed。

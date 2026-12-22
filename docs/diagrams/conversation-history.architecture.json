@@ -8,7 +8,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "c5e8b687d8b08dc794e805e36b8a837e67f85fb1"
+      "revision": "e6cae4a03a466517b4574231a74e9f3620bfd7a8"
     }
   },
   "layout": {
@@ -93,8 +93,8 @@
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 315,
-          "end_line": 344
+          "line": 316,
+          "end_line": 348
         }
       ],
       "icon": "frontend",
@@ -116,18 +116,18 @@
       "sources": [
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 31,
-          "end_line": 43
+          "line": 42,
+          "end_line": 54
         },
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 56,
-          "end_line": 63
+          "line": 67,
+          "end_line": 74
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
           "line": 312,
-          "end_line": 337
+          "end_line": 341
         }
       ],
       "icon": "server",
@@ -149,13 +149,13 @@
       "sources": [
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 44,
-          "end_line": 54
+          "line": 55,
+          "end_line": 65
         },
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 56,
-          "end_line": 63
+          "line": 67,
+          "end_line": 74
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
@@ -279,12 +279,12 @@
       "label": "本地阅读",
       "sublabel": "取最近 16 轮，不启动智能体",
       "icon": "server",
-      "detail": "会话未订阅、未运行且内核返回 notLoaded 时，用 thread/read 读取元数据，再用 thread/turns/list 读取首屏。新格式取摘要，旧格式取完整回合。",
+      "detail": "会话未订阅、未运行且内核返回 notLoaded 时，按存储格式分页取摘要或完整回合。权限标识并行查询，失败不影响正文。",
       "sources": [
         {
           "path": "src/features/runtime/useThreadController.ts",
           "line": 300,
-          "end_line": 317
+          "end_line": 318
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
@@ -293,8 +293,8 @@
         },
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 31,
-          "end_line": 36
+          "line": 42,
+          "end_line": 47
         }
       ],
       "pos": [
@@ -310,9 +310,9 @@
       "id": "activate",
       "type": "frontend",
       "label": "按需恢复订阅",
-      "sublabel": "更新权限，保留已读页面",
+      "sublabel": "按内核回执确认权限",
       "icon": "frontend",
-      "detail": "同一会话共用一次只取元数据的恢复请求。切到其他会话时释放迟到的空闲订阅，连接重置时丢弃旧结果。",
+      "detail": "每个会话共用一次恢复，保留已读页面。离开后释放迟到的空闲订阅，重置后丢弃旧结果。",
       "sources": [
         {
           "path": "src/features/runtime/useThreadSubscriptions.ts",
@@ -321,8 +321,8 @@
         },
         {
           "path": "src/features/runtime/sessionState.ts",
-          "line": 238,
-          "end_line": 241
+          "line": 240,
+          "end_line": 247
         },
         {
           "path": "src/features/runtime/useThreadSubscriptions.ts",
@@ -337,6 +337,38 @@
       "size": [
         190,
         68
+      ]
+    },
+    {
+      "id": "scope",
+      "type": "database",
+      "label": "本地权限索引",
+      "sublabel": "上次保存的访问范围",
+      "pos": [
+        65,
+        575
+      ],
+      "size": [
+        190,
+        68
+      ],
+      "detail": "栖舟按会话 ID 只读查询当前数据目录的索引。未识别时显示「权限待确认」。结果仅供显示，不能用来更新权限或执行任务。",
+      "sources": [
+        {
+          "path": "src-tauri/src/app_server/saved_permission.rs",
+          "line": 69,
+          "end_line": 106
+        },
+        {
+          "path": "src/features/approvals/PermissionModeSelector.tsx",
+          "line": 51,
+          "end_line": 55
+        },
+        {
+          "path": "src/features/approvals/PermissionModeSelector.tsx",
+          "line": 112,
+          "end_line": 128
+        }
       ]
     }
   ],
@@ -388,12 +420,12 @@
         {
           "path": "src/features/runtime/useThreadController.ts",
           "line": 300,
-          "end_line": 317
+          "end_line": 318
         },
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 38,
-          "end_line": 43
+          "line": 49,
+          "end_line": 54
         }
       ]
     },
@@ -405,8 +437,8 @@
       "citations": [
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 44,
-          "end_line": 54
+          "line": 55,
+          "end_line": 65
         }
       ]
     },
@@ -418,18 +450,18 @@
       "citations": [
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 31,
-          "end_line": 40
+          "line": 42,
+          "end_line": 51
         },
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 56,
-          "end_line": 63
+          "line": 67,
+          "end_line": 74
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 315,
-          "end_line": 337
+          "line": 316,
+          "end_line": 341
         }
       ]
     },
@@ -509,7 +541,7 @@
         {
           "path": "src/features/runtime/useThreadController.ts",
           "line": 300,
-          "end_line": 316
+          "end_line": 317
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
@@ -527,8 +559,8 @@
       "citations": [
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 315,
-          "end_line": 335
+          "line": 316,
+          "end_line": 339
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
@@ -541,7 +573,7 @@
       "id": "begin",
       "from": "local",
       "to": "activate",
-      "label": "执行、权限或 MCP",
+      "label": "执行、核对权限或 MCP",
       "citations": [
         {
           "path": "src/features/runtime/useTurnExecution.ts",
@@ -568,13 +600,36 @@
       "citations": [
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 44,
-          "end_line": 54
+          "line": 55,
+          "end_line": 65
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 329,
-          "end_line": 337
+          "line": 330,
+          "end_line": 341
+        }
+      ]
+    },
+    {
+      "id": "savedScope",
+      "from": "local",
+      "to": "scope",
+      "label": "并行查标识",
+      "citations": [
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 314,
+          "end_line": 340
+        },
+        {
+          "path": "src/features/runtime/threadHistoryClient.ts",
+          "line": 11,
+          "end_line": 19
+        },
+        {
+          "path": "src/features/runtime/sessionState.ts",
+          "line": 240,
+          "end_line": 247
         }
       ]
     }
@@ -587,6 +642,14 @@
         "归档结果只可预览。",
         "打开失败保留原会话。",
         "定位失败可返回最新。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "权限标识",
+      "items": [
+        "读取正文无需等候标识。",
+        "打开菜单后核对实际权限。"
       ]
     }
   ]
