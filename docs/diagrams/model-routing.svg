@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg data-layout-choice="%7B%22strategy%22%3A%22beside-frame-9%22%2C%22candidates%22%3A%5B%7B%22strategy%22%3A%22tiers-4-2%22%2C%22score%22%3A203.26%2C%22coverage%22%3A0.14%2C%22crossings%22%3A3%2C%22bends%22%3A13%2C%22length%22%3A4034.5%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22tiers-3-1%22%2C%22score%22%3A203.26%2C%22coverage%22%3A0.14%2C%22crossings%22%3A3%2C%22bends%22%3A13%2C%22length%22%3A4034.5%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22tiers-4-3%22%2C%22score%22%3A184.32%2C%22coverage%22%3A0.13%2C%22crossings%22%3A2%2C%22bends%22%3A13%2C%22length%22%3A4349.5%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22folded-tiers-0%22%2C%22score%22%3A90.05%2C%22coverage%22%3A0.16%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2412%2C%22stretch%22%3A1.05%7D%2C%7B%22strategy%22%3A%22folded-tiers-1%22%2C%22score%22%3A94.28%2C%22coverage%22%3A0.15%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2698%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-2%22%2C%22score%22%3A97.11%2C%22coverage%22%3A0.12%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2862%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-5%22%2C%22score%22%3A92.6%2C%22coverage%22%3A0.13%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2628%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-7%22%2C%22score%22%3A90.05%2C%22coverage%22%3A0.16%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2412%2C%22stretch%22%3A1.05%7D%2C%7B%22strategy%22%3A%22compact-tiers-3%22%2C%22score%22%3A87.48%2C%22coverage%22%3A0.13%2C%22crossings%22%3A0%2C%22bends%22%3A5%2C%22length%22%3A2461%2C%22stretch%22%3A1.02%7D%2C%7B%22strategy%22%3A%22compact-tiers-8%22%2C%22rejected%22%3A%22unavailable%22%7D%2C%7B%22strategy%22%3A%22compact-tiers-11%22%2C%22rejected%22%3A%22unavailable%22%7D%2C%7B%22strategy%22%3A%22beside-frame-3%22%2C%22score%22%3A87.36%2C%22coverage%22%3A0.18%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2577%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22beside-frame-9%22%2C%22score%22%3A86.53%2C%22coverage%22%3A0.19%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2537%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22beside-frame-5%22%2C%22score%22%3A134.57%2C%22coverage%22%3A0.13%2C%22crossings%22%3A1%2C%22bends%22%3A8%2C%22length%22%3A4218.5%2C%22stretch%22%3A1.05%7D%2C%7B%22strategy%22%3A%22beside-frame-4%22%2C%22score%22%3A118.83%2C%22coverage%22%3A0.12%2C%22crossings%22%3A1%2C%22bends%22%3A8%2C%22length%22%3A3724.5%2C%22stretch%22%3A1.06%7D%2C%7B%22strategy%22%3A%22columns%22%2C%22score%22%3A107.32%2C%22coverage%22%3A0.18%2C%22crossings%22%3A0%2C%22bends%22%3A9%2C%22length%22%3A2917%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22through-frame%22%2C%22rejected%22%3A%22unavailable%22%7D%2C%7B%22strategy%22%3A%22entry-row%22%2C%22score%22%3A97.39%2C%22coverage%22%3A0.16%2C%22crossings%22%3A1%2C%22bends%22%3A5%2C%22length%22%3A2063%2C%22stretch%22%3A1.04%7D%5D%7D" viewBox="0 0 1136 414" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="10" data-reader-primary-text="14" data-degradation-rung="1" xmlns="http://www.w3.org/2000/svg" width="1136" height="414" data-theme="light" data-archify-bake="static">
-        <title id="archify-diagram-title">栖舟 · 会话选模与渠道路由</title>
-        <desc id="archify-diagram-description">由 Archify 生成的架构图。</desc>
+<svg data-layout-choice="%7B%22strategy%22%3A%22beside-frame-9%22%2C%22candidates%22%3A%5B%7B%22strategy%22%3A%22tiers-4-2%22%2C%22score%22%3A202.58%2C%22coverage%22%3A0.14%2C%22crossings%22%3A3%2C%22bends%22%3A13%2C%22length%22%3A3968%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22tiers-3-1%22%2C%22score%22%3A202.58%2C%22coverage%22%3A0.14%2C%22crossings%22%3A3%2C%22bends%22%3A13%2C%22length%22%3A3968%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22tiers-4-3%22%2C%22score%22%3A183.63%2C%22coverage%22%3A0.13%2C%22crossings%22%3A2%2C%22bends%22%3A13%2C%22length%22%3A4283%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22folded-tiers-0%22%2C%22score%22%3A89.75%2C%22coverage%22%3A0.16%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2384%2C%22stretch%22%3A1.05%7D%2C%7B%22strategy%22%3A%22folded-tiers-1%22%2C%22score%22%3A93.98%2C%22coverage%22%3A0.15%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2670%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-2%22%2C%22score%22%3A96.63%2C%22coverage%22%3A0.12%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2820%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-5%22%2C%22score%22%3A92.12%2C%22coverage%22%3A0.14%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2586%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-7%22%2C%22score%22%3A89.75%2C%22coverage%22%3A0.16%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2384%2C%22stretch%22%3A1.05%7D%2C%7B%22strategy%22%3A%22compact-tiers-3%22%2C%22score%22%3A86.94%2C%22coverage%22%3A0.13%2C%22crossings%22%3A0%2C%22bends%22%3A5%2C%22length%22%3A2412%2C%22stretch%22%3A1.02%7D%2C%7B%22strategy%22%3A%22compact-tiers-8%22%2C%22rejected%22%3A%22unavailable%22%7D%2C%7B%22strategy%22%3A%22compact-tiers-11%22%2C%22rejected%22%3A%22unavailable%22%7D%2C%7B%22strategy%22%3A%22beside-frame-3%22%2C%22score%22%3A87%2C%22coverage%22%3A0.18%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2542%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22beside-frame-9%22%2C%22score%22%3A86.18%2C%22coverage%22%3A0.19%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2502%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22beside-frame-5%22%2C%22score%22%3A134.57%2C%22coverage%22%3A0.13%2C%22crossings%22%3A1%2C%22bends%22%3A8%2C%22length%22%3A4218.5%2C%22stretch%22%3A1.05%7D%2C%7B%22strategy%22%3A%22beside-frame-4%22%2C%22score%22%3A118.83%2C%22coverage%22%3A0.12%2C%22crossings%22%3A1%2C%22bends%22%3A8%2C%22length%22%3A3724.5%2C%22stretch%22%3A1.06%7D%2C%7B%22strategy%22%3A%22columns%22%2C%22score%22%3A106.6%2C%22coverage%22%3A0.18%2C%22crossings%22%3A0%2C%22bends%22%3A9%2C%22length%22%3A2847%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22through-frame%22%2C%22rejected%22%3A%22unavailable%22%7D%2C%7B%22strategy%22%3A%22entry-row%22%2C%22score%22%3A97.39%2C%22coverage%22%3A0.16%2C%22crossings%22%3A1%2C%22bends%22%3A5%2C%22length%22%3A2063%2C%22stretch%22%3A1.04%7D%5D%7D" viewBox="0 0 1129 414" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="10" data-reader-primary-text="14" data-degradation-rung="1" xmlns="http://www.w3.org/2000/svg" width="1129" height="414" data-theme="light" data-archify-bake="static">
+        <title id="archify-diagram-title">栖舟 · 渠道目录与会话路由</title>
+        <desc id="archify-diagram-description">由 Archify 生成的架构图。
+discovery · host → upstream · 密钥目录 + 公开目录 — 手动获取密钥目录。识别到接口提示后，用独立匿名请求补充同站公开目录。失败时保留密钥目录。</desc>
         <style><![CDATA[
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
@@ -397,7 +398,7 @@ svg[data-preset="blueprint"][data-relationship-preview-active] [data-relationshi
 .c-region { fill: rgba(251, 191, 36, 0.05); stroke: #d97706; stroke-dasharray: 8,4; }
 .c-lane { fill: rgba(248, 250, 252, 0.65); stroke: #cbd5e1; stroke-dasharray: 6,6; }
 svg[data-theme="light"] { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --text-heading: #454d5d; --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --arrow-security: #b43b57; --arrow-dashed: #6d4fc2; --edge-label: #5b6474; --mask: #ffffff; --sigil-fill-mix: 11%; --sigil-stroke-mix: 88%; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --frontend-card-fill: #f0f8fa; --backend-card-fill: #f0f9f6; --database-card-fill: #f8f5fe; --cloud-card-fill: #fdf8f3; --security-card-fill: #fef4f6; --messagebus-card-fill: #fef5f0; --external-card-fill: #f6f7f8; --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --reader-accent: #077f9c; }
-]]></style><rect class="archify-bake-background" x="0" y="0" width="1136" height="414" fill="#f4f5f7"/><!-- Definitions -->
+]]></style><rect class="archify-bake-background" x="0" y="0" width="1129" height="414" fill="#f4f5f7"/><!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
             <polygon points="9 3.5, 4.06 0.17, 3.55 0.06, 3.11 0.35, 3.01 0.86, 3.3 1.29, 6.57 3.5, 3.3 5.71, 3.01 6.14, 3.11 6.65, 3.55 6.94, 4.06 6.83" class="m-default" />
@@ -453,53 +454,53 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="栖舟桌面端" x="40" y="39" width="665" height="280" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="栖舟桌面端" x="40" y="39" width="658" height="280" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 276 102 L 469 102" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="workbench" data-edge-to="host" data-edge-label="提交所选模型" data-edge-key="0" data-edge-id="submit" data-composition-points="276,102;469,102" data-composition-crossover="halo" data-composition-independent="true" d="M 276 102 L 469 102" class="a-emphasis" data-animate="edge" style="--step:0" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 276 102 L 462 102" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="workbench" data-edge-to="host" data-edge-label="提交所选模型" data-edge-key="0" data-edge-id="submit" data-composition-points="276,102;462,102" data-composition-crossover="halo" data-composition-independent="true" d="M 276 102 L 462 102" class="a-emphasis" data-animate="edge" style="--step:0" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 675 102 L 890 102" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="host" data-edge-to="vault" data-edge-label="读取渠道密钥" data-edge-key="1" data-edge-id="credentials" data-composition-points="675,102;890,102" data-composition-crossover="halo" data-composition-independent="true" d="M 675 102 L 890 102" class="a-security" data-animate="edge" style="--step:1" stroke-width="1.5" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 668 102 L 883 102" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="host" data-edge-to="vault" data-edge-label="读取渠道密钥" data-edge-key="1" data-edge-id="credentials" data-composition-points="668,102;883,102" data-composition-crossover="halo" data-composition-independent="true" d="M 668 102 L 883 102" class="a-security" data-animate="edge" style="--step:1" stroke-width="1.5" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 503 135 L 503 219" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="host" data-edge-to="core" data-edge-label="stdio · JSON-RPC" data-edge-key="2" data-edge-id="rpc" data-composition-points="503,135;503,219" data-composition-crossover="halo" data-composition-independent="true" d="M 503 135 L 503 219" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 496 135 L 496 219" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="host" data-edge-to="core" data-edge-label="stdio · JSON-RPC" data-edge-key="2" data-edge-id="rpc" data-composition-points="496,135;496,219" data-composition-crossover="halo" data-composition-independent="true" d="M 496 135 L 496 219" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 675 259 L 890 259" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="core" data-edge-to="upstream" data-edge-label="单站 Responses 直连" data-edge-key="3" data-edge-id="direct" data-composition-points="675,259;890,259" data-composition-crossover="halo" data-composition-independent="true" d="M 675 259 L 890 259" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 668 259 L 883 259" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="core" data-edge-to="upstream" data-edge-label="单站 Responses 直连" data-edge-key="3" data-edge-id="direct" data-composition-points="668,259;883,259" data-composition-crossover="halo" data-composition-independent="true" d="M 668 259 L 883 259" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 469 259 L 276 259" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="core" data-edge-to="bridge" data-edge-label="多渠道或协议转换" data-edge-key="4" data-edge-id="local" data-composition-points="469,259;276,259" data-composition-crossover="halo" data-composition-independent="true" d="M 469 259 L 276 259" class="a-emphasis" data-animate="edge" style="--step:4" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 462 259 L 276 259" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="core" data-edge-to="bridge" data-edge-label="多渠道或协议转换" data-edge-key="4" data-edge-id="local" data-composition-points="462,259;276,259" data-composition-crossover="halo" data-composition-independent="true" d="M 462 259 L 276 259" class="a-emphasis" data-animate="edge" style="--step:4" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 262 299 L 262 323 Q 262 335 274 335 L 892 335 Q 904 335 904 323 L 904 292" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="bridge" data-edge-to="upstream" data-edge-label="按渠道发送 · 按需转换" data-edge-key="5" data-edge-id="forward" data-composition-points="262,299;262,335;904,335;904,292" data-composition-crossover="halo" data-composition-independent="true" d="M 262 299 L 262 323 Q 262 335 274 335 L 892 335 Q 904 335 904 323 L 904 292" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 262 299 L 262 323 Q 262 335 274 335 L 885 335 Q 897 335 897 323 L 897 292" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-id="forward" data-composition-points="262,299;262,335;897,335;897,292" data-composition-crossover="halo" data-composition-independent="true" d="M 262 299 L 262 323 Q 262 335 274 335 L 885 335 Q 897 335 897 323 L 897 292" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 483 135 L 483 144.88 Q 483 154 473.88 154 L 274 154 Q 262 154 262 166 L 262 219" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="host" data-edge-to="bridge" data-edge-label="管道传路由与密钥" data-edge-key="6" data-edge-id="bootstrap" data-composition-points="483,135;483,154;262,154;262,219" data-composition-crossover="halo" data-composition-independent="true" d="M 483 135 L 483 144.88 Q 483 154 473.88 154 L 274 154 Q 262 154 262 166 L 262 219" class="a-dashed" data-animate="edge" style="--step:6" stroke-width="1.5" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 476 135 L 476 144.88 Q 476 154 466.88 154 L 274 154 Q 262 154 262 166 L 262 219" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="host" data-edge-to="bridge" data-edge-label="管道传路由与密钥" data-edge-key="6" data-edge-id="bootstrap" data-composition-points="476,135;476,154;262,154;262,219" data-composition-crossover="halo" data-composition-independent="true" d="M 476 135 L 476 144.88 Q 476 154 466.88 154 L 274 154 Q 262 154 262 166 L 262 219" class="a-dashed" data-animate="edge" style="--step:6" stroke-width="1.5" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:7">
-          <path data-graph-role="automatic-crossover-underlay" d="M 661 135 L 661 144.88 Q 661 154 670.12 154 L 892 154 Q 904 154 904 166 L 904 226" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="host" data-edge-to="upstream" data-edge-label="按接入方式获取目录" data-edge-key="7" data-edge-id="discovery" data-composition-points="661,135;661,154;904,154;904,226" data-composition-crossover="halo" data-composition-independent="true" d="M 661 135 L 661 144.88 Q 661 154 670.12 154 L 892 154 Q 904 154 904 166 L 904 226" class="a-dashed" data-animate="edge" style="--step:7" stroke-width="1.5" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 654 135 L 654 144.88 Q 654 154 663.12 154 L 885 154 Q 897 154 897 166 L 897 226" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="host" data-edge-to="upstream" data-edge-label="密钥目录 + 公开目录" data-edge-key="7" data-edge-detail="手动获取密钥目录。识别到接口提示后，用独立匿名请求补充同站公开目录。失败时保留密钥目录。" data-edge-id="discovery" data-composition-points="654,135;654,154;897,154;897,226" data-composition-crossover="halo" data-composition-independent="true" d="M 654 135 L 654 144.88 Q 654 154 663.12 154 L 885 154 Q 897 154 897 166 L 897 226" class="a-dashed" data-animate="edge" style="--step:7" stroke-width="1.5" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:8">
-          <path data-graph-role="automatic-crossover-underlay" d="M 641 219 L 641 135" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="core" data-edge-to="host" data-edge-label="回合事件" data-edge-key="8" data-edge-id="events" data-composition-points="641,219;641,135" data-composition-crossover="halo" data-composition-independent="true" d="M 641 219 L 641 135" class="a-default" data-animate="edge" style="--step:8" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 634 219 L 634 135" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="core" data-edge-to="host" data-edge-label="回合事件" data-edge-key="8" data-edge-id="events" data-composition-points="634,219;634,135" data-composition-crossover="halo" data-composition-independent="true" d="M 634 219 L 634 135" class="a-default" data-animate="edge" style="--step:8" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:9">
-          <path data-graph-role="automatic-crossover-underlay" d="M 469 77 L 276 77" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="host" data-edge-to="workbench" data-edge-label="进度与结果" data-edge-key="9" data-edge-id="display" data-composition-points="469,77;276,77" data-composition-crossover="halo" data-composition-independent="true" d="M 469 77 L 276 77" class="a-default" data-animate="edge" style="--step:9" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 462 77 L 276 77" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="host" data-edge-to="workbench" data-edge-label="进度与结果" data-edge-key="9" data-edge-id="display" data-composition-points="462,77;276,77" data-composition-crossover="halo" data-composition-independent="true" d="M 462 77 L 276 77" class="a-default" data-animate="edge" style="--step:9" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
-        <g id="node-workbench" data-node-id="workbench" data-node-label="栖舟工作台" tabindex="0" role="button" aria-label="聚焦栖舟工作台，按会话选模型和渠道, 栖舟桌面端" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="按会话选模型和渠道" data-node-context="栖舟桌面端" data-node-card="">
-          <title>栖舟工作台 · 按会话选模型和渠道 · 栖舟桌面端</title>
+        <g id="node-workbench" data-node-id="workbench" data-node-label="栖舟工作台" tabindex="0" role="button" aria-label="聚焦栖舟工作台，筛选渠道 · 选模型, 栖舟桌面端" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="筛选渠道 · 选模型" data-node-context="栖舟桌面端" data-node-card="">
+          <title>栖舟工作台 · 筛选渠道 · 选模型 · 栖舟桌面端</title>
           <rect x="70" y="69" width="206" height="66" rx="8" class="c-mask"/>
           <rect x="70" y="69" width="206" height="66" rx="8" class="c-frontend" data-animate="node" style="--step:0" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(82 94) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -509,41 +510,41 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="108" y="102" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">栖舟工作台</text>
-          <text data-detail="context" x="108" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">按会话选模型和渠道</text>
+          <text data-detail="context" x="108" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">筛选渠道 · 选模型</text>
         </g>
 
         <g id="node-host" data-node-id="host" data-node-label="栖舟宿主" tabindex="0" role="button" aria-label="聚焦栖舟宿主，Tauri / Rust · 进程与配置, 栖舟桌面端" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Tauri / Rust · 进程与配置" data-node-context="栖舟桌面端" data-node-card="">
           <title>栖舟宿主 · Tauri / Rust · 进程与配置 · 栖舟桌面端</title>
-          <rect x="469" y="69" width="206" height="66" rx="8" class="c-mask"/>
-          <rect x="469" y="69" width="206" height="66" rx="8" class="c-backend" data-animate="node" style="--step:1" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="server" class="semantic-sigil s-backend" transform="translate(481 94) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="462" y="69" width="206" height="66" rx="8" class="c-mask"/>
+          <rect x="462" y="69" width="206" height="66" rx="8" class="c-backend" data-animate="node" style="--step:1" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="server" class="semantic-sigil s-backend" transform="translate(474 94) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="1.5" y="2" width="13" height="5" rx="1.5"/><rect x="1.5" y="9" width="13" height="5" rx="1.5"/><path d="M4.3 4.5h.6m-.6 7h.6"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="507" y="102" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">栖舟宿主</text>
-          <text data-detail="context" x="507" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">Tauri / Rust · 进程与配置</text>
+          <text data-node-label="" data-detail-anchor="" x="500" y="102" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">栖舟宿主</text>
+          <text data-detail="context" x="500" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">Tauri / Rust · 进程与配置</text>
         </g>
 
         <g id="node-vault" data-node-id="vault" data-node-label="Windows 凭据管理器" tabindex="0" role="button" aria-label="聚焦Windows 凭据管理器，按渠道保管密钥, 架构组件" aria-pressed="false" data-node-kind="security" data-node-sublabel="按渠道保管密钥" data-node-context="架构组件" data-node-card="">
           <title>Windows 凭据管理器 · 按渠道保管密钥 · 架构组件</title>
-          <rect x="890" y="69" width="206" height="66" rx="8" class="c-mask"/>
-          <rect x="890" y="69" width="206" height="66" rx="8" class="c-security" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="key" class="semantic-sigil s-security" transform="translate(902 94) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="883" y="69" width="206" height="66" rx="8" class="c-mask"/>
+          <rect x="883" y="69" width="206" height="66" rx="8" class="c-security" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="key" class="semantic-sigil s-security" transform="translate(895 94) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M7.1 7.4a3.9 3.9 0 1 1 2.1 2.1l-1.6 1.6H5.5v2.1L4.3 14.4H1.6v-2.7Z"/><circle cx="11.1" cy="4.8" r=".9" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="928" y="102" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">Windows 凭据管理器</text>
-          <text data-detail="context" x="928" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">按渠道保管密钥</text>
+          <text data-node-label="" data-detail-anchor="" x="921" y="102" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">Windows 凭据管理器</text>
+          <text data-detail="context" x="921" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">按渠道保管密钥</text>
         </g>
 
         <g id="node-core" data-node-id="core" data-node-label="Codex Core" tabindex="0" role="button" aria-label="聚焦Codex Core，会话 · 工具 · 审批, 栖舟桌面端" aria-pressed="false" data-node-kind="backend" data-node-sublabel="会话 · 工具 · 审批" data-node-tag="唯一执行核心" data-node-context="栖舟桌面端" data-node-card="">
           <title>Codex Core · 会话 · 工具 · 审批 · 栖舟桌面端 · 唯一执行核心</title>
-          <rect x="469" y="219" width="206" height="80" rx="8" class="c-mask"/>
-          <rect x="469" y="219" width="206" height="80" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="brain" class="semantic-sigil s-backend" transform="translate(481 251) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="462" y="219" width="206" height="80" rx="8" class="c-mask"/>
+          <rect x="462" y="219" width="206" height="80" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="brain" class="semantic-sigil s-backend" transform="translate(474 251) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M8 4a2.3 2.3 0 0 0-4.6 0 2.8 2.8 0 0 0-1 4.7 3.1 3.1 0 0 0 1.5 4.4A2.2 2.2 0 0 0 8 12V4a2.3 2.3 0 0 1 4.6 0 2.8 2.8 0 0 1 1 4.7 3.1 3.1 0 0 1-1.5 4.4A2.2 2.2 0 0 1 8 12M3.4 4q0 1.5 1.5 2M12.6 4q0 1.5-1.5 2M4 10q2 0 2-2m6 2q-2 0-2-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="stack" x="507" y="251.5" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">Codex Core</text>
-          <text data-detail="context" data-detail-anchor="stack" x="507" y="267.5" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">会话 · 工具 · 审批</text>
-          <text data-detail="fine" x="507" y="282.5" class="t-backend" font-size="10" text-anchor="start" data-card-width="162">唯一执行核心</text>
+          <text data-node-label="" data-detail-anchor="stack" x="500" y="251.5" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">Codex Core</text>
+          <text data-detail="context" data-detail-anchor="stack" x="500" y="267.5" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">会话 · 工具 · 审批</text>
+          <text data-detail="fine" x="500" y="282.5" class="t-backend" font-size="10" text-anchor="start" data-card-width="162">唯一执行核心</text>
         </g>
 
         <g id="node-bridge" data-node-id="bridge" data-node-label="xizhou-bridge" tabindex="0" role="button" aria-label="聚焦xizhou-bridge，匹配渠道 · 还原模型 ID, 栖舟桌面端" aria-pressed="false" data-node-kind="backend" data-node-sublabel="匹配渠道 · 还原模型 ID" data-node-tag="本机回环 · 临时令牌" data-node-context="栖舟桌面端" data-node-card="">
@@ -560,55 +561,55 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
 
         <g id="node-upstream" data-node-id="upstream" data-node-label="渠道服务端" tabindex="0" role="button" aria-label="聚焦渠道服务端，所选渠道的模型接口, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="所选渠道的模型接口" data-node-context="架构组件" data-node-card="">
           <title>渠道服务端 · 所选渠道的模型接口 · 架构组件</title>
-          <rect x="890" y="226" width="206" height="66" rx="8" class="c-mask"/>
-          <rect x="890" y="226" width="206" height="66" rx="8" class="c-external" data-animate="node" style="--step:4" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="gateway" class="semantic-sigil s-external" transform="translate(902 251) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="883" y="226" width="206" height="66" rx="8" class="c-mask"/>
+          <rect x="883" y="226" width="206" height="66" rx="8" class="c-external" data-animate="node" style="--step:4" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="gateway" class="semantic-sigil s-external" transform="translate(895 251) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M2 14V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v10M5 14V5h6v9M1 14h5m4 0h5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="928" y="259" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">渠道服务端</text>
-          <text data-detail="context" x="928" y="275" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">所选渠道的模型接口</text>
+          <text data-node-label="" data-detail-anchor="" x="921" y="259" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">渠道服务端</text>
+          <text data-detail="context" x="921" y="275" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">所选渠道的模型接口</text>
         </g>
 
         <!-- Connection labels -->
         <g data-detail="context" data-edge-from="workbench" data-edge-to="host" data-edge-label="提交所选模型" data-edge-key="0" data-edge-id="submit">
-          <rect x="320" y="91" width="97" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="368.5" y="105" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="368.5" dy="0">提交所选模型</tspan></text>
+          <rect x="316.5" y="91" width="97" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="365" y="105" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="365" dy="0">提交所选模型</tspan></text>
         </g>
         <g data-detail="context" data-edge-from="host" data-edge-to="vault" data-edge-label="读取渠道密钥" data-edge-key="1" data-edge-id="credentials">
-          <rect x="749" y="91" width="97" height="22" rx="11" class="c-mask c-pill c-pill-security"/>
-          <text x="797.5" y="105" class="t-edge-security" font-size="11" font-weight="500" text-anchor="middle"><tspan x="797.5" dy="0">读取渠道密钥</tspan></text>
+          <rect x="742" y="91" width="97" height="22" rx="11" class="c-mask c-pill c-pill-security"/>
+          <text x="790.5" y="105" class="t-edge-security" font-size="11" font-weight="500" text-anchor="middle"><tspan x="790.5" dy="0">读取渠道密钥</tspan></text>
         </g>
         <g data-detail="context" data-edge-from="host" data-edge-to="core" data-edge-label="stdio · JSON-RPC" data-edge-key="2" data-edge-id="rpc">
-          <rect x="441" y="166" width="124" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="503" y="180" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="503" dy="0">stdio · JSON-RPC</tspan></text>
+          <rect x="434" y="166" width="124" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="496" y="180" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="496" dy="0">stdio · JSON-RPC</tspan></text>
         </g>
         <g data-detail="context" data-edge-from="core" data-edge-to="upstream" data-edge-label="单站 Responses 直连" data-edge-key="3" data-edge-id="direct">
-          <rect x="725" y="248" width="145" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="797.5" y="262" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="797.5" dy="0">单站 Responses 直连</tspan></text>
+          <rect x="718" y="248" width="145" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="790.5" y="262" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="790.5" dy="0">单站 Responses 直连</tspan></text>
         </g>
         <g data-detail="context" data-edge-from="core" data-edge-to="bridge" data-edge-label="多渠道或协议转换" data-edge-key="4" data-edge-id="local">
-          <rect x="314.5" y="248" width="124" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="376.5" y="262" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="376.5" dy="0">多渠道或协议转换</tspan></text>
+          <rect x="311" y="248" width="124" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="373" y="262" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="373" dy="0">多渠道或协议转换</tspan></text>
         </g>
-        <g data-detail="context" data-edge-from="bridge" data-edge-to="upstream" data-edge-label="按渠道发送 · 按需转换" data-edge-key="5" data-edge-id="forward">
-          <rect x="736" y="324" width="159" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="815.5" y="338" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="815.5" dy="0">按渠道发送 · 按需转换</tspan></text>
+        <g data-detail="context" data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-id="forward">
+          <rect x="736" y="324" width="152" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="812" y="338" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="812" dy="0">Responses 透传或转换</tspan></text>
         </g>
         <g data-detail="context" data-edge-from="host" data-edge-to="bridge" data-edge-label="管道传路由与密钥" data-edge-key="6" data-edge-id="bootstrap">
-          <rect x="310.5" y="143" width="124" height="22" rx="11" class="c-mask c-pill c-pill-dashed"/>
-          <text x="372.5" y="157" class="t-edge-dashed" font-size="11" font-weight="500" text-anchor="middle"><tspan x="372.5" dy="0">管道传路由与密钥</tspan></text>
+          <rect x="200" y="171" width="124" height="22" rx="11" class="c-mask c-pill c-pill-dashed"/>
+          <text x="262" y="185" class="t-edge-dashed" font-size="11" font-weight="500" text-anchor="middle"><tspan x="262" dy="0">管道传路由与密钥</tspan></text>
         </g>
-        <g data-detail="context" data-edge-from="host" data-edge-to="upstream" data-edge-label="按接入方式获取目录" data-edge-key="7" data-edge-id="discovery">
-          <rect x="713.5" y="143" width="138" height="22" rx="11" class="c-mask c-pill c-pill-dashed"/>
-          <text x="782.5" y="157" class="t-edge-dashed" font-size="11" font-weight="500" text-anchor="middle"><tspan x="782.5" dy="0">按接入方式获取目录</tspan></text>
+        <g data-detail="context" data-edge-from="host" data-edge-to="upstream" data-edge-label="密钥目录 + 公开目录" data-edge-key="7" data-edge-detail="手动获取密钥目录。识别到接口提示后，用独立匿名请求补充同站公开目录。失败时保留密钥目录。" data-edge-id="discovery">
+          <rect x="824.5" y="174.5" width="145" height="22" rx="11" class="c-mask c-pill c-pill-dashed"/>
+          <text x="897" y="188.5" class="t-edge-dashed" font-size="11" font-weight="500" text-anchor="middle"><tspan x="897" dy="0">密钥目录 + 公开目录</tspan></text>
         </g>
         <g data-detail="context" data-edge-from="core" data-edge-to="host" data-edge-label="回合事件" data-edge-key="8" data-edge-id="events">
-          <rect x="606.5" y="166" width="69" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
-          <text x="641" y="180" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="641" dy="0">回合事件</tspan></text>
+          <rect x="599.5" y="166" width="69" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
+          <text x="634" y="180" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="634" dy="0">回合事件</tspan></text>
         </g>
         <g data-detail="context" data-edge-from="host" data-edge-to="workbench" data-edge-label="进度与结果" data-edge-key="9" data-edge-id="display">
-          <rect x="335" y="51" width="83" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
-          <text x="376.5" y="65" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="376.5" dy="0">进度与结果</tspan></text>
+          <rect x="331.5" y="51" width="83" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
+          <text x="373" y="65" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="373" dy="0">进度与结果</tspan></text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->

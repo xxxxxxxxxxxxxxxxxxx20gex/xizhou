@@ -2,12 +2,12 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "bf0fc92474f99ce35400af5b9b189d48ae30a73c"
+      "revision": "b2ae95189ca8cd821d831de00c452bfcfe1678a4"
     },
     "locale": "zh-CN",
     "output": "model-routing.html",
     "quality_profile": "showcase",
-    "title": "栖舟 · 会话选模与渠道路由",
+    "title": "栖舟 · 渠道目录与会话路由",
     "legend": {
       "mode": "hidden"
     }
@@ -17,25 +17,25 @@
       "id": "workbench",
       "type": "frontend",
       "label": "栖舟工作台",
-      "sublabel": "按会话选模型和渠道",
+      "sublabel": "筛选渠道 · 选模型",
       "sources": [
         {
-          "path": "src/features/models/modelDirectory.ts",
-          "line": 52,
-          "end_line": 72
+          "path": "src/features/models/channelDraft.ts",
+          "line": 29,
+          "end_line": 55
+        },
+        {
+          "path": "src/features/models/ModelChoices.tsx",
+          "line": 14,
+          "end_line": 48
         },
         {
           "path": "src/features/runtime/useConversationModel.ts",
           "line": 12,
           "end_line": 36
-        },
-        {
-          "path": "src/features/runtime/useTurnExecution.ts",
-          "line": 46,
-          "end_line": 68
         }
       ],
-      "explanation": "工作台只展示已添加的跨渠道模型。切换仅在下一次主动提交时生效，不打断正在生成的回复。"
+      "explanation": "用户勾选所需模型，栖舟按接口声明与模型族确定协议。会话中先筛选渠道，选择模型才切换，已发送消息沿用原路由。"
     },
     {
       "id": "host",
@@ -188,10 +188,10 @@
     },
     {
       "dot": "emerald",
-      "title": "选模型即选渠道",
+      "title": "目录与权限",
       "items": [
-        "同名模型按渠道区分。下一次手动发送使用新选择，运行中的请求与队列保持原路由。",
-        "渠道失效或历史来源不明时，要求重选，不自动换站。"
+        "密钥目录与公开目录按原始 ID 合并。只在公开目录出现的模型需要确认权限。",
+        "调用失败不自动换站。历史来源不明时要求重选。"
       ]
     }
   ],
@@ -315,7 +315,7 @@
       "id": "forward",
       "from": "bridge",
       "to": "upstream",
-      "label": "按渠道发送 · 按需转换",
+      "label": "Responses 透传或转换",
       "variant": "emphasis",
       "citations": [
         {
@@ -363,7 +363,7 @@
       "id": "discovery",
       "from": "host",
       "to": "upstream",
-      "label": "按接入方式获取目录",
+      "label": "密钥目录 + 公开目录",
       "variant": "dashed",
       "citations": [
         {
@@ -373,15 +373,16 @@
         },
         {
           "path": "src-tauri/src/channel_probe.rs",
-          "line": 24,
-          "end_line": 49
+          "line": 177,
+          "end_line": 191
         },
         {
           "path": "src-tauri/src/channel_probe.rs",
-          "line": 129,
-          "end_line": 151
+          "line": 253,
+          "end_line": 283
         }
-      ]
+      ],
+      "detail": "手动获取密钥目录。识别到接口提示后，用独立匿名请求补充同站公开目录。失败时保留密钥目录。"
     },
     {
       "id": "events",
