@@ -1,8 +1,8 @@
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import { ChevronRight, File, Files, FolderOpen } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { errorMessage } from "../../shared/errors";
-import { parseUnifiedDiff } from "../diff/unifiedDiff";
+import { countDiffLines } from "../diff/unifiedDiff";
 
 interface Props {
   items: Extract<ThreadItem, { type: "fileChange" }>[];
@@ -21,9 +21,7 @@ function summarize(items: Props["items"]): FileSummary[] {
   const summaries = new Map<string, FileSummary>();
   for (const item of items) {
     for (const change of item.changes) {
-      const parsed = parseUnifiedDiff(change.diff);
-      const additions = parsed.reduce((total, file) => total + file.additions, 0);
-      const deletions = parsed.reduce((total, file) => total + file.deletions, 0);
+      const { additions, deletions } = countDiffLines(change.diff);
       const existing = summaries.get(change.path);
       summaries.set(change.path, {
         path: change.path,
@@ -38,7 +36,7 @@ function summarize(items: Props["items"]): FileSummary[] {
 
 const kindLabels: Record<string, string> = { add: "新增", delete: "删除", update: "修改" };
 
-export function TurnFileChanges({ items, onOpenPath, onOpenInExplorer }: Props) {
+export const TurnFileChanges = memo(function TurnFileChanges({ items, onOpenPath, onOpenInExplorer }: Props) {
   const [error, setError] = useState("");
   async function open(path: string, action: (path: string) => void | Promise<void>) {
     setError("");
@@ -77,4 +75,7 @@ export function TurnFileChanges({ items, onOpenPath, onOpenInExplorer }: Props) 
       {error && <p role="alert">{error}</p>}
     </details>
   );
-}
+}, (previous, next) => previous.onOpenPath === next.onOpenPath
+  && previous.onOpenInExplorer === next.onOpenInExplorer
+  && previous.items.length === next.items.length
+  && previous.items.every((item, index) => item === next.items[index]));

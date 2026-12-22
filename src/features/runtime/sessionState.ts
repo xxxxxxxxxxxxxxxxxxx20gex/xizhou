@@ -19,13 +19,12 @@ import type { ItemGuardianApprovalReviewStartedNotification } from "../../genera
 import type { TerminalInteractionNotification } from "../../generated/app-server/v2/TerminalInteractionNotification";
 import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { TurnCompletedNotification } from "../../generated/app-server/v2/TurnCompletedNotification";
-import type { TurnDiffUpdatedNotification } from "../../generated/app-server/v2/TurnDiffUpdatedNotification";
 import type { TurnPlanUpdatedNotification } from "../../generated/app-server/v2/TurnPlanUpdatedNotification";
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
 import { userMessagePresentation } from "./userMessagePresentation";
 import {
   appendIndexedText, applyAgentDelta, applyPlanDelta, ensureTurnStartedAt, mergeCompletedTurn,
-  mergeSubmittedTurn, optimisticTurn, reconstructedDiffs, updateExistingItem, updateTurnItem, type TurnSubmission,
+  mergeSubmittedTurn, optimisticTurn, updateExistingItem, updateTurnItem, type TurnSubmission,
 } from "./turnReconciliation";
 import type { ThreadPermissions } from "../approvals/permissionModes";
 
@@ -37,7 +36,6 @@ export interface AgentSessionState {
   thread: Thread | null;
   history?: { older: string | null; focus?: HistoryAnchor };
   turns: Turn[];
-  diffsByTurnId: Record<string, string>;
   plansByTurnId: Record<string, TurnPlanUpdatedNotification>;
   activeItemTurnIds: Record<string, string>;
   mcpProgressByItemId: Record<string, McpToolCallProgressNotification>;
@@ -91,7 +89,6 @@ export type AgentSessionAction =
   | { type: "reasoningSummaryDelta"; notification: ReasoningSummaryTextDeltaNotification }
   | { type: "reasoningTextDelta"; notification: ReasoningTextDeltaNotification }
   | { type: "fileChangeUpdated"; notification: FileChangePatchUpdatedNotification }
-  | { type: "turnDiffUpdated"; notification: TurnDiffUpdatedNotification }
   | { type: "turnPlanUpdated"; notification: TurnPlanUpdatedNotification }
   | { type: "tokenUsageUpdated"; notification: ThreadTokenUsageUpdatedNotification }
   | { type: "threadSettingsUpdated"; notification: { threadId: string; threadSettings: ThreadSettings } }
@@ -105,7 +102,6 @@ export type AgentSessionAction =
 export const initialAgentSessionState: AgentSessionState = {
   thread: null,
   turns: [],
-  diffsByTurnId: {},
   plansByTurnId: {},
   activeItemTurnIds: {},
   mcpProgressByItemId: {},
@@ -116,17 +112,7 @@ export const initialAgentSessionState: AgentSessionState = {
 };
 
 function boundedTurns(turns: Turn[]) {
-  return turns.slice(-MAX_VISIBLE_TURNS);
-}
-
-function entriesForVisibleTurns<T>(
-  entries: Record<string, T>,
-  turns: Turn[],
-): Record<string, T> {
-  const visibleTurnIds = new Set(turns.map((turn) => turn.id));
-  return Object.fromEntries(
-    Object.entries(entries).filter(([turnId]) => visibleTurnIds.has(turnId)),
-  );
+  return turns.length > MAX_VISIBLE_TURNS ? turns.slice(-MAX_VISIBLE_TURNS) : turns;
 }
 
 function withTurns(state: AgentSessionState, turns: Turn[]): AgentSessionState {
@@ -136,8 +122,9 @@ function withTurns(state: AgentSessionState, turns: Turn[]): AgentSessionState {
   return {
     ...state,
     turns: visibleTurns,
-    diffsByTurnId: entriesForVisibleTurns(state.diffsByTurnId, visibleTurns),
-    plansByTurnId: entriesForVisibleTurns(state.plansByTurnId, visibleTurns),
+    plansByTurnId: Object.fromEntries(
+      Object.entries(state.plansByTurnId).filter(([turnId]) => visibleTurnIds.has(turnId)),
+    ),
     activeItemTurnIds: Object.fromEntries(
       Object.entries(state.activeItemTurnIds).filter(([, turnId]) => visibleTurnIds.has(turnId)),
     ),
@@ -240,7 +227,6 @@ export function agentSessionReducer(
         thread: { ...action.thread, turns: [] },
         history: action.history,
         turns: visibleTurns,
-        diffsByTurnId: reconstructedDiffs(visibleTurns),
         plansByTurnId: action.live?.plansByTurnId ?? {},
         activeItemTurnIds: action.live?.activeItemTurnIds ?? {},
         mcpProgressByItemId: action.live?.mcpProgressByItemId ?? {},
@@ -398,15 +384,6 @@ export function agentSessionReducer(
             ? { ...item, changes: action.notification.changes }
             : item,
         ),
-      };
-    case "turnDiffUpdated":
-      if (!state.turns.some((turn) => turn.id === action.notification.turnId)) return state;
-      return {
-        ...state,
-        diffsByTurnId: {
-          ...state.diffsByTurnId,
-          [action.notification.turnId]: action.notification.diff,
-        },
       };
     case "turnPlanUpdated":
       if (!state.turns.some((turn) => turn.id === action.notification.turnId)) return state;

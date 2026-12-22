@@ -378,7 +378,7 @@ describe("agentSessionReducer", () => {
     expect(state.turns[0]).toEqual(completed);
   });
 
-  it("accumulates command output and the latest turn diff", () => {
+  it("accumulates command output on the original item", () => {
     const command: ThreadItem = {
       type: "commandExecution",
       id: "command-1",
@@ -407,16 +407,10 @@ describe("agentSessionReducer", () => {
         delta: "16 tests passed",
       },
     });
-    const state = agentSessionReducer(streamed, {
-      type: "turnDiffUpdated",
-      notification: { threadId: "thread-1", turnId: "turn-1", diff: "+new line" },
-    });
-
-    expect(state.turns[0].items[0]).toEqual({ ...command, aggregatedOutput: "16 tests passed" });
-    expect(state.diffsByTurnId).toEqual({ "turn-1": "+new line" });
+    expect(streamed.turns[0].items[0]).toEqual({ ...command, aggregatedOutput: "16 tests passed" });
   });
 
-  it("reconstructs historical diffs from persisted file change items", () => {
+  it("keeps historical file changes and accepts a newer patch on the same item", () => {
     const fileChange: ThreadItem = {
       type: "fileChange",
       id: "change-1",
@@ -429,8 +423,14 @@ describe("agentSessionReducer", () => {
       thread: thread([turn("turn-1", [fileChange])]),
     });
 
-    expect(state.diffsByTurnId["turn-1"]).toContain("diff --git a/src/App.tsx b/src/App.tsx");
-    expect(state.diffsByTurnId["turn-1"]).toContain("+updated");
+    expect(state.turns[0].items).toEqual([fileChange]);
+    const changes = [{ ...fileChange.changes[0], diff: "-before\n+after" }];
+    const next = agentSessionReducer(state, {
+      type: "fileChangeUpdated",
+      notification: { threadId: "thread-1", turnId: "turn-1", itemId: fileChange.id, changes },
+    });
+    expect(next.turns[0].items).toEqual([{ ...fileChange, changes }]);
+    expect(state.turns[0].items).toEqual([fileChange]);
   });
 
   it("keeps the latest app-server token usage for the active session", () => {
@@ -462,7 +462,7 @@ describe("agentSessionReducer", () => {
     expect(state.tokenUsage).toEqual(tokenUsage);
   });
 
-  it("keeps only the latest 200 turns and reconstructs diffs for visible history", () => {
+  it("keeps only the latest 200 turns with their original file changes", () => {
     const turns = Array.from({ length: 205 }, (_, index) => turn(`turn-${index}`, [{
       type: "fileChange",
       id: `change-${index}`,
@@ -477,21 +477,15 @@ describe("agentSessionReducer", () => {
 
     expect(state.turns).toHaveLength(200);
     expect(state.turns[0].id).toBe("turn-5");
-    expect(Object.keys(state.diffsByTurnId)).toHaveLength(200);
-    expect(state.diffsByTurnId["turn-0"]).toBeUndefined();
-    expect(state.diffsByTurnId["turn-204"]).toContain("+204");
+    expect(state.turns[199].items[0]).toBe(turns[204].items[0]);
   });
 
-  it("removes diff and plan entries when their turn leaves visible history", () => {
+  it("removes plan entries when their turn leaves visible history", () => {
     const loaded = agentSessionReducer(initialAgentSessionState, {
       type: "loadThread",
       thread: thread(Array.from({ length: 200 }, (_, index) => turn(`turn-${index}`))),
     });
-    const withDiff = agentSessionReducer(loaded, {
-      type: "turnDiffUpdated",
-      notification: { threadId: "thread-1", turnId: "turn-0", diff: "+old" },
-    });
-    const withPlan = agentSessionReducer(withDiff, {
+    const withPlan = agentSessionReducer(loaded, {
       type: "turnPlanUpdated",
       notification: {
         threadId: "thread-1",
@@ -511,7 +505,6 @@ describe("agentSessionReducer", () => {
 
     expect(state.turns).toHaveLength(200);
     expect(state.turns[0].id).toBe("turn-1");
-    expect(state.diffsByTurnId).toEqual({});
     expect(state.plansByTurnId).toEqual({});
   });
 

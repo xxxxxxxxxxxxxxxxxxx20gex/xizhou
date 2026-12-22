@@ -331,7 +331,7 @@ export function useSideChat({
     anySubmitting: [...entries.current.values()].some((item) => item.submitting),
     error: entry?.error || (openError?.parentId === parentId ? openError.message : ""),
     draft: entry?.draft ?? "", setDraft, sendDraft,
-    tokenUsage: state.tokenUsage, diffsByTurnId: state.diffsByTurnId,
+    tokenUsage: state.tokenUsage,
     plansByTurnId: state.plansByTurnId, activeItemTurnIds: state.activeItemTurnIds,
     mcpProgressByItemId: state.mcpProgressByItemId, processEventsByTurnId: state.processEventsByTurnId,
     openChat, close, closeForParent, adoptDraft, discardDraft, send, answerQuestions, interrupt, reset, subscriptionHandlers,

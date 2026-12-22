@@ -159,19 +159,6 @@ export function appendIndexedText(values: string[], index: number, delta: string
   return next;
 }
 
-export function reconstructedDiffs(turns: Turn[]) {
-  return Object.fromEntries(turns.flatMap((turn) => {
-    const diff = turn.items
-      .filter((item) => item.type === "fileChange")
-      .flatMap((item) => item.changes.map((change) => change.diff.includes("diff --git ")
-        ? change.diff
-        : `diff --git a/${change.path} b/${change.path}\n--- a/${change.path}\n+++ b/${change.path}\n${change.diff}`))
-      .filter(Boolean)
-      .join("\n");
-    return diff ? [[turn.id, diff]] : [];
-  }));
-}
-
 export function applyAgentDelta(turns: Turn[], notification: AgentMessageDeltaNotification) {
   if (!turns.some((turn) => turn.id === notification.turnId)) {
     return applyAgentDelta([...turns, pendingTurn(notification.turnId)], notification);

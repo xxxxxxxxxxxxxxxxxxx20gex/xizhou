@@ -42,7 +42,6 @@ import type { ThreadProjectUpdatedNotification } from "../../generated/app-serve
 import type { ThreadUnarchivedNotification } from "../../generated/app-server/v2/ThreadUnarchivedNotification";
 import type { ToolRequestUserInputParams } from "../../generated/app-server/v2/ToolRequestUserInputParams";
 import type { TurnCompletedNotification } from "../../generated/app-server/v2/TurnCompletedNotification";
-import type { TurnDiffUpdatedNotification } from "../../generated/app-server/v2/TurnDiffUpdatedNotification";
 import type { TurnPlanUpdatedNotification } from "../../generated/app-server/v2/TurnPlanUpdatedNotification";
 import type { TurnStartedNotification } from "../../generated/app-server/v2/TurnStartedNotification";
 import type { WarningNotification } from "../../generated/app-server/v2/WarningNotification";
@@ -136,7 +135,6 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
     client.onNotification("item/reasoning/summaryTextDelta", (params) => dispatchActive<ReasoningSummaryTextDeltaNotification>(params, (notification) => ({ type: "reasoningSummaryDelta", notification }))),
     client.onNotification("item/reasoning/textDelta", (params) => dispatchActive<ReasoningTextDeltaNotification>(params, (notification) => ({ type: "reasoningTextDelta", notification }))),
     client.onNotification("item/fileChange/patchUpdated", (params) => dispatchActive<FileChangePatchUpdatedNotification>(params, (notification) => ({ type: "fileChangeUpdated", notification }))),
-    client.onNotification("turn/diff/updated", (params) => dispatchActive<TurnDiffUpdatedNotification>(params, (notification) => ({ type: "turnDiffUpdated", notification }))),
     client.onNotification("turn/plan/updated", (params) => dispatchActive<TurnPlanUpdatedNotification>(params, (notification) => ({ type: "turnPlanUpdated", notification }))),
     client.onNotification("item/started", (params) => dispatchActive<ItemStartedNotification>(params, (notification) => ({ type: "itemStarted", notification }))),
     client.onNotification("item/completed", (params) => dispatchActive<ItemCompletedNotification>(params, (notification) => ({ type: "itemCompleted", notification }))),

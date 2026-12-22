@@ -2,9 +2,9 @@
 
 - 模块职责：在时间线中汇总本轮文件变更，提供文件打开与定位入口。
 - 当前状态：展示文件数、路径、变更类型和增删行数，不展示逐行补丁。未删除的路径可打开当前文件或在资源管理器中定位；这不是历史文件快照。
-- 最近变更：文件变更集中在时间线，右侧提供[项目文件预览](workspace-thread-status.md)，不再重复渲染变更面板。
-- 当前接口：[TurnFileChanges](../../src/features/threads/TurnFileChanges.tsx) 遍历 `fileChange.changes`，由 [parseUnifiedDiff](../../src/features/diff/unifiedDiff.ts) 统计各项增删。同一路径累加次数并取最后一次变更类型，不能当作最终工作树的净差异。[会话状态](../../src/features/runtime/sessionState.ts) 另行接收和重建 `diffsByTurnId`，不是该摘要的数据源。
-- 已知问题：缺少超大补丁的解析预算与二进制专用提示。
-- 下一步：验证大型变更统计的耗时、内存与二进制文件展示边界。
-- 验证证据：2026-12-14，[质量基线](testing-release-status.md#当前验证基线)中的解析、会话状态和组件用例覆盖增删计数、历史重建、文件打开／定位回调与错误提示；不代表真实桌面定位验收。
-- 最后更新：2026-12-14
+- 最近变更：移除无界面消费者的整轮补丁缓存和历史补丁重建。主会话与侧聊沿用 Core 的 `fileChange` 项及 `item/fileChange/patchUpdated`，不依赖 `turn/diff/updated`，不修改内核握手和历史数据。
+- 当前接口：[TurnFileChanges](../../src/features/threads/TurnFileChanges.tsx) 遍历 `fileChange.changes`，从结构化字段取路径与变更类型。[countDiffLines](../../src/features/diff/unifiedDiff.ts) 单次扫描增删行，不为每行生成展示对象。同一路径累加次数并取最后一次类型，不能当作工作树净差异。流式回复只追加文字时复用原统计。
+- 已知问题：超大补丁首次扫描仍在主线程。二进制文件没有专用提示。
+- 下一步：用真实大项目复核首次读取开销。
+- 验证证据：2026-12-22，单测覆盖多文件与局部补丁、重复路径、实时更新、文件打开和定位。隔离 Core 0.177.4 配本机模拟网关，临时目录新增文件、修改已跟踪文件均收到结构化变更，未观察到整轮补丁通知。Node 22 单文件两万行样例预热后测 9 次，统计耗时中位数由约 8.0 ms 降至 0.36 ms，仅反映此样例。
+- 最后更新：2026-12-22

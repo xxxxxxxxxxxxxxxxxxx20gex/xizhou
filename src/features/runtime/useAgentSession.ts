@@ -643,7 +643,6 @@ export function useAgentSession(
     thread: sessionState.thread,
     turns: sessionState.turns,
     historyWindow,
-    diffsByTurnId: sessionState.diffsByTurnId,
     plansByTurnId: sessionState.plansByTurnId,
     activeItemTurnIds: sessionState.activeItemTurnIds,
     mcpProgressByItemId: sessionState.mcpProgressByItemId,

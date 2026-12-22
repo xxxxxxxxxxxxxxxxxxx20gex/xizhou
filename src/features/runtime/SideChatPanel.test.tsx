@@ -23,7 +23,6 @@ function fakeChat(overrides: Partial<SideChat> = {}) {
     setDraft: vi.fn(),
     sendDraft: vi.fn(async () => true),
     tokenUsage: null,
-    diffsByTurnId: {},
     plansByTurnId: {},
     activeItemTurnIds: {},
     mcpProgressByItemId: {},

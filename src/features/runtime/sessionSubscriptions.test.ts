@@ -153,12 +153,16 @@ describe("session subscriptions", () => {
     }));
 
     transport.emit({
-      method: "turn/diff/updated",
-      params: { threadId: "thread-other", turnId: "turn-1", diff: "ignored" },
+      method: "item/fileChange/patchUpdated",
+      params: { threadId: "thread-other", turnId: "turn-1", itemId: "other", changes: [] },
     });
     transport.emit({
       method: "turn/diff/updated",
-      params: { threadId: "thread-active", turnId: "turn-1", diff: "+kept" },
+      params: { threadId: "thread-active", turnId: "turn-1", diff: "+unused" },
+    });
+    transport.emit({
+      method: "item/fileChange/patchUpdated",
+      params: { threadId: "thread-active", turnId: "turn-1", itemId: "file", changes: [] },
     });
     transport.emit({
       method: "turn/started",
@@ -212,8 +216,8 @@ describe("session subscriptions", () => {
     });
 
     expect(actions).toEqual([{
-      type: "turnDiffUpdated",
-      notification: { threadId: "thread-active", turnId: "turn-1", diff: "+kept" },
+      type: "fileChangeUpdated",
+      notification: { threadId: "thread-active", turnId: "turn-1", itemId: "file", changes: [] },
     }]);
     expect(startedThreads).toEqual(["thread-background"]);
     expect(completedThreads).toEqual(["thread-background"]);
