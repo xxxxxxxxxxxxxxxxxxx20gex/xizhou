@@ -91,19 +91,20 @@ export function useSidebarProjects(home: string) {
     }
 
     async function add() {
-      if (current.current.busy) return;
+      if (current.current.busy) return false;
       current.current.busy = true;
       const generation = current.current.generation;
       setChoosing(true);
       try {
         const selected = await open({ directory: true, multiple: false, title: "添加项目" });
-        if (current.current.alive && current.current.generation === generation && typeof selected === "string" && selected.trim()) save(selected, false);
+        if (current.current.alive && current.current.generation === generation && typeof selected === "string" && selected.trim()) return save(selected, false);
       } catch {
         if (current.current.alive && current.current.generation === generation) setState(previous => ({ ...previous, error: "无法打开文件夹选择器，请重试。" }));
       } finally {
         current.current.busy = false;
         if (current.current.alive) setChoosing(false);
       }
+      return false;
     }
 
     return {

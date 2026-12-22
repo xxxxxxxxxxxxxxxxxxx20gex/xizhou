@@ -157,6 +157,7 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 | 普通对话工作目录 | 2026-12-16，`test:soft-notebook-layout`、`test:history-projects`、Vitest、Rust | Chrome 四尺寸双主题模拟目录选择、取消、长路径、重试、恢复默认、焦点及跨根分组。单测覆盖旧会话和自选项目保留、迟到读取、不可用目录、临时文件夹反复切换和数据目录双向隔离。未验收原生目录选择器或真实断盘启动。 |
 | 数据存储 | 2026-12-15，Chrome、Vitest、Rust、`runtime:probe-upgrade` 附加迁移专项 | 四尺寸双主题模拟选目录、长路径、取消、重试、仅切换、恢复默认、清理确认及沙箱忙态。单测覆盖切库补偿、异常索引、来源限制、占用、硬链接、复核变化和部分失败反馈。Windows 临时目录验证仅删除匹配项；真实 0.177.4 + 模拟 Responses 验证跨盘复制、图片字节、仅追加到新盘及移开原会话和图片目录后的冷恢复、续聊。未清理用户库或验收原生目录选择器。 |
 | 历史切换与分组 | 2026-12-15，Chrome 四尺寸深浅主题及 Windows UI 自动化 | 200px 侧栏验证单按钮、14px 图标、28px 点击区、键盘焦点与添加项目位置；248px 验证折叠、拖拽、移除与重新添加。隔离 WebView2 禁用 Runtime，验证归档往返与位置，不读写真实历史。 |
+| 历史分区 | 2026-12-22，Vitest、`test:history-projects`、`test:history-order-layout`、`test:workbench-layout` | Chrome 四尺寸双主题覆盖置顶、项目折叠、最近去重、恢复项目、组内排序、键盘和焦点。使用模拟会话与目录。 |
 | 历史排序与 Steer | 2026-12-14，`test:history-order-layout`；2026-10-14 Steer | 排序的持久化、分组、存储失败／上限、指针／键盘、取消和边缘滚动有单测与四尺寸证据；真实 Core＋本机模拟网关确认 steer 客户端 ID 经事件与历史回传。未使用收费模型。 |
 
 ### 内核与技能

@@ -126,16 +126,16 @@ it("ignores late picker results after scope change or unmount and blocks double 
   let resolve!: (path: string) => void;
   vi.mocked(open).mockImplementation(() => new Promise<string>(done => { resolve = done; }));
   const { result, rerender, unmount } = renderHook(({ scope }) => useSidebarProjects(scope), { initialProps: { scope: "first" } });
-  let pending!: Promise<void>;
+  let pending!: Promise<boolean>;
   act(() => { pending = result.current.add(); void result.current.add(); });
   expect(open).toHaveBeenCalledTimes(1);
   rerender({ scope: "second" });
   rerender({ scope: "first" });
-  await act(async () => { resolve("D:/late"); await pending; });
+  await act(async () => { resolve("D:/late"); expect(await pending).toBe(false); });
   expect(result.current.added).toEqual([]);
   act(() => { pending = result.current.add(); });
   unmount();
-  await act(async () => { resolve("D:/late"); await pending; });
+  await act(async () => { resolve("D:/late"); expect(await pending).toBe(false); });
   expect(localStorage.length).toBe(0);
 });
 
@@ -143,11 +143,11 @@ it("merges picker completion with intervening removals", async () => {
   let resolve!: (path: string) => void;
   vi.mocked(open).mockImplementation(() => new Promise<string>(done => { resolve = done; }));
   const { result } = renderHook(() => useSidebarProjects("cs"));
-  let pending!: Promise<void>;
+  let pending!: Promise<boolean>;
   act(() => { pending = result.current.add(); });
   act(() => { result.current.remove("D:/other"); });
   act(() => result.current.move("D:/b", "D:/a", false, ["D:/a", "D:/b"]));
-  await act(async () => { resolve("D:/new"); await pending; });
+  await act(async () => { resolve("D:/new"); expect(await pending).toBe(true); });
   expect(result.current.removed).toEqual(["d:/other"]);
   expect(result.current.added).toEqual(["d:/new"]);
   expect(result.current.order).toEqual(["d:/b", "d:/a"]);

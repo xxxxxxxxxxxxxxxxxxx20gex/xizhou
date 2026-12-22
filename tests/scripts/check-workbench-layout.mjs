@@ -88,9 +88,10 @@ try {
   await userCopy.click();
   await page.getByRole('button',{name:'已复制消息'}).locator('.lucide-check').waitFor();
   assert.equal(await page.evaluate(()=>window.copied),'请优化工作台的 UI 设计');
-  const historyRow=page.locator('.thread-row').first();
   const project=page.locator('.history-project').first();
+  const historyRow=project.locator('.thread-row').first();
   const heading=project.locator('summary');
+  await page.locator('.history-project').nth(1).locator('summary').click();
   assert.equal(await heading.locator('.lucide-chevron-down').count(),0);
   for (const theme of ['light','dark']) {
     await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
@@ -104,7 +105,7 @@ try {
     assert.equal(await page.locator('.history-project').nth(1).locator('.thread-row').first().isVisible(),true);
     await heading.focus();
     await page.keyboard.press('Enter');
-    assert.equal(await historyRow.isVisible(),true);
+    await historyRow.waitFor();
     assert.equal(await heading.locator('.history-folder-open').isVisible(),true);
     await page.keyboard.press('Space');
     assert.equal(await historyRow.isVisible(),false);
@@ -115,7 +116,7 @@ try {
     await heading.focus();
     assert.equal(await heading.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
     await page.keyboard.press('Space');
-    assert.equal(await historyRow.isVisible(),true);
+    await historyRow.waitFor();
     await heading.blur();
   }
   await page.mouse.move(width-1,height-1);
@@ -150,7 +151,7 @@ try {
   assert.equal(rowBefore.height,32,'history is not compact');
   assert.equal(await historyRow.evaluate(el=>getComputedStyle(el).boxShadow),'none');
   assert.equal(await page.locator('.history-project-heading').count(),2);
-  const running=page.locator('.thread-row.running .thread-indicator');
+  const running=page.locator('.history-project .thread-row.running .thread-indicator');
   assert.equal(await running.getAttribute("title"),'运行中');
   assert.equal(await running.textContent(),"");
   await title.hover(); const after=await title.boundingBox();

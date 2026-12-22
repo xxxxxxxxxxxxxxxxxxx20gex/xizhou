@@ -20,27 +20,48 @@ function projectGroupKey(cwd: string, defaultRoots?: ReadonlySet<string>) {
   return `project:${path}`;
 }
 
-/** Projects occupy the first section regardless of recent conversation activity. */
-export function historyGroups(ordered: Thread[], baseline: Thread[], defaultRoots?: ReadonlySet<string>, addedProjects: string[] = [], projectOrder: string[] = []) {
-  const groups = new Map<string, { key: string; label: string; path: string; pinned: boolean; threads: Thread[] }>();
-  for (const thread of orderThreadsByBranch(baseline)) {
-    const key = historyGroupKey(thread, defaultRoots);
-    if (groups.has(key)) continue;
-    const path = projectPath(thread.cwd);
-    const pinned = isThreadPinned(thread);
-    groups.set(key, { key, path, pinned, label: pinned ? "置顶" : key === "ordinary" ? "普通对话" : path.split("/").pop() || path, threads: [] });
-  }
-  for (const thread of ordered) groups.get(historyGroupKey(thread, defaultRoots))!.threads.push(thread);
-  for (const path of addedProjects) {
+type ProjectGroup = { path: string; label: string; threads: Thread[] };
+
+export function historyGroups(
+  ordered: Thread[], visible: Thread[], defaultRoots?: ReadonlySet<string>,
+  added: string[] = [], projectOrder: string[] = [], pinnedProjects: string[] = [],
+) {
+  const projects = new Map<string, ProjectGroup>();
+  function register(path: string) {
     const key = projectGroupKey(path, defaultRoots);
-    if (!groups.has(key) && key !== "ordinary") groups.set(key, { key, path, pinned: false, label: path.split("/").pop() || path, threads: [] });
+    if (key !== "ordinary" && !projects.has(key)) {
+      const normalized = projectPath(path);
+      projects.set(key, { path: normalized, label: normalized.split("/").pop() || normalized, threads: [] });
+    }
   }
-  const result = [...groups.values()];
+  for (const thread of orderThreadsByBranch(visible)) if (!isThreadPinned(thread)) register(thread.cwd);
+  for (const path of added) register(path);
+
+  const pinned: Thread[] = [];
+  const ordinary: Thread[] = [];
+  for (const thread of ordered) {
+    const key = historyGroupKey(thread, defaultRoots);
+    if (key === "pinned") pinned.push(thread);
+    else if (key === "ordinary") ordinary.push(thread);
+    else projects.get(key)!.threads.push(thread);
+  }
+
+  const folders = [...projects.values()];
   const names = new Map<string, number>();
-  for (const group of result) if (!group.pinned) names.set(group.label, (names.get(group.label) ?? 0) + 1);
-  for (const group of result) if (!group.pinned && group.key !== "ordinary" && names.get(group.label)! > 1) group.label = group.path;
+  for (const folder of folders) names.set(folder.label, (names.get(folder.label) ?? 0) + 1);
+  for (const folder of folders) if (names.get(folder.label)! > 1) folder.label = folder.path;
   const rank = new Map(projectOrder.map((path, index) => [projectPathKey(path), index]));
-  const projects = result.filter(group => group.key.startsWith("project:"));
-  projects.sort((a, b) => (rank.get(projectPathKey(a.path)) ?? rank.size) - (rank.get(projectPathKey(b.path)) ?? rank.size));
-  return projects.concat(result.filter(group => !group.key.startsWith("project:")));
+  const priority = new Set(pinnedProjects);
+  folders.sort((a, b) => {
+    const left = projectPathKey(a.path), right = projectPathKey(b.path);
+    return Number(priority.has(right)) - Number(priority.has(left))
+      || (rank.get(left) ?? rank.size) - (rank.get(right) ?? rank.size);
+  });
+
+  // Core supplies recency order. Only ordinary slots follow the user's manual order.
+  const ordinaryIds = new Set(ordinary.map(thread => thread.id));
+  let slot = 0;
+  const recent = visible.filter(thread => !isThreadPinned(thread))
+    .map(thread => ordinaryIds.has(thread.id) ? ordinary[slot++] : thread);
+  return { folders, pinned, ordinary, ordinaryIds, recent };
 }

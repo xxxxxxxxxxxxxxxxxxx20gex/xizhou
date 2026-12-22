@@ -29,7 +29,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .sidebar { grid-column: 1; display: flex; overflow: hidden; flex-direction: column; padding: 0; border-right: 1px solid var(--border-subtle); }
 .sidebar-hidden .sidebar { padding: 0; border-right: 0; visibility: hidden; }
 .sidebar-actions { display: flex; flex: 0 0 auto; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-2); }
-.sidebar-action { display: flex; width: 100%; min-height: var(--control-height); align-items: center; gap: var(--space-2); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-control); color: var(--text-secondary); text-align: left; background: transparent; font-size: var(--text-ui); cursor: pointer; transition: color var(--motion-fast), background-color var(--motion-fast); }
+.sidebar-action { display: flex; width: 100%; min-height: var(--control-height); align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-control); color: var(--text-secondary); text-align: left; background: transparent; font-size: var(--text-ui); cursor: pointer; transition: color var(--motion-fast), background-color var(--motion-fast); }
 .sidebar-action:hover { color: var(--text-primary); background: var(--surface-raised); }
 .sidebar-action-new { color: var(--text-primary); background: var(--surface-raised); }
 .sidebar-action-new:hover, .sidebar-action-new:focus-visible { color: var(--text-primary); background: var(--surface-selected); }
@@ -316,14 +316,25 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .composer-workspace-button:disabled { cursor: default; opacity: .5; }
 .composer-workspace-button svg { width: 16px; height: 16px; flex: 0 0 16px; stroke-width: 1.75; }
 .composer-workspace-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.history-project { position: relative; flex: 0 0 auto; min-width: 0; margin-bottom: var(--space-2); }
-.history-project-heading { display: flex; height: var(--control-height-large); align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border-radius: var(--radius-control); color: var(--text-secondary); font-size: var(--text-title); font-weight: 500; cursor: pointer; list-style: none; }
+.history-pinned, .history-projects, .history-recent { flex: none; min-width: 0; }
+.thread-list > :is(.history-projects, .history-recent):not(:first-child) { margin-top: var(--space-2); }
+.history-projects-header { display: flex; align-items: center; padding-right: var(--space-1); }
+.thread-list .history-section-title { display: flex; min-width: 0; min-height: var(--control-height); flex: 1; align-items: center; justify-content: flex-start; gap: var(--space-1); margin: 0; padding: 0 var(--space-3); border: none; border-radius: var(--radius-control); color: var(--text-muted); background: transparent; font: 600 var(--text-label)/16px var(--font-ui); list-style: none; }
+.thread-list :is(button, summary).history-section-title { cursor: pointer; }
+.thread-list :is(button, summary).history-section-title:is(:hover, :focus-visible) { color: var(--text-primary); }
+.thread-list .history-section-title:focus-visible { outline: 2px solid var(--accent-info); outline-offset: -2px; }
+.history-section-title::-webkit-details-marker { display: none; }
+.history-section-title svg { width: 13px; height: 13px; stroke-width: 2; }
+.history-pinned[open] > summary svg, .history-section-title[aria-expanded="true"] svg { transform: rotate(90deg); }
+.history-project { position: relative; flex: none; min-width: 0; }
+.history-project[open] + .history-project { margin-top: var(--space-1); }
+.history-project-heading { display: flex; height: 36px; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border-radius: var(--radius-control); color: var(--text-secondary); font-size: var(--text-title); font-weight: 500; cursor: pointer; list-style: none; }
 .history-project-heading::-webkit-details-marker { display: none; }
 .history-project-heading:hover { color: var(--text-primary); background: var(--surface-raised); }
 .history-project-heading:focus-visible { outline: 2px solid var(--accent-info); outline-offset: -2px; }
 .history-project[open] > .history-project-heading > .history-folder-closed,
 .history-project:not([open]) > .history-project-heading > .history-folder-open { display: none; }
-.history-project-heading svg { width: var(--icon-size); height: var(--icon-size); flex: 0 0 var(--icon-size); stroke-width: 1.75; }
+.history-project-heading svg { width: var(--icon-size); height: var(--icon-size); flex: 0 0 var(--icon-size); stroke-width: 1.6; }
 .history-project-heading span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-row { position: relative; display: grid; min-height: var(--control-height); grid-template-columns: minmax(0, 1fr); align-items: stretch; margin-left: calc(var(--thread-depth, 0) * var(--space-3)); border-radius: var(--radius-panel); transition: background-color var(--motion-fast); }
 .thread-row.branched::before { position: absolute; top: 0; bottom: 0; left: -8px; width: 1px; background: var(--border-default); content: ""; }
@@ -361,7 +372,7 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .thread-list .thread-main small.thread-feedback { color: var(--accent-success); font-family: var(--font-ui); }
 .thread-list .thread-main:hover .thread-title, .thread-list .thread-main:focus-visible .thread-title { color: var(--text-primary); }
 .thread-row:hover .thread-main, .thread-row:focus-within .thread-main { color: var(--text-primary); }
-.thread-pin-indicator { width: 13px; height: 13px; flex: 0 0 13px; margin-right: 5px; color: var(--accent-action); stroke-width: 1.75; }
+
 /* Hidden actions remain keyboard reachable without reserving a blank title column. */
 .thread-actions { position: absolute; top: 0; right: 0; bottom: 0; display: flex; width: 60px; align-items: center; justify-content: flex-end; gap: 2px; padding-right: 2px; opacity: 0; pointer-events: none; transition: opacity var(--motion-fast); }
 .thread-row:hover .thread-actions, .thread-row:focus-within .thread-actions, .thread-actions.menu-open { opacity: 1; pointer-events: auto; }

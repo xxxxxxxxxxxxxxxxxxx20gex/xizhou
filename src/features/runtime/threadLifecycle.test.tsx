@@ -6,6 +6,22 @@ import { useThreadController } from "./useThreadController";
 
 afterEach(cleanup);
 
+it.each(["other", "side"] as const)("rejects a %s resume result without replacing or detaching the current session", async kind => {
+  const { props, client, dispatch } = setup();
+  const { result } = renderHook(() => useThreadController(props));
+  await act(async () => { await result.current.openThread("thread-a"); });
+  const response = await client.resumeThread({ threadId: kind === "other" ? "thread-a" : "thread-b" });
+  if (kind === "side") response.thread = { ...response.thread, ephemeral: true, threadSource: "xizhou-side-chat" };
+  client.resumeThread.mockResolvedValueOnce(response);
+  dispatch.mockClear();
+  await act(async () => { expect(await result.current.openThread("thread-b")).toBe(false); });
+  expect(props.setError).toHaveBeenLastCalledWith(expect.stringContaining("不匹配"));
+  expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "loadThread" }));
+  expect(client.unsubscribeThread).not.toHaveBeenCalled();
+  expect(result.current.openingThreadId).toBeNull();
+  await act(async () => { expect(await result.current.openThread("thread-b")).toBe(true); });
+});
+
 it.each(["steer", "review"] as const)("does not let a stale %s release a newer open after reset", async action => {
   const { props, client, dispatch } = setup();
   const { result } = renderHook(() => useThreadController(props));

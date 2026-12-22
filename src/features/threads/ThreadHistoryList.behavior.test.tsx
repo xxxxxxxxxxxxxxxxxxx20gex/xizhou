@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -70,6 +70,32 @@ function props(overrides: Partial<ComponentProps<typeof ThreadHistoryList>> = {}
 }
 
 describe("ThreadHistoryList behavior", () => {
+  it("keeps project shortcuts usable when folded and reopens the section only after adding a project", async () => {
+    const values = props({ threads: [thread("a"), { ...thread("pin"), section: { id: PINNED_THREAD_SECTION_ID } } as Thread] });
+    const view = render(<ThreadHistoryList {...values} />);
+    expect([...view.container.querySelectorAll("nav > *")].map(node => node.getAttribute("aria-label"))).toEqual(["置顶", "项目"]);
+    const projects = screen.getByRole("button", { name: "项目" });
+    expect(view.container.querySelectorAll(".thread-main")).toHaveLength(2);
+    expect(screen.queryByRole("region", { name: "最近" })).toBeNull();
+    fireEvent.click(projects);
+    expect([...view.container.querySelectorAll("nav > *")].map(node => node.getAttribute("aria-label"))).toEqual(["置顶", "项目", "最近"]);
+    expect(view.container.querySelectorAll(".thread-main")).toHaveLength(2);
+    const recent = within(screen.getByRole("region", { name: "最近" }));
+    expect(recent.queryByText("pin")).toBeNull();
+    const shortcut = recent.getByRole("button", { name: "a" });
+    expect(shortcut.hasAttribute("aria-keyshortcuts")).toBe(false);
+    fireEvent.click(shortcut);
+    expect(values.onOpen).toHaveBeenCalledExactlyOnceWith("a");
+    vi.mocked(open).mockResolvedValueOnce(null).mockResolvedValueOnce("D:/new");
+    const add = screen.getByRole("button", { name: "添加项目" });
+    fireEvent.click(add);
+    await waitFor(() => expect(add.hasAttribute("disabled")).toBe(false));
+    expect(projects.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(add);
+    await waitFor(() => expect(projects.getAttribute("aria-expanded")).toBe("true"));
+    expect(screen.getByText("new")).toBeTruthy();
+  });
+
   it("does not restore a stale project menu after leaving and returning to a data scope", () => {
     const values = props({ orderScope: "first" });
     const view = render(<ThreadHistoryList {...values} />);
@@ -92,14 +118,18 @@ describe("ThreadHistoryList behavior", () => {
     expect(view.container.querySelector('.history-project-remove')).toBeNull();
   });
   it("moves projects with the keyboard, preserves disclosure and leaves member order unchanged", () => {
-    const values = props({ threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }, thread("c")] });
+    const values = props({ activeThreadId: "a", threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }, thread("c")] });
     const view = render(<ThreadHistoryList {...values} />);
     const group = view.container.querySelector<HTMLDetailsElement>('details[aria-label="work"]')!;
     group.open = false;
+    fireEvent(group, new Event("toggle"));
     const heading = group.querySelector("summary")!;
     fireEvent.keyDown(heading, { key: "ArrowDown", altKey: true });
     expect([...view.container.querySelectorAll("details")].map(el => el.getAttribute("aria-label"))).toEqual(["other", "work"]);
     expect(group.open).toBe(false);
+    expect(group.querySelector("[data-history-thread]")).toBeNull();
+    group.open = true;
+    fireEvent(group, new Event("toggle"));
     expect([...group.querySelectorAll("[data-history-thread]")].map(el => el.getAttribute("data-history-thread"))).toEqual(["a", "c"]);
     expect(values.onOpen).not.toHaveBeenCalled();
     view.rerender(<ThreadHistoryList {...values} archived />);
@@ -146,10 +176,10 @@ describe("ThreadHistoryList behavior", () => {
     const view = render(<ThreadHistoryList {...values} />);
     expect(view.container.querySelectorAll("summary")).toHaveLength(0);
     expect(screen.queryByText("普通对话")).toBeNull();
-    expect(view.container.querySelectorAll(".thread-list > [data-history-thread]")).toHaveLength(2);
+    expect(view.container.querySelectorAll(".history-recent > [data-history-thread]")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /移除项目/ })).toBeNull();
     fireEvent.keyDown(view.container.querySelector('[data-history-thread="a"] .thread-main')!, { key: "ArrowDown", altKey: true });
-    expect([...view.container.querySelectorAll(".thread-title-text")].map(el=>el.textContent)).toEqual(["b","a"]);
+    expect([...view.container.querySelectorAll("[data-history-thread] .thread-title-text")].map(el=>el.textContent)).toEqual(["b","a"]);
     expect(values.threads.map(t=>t.cwd)).toEqual([`${root}/2026-12-10`,"D:/daily/2026-12-09"]);
   });
   it("keeps project conversations nested under their project heading", () => {
@@ -163,37 +193,38 @@ describe("ThreadHistoryList behavior", () => {
     expect(view.container.querySelector('[data-history-thread="project"]')?.parentElement?.closest("details")?.classList.contains("project")).toBe(true);
   });
   it("uses native project disclosures and preserves their state on list updates", () => {
-    const values = props({ threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }] });
+    const values = props({ activeThreadId: "a", threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }] });
     const view = render(<ThreadHistoryList {...values} />);
     const group = view.container.querySelector<HTMLDetailsElement>("details.history-project")!;
     expect(group.open).toBe(true);
     expect(group.querySelector("summary.history-project-heading")).toBeTruthy();
     group.open = false;
+    fireEvent(group, new Event("toggle"));
     view.rerender(<ThreadHistoryList {...values} activeThreadId="a" threads={[{ ...thread("a"), name: "updated" }, values.threads[1]]} />);
     expect(group.open).toBe(false);
     expect(values.onOpen).not.toHaveBeenCalled();
-    expect(view.container.querySelectorAll<HTMLDetailsElement>("details")[1].open).toBe(true);
+    expect(view.container.querySelectorAll<HTMLDetailsElement>("details")[1].open).toBe(false);
     view.rerender(<ThreadHistoryList {...values} orderScope="other-home" />);
     expect(view.container.querySelector<HTMLDetailsElement>("details")!.open).toBe(true);
   });
   it("groups projects and limits keyboard moves to their visible siblings", () => {
     const a = thread("a"), b = { ...thread("b"), cwd: "D:/other" }, c = thread("c");
     const view = render(<ThreadHistoryList {...props({ threads: [a, b, c], activeThreadId: "a" })} />);
-    const rows = () => Array.from(view.container.querySelectorAll(".thread-title-text"), node => node.textContent);
-    expect(rows()).toEqual(["a", "c", "b"]);
+    const rows = () => Array.from(view.container.querySelectorAll("[data-history-thread] .thread-title-text"), node => node.textContent);
+    expect(rows()).toEqual(["a", "c"]);
     const main = view.container.querySelector<HTMLButtonElement>('[data-history-thread="a"] .thread-main')!;
     expect(main.getAttribute("aria-current")).toBe("page");
     expect(main.title).toContain("1970");
     expect(main.querySelector("small")).toBeNull();
     fireEvent.keyDown(main, { key: "ArrowDown", altKey: true });
-    expect(rows()).toEqual(["c", "a", "b"]);
+    expect(rows()).toEqual(["c", "a"]);
     fireEvent.keyDown(main, { key: "ArrowDown", altKey: true });
-    expect(rows()).toEqual(["c", "a", "b"]);
+    expect(rows()).toEqual(["c", "a"]);
   });
   it("keeps keyboard ordering without exposing redundant menu actions", () => {
     const values = props({ threads: [thread("a"), thread("b"), thread("c")] });
     const view = render(<ThreadHistoryList {...values} />);
-    const rows = () => Array.from(view.container.querySelectorAll(".thread-title-text"), (node) => node.textContent);
+    const rows = () => Array.from(view.container.querySelectorAll("[data-history-thread] .thread-title-text"), (node) => node.textContent);
     fireEvent.keyDown(view.container.querySelectorAll(".thread-main")[2], { key: "ArrowUp", altKey: true });
     expect(rows()).toEqual(["a", "c", "b"]);
     expect(values.onOpen).not.toHaveBeenCalled();
@@ -285,8 +316,8 @@ describe("ThreadHistoryList behavior", () => {
 
     const row = screen.getByRole("button", { name: /thread-1/ }).closest(".thread-row")!;
     expect(row.querySelectorAll(".thread-actions .compact-icon-button")).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "置顶" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "归档" })).toBeTruthy();
+    expect(within(row as HTMLElement).getByRole("button", { name: "置顶" })).toBeTruthy();
+    expect(within(row as HTMLElement).getByRole("button", { name: "归档" })).toBeTruthy();
     expect(screen.queryByRole("menu")).toBeNull();
   });
 

@@ -335,9 +335,13 @@ export function useThreadController(props: Props) {
       }
       const { thread: openedThread, permissions, history } = await resumeWithHistory(client, threadId, mode);
       if (!isCurrent()) return false;
-      if (target && (openedThread.id !== threadId || !target.allow(openedThread))) {
-        subscriptions.add(openedThread.id);
-        await unsubscribeIfIdle(openedThread.id);
+      if (openedThread.id !== threadId || !isMainConversation(openedThread) || (target && !target.allow(openedThread))) {
+        // Never detach an already open conversation or a side chat owned by another controller.
+        if (isMainConversation(openedThread) && !subscriptions.has(openedThread.id)) {
+          subscriptions.add(openedThread.id);
+          await unsubscribeIfIdle(openedThread.id);
+        }
+        if (!target) setError("返回的会话与所选主对话不匹配，请刷新历史后重试。");
         return false;
       }
       target?.onReady();
