@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { PersonalPackage } from "../extensions/pluginPackages";
 import { refreshSelectedSkills } from "../commands/skillSelection";
@@ -25,18 +25,40 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
   const [commandNotice, setCommandNotice] = useState("");
   const [commandPanel, setCommandPanel] = useState<"attachments" | "skills" | "mcp" | "review" | { plugins: string | PersonalPackage } | null>(null);
   const { composerIntent, setComposerIntent } = composer;
-  const editSubmittingRef = useRef(false);
+  const pendingEdit = useRef<typeof editingMessage>(null);
+  const submittingDraft = useRef<typeof composer.revision | null>(null);
   const composerRef = useRef<HTMLDivElement>(null);
   const collaborationMode = collaborationModeForIntent(composerIntent);
 
-  useEffect(() => setEditingMessage(null), [session.thread?.id]);
+  const pendingPlan = useRef<{ changed: boolean } | null>(null);
+  const threadId = session.thread?.id ?? null;
+  useEffect(() => setEditingMessage(null), [threadId]);
+  useLayoutEffect(() => () => {
+    pendingPlan.current = null;
+    pendingEdit.current = null;
+  }, [threadId, session.codexHome]);
+  useLayoutEffect(() => {
+    if (pendingPlan.current) pendingPlan.current.changed = true;
+  }, [draft, mentions, images, skills, composerIntent]);
 
   async function selectComposerIntent(selected: SelectableComposerIntent, toggle = true) {
     if (session.running) throw new Error("当前任务完成后才能切换计划或目标模式");
     const next = toggle ? toggleComposerIntent(composerIntent, selected) : selected;
     if (next === "plan" && composerIntent !== "plan" && session.thread) {
-      const activeGoal = session.threadGoal ?? await session.getThreadGoal();
-      if (activeGoal?.status === "active") throw new Error("请先在目标栏暂停当前目标，再切换到计划模式。");
+      if (pendingPlan.current) return;
+      const check = { changed: false };
+      pendingPlan.current = check;
+      try {
+        const activeGoal = session.threadGoal ?? await session.getThreadGoal();
+        if (pendingPlan.current !== check || session.currentThreadId() !== threadId) return;
+        if (!toggle && check.changed) throw Error("草稿已修改，请确认后重新发送。");
+        if (activeGoal?.status === "active") throw new Error("请先在目标栏暂停当前目标，再切换到计划模式。");
+      } catch (error) {
+        if (pendingPlan.current === check && session.currentThreadId() === threadId) throw error;
+        return;
+      } finally {
+        if (pendingPlan.current === check) pendingPlan.current = null;
+      }
     }
     setComposerIntent(next);
     setCommandNotice("");
@@ -100,8 +122,8 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
         return;
       }
       if (id === "plan") {
-        await selectComposerIntent("plan", !args);
-        if (!args) return;
+        const selected = await selectComposerIntent("plan", !args);
+        if (!args || !selected || session.currentThreadId() !== threadId) return;
         if (await sendDraft(args, "plan")) {
           setCommandNotice("计划请求已发送，Codex 将先输出计划而不是直接实施。");
         }
@@ -136,20 +158,25 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
     const message = draft.trim();
     if (!message && mentions.length === 0 && images.length === 0) return;
     if (editingMessage) {
-      if (editSubmittingRef.current) return;
-      editSubmittingRef.current = true;
+      if (pendingEdit.current) return;
+      pendingEdit.current = editingMessage;
+      const isCurrent = () => pendingEdit.current === editingMessage && session.currentThreadId() === editingMessage.threadId;
       try {
         const replacement = validatedUserInput(message, mentions, skills, images);
         await session.revertLastMessage(editingMessage.threadId, editingMessage.turnId, replacement);
+        if (!isCurrent()) return;
         setEditingMessage(null);
         if (await session.send(message, mentions, skills, collaborationMode, images)) {
-          clearSubmitted(); setCommandNotice("");
+          clearSubmitted();
+          if (isCurrent()) setCommandNotice("");
         }
       } catch (error) {
+        if (!isCurrent()) return;
         if (error instanceof ThreadRevertHistoryError) setEditingMessage(null);
         setUiError(errorMessage(error));
+      } finally {
+        if (pendingEdit.current === editingMessage) pendingEdit.current = null;
       }
-      finally { editSubmittingRef.current = false; }
       return;
     }
     const command = parseSlashCommand(message);
@@ -199,16 +226,22 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
   }
 
   async function submitWithMode(mode: "queue" | "steer") {
-    if (editingMessage) { await submit(); return; }
-    if (mode === "steer") {
-      if (parseSlashCommand(draft.trim())) {
-        setUiError("Steer 只支持普通消息，不能直接引导斜杠命令");
-        return;
+    const { revision } = composer;
+    if (submittingDraft.current === revision) return;
+    submittingDraft.current = revision;
+    try {
+      if (!editingMessage && mode === "steer") {
+        if (parseSlashCommand(draft.trim())) {
+          setUiError("Steer 只支持普通消息，不能直接引导斜杠命令");
+          return;
+        }
+        await steerCurrentTurn();
+      } else {
+        await submit();
       }
-      await steerCurrentTurn();
-      return;
+    } finally {
+      if (submittingDraft.current === revision) submittingDraft.current = null;
     }
-    await submit();
   }
 
   async function saveQueuedTurn(item: (typeof session.queuedTurns)[number]) {

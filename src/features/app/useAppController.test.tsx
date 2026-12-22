@@ -38,6 +38,7 @@ const session = vi.hoisted(() => ({
   canSteer: true,
   steer: vi.fn(async () => true),
   updateThreadSettings: vi.fn(async () => true),
+  currentThreadId: (): string | null => session.thread?.id ?? null,
   getThreadGoal: vi.fn(async () => null),
   acquireRuntimeChange: vi.fn(() => () => {}),
   restart: vi.fn(async () => true),
@@ -51,7 +52,7 @@ vi.mock("../runtime/useAgentSession", () => ({
   },
 }));
 vi.mock("../../shared/useDropPaths", () => ({ useDropPaths: vi.fn() }));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.clearAllMocks(); session.running = false; session.thread = { id: "thread-1", cwd: "C:/work" }; session.codexHome = "C:/CS"; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.clearAllMocks(); session.send.mockReset(); session.running = false; session.thread = { id: "thread-1", cwd: "C:/work" }; session.codexHome = "C:/CS"; });
 
 it("keeps separate drafts and references through navigation and discards them on directory change", () => {
   const { result, rerender } = renderHook(useAppController);
@@ -372,6 +373,88 @@ it.each(["queue", "steer"] as const)("preserves newer text and attachments after
   await act(async () => { finish(true); await done; });
   expect(result.current.draft).toBe("B");
   expect(result.current.images.map(image => image.name)).toEqual(["new"]);
+});
+
+it.each(["text", "attachment", "thread"] as const)("cancels a pending /plan after a change to the %s", async change => {
+  const { result, rerender } = renderHook(useAppController);
+  const image = { name: "a", path: "a.png" };
+  act(() => { result.current.setDraft("/plan A"); result.current.setImages([image]); });
+  let finish!: () => void;
+  session.getThreadGoal.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(null); }));
+  session.send.mockResolvedValue(false);
+  let done!: Promise<void>;
+  act(() => { done = result.current.submitWithMode("queue"); });
+  if (change === "text") act(() => result.current.setDraft("/plan AB"));
+  if (change === "attachment") act(() => result.current.setImages([]));
+  if (change === "thread") {
+    session.thread = { id: "other", cwd: "D:/other" };
+    rerender();
+    act(() => result.current.setDraft("other"));
+  }
+  await act(async () => { finish(); await done; });
+  session.send.mockResolvedValue(true);
+  if (change === "thread") {
+    expect(result.current.draft).toBe("other");
+    expect(result.current.uiError).toBe("");
+    session.thread = { id: "thread-1", cwd: "C:/work" };
+    rerender();
+  }
+  expect(result.current.draft).toBe(change === "text" ? "/plan AB" : "/plan A");
+  expect(result.current.images).toEqual(change === "attachment" ? [] : [image]);
+  expect(session.send).not.toHaveBeenCalled();
+  if (change !== "thread") expect(result.current.uiError).toContain("重新发送");
+  expect(result.current.composerIntent).toBe("default");
+});
+
+it("does not restore a duplicate draft when two submit events reach the same message", async () => {
+  const { result } = renderHook(useAppController);
+  act(() => result.current.setDraft("hello"));
+  session.send.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  await act(async () => {
+    await Promise.all([result.current.submitWithMode("queue"), result.current.submitWithMode("queue")]);
+  });
+  expect(session.send).toHaveBeenCalledOnce();
+  expect(result.current.draft).toBe("");
+});
+
+it("keeps a late history edit failure out of the new thread", async () => {
+  let fail!: (error: Error) => void;
+  session.revertLastMessage.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+  const { result, rerender } = renderHook(useAppController);
+  act(() => result.current.editLastMessage({ type: "userMessage", id: "u", clientId: null, content: [{ type: "text", text: "keep", text_elements: [] }] }));
+  let pending!: Promise<void>;
+  act(() => { pending = result.current.submitWithMode("queue"); });
+  session.thread = { id: "other", cwd: "D:/other" };
+  rerender();
+  await act(async () => { fail(new ThreadRevertHistoryError("stale")); await pending; });
+  expect(result.current.uiError).toBe("");
+  expect(session.send).not.toHaveBeenCalled();
+});
+
+it("ignores a delayed goal query error after switching threads", async () => {
+  let fail!: (error: Error) => void;
+  session.getThreadGoal.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+  const { result, rerender } = renderHook(useAppController);
+  session.thread = { id: "other", cwd: "D:/other" };
+  rerender();
+  await act(async () => { fail(new Error("stale")); });
+  expect(result.current.uiError).toBe("");
+});
+
+it("submits an unchanged /plan once and restores it once on failure", async () => {
+  const { result } = renderHook(useAppController);
+  act(() => result.current.setDraft("/plan A"));
+  session.getThreadGoal.mockClear();
+  session.send.mockResolvedValueOnce(false);
+  await act(async () => {
+    await Promise.all([result.current.submitWithMode("queue"), result.current.submitWithMode("queue")]);
+  });
+  expect(session.getThreadGoal).toHaveBeenCalledOnce();
+  expect(session.send).toHaveBeenCalledOnce();
+  expect(session.send).toHaveBeenCalledWith("A", [], [], "plan", []);
+  expect(result.current.draft).toBe("/plan A");
+  await act(() => result.current.submitWithMode("queue"));
+  expect(result.current.draft).toBe("");
 });
 
 it("clears the draft immediately and restores a failed submission to its owner with new edits", async () => {

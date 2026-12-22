@@ -232,7 +232,11 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
 
   useEffect(() => {
     if (!activeThreadId) return;
-    void readAuthoritativeGoal().catch((error) => setUiError(errorMessage(error)));
+    let active = true;
+    void readAuthoritativeGoal().catch((error) => {
+      if (active) setUiError(errorMessage(error));
+    });
+    return () => { active = false; };
   }, [activeThreadId, readAuthoritativeGoal]);
 
   useEffect(() => setSlashSelectedIndex(0), [slashQuery]);

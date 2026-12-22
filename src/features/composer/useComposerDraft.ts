@@ -86,6 +86,6 @@ export function useComposerDraft(directory: string, id: string, created?: string
     });
   }
 
-  return { queuedEdit: state.current.queuedEdit, setQueuedEdit, draft: revision.text, setDraft, mentions, setMentions, images, setImages, skills, setSkills,
+  return { revision, queuedEdit: state.current.queuedEdit, setQueuedEdit, draft: revision.text, setDraft, mentions, setMentions, images, setImages, skills, setSkills,
     composerIntent: intent, setComposerIntent, clearSubmitted, appendDraft };
 }

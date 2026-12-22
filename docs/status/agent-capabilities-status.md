@@ -2,9 +2,9 @@
 
 - 模块职责：把 app-server 的 Skill、MCP、上下文压缩、目标、计划和 Review 映射为 Composer `+` 菜单与 `/` 快捷命令体验。
 - 当前状态：工作台管理独立 Skill、用户级 MCP 和经确认安装的个人插件包，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：[MCP 配置](#mcp-配置与运行状态)支持逐行编辑本地命令参数、环境变量和流式 HTTP 请求头。
+- 最近变更：带正文的 `/plan` 在查询目标期间保留新编辑，切换会话后不再发送旧请求。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
-- 最后更新：2026-12-21
+- 最后更新：2026-12-22
 
 ## 管理页刷新
 
@@ -57,10 +57,12 @@
 
 ## 目标控制
 
-[目标提交](../../src/features/composer/useComposerSubmission.ts)与普通发送共用建会话、模型和插件过滤。[首轮执行](../../src/features/runtime/useTurnExecution.ts)先同步线程设置，再以用户来源激活目标，由 Core 自行启动。目标条展示权威目标，不伪造用户消息。暂停保留当前回合，编辑目标会重置用量并暂停，单改预算不重写目标。计划模式要求先暂停活动目标。提交结果未知时保留草稿，再提交前核对目标与最近回合。见[隔离实测](testing-release-status.md#对话能力隔离核对)。
+- [计划与目标](../../src/features/composer/useComposerSubmission.ts)共用输入框。进入计划模式前先确认没有活动目标。等待期间若正文、附件、技能或模式变化，保留最新草稿并提示确认后重发。切换会话后忽略原查询的结果和错误。
+- [目标启动](../../src/features/runtime/useTurnExecution.ts)复用建会话、模型和插件过滤。同步设置后由 Core 激活目标并启动首轮，不再另发 `turn/start`。提交结果未知时保留草稿，重试前核对目标与最近回合。
+- 目标条显示内核回执。暂停保留当前回合，编辑目标重置用量并暂停，单改预算保留目标状态。见[隔离实测](testing-release-status.md#对话能力隔离核对)。
 
 ## 风险与验证
 
 - 已知问题：Images 编辑与多参考图未完成真实服务验收。高德账号权限、配额与干净机器上的外部依赖也未验收。
 - 下一步：核验第三方 MCP OAuth 与系统凭据写入，验证干净 Windows 的随包技能安装。
-- 验证证据：[工作台与插件](testing-release-status.md#工作台与插件)记录界面与选择器覆盖，[内核与技能](testing-release-status.md#内核与技能)记录真实内核的启停、查询与冷恢复。2026-12-16，隔离 Core 0.177.4 识别 Debug 六个随包技能。两项文档技能和凭证管理分别启停，刷新目录后互不影响。2026-12-15 的更新回归覆盖旧副本确认、本地修改保护、拒绝后重查、备份、失败回移和原路径替换后的启停状态保留。
+- 验证证据：2026-12-22，[输入框回归](../../src/features/app/useAppController.test.tsx)覆盖计划查询期间改文、移除附件、切换会话、重复提交与失败恢复。[工作台与插件](testing-release-status.md#工作台与插件)记录界面与选择器覆盖，[内核与技能](testing-release-status.md#内核与技能)记录真实内核的启停、查询与冷恢复。2026-12-16，隔离 Core 0.177.4 识别 Debug 六个随包技能。两项文档技能和凭证管理分别启停，刷新目录后互不影响。2026-12-15 的更新回归覆盖旧副本确认、本地修改保护、拒绝后重查、备份、失败回移和原路径替换后的启停状态保留。
