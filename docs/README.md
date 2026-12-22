@@ -35,7 +35,7 @@
 | 个人插件安装授权、失败回退、`@` 引用栖舟办公、其他插件包或单项技能与编辑校验 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
 | 插件管理页刷新、MCP 按需查询与环境匹配 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |
 | 从历史搜索定位到原文，按可见范围读取回合和命令输出 | [SVG](diagrams/conversation-history.svg) | [Archify JSON](diagrams/conversation-history.architecture.json) | [任务时间线](status/timeline-status.md) · [目录与历史](status/workspace-thread-status.md#目录与历史) |
-| 后台任务提醒、应用内待办和返回原窗口 | [SVG](diagrams/task-return.svg) | [Archify JSON](diagrams/task-return.architecture.json) | [后台任务提醒](status/ui-shell-status.md#后台任务提醒) |
+| 会话红点、应用内待办、后台通知和返回原窗口 | [SVG](diagrams/task-return.svg) | [Archify JSON](diagrams/task-return.architecture.json) | [后台任务提醒](status/ui-shell-status.md#后台任务提醒) |
 
 [图文件目录](diagrams/) · [维护约定](../AGENTS.md#动态更新触发矩阵) · [Archify 图库](https://archify.si/zh/gallery)
 

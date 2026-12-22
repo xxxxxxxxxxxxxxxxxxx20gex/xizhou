@@ -2,13 +2,13 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "栖舟 · 后台任务如何提醒与返回",
+    "title": "栖舟 · 会话红点、后台通知与任务返回",
     "locale": "zh-CN",
     "output": "task-return.html",
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "0193c2f1086f3b10686d483dcad765d82fc48283"
+      "revision": "41b8753c375c776b2ed1a581a1897d57830f2f84"
     }
   },
   "layout": {
@@ -19,7 +19,7 @@
       "id": "core",
       "type": "external",
       "label": "Codex 内核",
-      "sublabel": "回合事件与反向请求",
+      "sublabel": "回合、回执与反向请求",
       "sources": [
         {
           "path": "src/features/runtime/sessionSubscriptions.ts",
@@ -30,6 +30,11 @@
           "path": "src/features/runtime/sessionSubscriptions.ts",
           "line": 208,
           "end_line": 212
+        },
+        {
+          "path": "src/features/runtime/sessionSubscriptions.ts",
+          "line": 165,
+          "end_line": 171
         }
       ],
       "icon": "server"
@@ -61,22 +66,52 @@
     {
       "id": "inapp",
       "type": "frontend",
-      "label": "应用内待办",
-      "sublabel": "圆点与待处理入口",
+      "label": "应用内状态",
+      "sublabel": "会话圆点与待办入口",
       "sources": [
         {
           "path": "src/features/threads/ThreadIndicator.tsx",
           "line": 13,
-          "end_line": 34
+          "end_line": 40
         },
         {
           "path": "src/features/interactions/ServerInteractionDialog.tsx",
           "line": 420,
           "end_line": 435
+        },
+        {
+          "path": "src/features/runtime/useThreadHistory.ts",
+          "line": 87,
+          "end_line": 117
         }
       ],
       "icon": "waiting",
-      "detail": "Windows 未允许通知时，仍可从应用内查看进度和待办。"
+      "detail": "未读、待审批或待回答的可见主会话各占一颗红点。同一会话的多个待办合并计数。"
+    },
+    {
+      "id": "badge",
+      "type": "backend",
+      "label": "图标红点",
+      "sublabel": "任务栏角标与托盘",
+      "sources": [
+        {
+          "path": "src-tauri/src/window_icon.rs",
+          "line": 33,
+          "end_line": 68
+        },
+        {
+          "path": "src-tauri/src/window_icon.rs",
+          "line": 73,
+          "end_line": 95
+        },
+        {
+          "path": "src-tauri/src/window_tray.rs",
+          "line": 12,
+          "end_line": 24
+        }
+      ],
+      "icon": "mail",
+      "detail": "顺时针最多 12 颗，悬停托盘查看实际数量。恢复主窗时重绘。系统通知权限不影响红点。"
     },
     {
       "id": "reminder",
@@ -166,8 +201,8 @@
         },
         {
           "path": "src-tauri/src/window_tray.rs",
-          "line": 11,
-          "end_line": 19
+          "line": 12,
+          "end_line": 24
         }
       ],
       "icon": "frontend"
@@ -208,6 +243,11 @@
           "path": "src/features/runtime/sessionSubscriptions.ts",
           "line": 208,
           "end_line": 212
+        },
+        {
+          "path": "src/features/runtime/sessionSubscriptions.ts",
+          "line": 165,
+          "end_line": 171
         }
       ],
       "variant": "emphasis"
@@ -226,7 +266,12 @@
         {
           "path": "src/features/threads/ThreadIndicator.tsx",
           "line": 13,
-          "end_line": 34
+          "end_line": 40
+        },
+        {
+          "path": "src/features/runtime/useThreadController.ts",
+          "line": 510,
+          "end_line": 518
         }
       ]
     },
@@ -315,8 +360,8 @@
         },
         {
           "path": "src/App.tsx",
-          "line": 609,
-          "end_line": 614
+          "line": 611,
+          "end_line": 616
         }
       ]
     },
@@ -356,6 +401,29 @@
         }
       ],
       "variant": "emphasis"
+    },
+    {
+      "id": "edge9",
+      "from": "inapp",
+      "to": "badge",
+      "label": "提醒开启时计数",
+      "citations": [
+        {
+          "path": "src/App.tsx",
+          "line": 163,
+          "end_line": 164
+        },
+        {
+          "path": "src/features/window/useTaskbarBadge.ts",
+          "line": 15,
+          "end_line": 28
+        },
+        {
+          "path": "src/features/window/useTaskbarBadge.ts",
+          "line": 30,
+          "end_line": 53
+        }
+      ]
     }
   ],
   "cards": [
