@@ -1,5 +1,5 @@
 import { ArrowUp, ChevronLeft, MessageCirclePlus, Plus, RefreshCw, Square, X } from "lucide-react";
-import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import type { Model } from "../../generated/app-server/v2/Model";
 import { ComposerResizeHandle } from "../composer/ComposerResizeHandle";
 import { ScopedModelPicker } from "../models/ScopedModelPicker";
@@ -15,6 +15,7 @@ interface Props {
   maximized: boolean;
   onToggleMaximize: () => void;
   onClose: (id: number) => void;
+  inputRef?: RefObject<HTMLTextAreaElement | null>;
   addingDisabled?: boolean;
   onBack?: () => void;
   onHide?: () => void;
@@ -80,7 +81,9 @@ function SideChatTabList({ chat, onClose }: Pick<Props, "chat" | "onClose">) {
   </div>;
 }
 
-function SideChatHeader({ chat, maximized, onToggleMaximize, onClose, onBack, onHide, addingDisabled }: Omit<Props, "loadModels">) {
+function SideChatHeader({
+  chat, maximized, onToggleMaximize, onClose, onBack, onHide, addingDisabled, focusInput,
+}: Omit<Props, "loadModels" | "inputRef"> & { focusInput: () => void }) {
   const restartDialog = useRef<HTMLDialogElement>(null);
   const canRestart = !addingDisabled && !!chat.thread && !chat.running && !chat.submitting;
 
@@ -90,7 +93,7 @@ function SideChatHeader({ chat, maximized, onToggleMaximize, onClose, onBack, on
         {onBack && <CompactIconButton className="side-chat-back" onClick={onBack} label="返回功能区" icon={<ChevronLeft aria-hidden="true" />} />}
         <SideChatTabList chat={chat} onClose={onClose} />
         <CompactIconButton className="side-chat-add" label="新建侧聊" icon={<Plus aria-hidden="true" />}
-          disabled={addingDisabled || !chat.thread} onClick={() => void chat.addChat()} />
+          disabled={addingDisabled || !chat.thread} onClick={() => { focusInput(); void chat.addChat(); }} />
         {chat.turns.length > 0 && chat.hasNewContext && <CompactIconButton
           className="side-chat-refresh" disabled={!canRestart} label="读取最新主对话" icon={<RefreshCw aria-hidden="true" />}
           onClick={() => restartDialog.current?.showModal()} />}
@@ -107,7 +110,7 @@ function SideChatHeader({ chat, maximized, onToggleMaximize, onClose, onBack, on
       <footer>
         <button className="secondary-button" type="button" onClick={() => restartDialog.current?.close()}>取消</button>
         <button className="primary-button" type="button" disabled={!canRestart}
-          onClick={() => { restartDialog.current?.close(); void chat.restartChat(); }}>刷新</button>
+          onClick={() => { restartDialog.current?.close(); focusInput(); void chat.restartChat(); }}>刷新</button>
       </footer>
     </dialog>
   </>;
@@ -116,14 +119,12 @@ function SideChatHeader({ chat, maximized, onToggleMaximize, onClose, onBack, on
 export function SideChatPanel(props: Props) {
   const { chat, loadModels } = props;
   const draft = chat.draft;
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const localInput = useRef<HTMLTextAreaElement>(null);
+  const inputRef = props.inputRef ?? localInput;
   const preparing = !chat.thread;
-  useLayoutEffect(() => {
-    const focused = document.activeElement;
-    if (!preparing && (focused === document.body || focused?.matches(".side-chat-add, .side-chat-refresh"))) {
-      inputRef.current?.focus({ preventScroll: true });
-    }
-  }, [chat.thread?.id, preparing]);
+  function focusInput() {
+    inputRef.current?.focus({ preventScroll: true });
+  }
 
   async function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -141,7 +142,7 @@ export function SideChatPanel(props: Props) {
 
   return (
     <section className="side-chat-panel" aria-label="侧边聊天">
-      <SideChatHeader {...props} />
+      <SideChatHeader {...props} focusInput={focusInput} />
       {chat.error && <div className="side-chat-error" role="alert">{chat.error}</div>}
       <div className="side-chat-body" role="tabpanel" id="side-chat-content" aria-labelledby={`side-chat-tab-${chat.activeTabId}`}>
         {chat.turns.length > 0 ? (
@@ -161,7 +162,7 @@ export function SideChatPanel(props: Props) {
           <div className="side-chat-empty">
             <strong>{preparing ? "正在准备侧聊…" : chat.hasNewContext ? "主对话有新回复" : chat.inheritedContext ? "已读取主对话" : "独立侧聊"}</strong>
             {!preparing && (chat.hasNewContext
-              ? <button type="button" disabled={props.addingDisabled || chat.submitting} onClick={() => void chat.restartChat()}>读取最新回复</button>
+              ? <button type="button" disabled={props.addingDisabled || chat.submitting} onClick={() => { focusInput(); void chat.restartChat(); }}>读取最新回复</button>
               : <span>{chat.inheritedContext ? "截至最近一次完整回复 · " : ""}只读访问</span>)}
           </div>
         )}
@@ -170,7 +171,7 @@ export function SideChatPanel(props: Props) {
         <ComposerResizeHandle inputRef={inputRef} variant="edge" />
         <textarea ref={inputRef} aria-label="侧聊消息" value={draft} onChange={(event) => chat.setDraft(event.target.value)} onKeyDown={handleKeyDown}
           placeholder={!chat.thread ? "正在准备侧聊…" : chat.running ? "可先起草，回复后再发送…" : "输入侧聊消息…"}
-          disabled={!chat.thread} readOnly={chat.submitting} rows={2} />
+          readOnly={preparing || chat.submitting} rows={2} />
         <div className="side-chat-composer-footer">
           <ScopedModelPicker key={chat.thread?.id} scope="侧聊" settings={chat.modelSettings} loadModels={loadModels}
             disabled={!chat.thread} running={chat.running} followsMain={chat.followsMain} onChange={chat.setModelOverride} />

@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { PermissionModeSelector } from "./features/approvals/PermissionModeSelector";
 import { AttachmentGallery, AttachmentPreviewDialog } from "./features/attachments/AttachmentGallery";
 import { ImageAnnotationContext } from "./features/attachments/ImageAnnotationContext";
@@ -181,8 +181,11 @@ function App() {
     root.toggleAttribute("data-animations-off", !personalization.uiAnimations);
     return () => root.removeAttribute("data-animations-off");
   }, [personalization.uiAnimations]);
-  const openSideChat = session.sideChat.openChat;
-
+  const sideChatInput = useRef<HTMLTextAreaElement>(null);
+  const [sideChatFocus, focusSideChat] = useState(0);
+  useLayoutEffect(() => {
+    if (sideChatFocus) sideChatInput.current?.focus({ preventScroll: true });
+  }, [sideChatFocus]);
 
   function toggleInspectorMaximized(view?: "chat" | "files") {
     setInspectorOpen(true);
@@ -208,18 +211,23 @@ function App() {
     }
   }, [inspectorView, session.thread?.id, session.sideChat.submitting, session.sideChat.thread, setInspectorView]);
 
+  function openSideChat() {
+    if (session.openingThreadId !== null) return;
+    setInspectorOpen(true);
+    setInspectorView("chat");
+    focusSideChat(request => request + 1);
+    void session.sideChat.openChat();
+  }
+  const onSideChatShortcut = useEffectEvent(openSideChat);
   useEffect(() => {
     const handleShortcut = (event: globalThis.KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.key.toLowerCase() !== "s") return;
       event.preventDefault();
-      if (session.openingThreadId !== null) return;
-      setInspectorOpen(true);
-      setInspectorView("chat");
-      void openSideChat();
+      onSideChatShortcut();
     };
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, [openSideChat, session.openingThreadId, setInspectorOpen, setInspectorView]);
+  }, []);
 
   async function openConversationPath(path: string) {
     const resolvedPath = currentProjectPath
@@ -518,7 +526,7 @@ function App() {
                 <span><strong>项目文件</strong></span>
                 <ChevronRight aria-hidden="true" />
               </button>
-              <button type="button" className="inspector-feature-entry" onClick={() => { setInspectorView("chat"); void openSideChat(); }} disabled={session.openingThreadId !== null || (session.sideChat.submitting && !session.sideChat.thread) || (!currentProjectPath && !session.sideChat.thread)}>
+              <button type="button" className="inspector-feature-entry" onClick={openSideChat} disabled={session.openingThreadId !== null || (session.sideChat.submitting && !session.sideChat.thread) || (!currentProjectPath && !session.sideChat.thread)}>
                 <span className="inspector-feature-icon"><MessageCircle aria-hidden="true" /></span>
                 <span><strong>侧边聊天</strong></span><kbd>Ctrl Alt S</kbd>
                 <ChevronRight aria-hidden="true" />
@@ -536,7 +544,7 @@ function App() {
           </>}
           {inspectorView === "chat" && <SideChatPanel
             key={session.thread?.id ?? "new"}
-            chat={session.sideChat} loadModels={loadModels} maximized={sideChatMaximized}
+            chat={session.sideChat} inputRef={sideChatInput} loadModels={loadModels} maximized={sideChatMaximized}
             onToggleMaximize={toggleInspectorMaximized}
             onHide={() => { setSideChatMaximized(false); setInspectorOpen(false); }}
             onBack={() => { setSideChatMaximized(false); setInspectorView("home"); }}

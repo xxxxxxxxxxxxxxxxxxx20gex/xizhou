@@ -60,6 +60,7 @@ describe("SideChatPanel", () => {
     const { rerender } = render(<SideChatPanel {...props} />);
     const add = screen.getByRole("button", { name: "新建侧聊" });
     fireEvent.click(add);
+    expect(document.activeElement).toBe(screen.getByLabelText("侧聊消息"));
     rerender(<SideChatPanel {...props} chat={{ ...chat, running: true, hasNewContext: true, turns: [fakeTurn("inProgress")] }} />);
     expect((screen.getByRole("button", { name: "读取最新主对话" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(add);
@@ -115,11 +116,30 @@ describe("SideChatPanel", () => {
     expect(onClose).toHaveBeenCalledExactlyOnceWith(1);
   });
 
-  it("does not submit while the ephemeral thread is still preparing", async () => {
+  it("does not move focus into a side chat restored with its parent", () => {
+    render(<SideChatPanel chat={fakeChat()} loadModels={loadModels} maximized={false} onToggleMaximize={vi.fn()} onClose={vi.fn()} />);
+    expect(document.activeElement).not.toBe(screen.getByLabelText("侧聊消息"));
+  });
+
+  it("lets the shortcut focus the pending input and respects later focus changes", () => {
+    const inputRef = { current: null as HTMLTextAreaElement | null };
+    const props = { inputRef, loadModels, maximized: false, onToggleMaximize: vi.fn(), onClose: vi.fn() };
+    const panel = (chat: SideChat) => <><input aria-label="主消息" /><SideChatPanel {...props} chat={chat} /></>;
+    const { rerender } = render(panel(fakeChat({ thread: null })));
+    const main = screen.getByLabelText("主消息");
+    main.focus();
+    inputRef.current?.focus();
+    expect(document.activeElement).toBe(screen.getByLabelText("侧聊消息"));
+    main.focus();
+    rerender(panel(fakeChat()));
+    expect(document.activeElement).toBe(main);
+  });
+
+  it("does not submit while the ephemeral thread is still preparing", () => {
     const chat = fakeChat({ thread: null });
     render(<SideChatPanel chat={chat} loadModels={loadModels} maximized={false} onToggleMaximize={vi.fn()} onClose={vi.fn()} />);
     const textbox = screen.getByRole("textbox");
-    expect((textbox as HTMLTextAreaElement).disabled).toBe(true);
+    expect((textbox as HTMLTextAreaElement).readOnly).toBe(true);
     expect((screen.getByRole("button", { name: "发送" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(textbox, { target: { value: "不会丢失" } });
     expect(chat.sendDraft).not.toHaveBeenCalled();
