@@ -54,13 +54,19 @@ try {
       await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
       await page.getByText("示例回答 239",{exact:true}).waitFor();
       const frame = page.locator('[data-turn-id="239"]');
-      await frame.locator(".activity-command-card").waitFor({ state:"attached" });
+      await frame.locator(".turn-process-disclosure").waitFor({ state:"attached" });
+      assert.equal(await frame.locator(".command-drawer").count(),0);
       assert.equal(await page.evaluate(()=>window.outputs),0);
       for (const selector of [".turn-process-disclosure",".command-drawer",".activity-command-card"]) {
         const summary = frame.locator(selector+" > summary");
-        if (await summary.count()) await summary.click();
+        assert.equal(await page.evaluate(()=>window.outputs),0);
+        await summary.click();
       }
       await frame.getByText("重试",{exact:true}).click();
+      await frame.getByText("输出回读成功").waitFor();
+      const disclosure = frame.locator(".turn-process-disclosure > summary");
+      await disclosure.click();
+      await disclosure.click();
       await frame.getByText("输出回读成功").waitFor();
       assert.equal(await page.evaluate(()=>window.outputs),2);
       await page.locator(".timeline").evaluate(el=>el.scrollTop=0);

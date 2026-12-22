@@ -272,8 +272,9 @@ const Timeline = memo(function Timeline({
   }, [jump, scrollToTop, updateBottomState]);
 
   const focus = historyWindow?.focus;
+  const focusedTurn = focus && turns.find(turn => turn.id === focus.turnId);
   useLayoutEffect(() => {
-    if (!focus) return;
+    if (!focus || !focusedTurn) return;
     const scroller = scrollerRef.current;
     const message = Array.from(scroller?.querySelectorAll<HTMLElement>("[data-message-id]") ?? [])
       .find(el => el.dataset.messageId === focus.itemId && el.closest<HTMLElement>("[data-turn-id]")?.dataset.turnId === focus.turnId);
@@ -286,7 +287,7 @@ const Timeline = memo(function Timeline({
     updateVisibleStart();
     message.classList.add("history-match");
     return () => message.classList.remove("history-match");
-  }, [focus, scrollToTop, updateBottomState, updateVisibleStart]);
+  }, [focus, focusedTurn, scrollToTop, updateBottomState, updateVisibleStart]);
 
   useEffect(() => {
     const previous = previousActivityRef.current;
@@ -443,6 +444,7 @@ const Timeline = memo(function Timeline({
             </button>}
             <ConversationTurn
               turn={turn}
+              focused={turn === focusedTurn}
               active={running && turn.status === "inProgress"}
               retryingMessage={running && turn.status === "inProgress" ? retryingMessage : null}
               canFork={Boolean(onFork && threadId && !forkDisabled && turn.status !== "inProgress" && !(running && turnIndex === turns.length - 1))}

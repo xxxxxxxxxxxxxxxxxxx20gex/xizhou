@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ActivityDetails } from "./ActivityDetails";
 import type { SavedCommand } from "../runtime/useHistoryWindow";
 import { errorMessage } from "../../shared/errors";
 import {
@@ -190,7 +191,6 @@ function SavedOutput({ load }: { load: () => Promise<string> }) {
 }
 
 export function TurnActivityItem({ item, readFile }: Props) {
-  const [expanded, setExpanded] = useState(false);
   const readOutput = item.type === "commandExecution" ? (item as SavedCommand).readOutput : undefined;
   if (item.type === "userMessage" || item.type === "agentMessage") return null;
   if (item.type === "reasoning" && item.content.length === 0) {
@@ -204,14 +204,17 @@ export function TurnActivityItem({ item, readFile }: Props) {
     ? " activity-command-card"
     : item.type === "reasoning" ? " activity-reasoning-card" : "";
   return (
-    <details className={`activity-card${itemClass}`} onToggle={event => { if (event.currentTarget.open) setExpanded(true); }}>
-      <summary>
+    <ActivityDetails className={`activity-card${itemClass}`}
+      summary={<>
         <span className="activity-icon">{activityIcon(item)}</span>
         <strong>{activityTitle(item)}</strong>
         {statusText(item) && <small>{statusText(item)}</small>}
         <i><ChevronDown aria-hidden="true" /></i>
-      </summary>
-      <div className="activity-body"><ActivityBody item={item} readFile={readFile} />{expanded && readOutput && <SavedOutput load={readOutput} />}</div>
-    </details>
+      </>}>
+      <div className="activity-body">
+        <ActivityBody item={item} readFile={readFile} />
+        {readOutput && <SavedOutput load={readOutput} />}
+      </div>
+    </ActivityDetails>
   );
 }

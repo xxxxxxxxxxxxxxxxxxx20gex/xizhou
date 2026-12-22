@@ -215,13 +215,13 @@ describe("conversation timing", () => {
     const turn = { ...completedTurn(), items: [command] };
     const markup = renderTurn(turn);
 
-    expect(markup).toContain("运行命令");
+    expect(markup).toContain("运行了命令");
     expect(markup).toContain("pnpm test");
-    expect(markup).toContain("16 tests passed");
+    expect(markup).not.toContain("16 tests passed");
     expect(markup).toContain("已处理 8s");
     expect(markup).toContain('class="turn-activity-stream"');
-    expect(markup).toContain('class="activity-card activity-command-card"');
-    expect(markup).not.toContain('class="activity-card activity-command-card" open=""');
+    expect(markup).toContain('class="command-drawer"');
+    expect(markup).not.toContain('activity-command-card');
   });
 
   it("keeps an active command collapsed while it is running", () => {
@@ -251,10 +251,10 @@ describe("conversation timing", () => {
       />,
     );
 
-    expect(markup).toContain('class="activity-card activity-command-card"');
-    expect(markup).not.toContain('class="activity-card activity-command-card" open=""');
+    expect(markup).toContain('class="command-drawer"');
+    expect(markup).not.toContain('activity-command-card');
     expect(markup).toContain('class="turn-activity-stream" role="status"');
-    expect(markup).toContain("运行中");
+    expect(markup).toContain("正在执行命令");
     expect(markup).not.toContain("<small>inProgress</small>");
   });
 
@@ -293,7 +293,7 @@ describe("conversation timing", () => {
     expect(markup).toContain('class="turn-process-disclosure"');
     expect(markup).toContain("用时 8秒");
     expect(markup).not.toContain(" · 8s");
-    expect(markup).toContain("检查完成");
+    expect(markup).not.toContain("检查完成");
     expect(markup).toContain("最终回答");
     expect(markup).not.toContain('class="turn-process-disclosure" open=""');
   });
@@ -351,7 +351,7 @@ describe("conversation timing", () => {
     const markup = renderTurn({ ...completedTurn(), items: [tool, fileChange, command, answer] });
 
     expect(markup).toContain("调用了工具、编辑了文件并运行了命令 · 8秒");
-    expect(markup).toContain("pnpm test");
+    expect(markup).not.toContain("pnpm test");
     expect(markup).not.toContain("加载了工具");
   });
 
@@ -375,7 +375,7 @@ describe("conversation timing", () => {
 
     expect(markup.indexOf("当前是什么模型")).toBeLessThan(markup.indexOf("用时 8秒"));
     expect(markup.indexOf("用时 8秒")).toBeLessThan(markup.indexOf("当前使用 GPT 模型。"));
-    expect(markup).toContain("已压缩会话上下文");
+    expect(markup).not.toContain("已压缩会话上下文");
   });
 
   it("renders multiple native process items as one continuous activity stream", () => {
@@ -416,7 +416,7 @@ describe("conversation timing", () => {
     );
 
     expect(markup).toContain("正在处理");
-    expect(markup).toContain("运行命令");
+    expect(markup).toContain("正在执行命令");
     expect(markup).not.toContain('class="turn-activity-group" open=""');
   });
 
@@ -473,10 +473,8 @@ describe("conversation timing", () => {
 
     expect(markup).toContain("查看过程");
     expect(markup).not.toContain("用时");
-    expect(markup).toMatch(/class="[^"]*\bturn-commentary\b[^"]*"/);
-    expect(markup).toContain("我先检查项目结构。");
-    expect(markup).toContain('class="activity-reasoning-note"');
-    expect(markup.indexOf("我先检查项目结构。")).toBeLessThan(markup.indexOf("定位核心模块"));
+    expect(markup).not.toContain("我先检查项目结构。");
+    expect(markup).not.toContain("定位核心模块");
     expect(markup).toMatch(/class="[^"]*\bagent-response\b[^"]*"/);
     expect(markup).toContain("检查完成。");
   });

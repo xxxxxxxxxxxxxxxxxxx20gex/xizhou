@@ -1,6 +1,7 @@
 import { ChevronDown, Terminal } from "lucide-react";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import { formatTurnDuration } from "./conversationTiming";
+import { ActivityDetails } from "./ActivityDetails";
 import { TurnActivityItem } from "./TurnActivityItem";
 
 type CommandItem = Extract<ThreadItem, { type: "commandExecution" }>;
@@ -23,8 +24,8 @@ export function CommandDrawer({ items }: Props) {
     ? items.length > 1 ? `${items.length} 个命令` : ""
     : formatTurnDuration(command.durationMs);
   return (
-    <details className="command-drawer">
-      <summary>
+    <ActivityDetails className="command-drawer"
+      summary={<>
         <span className="activity-icon"><Terminal aria-hidden="true" /></span>
         <span className="command-drawer-label">
           <strong>{drawerStatus(items)}</strong>
@@ -32,10 +33,10 @@ export function CommandDrawer({ items }: Props) {
         </span>
         {meta && <small>{meta}</small>}
         <i><ChevronDown aria-hidden="true" /></i>
-      </summary>
+      </>}>
       <div className="command-drawer-list">
         {items.map((item) => <TurnActivityItem item={item} key={item.id} />)}
       </div>
-    </details>
+    </ActivityDetails>
   );
 }

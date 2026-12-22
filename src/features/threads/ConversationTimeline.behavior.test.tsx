@@ -6,6 +6,7 @@ import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { Turn } from "../../generated/app-server/v2/Turn";
 import { ConversationTimeline } from "./ConversationTimeline";
 import { ConversationTurn } from "./ConversationTurn";
+import type { HistoryWindow } from "../runtime/useHistoryWindow";
 import { parseQuestionReply } from "../runtime/asyncQuestionReply";
 
 function turn(id: string, text: string, answered = false): Turn {
@@ -18,6 +19,14 @@ function turn(id: string, text: string, answered = false): Turn {
   const items: ThreadItem[] = [message];
   if (answered) items.push({ type: "agentMessage", id: `answer-${id}`, text: `回答 ${text}`, phase: null, moderation: null, memoryCitation: null, questions: null, delivery: null });
   return { id, items, clientTurnId: null, rootTurnId: null, itemsView: "full", status: "completed", error: null, startedAt: null, completedAt: null, durationMs: null };
+}
+
+function historyWindow(turns: Turn[], focus?: HistoryWindow["focus"]): HistoryWindow {
+  return {
+    turns, latestTurns: turns, focus, jump: 0, busy: false, restoring: false, older: null, newer: null, error: "",
+    load: vi.fn(async () => {}), savePage: vi.fn(), hasPosition: () => false, forget: () => false,
+    reveal: vi.fn(), goLatest: vi.fn(), issue: () => "", retry: vi.fn(),
+  };
 }
 
 function sizeScroller() {
@@ -39,6 +48,48 @@ describe("ConversationTimeline native scroll controller", () => {
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
     cleanup();
+  });
+
+  it("mounts completed steps and command output on demand, preserving them on reopen", () => {
+    const record = turn("1", "检查工具", true);
+    record.items.splice(1, 0,
+      { type: "agentMessage", id: "progress", text: "开始检查", phase: "commentary",
+        moderation: null, memoryCitation: null, questions: null, delivery: null },
+      { type: "reasoning", id: "r", summary: ["检查完成"], content: [] },
+      { type: "commandExecution", id: "cmd", command: "pnpm test", pluginId: null, scriptPath: null,
+        cwd: "C:/work", source: "agent", processId: null, status: "completed", commandActions: [],
+        aggregatedOutput: "16 tests passed", exitCode: 0, durationMs: 500 });
+    const { container } = render(<ConversationTimeline turns={[record]} running={false} />);
+    function toggle(selector: string, open: boolean) {
+      const details = container.querySelector<HTMLDetailsElement>(selector)!;
+      details.open = open;
+      fireEvent(details, new Event("toggle"));
+    }
+    expect(container.textContent).toContain("回答 检查工具");
+    expect(container.querySelector(".turn-process-content")).toBeNull();
+    toggle(".turn-process-disclosure", true);
+    expect(container.querySelector(".turn-commentary")?.textContent).toContain("开始检查");
+    expect(container.querySelector(".activity-reasoning-note")?.textContent).toContain("检查完成");
+    expect(container.textContent).toMatch(/开始检查.*检查完成/s);
+    expect(container.textContent).toContain("pnpm test");
+    expect(container.querySelector(".activity-command-card")).toBeNull();
+    toggle(".command-drawer", true);
+    expect(container.textContent).not.toContain("16 tests passed");
+    toggle(".activity-command-card", true);
+    const body = screen.getByText("16 tests passed");
+    toggle(".turn-process-disclosure", false);
+    toggle(".turn-process-disclosure", true);
+    expect(screen.getByText("16 tests passed")).toBe(body);
+  });
+
+  it("reveals a searched commentary inside a collapsed history turn", () => {
+    const record = turn("1", "检查工具", true);
+    record.items.splice(1, 0, { type: "agentMessage", id: "note", text: "定位这一段", phase: "commentary",
+      moderation: null, memoryCitation: null, questions: null, delivery: null });
+    const history = historyWindow([record], { turnId: record.id, itemId: "note", turnCursor: "here" });
+    const view = render(<ConversationTimeline turns={[record]} running={false} historyWindow={history} />);
+    expect(view.container.querySelector<HTMLDetailsElement>(".turn-process-disclosure")?.open).toBe(true);
+    expect(view.container.querySelector(".history-match")?.textContent).toContain("定位这一段");
   });
 
   it("batches only streaming appends, flushing replacements and final text immediately", () => {
@@ -102,7 +153,7 @@ describe("ConversationTimeline native scroll controller", () => {
     });
     const reveal = vi.fn();
     const turns = ["1", "2"].map(id => ({ ...turn(id, "test"), itemsView: "summary" as const }));
-    const history = { reveal, issue: () => "", latestTurns: turns } as unknown as import("../runtime/useHistoryWindow").HistoryWindow;
+    const history = { ...historyWindow(turns), reveal };
     const view = render(<ConversationTimeline historyWindow={history} turns={turns} running={false} />);
     expect(observe).toHaveBeenCalledTimes(2);
     const first = observe.mock.calls[0][0];

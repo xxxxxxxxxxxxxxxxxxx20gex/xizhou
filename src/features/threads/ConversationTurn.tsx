@@ -6,6 +6,7 @@ import type { McpToolCallProgressNotification } from "../../generated/app-server
 import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { TurnPlanUpdatedNotification } from "../../generated/app-server/v2/TurnPlanUpdatedNotification";
 import { formatMessageTimestamp, formatTurnDuration, turnDurationMs } from "./conversationTiming";
+import { ActivityDetails } from "./ActivityDetails";
 import { TurnActivityGroup } from "./TurnActivityGroup";
 import { TurnFileChanges } from "./TurnFileChanges";
 import { TurnPlanView } from "./TurnPlanView";
@@ -20,6 +21,7 @@ import { presentedItem } from "./agentMessagePresentation";
 
 interface Props {
   turn: Turn;
+  focused?: boolean;
   active: boolean;
   retryingMessage?: string | null;
   canFork: boolean;
@@ -164,6 +166,7 @@ function Answer({ text, active, onOpenPath, onOpenError }: Pick<Props, "active" 
 
 export const ConversationTurn = memo(function ConversationTurn({
   turn,
+  focused,
   active,
   retryingMessage = null,
   canFork,
@@ -185,10 +188,6 @@ export const ConversationTurn = memo(function ConversationTurn({
   const blocks = orderedTurnBlocks(items);
   const firstUserMessageId = items.find((item) => item.type === "userMessage")?.id;
   const answerItems = items.filter((item): item is Extract<ThreadItem, { type: "agentMessage" }> => item.type === "agentMessage" && item.phase !== "commentary" && hasVisibleContent(item));
-  const activityItems = items.filter((item) => hasVisibleContent(item)
-    && item.type !== "userMessage"
-    && item.type !== "fileChange"
-    && !(item.type === "agentMessage" && item.phase !== "commentary"));
   const firstUserBlockIndex = blocks.findIndex((block) => block.type === "user");
   const firstActivityBlockIndex = blocks.findIndex((block) => block.type === "activity");
   const finalActivityBlockIndex = lastActivityBlockIndex(blocks);
@@ -242,11 +241,11 @@ export const ConversationTurn = memo(function ConversationTurn({
           {block.type === "activity" && (
             collapseCompletedProcess
               ? blockIndex === firstActivityBlockIndex && (
-                <details className="turn-process-disclosure">
-                  <summary>
+                <ActivityDetails className="turn-process-disclosure" eager={focused}
+                  summary={<>
                     {completedProcessSummary(items, durationMs)}
                     <ChevronRight aria-hidden="true" />
-                  </summary>
+                  </>}>
                   <div className="turn-process-content">
                     {activityBlocks.map((activityBlock) => (
                       <TurnActivityGroup
@@ -268,7 +267,7 @@ export const ConversationTurn = memo(function ConversationTurn({
                       />
                     ))}
                   </div>
-                </details>
+                </ActivityDetails>
               )
               : <TurnActivityGroup
                 items={block.items}
@@ -311,7 +310,7 @@ export const ConversationTurn = memo(function ConversationTurn({
         </Fragment>
       ))}
       {!active && <TurnResourceOutputs items={items} readFile={readFile} pathExists={pathExists} onOpenPath={onOpenPath} onOpenInExplorer={onOpenInExplorer} />}
-      {active && !turn.id.startsWith("local-turn:") && answerItems.length === 0 && activityItems.length === 0 && (
+      {active && !turn.id.startsWith("local-turn:") && answerItems.length === 0 && firstActivityBlockIndex < 0 && (
         <TurnActivityGroup
           items={[]}
           active
