@@ -18,16 +18,17 @@ import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { ThreadReadState } from "../../generated/app-server/v2/ThreadReadState";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import { ContextMenu, type ContextMenuAction } from "../../shared/ContextMenu";
-import { writeClipboardText } from "./clipboard";
+import { writeClipboardText } from "../../shared/clipboard";
 import { SessionActionConfirmDialog } from "./SessionActionConfirmDialog";
 import { ThreadIndicator, type Indicator } from "./ThreadIndicator";
 import { HistorySearch, type SearchProps } from "./HistorySearch";
 import { useHistoryOrder } from "./useHistoryOrder";
 import { useHistoryDrag } from "./useHistoryDrag";
-import { historyGroupKey, historyGroups, historyProjectKey } from "./historyGroups";
+import { projectPathKey } from "../../shared/projectPath";
+import { isThreadPinned } from "../runtime/threadSection";
+import { historyGroupKey, historyGroups } from "./historyGroups";
 import type { useSidebarProjects } from "./useSidebarProjects";
 import {
-  isThreadPinned,
   threadReference,
   threadReferenceKind,
   threadTitle,
@@ -83,12 +84,12 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
   const projects = props.projects;
   const viewToggle = useRef<HTMLButtonElement>(null);
   const hiddenPaths = new Set(projects.removed);
-  const visibleThreads = props.threads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd)));
-  const defaultRoots = useMemo(() => new Set(props.defaultProjectRoots?.map(historyProjectKey)), [props.defaultProjectRoots]);
+  const visibleThreads = props.threads.filter(thread => !hiddenPaths.has(projectPathKey(thread.cwd)));
+  const defaultRoots = useMemo(() => new Set(props.defaultProjectRoots?.map(projectPathKey)), [props.defaultProjectRoots]);
   const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived, defaultRoots);
   const orderedThreads = order.ordered;
-  const groups = historyGroups(orderedThreads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd))), visibleThreads, defaultRoots, props.archived ? [] : projects.added, projects.order);
-  const isPinnedProject = (path: string) => projects.pinned.includes(historyProjectKey(path));
+  const groups = historyGroups(orderedThreads.filter(thread => !hiddenPaths.has(projectPathKey(thread.cwd))), visibleThreads, defaultRoots, props.archived ? [] : projects.added, projects.order);
+  const isPinnedProject = (path: string) => projects.pinned.includes(projectPathKey(path));
   groups.sort((a, b) => Number(b.key.startsWith("project:") && isPinnedProject(b.path)) - Number(a.key.startsWith("project:") && isPinnedProject(a.path)));
   const canReorder = !props.archived && !props.disabled && !props.loading && !props.actionThreadId;
   const dragScope = `${props.orderScope ?? "default"}:${props.archived}:${JSON.stringify(props.defaultProjectRoots)}`;
@@ -96,9 +97,9 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
   const projectGroups = groups.filter(group => group.key.startsWith("project:"));
   function moveProject(source: string, target: string, after: boolean) {
     if (!canReorder) return;
-    projects.move(source, target, after, projectGroups.map(group => historyProjectKey(group.path)));
+    projects.move(source, target, after, projectGroups.map(group => projectPathKey(group.path)));
   }
-  const projectDrag = useHistoryDrag(projectGroups.map(group => ({ id: historyProjectKey(group.path), group: isPinnedProject(group.path) ? "pinned-projects" : "projects" })), canReorder, moveProject, "data-history-project", dragScope);
+  const projectDrag = useHistoryDrag(projectGroups.map(group => ({ id: projectPathKey(group.path), group: isPinnedProject(group.path) ? "pinned-projects" : "projects" })), canReorder, moveProject, "data-history-project", dragScope);
   const [projectMenu, setProjectMenu] = useState<{ path: string; scope: string; x: number; y: number; anchor: HTMLElement } | null>(null);
   if (projectMenu && (projectMenu.scope !== dragScope || !projectGroups.some(group => group.path === projectMenu.path))) setProjectMenu(null);
   const closeProjectMenu = useCallback(() => setProjectMenu(null), []);
@@ -269,7 +270,7 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
         )}
         {groups.map((group) => group.key === "ordinary" ? (
           <Fragment key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`}>{renderThreads(group)}</Fragment>
-        ) : <details className={`history-project ${group.pinned ? "pinned" : "project"}`} key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label} data-history-project={group.pinned ? undefined : historyProjectKey(group.path)}>
+        ) : <details className={`history-project ${group.pinned ? "pinned" : "project"}`} key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label} data-history-project={group.pinned ? undefined : projectPathKey(group.path)}>
           <summary className="history-project-heading" title={group.pinned ? "置顶会话" : `${group.path}\n拖动调整项目顺序，或按 Alt+↑ / Alt+↓`}
             onContextMenu={event => {
               if (group.pinned) return;
@@ -281,7 +282,7 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
             }}
             aria-keyshortcuts={!group.pinned && canReorder ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
             onPointerDown={event => {
-              if (!group.pinned && !(event.target as Element).closest("button")) projectDrag.pointerDown(event, historyProjectKey(group.path));
+              if (!group.pinned && !(event.target as Element).closest("button")) projectDrag.pointerDown(event, projectPathKey(group.path));
             }}
             onPointerMove={projectDrag.pointerMove}
             onPointerUp={projectDrag.pointerUp}
@@ -299,7 +300,7 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
           >
             {group.pinned ? <Pin aria-hidden="true" /> : <><Folder className="history-folder-closed" aria-hidden="true" /><FolderOpen className="history-folder-open" aria-hidden="true" /></>}
             <span>{group.label}</span>
-            {!group.pinned && projectDrag.target?.id === historyProjectKey(group.path) && <span aria-hidden="true" className={`project-drop-marker ${projectDrag.target.after ? "after" : "before"}`} />}
+            {!group.pinned && projectDrag.target?.id === projectPathKey(group.path) && <span aria-hidden="true" className={`project-drop-marker ${projectDrag.target.after ? "after" : "before"}`} />}
             {!group.pinned && isPinnedProject(group.path) && <Pin aria-label="已置顶项目" />}
           </summary>
           {group.threads.length === 0 && <p className="sidebar-empty">暂无会话</p>}

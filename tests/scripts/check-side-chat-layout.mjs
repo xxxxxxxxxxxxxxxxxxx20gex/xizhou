@@ -67,7 +67,7 @@ const {default:React}=await import('/node_modules/.vite/deps/react.js');
 const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
 await import('/src/styles/tokens.css'); await import('/src/App.css');
 const {useSideChat}=await import('/src/features/runtime/useSideChat.ts');
-const {SideChatPanel}=await import('/src/features/runtime/SideChatPanel.tsx');
+const {SideChatPanel}=await import('/src/features/app/SideChatPanel.tsx');
 const {fakeThread,fakeTurn,settings}=await import('/src/features/runtime/sideChatTestFixtures.ts');
 const {appendOpenAiBuiltinModels}=await import('/src/features/models/channels.ts');
 const loadModels=async()=>appendOpenAiBuiltinModels([]);

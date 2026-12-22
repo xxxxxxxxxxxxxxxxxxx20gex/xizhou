@@ -5,7 +5,7 @@ import { errorMessage } from "../../shared/errors";
 import { threadPermissions } from "../approvals/permissionModes";
 import type { AppServerClient } from "./appServerClient";
 import type { AgentSessionAction } from "./sessionState";
-import { isThreadPinned, PINNED_THREAD_SECTION_ID } from "../threads/threadPresentation";
+import { isThreadPinned, PINNED_THREAD_SECTION_ID } from "./threadSection";
 
 interface Props {
   onThreadDeleted?: (threadId: string) => void;

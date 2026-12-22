@@ -1,5 +1,5 @@
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
-import { historyProjectKey } from "../threads/historyGroups";
+import { projectPathKey } from "../../shared/projectPath";
 import type { PersonalPackage } from "./pluginPackages";
 
 const packageSuffix = "@xizhou-local";
@@ -14,7 +14,7 @@ export type Rule = { name: string; scope: string; mode: PluginMode };
 
 function key(home: string) {
   if (!home) throw Error("插件目录尚未就绪。");
-  return "xizhou.plugin-policy:" + historyProjectKey(home);
+  return "xizhou.plugin-policy:" + projectPathKey(home);
 }
 
 export function readRules(home: string): Rule[] {
@@ -32,7 +32,7 @@ export function readRules(home: string): Rule[] {
 }
 
 export function scopeKey({ cwd, threadId }: Scope) {
-  return threadId ? "thread:" + threadId : cwd ? "project:" + historyProjectKey(cwd) : "global";
+  return threadId ? "thread:" + threadId : cwd ? "project:" + projectPathKey(cwd) : "global";
 }
 
 export function writeRule(home: string, name: string, scope: string, mode: PluginMode | null) {

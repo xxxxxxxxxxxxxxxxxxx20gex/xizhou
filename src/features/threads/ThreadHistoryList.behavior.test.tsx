@@ -7,10 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import { ThreadHistoryList as HistoryList } from "./ThreadHistoryList";
 import { useSidebarProjects } from "./useSidebarProjects";
-import { writeClipboardText } from "./clipboard";
-import { PINNED_THREAD_SECTION_ID } from "./threadPresentation";
+import { writeClipboardText } from "../../shared/clipboard";
+import { PINNED_THREAD_SECTION_ID } from "../runtime/threadSection";
 
-vi.mock("./clipboard", () => ({ writeClipboardText: vi.fn(async () => undefined) }));
+vi.mock("../../shared/clipboard", () => ({ writeClipboardText: vi.fn(async () => undefined) }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 function ThreadHistoryList(props: Omit<ComponentProps<typeof HistoryList>, "projects">) {

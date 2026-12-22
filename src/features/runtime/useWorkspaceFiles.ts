@@ -4,7 +4,7 @@ import type { FsReadDirectoryEntry } from "../../generated/app-server/v2/FsReadD
 import type { FsChangedNotification } from "../../generated/app-server/v2/FsChangedNotification";
 import type { AppServerClient } from "./appServerClient";
 import { resolveLinkedProjectPath } from "../workspaces/workspaceState";
-import { formatFileSize, MAX_PREVIEW_BYTES } from "../workspaces/filePreview";
+import { formatFileSize, MAX_PREVIEW_BYTES } from "../../shared/filePreview";
 
 type EnsureConnected = () => Promise<AppServerClient>;
 export type DisposeWorkspaceWatch = () => void | Promise<void>;

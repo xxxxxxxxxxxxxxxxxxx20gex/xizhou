@@ -5,7 +5,7 @@ import { ComposerResizeHandle } from "../composer/ComposerResizeHandle";
 import { ScopedModelPicker } from "../models/ScopedModelPicker";
 import { ConversationTimeline } from "../threads/ConversationTimeline";
 import { CompactIconButton } from "../../shared/CompactIconButton";
-import type { SideChat } from "./useSideChat";
+import type { SideChat } from "../runtime/useSideChat";
 import "./SideChatPanel.css";
 
 interface Props {

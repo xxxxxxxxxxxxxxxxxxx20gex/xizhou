@@ -1,19 +1,11 @@
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import { isMainConversation } from "../runtime/threadSource";
-import { isThreadPinned, orderThreadsByBranch } from "./threadPresentation";
-
-function projectPath(cwd: string) {
-  const path = cwd.replace(/^\\\\\?\\UNC\\/i, "//").replace(/^\\\\\?\\/, "").replace(/\\/g, "/");
-  return path.replace(/\/+$/, "") || "/";
-}
-
-export function historyProjectKey(cwd: string) {
-  const path = projectPath(cwd);
-  return /^(?:[a-z]:|\/\/)/i.test(path) ? path.toLowerCase() : path;
-}
+import { projectPath, projectPathKey } from "../../shared/projectPath";
+import { isThreadPinned } from "../runtime/threadSection";
+import { orderThreadsByBranch } from "./threadPresentation";
 
 export function visibleMainThread(thread: Thread, hidden: readonly string[]) {
-  return isMainConversation(thread) && !hidden.includes(historyProjectKey(thread.cwd));
+  return isMainConversation(thread) && !hidden.includes(projectPathKey(thread.cwd));
 }
 
 export function historyGroupKey(thread: Thread, defaultRoots?: ReadonlySet<string>) {
@@ -22,7 +14,7 @@ export function historyGroupKey(thread: Thread, defaultRoots?: ReadonlySet<strin
 }
 
 function projectGroupKey(cwd: string, defaultRoots?: ReadonlySet<string>) {
-  const path = historyProjectKey(cwd);
+  const path = projectPathKey(cwd);
   const parent = path.slice(0, path.lastIndexOf("/"));
   if (defaultRoots?.has(parent) && /\/\d{4}-\d{2}-\d{2}$/.test(path)) return "ordinary";
   return `project:${path}`;
@@ -47,8 +39,8 @@ export function historyGroups(ordered: Thread[], baseline: Thread[], defaultRoot
   const names = new Map<string, number>();
   for (const group of result) if (!group.pinned) names.set(group.label, (names.get(group.label) ?? 0) + 1);
   for (const group of result) if (!group.pinned && group.key !== "ordinary" && names.get(group.label)! > 1) group.label = group.path;
-  const rank = new Map(projectOrder.map((path, index) => [historyProjectKey(path), index]));
+  const rank = new Map(projectOrder.map((path, index) => [projectPathKey(path), index]));
   const projects = result.filter(group => group.key.startsWith("project:"));
-  projects.sort((a, b) => (rank.get(historyProjectKey(a.path)) ?? rank.size) - (rank.get(historyProjectKey(b.path)) ?? rank.size));
+  projects.sort((a, b) => (rank.get(projectPathKey(a.path)) ?? rank.size) - (rank.get(projectPathKey(b.path)) ?? rank.size));
   return projects.concat(result.filter(group => !group.key.startsWith("project:")));
 }

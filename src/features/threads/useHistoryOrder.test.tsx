@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Thread } from "../../generated/app-server/v2/Thread";
-import { PINNED_THREAD_SECTION_ID } from "./threadPresentation";
+import { PINNED_THREAD_SECTION_ID } from "../runtime/threadSection";
 import { useHistoryOrder } from "./useHistoryOrder";
 
 const thread = (id: string, pinned = false) => ({ id, cwd: "C:/fixture", section: pinned ? { id: PINNED_THREAD_SECTION_ID } : null } as Thread);

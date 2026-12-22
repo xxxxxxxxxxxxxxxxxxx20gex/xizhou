@@ -1,5 +1,5 @@
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
-import { historyProjectKey } from "../threads/historyGroups";
+import { projectPathKey } from "../../shared/projectPath";
 
 export type Member =
   | { type: "skill"; path: string; name: string; pluginId: string | null }
@@ -13,7 +13,7 @@ export interface PluginGroup {
 
 export function memberKey(member: Member) {
   return member.type === "mcp" ? "mcp:" + member.name
-    : JSON.stringify([member.pluginId, historyProjectKey(member.path), member.name]);
+    : JSON.stringify([member.pluginId, projectPathKey(member.path), member.name]);
 }
 
 export function skillMember(skill: SkillMetadata): Member {
@@ -52,7 +52,7 @@ function validate(groups: PluginGroup[]) {
 
 function storageKey(home: string) {
   if (!home) throw new Error("请等待数据目录就绪。");
-  return "xizhou.plugin-groups:" + historyProjectKey(home);
+  return "xizhou.plugin-groups:" + projectPathKey(home);
 }
 
 export function readGroups(home: string) {

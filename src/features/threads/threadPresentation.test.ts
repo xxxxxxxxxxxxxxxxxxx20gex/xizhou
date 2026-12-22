@@ -1,8 +1,8 @@
+import { PINNED_THREAD_SECTION_ID } from "../runtime/threadSection";
 import { describe, expect, it } from "vitest";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import {
   orderThreadsByBranch,
-  PINNED_THREAD_SECTION_ID,
   threadBranchIndent,
   threadReference,
   threadReferenceKind,

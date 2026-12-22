@@ -10,7 +10,7 @@ import { ActivityDetails } from "./ActivityDetails";
 import { TurnActivityGroup } from "./TurnActivityGroup";
 import { TurnFileChanges } from "./TurnFileChanges";
 import { TurnPlanView } from "./TurnPlanView";
-import { writeClipboardText } from "./clipboard";
+import { writeClipboardText } from "../../shared/clipboard";
 import { MarkdownContent } from "./MarkdownContent";
 import { AttachmentGallery } from "../attachments/AttachmentGallery";
 import { userMessagePresentation } from "../runtime/userMessagePresentation";

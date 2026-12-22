@@ -3,13 +3,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { createPortal } from "react-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { ContextMenuPolicy } from "./ContextMenuPolicy";
-import { writeClipboardText } from "../threads/clipboard";
+import { writeClipboardText } from "../../shared/clipboard";
 import { MarkdownContent } from "../threads/MarkdownContent";
 import { TurnFileChanges } from "../threads/TurnFileChanges";
 import { TurnResourceOutputs } from "../threads/TurnResourceOutputs";
 import { ImageAttachmentPreview } from "../attachments/AttachmentGallery";
 
-vi.mock("../threads/clipboard", () => ({ writeClipboardText: vi.fn() }));
+vi.mock("../../shared/clipboard", () => ({ writeClipboardText: vi.fn() }));
 
 it("copies resolved paths from reply links, resource thumbnails and file changes", async () => {
   const writeText = vi.mocked(writeClipboardText).mockResolvedValue();

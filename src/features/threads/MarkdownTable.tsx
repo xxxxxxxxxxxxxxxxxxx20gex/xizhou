@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, CircleAlert, Copy } from "lucide-react";
 import { CompactIconButton } from "../../shared/CompactIconButton";
-import { writeClipboardText } from "./clipboard";
+import { writeClipboardText } from "../../shared/clipboard";
 
 export function MarkdownTable({ children }: { children?: ReactNode }) {
   const table = useRef<HTMLTableElement>(null);

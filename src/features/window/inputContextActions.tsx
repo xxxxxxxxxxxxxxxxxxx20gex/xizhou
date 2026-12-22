@@ -1,6 +1,6 @@
 import { ClipboardPaste, Copy, TextSelect } from "lucide-react";
 import type { ContextMenuAction } from "../../shared/ContextMenu";
-import { writeClipboardText } from "../threads/clipboard";
+import { writeClipboardText } from "../../shared/clipboard";
 
 export function inputContextActions(target: HTMLElement): ContextMenuAction[] {
   const input = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ? target : null;

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import { historyGroupKey, historyGroups } from "./historyGroups";
-import { PINNED_THREAD_SECTION_ID } from "./threadPresentation";
+import { PINNED_THREAD_SECTION_ID } from "../runtime/threadSection";
 
 const thread = (id: string, cwd: string) => ({ id, cwd, section: null } as Thread);
 

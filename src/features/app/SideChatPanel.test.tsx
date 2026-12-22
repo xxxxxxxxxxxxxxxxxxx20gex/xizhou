@@ -3,8 +3,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SideChatPanel } from "./SideChatPanel";
-import type { SideChat } from "./useSideChat";
-import { settings } from "./sideChatTestFixtures";
+import type { SideChat } from "../runtime/useSideChat";
+import { settings } from "../runtime/sideChatTestFixtures";
 import { appendOpenAiBuiltinModels } from "../models/channels";
 
 const loadModels = async () => appendOpenAiBuiltinModels([]);

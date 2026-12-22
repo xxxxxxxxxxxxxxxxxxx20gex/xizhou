@@ -2,9 +2,9 @@
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MarkdownContent } from "./MarkdownContent";
-import { writeClipboardText } from "./clipboard";
+import { writeClipboardText } from "../../shared/clipboard";
 
-vi.mock("./clipboard", () => ({ writeClipboardText: vi.fn(async () => {}) }));
+vi.mock("../../shared/clipboard", () => ({ writeClipboardText: vi.fn(async () => {}) }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 it("copies only the selected table as TSV, including headers, empty cells and formatted text", async () => {

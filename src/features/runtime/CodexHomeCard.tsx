@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { HardDrive } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../shared/errors";
-import { formatFileSize } from "../workspaces/filePreview";
+import { formatFileSize } from "../../shared/filePreview";
 import type { StorageChange } from "./changeStorage";
 
 interface Usage {

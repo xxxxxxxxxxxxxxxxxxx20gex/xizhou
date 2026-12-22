@@ -1,5 +1,6 @@
 /// <reference lib="es2022.intl" />
 import type { Thread } from "../../generated/app-server/v2/Thread";
+import { isThreadPinned } from "../runtime/threadSection";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
@@ -21,12 +22,6 @@ function titleText(thread: Thread) {
     return node.children?.map(plain).join(separator) || "";
   }
   return plain(tree).replace(/\s+/g, " ").trim() || "未命名会话";
-}
-
-export const PINNED_THREAD_SECTION_ID = "01984de2-8f74-7c91-a3b2-5c5e937cf318";
-
-export function isThreadPinned(thread: Thread) {
-  return thread.section?.id === PINNED_THREAD_SECTION_ID;
 }
 
 function displayTitle(full: string) {

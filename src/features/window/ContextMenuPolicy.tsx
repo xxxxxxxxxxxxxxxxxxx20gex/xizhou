@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy } from "lucide-react";
 import { ContextMenu, type ContextMenuAction } from "../../shared/ContextMenu";
 import { inputContextActions } from "./inputContextActions";
-import { writeClipboardText } from "../threads/clipboard";
+import { writeClipboardText } from "../../shared/clipboard";
 import { errorMessage } from "../../shared/errors";
 import { TransientNotice } from "../../shared/TransientNotice";
 import { resolveAbsoluteLinkedPath } from "../workspaces/workspaceState";

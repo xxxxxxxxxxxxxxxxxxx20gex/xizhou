@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { historyProjectKey } from "./historyGroups";
+import { projectPathKey } from "../../shared/projectPath";
 
 const LIMIT = 1_000;
 interface Projects { removed: string[]; added: string[]; order: string[]; pinned: string[] }
 
 function paths(value: unknown): string[] {
   if (!Array.isArray(value) || value.length > LIMIT || value.some(path => typeof path !== "string" || !path.trim() || path.length > 32768)) throw new Error("invalid project paths");
-  return [...new Set((value as string[]).map(historyProjectKey))];
+  return [...new Set((value as string[]).map(projectPathKey))];
 }
 
 function readProjects(scope: string): Projects & { error: string } {
@@ -26,7 +26,7 @@ function readProjects(scope: string): Projects & { error: string } {
 
 /** Sidebar membership and order only: never archive sessions or modify project files. */
 export function useSidebarProjects(home: string) {
-  const scope = historyProjectKey(home);
+  const scope = projectPathKey(home);
   const [state, setState] = useState(() => ({ scope, ...readProjects(scope) }));
   const [choosing, setChoosing] = useState(false);
   const current = useRef({ scope, alive: true, busy: false, generation: 0 });
@@ -43,7 +43,7 @@ export function useSidebarProjects(home: string) {
 
   return useMemo(() => {
     function save(path: string, remove: boolean) {
-      const project = historyProjectKey(path);
+      const project = projectPathKey(path);
       // Read latest persisted membership so an outstanding picker cannot restore stale state.
       const previous = readProjects(scope);
       if (previous.error) { setState(last => ({ ...last, error: previous.error })); return false; }
@@ -70,10 +70,10 @@ export function useSidebarProjects(home: string) {
     }
 
     function move(source: string, target: string, after: boolean, visible: string[]) {
-      const sourceKey = historyProjectKey(source), targetKey = historyProjectKey(target);
+      const sourceKey = projectPathKey(source), targetKey = projectPathKey(target);
       const previous = readProjects(scope);
       if (previous.error) { setState(last => ({ ...last, error: previous.error })); return; }
-      const members = visible.map(historyProjectKey).filter(path => !previous.removed.includes(path));
+      const members = visible.map(projectPathKey).filter(path => !previous.removed.includes(path));
       if (sourceKey === targetKey || !members.includes(sourceKey) || !members.includes(targetKey)) return;
       if (previous.pinned.includes(sourceKey) !== previous.pinned.includes(targetKey)) return;
       // Retain missing/removed projects so pagination and re-enrollment keep their order.
@@ -83,7 +83,7 @@ export function useSidebarProjects(home: string) {
     }
 
     function togglePin(path: string) {
-      const project = historyProjectKey(path);
+      const project = projectPathKey(path);
       const previous = readProjects(scope);
       if (previous.error) { setState(last => ({ ...last, error: previous.error })); return; }
       const pinned = previous.pinned.includes(project) ? previous.pinned.filter(item => item !== project) : [...previous.pinned, project];

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { Check, Code2, Copy, WrapText } from "lucide-react";
-import { writeClipboardText } from "./clipboard";
+import { writeClipboardText } from "../../shared/clipboard";
 
 interface CodeElementProps {
   children?: ReactNode;

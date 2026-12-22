@@ -5,7 +5,7 @@ import { Check, File, FolderOpen, Pencil, Trash2, X } from "lucide-react";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import { errorMessage } from "../../shared/errors";
 import type { FileMention, ImageAttachment } from "../runtime/sessionInput";
-import { decodeFilePreview, formatFileSize, type FilePreview } from "../workspaces/filePreview";
+import { decodeFilePreview, formatFileSize, type FilePreview } from "../../shared/filePreview";
 import "./AttachmentGallery.css";
 import { ImageAnnotationCanvas, type ImageAnnotation } from "./ImageAnnotationCanvas";
 import { ImageAnnotationContext } from "./ImageAnnotationContext";

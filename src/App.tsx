@@ -46,7 +46,7 @@ import { WorkspaceHistory } from "./features/app/WorkspaceHistory";
 import { threadTitle, threadFullTitle } from "./features/threads/threadPresentation";
 import { ComposerMentionMenu, type MentionKeyHandler } from "./features/composer/ComposerMentionMenu";
 import { WorkspaceExplorer } from "./features/workspaces/WorkspaceExplorer";
-import { SideChatPanel } from "./features/runtime/SideChatPanel";
+import { SideChatPanel } from "./features/app/SideChatPanel";
 import { WorkspaceSelector } from "./features/workspaces/WorkspaceSelector";
 import { WindowTitleBar } from "./features/window/WindowTitleBar";
 import { ContextMenuPolicy } from "./features/window/ContextMenuPolicy";
