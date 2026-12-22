@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：已读的完成或已停止会话不亮点。托盘首颗红点居中，任务栏首颗红点靠近标志上方。
+- 最近变更：左侧会话分区与设置旁的下载入口独立操作。右侧区分关闭、收起与放大，功能首页、项目文件、侧聊在窗口内分别记住调整后的宽度。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-22
 
@@ -68,7 +68,7 @@
 
 ## 风险与验证
 
-- 已知问题：文件／会话完整键盘导航、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。`App.css` 仍有部分多规则单行。
+- 已知问题：侧聊标题与确认操作已从面板主体分离。Archify 提示 `useSideChat` 和 `ThreadHistoryList` 仍有较多条件分支。文件／会话完整键盘导航、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。`App.css` 仍有部分多规则单行。
 - 下一步：补齐上述键盘与播报边界；验收真实 WebView2 手写触控、长期动画性能和跨实体显示器行为，不将浏览器夹具结果视作完整桌面验收。
 - 验证证据：[对话与输入](testing-release-status.md#对话与输入)和[工作台与插件](testing-release-status.md#工作台与插件)分别记录浏览器、隔离桌面端与未验收范围。
 - 2026-12-03，Windows UI Automation 验证真实 Debug 窗口打开技能、返回工作台、打开外观和关闭设置。

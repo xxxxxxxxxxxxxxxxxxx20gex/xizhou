@@ -75,6 +75,7 @@ const h=React.createElement, noop=()=>{};
 let next=0;
 window.released=[]; window.interrupted=[];
 const client={connectionStatus:'ready', startThread:async()=>({thread:{...fakeThread(),id:'side-'+(++next)},sandbox:{type:'readOnly',networkAccess:false},approvalPolicy:'never'}),
+ forkThread:async(params)=>{window.forked=params;return client.startThread()},
  startTurn:async(params)=>{window.sent=params;return {turn:fakeTurn('inProgress')}},
  unsubscribeThread:async({threadId})=>{window.released.push(threadId);return {status:'unsubscribed'}},
  interruptTurn:async({threadId})=>{window.interrupted.push(threadId);return {}}};
@@ -84,7 +85,9 @@ function Host(){
  const [visible,setVisible]=React.useState(true);
  const [maximized,setMaximized]=React.useState(false);
  const [error,setError]=React.useState(''); window.setSideError=setError;
- const chat=useSideChat({clientRef,ensureConnected,mainThread:{...fakeThread(),id:parentId},mainTurns:[],settings,markThreadRunning:noop,markThreadStopped:noop});
+ const [latest,setLatest]=React.useState(null);
+ window.completeMain=()=>setLatest({...fakeTurn("completed"),id:'main-complete'});
+ const chat=useSideChat({clientRef,ensureConnected,mainThread:{...fakeThread(),id:parentId,ephemeral:false,threadSource:null},mainTurns:latest&&parentId==="A"?[latest]:[],settings,markThreadRunning:noop,markThreadStopped:noop});
  window.finishA=(long=false)=>chat.subscriptionHandlers.onTurnCompleted({threadId:'side-1',turn:{...fakeTurn('completed'),completedAt:66,items:[
   {type:'userMessage',id:'user-A',content:[{type:'text',text:'问题 A',text_elements:[]}]},
   {type:'agentMessage',id:'answer-A',text:long ? '长回复段落，包含代码与表格。\\n\\n'.repeat(150) : '后台回答 A\\n\\n| 任务 | 执行人 | 当前进度 | 更新时间 |\\n| --- | --- | --- | --- |\\n| 预览 | 测试 | 完成 | 12:00 |',phase:'final_answer',memoryCitation:null,delivery:null,questions:null}
@@ -92,7 +95,7 @@ function Host(){
  return h('div',{style:{height:'100vh',display:'grid',gridTemplateRows:'40px minmax(0,1fr)'}},
   h('nav',null,...['A','B'].map(id=>h('button',{key:id,onClick:()=>{setParentId(id);setVisible(true)}},'主会话 '+id)),h('button',{onClick:()=>chat.reset()},'模拟 Runtime 重置')),
   h('aside',{style:{width:maximized?'100%':'288px',maxWidth:'100%',justifySelf:'end',minHeight:0}},
-   chat.thread && visible ? h(SideChatPanel,{key:chat.thread.id,chat:{...chat,error},loadModels,maximized,onToggleMaximize:()=>setMaximized(v=>!v),onBack:()=>setVisible(false),onClose:()=>chat.close()})
+   chat.thread && visible ? h(SideChatPanel,{key:chat.thread.id,chat:{...chat,error},loadModels,maximized,onToggleMaximize:()=>setMaximized(v=>!v),onBack:()=>setVisible(false),onHide:()=>setVisible(false),onClose:()=>chat.close()})
     : h('button',{onClick:async()=>{await chat.openChat();setVisible(true)}},'打开侧聊')));
 }
 ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
@@ -191,15 +194,35 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), "发送");
       await page.keyboard.press("Escape");
       await screenshot(page, `retained-${theme}-${width}.png`);
+      await page.getByRole('button', { name: '收起侧边聊天' }).click();
+      await page.getByRole('button', { name: '打开侧聊' }).click();
+      assert.equal(await page.getByRole('textbox').inputValue(), '草稿 A');
+      assert.deepEqual(await page.evaluate(() => window.released), []);
+      await page.evaluate(() => window.completeMain());
+      const refresh = page.getByRole('button',{name:'读取最新主对话并新建侧聊'});
+      await refresh.click();
+      const confirm = page.getByRole('dialog',{name:'新建侧聊'});
+      await confirm.waitFor();
+      await page.keyboard.press('Escape');
+      await confirm.waitFor({state:'hidden'});
+      assert(await refresh.evaluate(el => el === document.activeElement));
+      assert.equal(await page.evaluate(() => window.forked), undefined);
+      assert(await panel.locator('.timeline').isVisible());
+      await refresh.click();
+      await confirm.getByRole('button',{name:'新建'}).click();
+      await page.getByText('已读取主对话').waitFor();
+      assert.equal(await panel.locator('.timeline').count(),0);
+      assert.equal(await page.getByRole('textbox').inputValue(),'草稿 A');
+      assert.deepEqual(await page.evaluate(() => [window.forked.threadId,window.forked.lastTurnId,window.forked.excludeTurns]),['A','main-complete',true]);
       await page.getByRole("button", { name: "关闭侧边聊天" }).click();
       await page.getByRole("button", { name: "打开侧聊" }).waitFor();
       await page.getByRole("button", { name: "主会话 B" }).click();
       assert.equal(await page.getByRole("textbox").inputValue(), "草稿 B");
       await page.getByRole("button", { name: "模拟 Runtime 重置" }).click();
       await page.getByRole("button", { name: "打开侧聊" }).waitFor();
-      assert.deepEqual(await page.evaluate(() => window.released), ["side-1", "side-2"]);
+      assert.deepEqual(await page.evaluate(() => window.released), ["side-1", "side-3", "side-2"]);
     }
-    console.log(`${width}x${height}: side chat resize, model picker, background reply, drafts, close/reset and layout passed`);
+    console.log(`${width}x${height}: side chat resize, model picker, background reply, drafts, context refresh, close/reset and layout passed`);
   }
   assert.deepEqual(errors, []);
 

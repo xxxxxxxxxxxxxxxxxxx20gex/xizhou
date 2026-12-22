@@ -4,9 +4,9 @@ import { defaultInspectorWidth, resizedPanelWidth } from "./panelLayout";
 const bounds = { left: 100, right: 1_500, width: 1_400 };
 
 describe("resizedPanelWidth", () => {
-  it("uses the wider default only for project files", () => {
+  it("reserves more reading room for chat and project files", () => {
     expect(defaultInspectorWidth("home")).toBe(288);
-    expect(defaultInspectorWidth("chat")).toBe(288);
+    expect(defaultInspectorWidth("chat")).toBe(480);
     expect(defaultInspectorWidth("files")).toBe(400);
   });
 

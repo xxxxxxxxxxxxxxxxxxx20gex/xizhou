@@ -161,7 +161,7 @@ Stable dimensions:
 - regular control and list row: `32px` high;
 - history row: `32px` high with a single-line title; project headings: `40px`;
 - composer toolbar: `32px` high;
-- sidebar target width: `248px`, inspector target width: `288px`; project files and previews open at `400px`;
+- sidebar target width: `248px`, inspector home opens at `288px`, files at `400px` and side chat at `480px`. Retain each view’s chosen width for this window. Keep at least `440px` for the main conversation at supported window sizes and place the divider at the visible edge.
 - region header: `48px` high (`--header-height`) for the conversation, inspector home, project files, and side chat so their bottom borders align; secondary bars inside a region (such as the file preview path bar) use `32px`;
 - main content column: the [title-bar width menu](#window-chrome) saves the choice on selection. It sets `--column-content-width` for new and existing conversations (including turns, notices, queue, goal and composer), Plugins and Desktop Pet. Standard is `760px` by default, Wide is `1120px`, and Fill uses the available pane. Center the content, not its scrollport: keep the vertical scrollbar at the pane's right edge. Always shrink to fit, reserving room for navigation and the docked pet. Side chat, file preview and dialogs size independently;
 
@@ -336,11 +336,12 @@ Radii:
 
 ## Responsive Behavior
 
+- Side chat uses a single compact title tab with its own close action. Use the first side question as its title. Put new chat or refresh beside the tab and keep maximize and hide at the far right. The two-corner control expands or restores the panel. The divided rectangle hides it and keeps its contents. Replacing a populated chat requires confirmation.
 - The inspector starts closed. At `>= 1180px`, opening it adds an inline column alongside the conversation and any visible sidebar.
 - From `900px` to `1179px`, the inspector opens as an overlay.
 - Below `900px`, sidebar and inspector are independent overlays; the conversation and composer remain primary.
 - Resizers remain keyboard reachable and do not overlap row text.
-- Panel visibility controls stay hidden during normal use and reveal only when the divider is hovered, focused, or actively resized; collapsed-panel controls remain visible so the panel can be restored.
+- Panel visibility buttons stay reachable in the header. Highlight the divider on hover, focus or drag. Keep the restore button visible when collapsed.
 - Full-screen modal backdrops sit above resizers and window chrome, so background panel controls cannot show through or receive pointer input.
 - No text or control may shrink below the defined minimum sizes to preserve a three-column layout.
 

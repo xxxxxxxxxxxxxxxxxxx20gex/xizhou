@@ -2,8 +2,9 @@ export type ResizablePanel = "sidebar" | "inspector";
 export type InspectorView = "home" | "files" | "chat";
 
 export const DEFAULT_SIDEBAR_WIDTH = 248;
-export const DEFAULT_INSPECTOR_WIDTH = 288;
+const DEFAULT_INSPECTOR_WIDTH = 288;
 const FILE_INSPECTOR_WIDTH = 400;
+const CHAT_INSPECTOR_WIDTH = 480;
 const THREE_PANEL_BREAKPOINT = 1180;
 
 const MIN_CONVERSATION_WIDTH = 440;
@@ -19,6 +20,7 @@ interface WorkspaceBounds {
 }
 
 export function defaultInspectorWidth(view: InspectorView) {
+  if (view === "chat") return CHAT_INSPECTOR_WIDTH;
   return view === "files" ? FILE_INSPECTOR_WIDTH : DEFAULT_INSPECTOR_WIDTH;
 }
 

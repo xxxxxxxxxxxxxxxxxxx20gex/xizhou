@@ -10,14 +10,13 @@ import {
   FolderOpen,
   FolderRoot,
   LoaderCircle,
-  Maximize2,
-  Minimize2,
   Search,
   X,
   Copy,
   Eye,
   Paperclip,
 } from "lucide-react";
+import { PanelExpandIcon } from "../../shared/PanelIcons";
 import { ContextMenu, type ContextMenuAction } from "../../shared/ContextMenu";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import { writeClipboardText } from "../../shared/clipboard";
@@ -350,7 +349,7 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
           <div><strong>{projectName(rootPath)}</strong><small title={rootPath}>{rootPath}</small></div>
           <div className="explorer-actions" aria-label="项目文件浏览器操作">
             {watchError && <i className="explorer-watch-warning" title={watchError}>自动刷新不可用</i>}
-            <CompactIconButton onClick={(event) => { event.preventDefault(); event.stopPropagation(); onToggleMaximize(); }} label={maximized ? "恢复右侧功能区宽度" : "扩大右侧功能区"} icon={maximized ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />} />
+            <CompactIconButton onClick={(event) => { event.preventDefault(); event.stopPropagation(); onToggleMaximize(); }} label={maximized ? "恢复右侧功能区宽度" : "扩大右侧功能区"} icon={<PanelExpandIcon expanded={maximized} />} />
             <CompactIconButton onClick={onClose} label="关闭文件浏览器" title="关闭" icon={<X aria-hidden="true" />} />
           </div>
         </header>

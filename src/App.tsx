@@ -5,8 +5,6 @@ import {
   FolderOpen,
   MessageSquarePlus,
   MessageCircle,
-  PanelLeft,
-  PanelRight,
   Boxes,
 } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -62,14 +60,14 @@ import { ComposerInput } from "./features/composer/ComposerInput";
 import { ComposerResizeHandle } from "./features/composer/ComposerResizeHandle";
 import { errorMessage } from "./shared/errors";
 import { isPathWithinRoot, resolveLinkedProjectPath } from "./shared/projectPath";
-import { defaultInspectorWidth, PANEL_LIMITS, type InspectorView } from "./features/layout/panelLayout";
+import { SidebarIcon } from "./shared/PanelIcons";
+import { PANEL_LIMITS } from "./features/layout/panelLayout";
 
 function App() {
   const updateNotice = useUpdateNotice();
   const composerInputRef = useRef<HTMLElement | null>(null);
   const mentionKey = useRef<MentionKeyHandler>(null);
   const [sketchOpen, setSketchOpen] = useState(false);
-  const [inspectorView, setInspectorView] = useState<InspectorView>("home");
   const [mainView, setMainView] = useState<"conversation" | "skills" | PluginId>("conversation");
   const page = pluginPages.find(plugin => plugin.id === mainView);
   const [sideChatMaximized, setSideChatMaximized] = useState(false);
@@ -82,7 +80,8 @@ function App() {
     setInspectorOpen,
     sidebarWidth,
     inspectorWidth,
-    setInspectorWidth,
+    inspectorView,
+    setInspectorView,
     resizingPanel,
     beginPanelResize,
     resizePanelByKey,
@@ -184,9 +183,6 @@ function App() {
   }, [personalization.uiAnimations]);
   const openSideChat = session.sideChat.openChat;
 
-  useEffect(() => {
-    setInspectorWidth(defaultInspectorWidth(inspectorView));
-  }, [inspectorView, setInspectorWidth]);
 
   function toggleInspectorMaximized(view?: "chat" | "files") {
     setInspectorOpen(true);
@@ -210,20 +206,20 @@ function App() {
       setSideChatMaximized(false);
       setInspectorView("home");
     }
-  }, [inspectorView, session.thread?.id, session.sideChat.submitting, session.sideChat.thread]);
+  }, [inspectorView, session.thread?.id, session.sideChat.submitting, session.sideChat.thread, setInspectorView]);
 
   useEffect(() => {
     const handleShortcut = (event: globalThis.KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.key.toLowerCase() !== "s") return;
       event.preventDefault();
+      if (session.openingThreadId !== null) return;
       setInspectorOpen(true);
-      void openSideChat().then((opened) => {
-        if (opened) setInspectorView("chat");
-      });
+      setInspectorView("chat");
+      void openSideChat();
     };
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, [openSideChat, setInspectorOpen]);
+  }, [openSideChat, session.openingThreadId, setInspectorOpen, setInspectorView]);
 
   async function openConversationPath(path: string) {
     const resolvedPath = currentProjectPath
@@ -328,10 +324,10 @@ function App() {
 
         <section className="conversation panel" data-content-width={personalization.contentWidth}>
           <header className="conversation-header" title={mainView === "conversation" && session.thread ? `Session ID：${session.thread.id}` : undefined}>
-            <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen((open) => !open)} label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<PanelLeft aria-hidden="true" />} />
+            <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen((open) => !open)} label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<SidebarIcon side="left" />} />
             {mainView === "conversation" && session.thread && <ThreadIndicator state={indicator(session.thread)} />}
             <strong title={mainView === "conversation" && session.thread ? threadFullTitle(session.thread) : undefined}>{page?.label ?? (mainView === "skills" ? "插件" : session.thread ? threadTitle(session.thread) : "新对话")}</strong>
-            <CompactIconButton className="drawer-toggle-right" onClick={() => setInspectorOpen((open) => !open)} label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<PanelRight aria-hidden="true" />} />
+            {(!inspectorOpen || inspectorView !== "chat") && <CompactIconButton className="drawer-toggle-right" onClick={() => setInspectorOpen((open) => !open)} label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<SidebarIcon />} />}
           </header>
           {pluginPages.map(({ id, Panel }) => <AgentPluginPage key={id} Panel={Panel} active={mainView === id} askAgent={session.askPluginAgent}
             channelId={settings.activeChannelId} settings={conversation} loadModels={loadModels}
@@ -505,7 +501,7 @@ function App() {
         <aside className={`inspector panel ${inspectorView !== "home" ? "inspector-detail" : ""} ${inspectorView === "chat" ? "inspector-chat" : ""}`}>
           {inspectorView === "home" && <>
             <div className="inspector-heading"><strong>功能区</strong>
-              <CompactIconButton className="drawer-close-overlay" onClick={() => setInspectorOpen(false)} label="收起功能区" icon={<PanelRight aria-hidden="true" />} />
+              <CompactIconButton className="drawer-close-overlay" onClick={() => setInspectorOpen(false)} label="收起功能区" icon={<SidebarIcon />} />
             </div>
             {session.sideChat.error && <p className="error" role="alert">{session.sideChat.error}</p>}
             <div className="inspector-home" aria-label="右侧功能入口">
@@ -522,9 +518,9 @@ function App() {
                 <span><strong>项目文件</strong></span>
                 <ChevronRight aria-hidden="true" />
               </button>
-              <button type="button" className="inspector-feature-entry" onClick={() => { void session.sideChat.openChat().then((opened) => { if (opened) setInspectorView("chat"); }); }} disabled={session.sideChat.submitting || (!currentProjectPath && !session.sideChat.thread)}>
+              <button type="button" className="inspector-feature-entry" onClick={() => { setInspectorView("chat"); void openSideChat(); }} disabled={session.openingThreadId !== null || (session.sideChat.submitting && !session.sideChat.thread) || (!currentProjectPath && !session.sideChat.thread)}>
                 <span className="inspector-feature-icon"><MessageCircle aria-hidden="true" /></span>
-                <span><strong>侧边聊天</strong><small>独立对话，只读访问</small></span>
+                <span><strong>侧边聊天</strong></span><kbd>Ctrl Alt S</kbd>
                 <ChevronRight aria-hidden="true" />
               </button>
             </div>
@@ -542,6 +538,7 @@ function App() {
             key={session.sideChat.thread?.id ?? session.thread?.id ?? "new"}
             chat={session.sideChat} loadModels={loadModels} maximized={sideChatMaximized}
             onToggleMaximize={toggleInspectorMaximized}
+            onHide={() => { setSideChatMaximized(false); setInspectorOpen(false); }}
             onBack={() => { setSideChatMaximized(false); setInspectorView("home"); }}
             onClose={() => { setSideChatMaximized(false); void session.sideChat.close(); setInspectorView("home"); }}
           />}

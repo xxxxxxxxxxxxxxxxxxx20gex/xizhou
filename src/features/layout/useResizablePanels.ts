@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import {
-  DEFAULT_INSPECTOR_WIDTH,
+  defaultInspectorWidth,
+  type InspectorView,
   DEFAULT_SIDEBAR_WIDTH,
   resizedPanelWidth,
   type ResizablePanel,
@@ -16,10 +17,16 @@ export function useResizablePanels() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
-  const [inspectorWidth, setInspectorWidth] = useState(DEFAULT_INSPECTOR_WIDTH);
+  const [inspectorView, setInspectorView] = useState<InspectorView>("home");
+  const [widths, setWidths] = useState<Partial<Record<InspectorView, number>>>({});
+  const inspectorWidth = widths[inspectorView] ?? defaultInspectorWidth(inspectorView);
+  function commitInspectorWidth() {
+    const width = inspectorWidthRef.current;
+    setWidths(previous => ({ ...previous, [inspectorView]: width }));
+  }
   const [resizingPanel, setResizingPanel] = useState<ResizablePanel | null>(null);
   const sidebarWidthRef = useRef(DEFAULT_SIDEBAR_WIDTH);
-  const inspectorWidthRef = useRef(DEFAULT_INSPECTOR_WIDTH);
+  const inspectorWidthRef = useRef(inspectorWidth);
   const workspaceGridRef = useRef<HTMLElement>(null);
   const resizingPanelRef = useRef<ResizablePanel | null>(null);
   const pendingResizeRef = useRef<{ panel: ResizablePanel; clientX: number } | null>(null);
@@ -62,7 +69,7 @@ export function useResizablePanels() {
     event.preventDefault();
     applyResize(panel, dividerPosition(event.currentTarget, panel) + (event.key === "ArrowLeft" ? -16 : 16));
     if (panel === "sidebar") setSidebarWidth(sidebarWidthRef.current);
-    else setInspectorWidth(inspectorWidthRef.current);
+    else commitInspectorWidth();
   }
 
   function beginPanelResize(event: PointerEvent<HTMLDivElement>, panel: ResizablePanel) {
@@ -91,7 +98,7 @@ export function useResizablePanels() {
   function finishPanelResize(event: PointerEvent<HTMLDivElement>) {
     flushResize();
     setSidebarWidth(sidebarWidthRef.current);
-    setInspectorWidth(inspectorWidthRef.current);
+    if (resizingPanelRef.current === "inspector") commitInspectorWidth();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -122,7 +129,8 @@ export function useResizablePanels() {
     setInspectorOpen,
     sidebarWidth,
     inspectorWidth,
-    setInspectorWidth,
+    inspectorView,
+    setInspectorView,
     resizingPanel,
     beginPanelResize,
     resizePanelByKey,

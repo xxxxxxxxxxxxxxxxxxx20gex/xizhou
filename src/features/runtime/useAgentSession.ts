@@ -164,6 +164,7 @@ export function useAgentSession(
     ensureConnected,
     mainThread: sessionState.thread,
     mainTurns: sessionState.turns,
+    olderCursor: sessionState.history?.older,
     projectCwd,
     settings,
     personalization,

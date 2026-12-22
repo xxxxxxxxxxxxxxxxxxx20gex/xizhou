@@ -23,7 +23,7 @@ button:disabled { cursor: not-allowed; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
 
 .app-shell { display: grid; width: 100%; height: 100%; grid-template-rows: var(--control-height-large) minmax(0, 1fr); background: var(--surface-canvas); }
-.workspace-grid { position: relative; display: grid; min-height: 0; height: 100%; overflow: hidden; grid-template-columns: var(--sidebar-width) minmax(440px, 1fr) var(--inspector-width); }
+.workspace-grid { --inspector-visible-width: min(var(--inspector-width), 100% - var(--sidebar-width) - 440px); position: relative; display: grid; min-height: 0; height: 100%; overflow: hidden; grid-template-columns: var(--sidebar-width) minmax(440px, 1fr) var(--inspector-visible-width); }
 .workspace-grid.resizing { cursor: col-resize; user-select: none; }
 .panel { min-width: 0; min-height: 0; background: var(--surface-sidebar); }
 .sidebar { grid-column: 1; display: flex; overflow: hidden; flex-direction: column; padding: 0; border-right: 1px solid var(--border-subtle); }
@@ -197,7 +197,7 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .panel-resizer:focus-visible { outline: none; }
 .panel-resizer:focus-visible::before { width: 2px; background: var(--accent-info); }
 .sidebar-resizer { left: var(--sidebar-width); transform: translateX(-50%); }
-.inspector-resizer { right: var(--inspector-width); transform: translateX(100%); }
+.inspector-resizer { right: var(--inspector-visible-width); transform: translateX(100%); }
 .inspector-resizer::before { left: 0; }
 .panel-resizer.collapsed { width: 0; cursor: default; }
 .panel-resizer.collapsed::before { display: none; }
@@ -206,17 +206,16 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .workspace-grid.inspector-maximized { grid-template-columns: var(--sidebar-width) 0 minmax(0, 1fr) !important; }
 .workspace-grid.inspector-maximized > .inspector { position: relative; z-index: 19; grid-column: 3; width: auto; height: 100%; min-width: 0; min-height: 0; overflow: hidden; visibility: visible !important; transform: none !important; pointer-events: auto; }
 .workspace-grid.inspector-maximized > .inspector-resizer { display: none; }
-.side-chat-launch { margin-top: 0; }
 .inspector-heading > div { display: grid; min-width: 0; gap: 2px; }
 .inspector-heading strong { overflow: hidden; font-size: var(--text-title); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .inspector-home { display: grid; gap: var(--space-1); padding: 0 var(--space-2); }
-.inspector-feature-entry { display: grid; min-height: var(--control-height-large); grid-template-columns: var(--icon-size) minmax(0,1fr) var(--icon-size); align-items: center; gap: var(--space-2); padding: var(--space-2); border: 0; border-radius: var(--radius-control); color: var(--text-secondary); text-align: left; background: transparent; cursor: pointer; }
+.inspector-feature-entry { display: grid; min-height: var(--control-height-large); grid-template-columns: var(--icon-size) minmax(0,1fr) auto var(--icon-size); align-items: center; gap: var(--space-2); padding: var(--space-2); border: 0; border-radius: var(--radius-control); color: var(--text-secondary); text-align: left; background: transparent; cursor: pointer; }
 .inspector-feature-entry:hover { color: var(--text-primary); background: var(--surface-raised); }
 .inspector-feature-entry:disabled { color: var(--text-disabled); cursor: default; }
 .inspector-feature-entry > span:nth-child(2) { display: grid; min-width: 0; gap: 3px; }
 .inspector-feature-entry strong { color: inherit; font-size: var(--text-ui); font-weight: 500; }
-.inspector-feature-entry small { overflow: hidden; color: var(--text-muted); font-size: var(--text-meta); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
-.inspector-feature-entry > svg { width: 16px; height: 16px; color: var(--text-muted); stroke-width: 1.75; }
+.inspector-feature-entry kbd { color: var(--text-muted); font: var(--text-meta)/16px var(--font-ui); }
+.inspector-feature-entry > svg { grid-column: 4; width: 14px; height: 14px; color: var(--text-muted); stroke-width: 1.75; }
 .inspector-feature-icon { display: grid; width: var(--icon-size); height: var(--icon-size); place-items: center; border-radius: var(--radius-control); color: var(--text-secondary); background: transparent; }
 .inspector-feature-icon svg { width: 16px; height: 16px; stroke-width: 1.75; }
 .inspector-detail-heading { justify-content: flex-start; gap: 4px; }
@@ -520,10 +519,9 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 }
 
 @media (max-width: 1179px) {
-  .workspace-grid { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
-  .inspector { position: absolute; z-index: 17; top: 0; right: 0; bottom: 0; width: var(--inspector-width); box-shadow: -14px 0 32px rgb(0 0 0 / 32%); transition: transform var(--motion-fast), visibility 0s; }
+  .workspace-grid { --inspector-visible-width: min(var(--inspector-width), max(240px, 100% - 440px)); grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+  .inspector { position: absolute; grid-column: auto; z-index: 17; top: 0; right: 0; bottom: 0; width: var(--inspector-visible-width); box-shadow: -8px 0 28px color-mix(in srgb, var(--scrim) 48%, transparent); transition: transform var(--motion-fast), visibility 0s; }
   .inspector-hidden .inspector { transform: translateX(100%); visibility: hidden; transition: transform var(--motion-fast), visibility 0s linear var(--motion-fast); }
-  .inspector-resizer { right: var(--inspector-width); }
   .template-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
@@ -534,7 +532,7 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
   .sidebar-hidden .sidebar { transform: translateX(-100%); visibility: hidden; transition: transform var(--motion-fast), visibility 0s linear var(--motion-fast); }
   .sidebar-resizer { left: min(var(--sidebar-width), calc(100% - 48px)); }
   .sidebar-resizer.collapsed { left: 0; width: 10px; }
-  .inspector { width: min(var(--inspector-width), calc(100% - 48px)); }
+  .inspector { width: min(var(--inspector-visible-width), calc(100% - 48px)); }
   .template-grid { grid-template-columns: 1fr 1fr; }
 }
 

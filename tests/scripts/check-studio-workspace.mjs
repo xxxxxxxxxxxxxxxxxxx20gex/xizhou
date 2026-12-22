@@ -42,7 +42,20 @@ try {
         await divider.focus();
         await page.keyboard.press('ArrowLeft');
         assert.equal((await divider.boundingBox()).x,left);
-        if (side === 'inspector') await (width < 1180 ? page.getByRole('button',{name:'收起功能区'}) : toggle).click();
+        if (side === 'inspector') {
+          // Exercise the actual grid at the side-chat width without creating a Runtime thread.
+          await page.locator('.inspector').evaluate(panel => Promise.all(panel.getAnimations().map(animation => animation.finished)));
+          const box = await page.locator('.workspace-grid').evaluate(grid => {
+            const previous = grid.style.getPropertyValue('--inspector-width');
+            grid.style.setProperty('--inspector-width','480px');
+            const panel = grid.querySelector('.inspector').getBoundingClientRect();
+            const edge = grid.querySelector('.inspector-resizer').getBoundingClientRect();
+            grid.style.setProperty('--inspector-width',previous);
+            return [panel.width, panel.left - edge.left];
+          });
+          assert.deepEqual(box,[Math.min(width - 440,480),0]);
+          await (width < 1180 ? page.getByRole('button',{name:'收起功能区'}) : toggle).click();
+        }
       }
       await draft.fill('保留这份草稿');
       await page.getByRole('radio',{name:/直接开始/}).check();

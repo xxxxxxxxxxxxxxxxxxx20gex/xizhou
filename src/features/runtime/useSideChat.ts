@@ -10,6 +10,7 @@ import type { AppServerClient } from "./appServerClient";
 import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction, type AgentSessionState } from "./sessionState";
 import { errorMessage } from "../../shared/errors";
 import { buildHostInstructions } from "./hostInstructions";
+import { HISTORY_PAGE_SIZE, historyItemsView } from "./threadHistoryClient";
 import { SIDE_CHAT_SOURCE } from "./threadSource";
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
   ensureConnected: () => Promise<AppServerClient>;
   mainThread: Thread | null;
   mainTurns: Turn[];
+  olderCursor?: string | null;
   projectCwd?: string | null;
   settings: ModelSettings;
   personalization?: PersonalizationSettings;
@@ -25,7 +27,28 @@ interface Props {
 }
 
 function lastForkableTurn(turns: Turn[]) {
-  return [...turns].reverse().find((turn) => turn.status === "completed")?.id ?? null;
+  for (let i = turns.length - 1; i >= 0; i--) {
+    if (turns[i].status === "completed") return turns[i].id;
+  }
+  return null;
+}
+
+// The live tail can contain only interrupted, failed or in-flight turns.
+// Follow its older cursor without changing the main timeline or its scroll position.
+async function olderForkPoint(client: AppServerClient, main: Thread, cursor: string, retained: () => boolean) {
+  const visited = new Set<string>();
+  for (let page = 0; page < 4 && retained(); page++) {
+    if (visited.has(cursor)) throw new Error("主对话历史分页未前进，请重新打开主对话。");
+    visited.add(cursor);
+    const result = await client.listThreadTurns({
+      threadId: main.id, cursor, limit: HISTORY_PAGE_SIZE, sortDirection: "desc", itemsView: historyItemsView(main.historyMode),
+    });
+    const completed = result.data.find(turn => turn.status === "completed");
+    if (completed) return completed.id;
+    if (!result.nextCursor) break;
+    cursor = result.nextCursor;
+  }
+  return null;
 }
 
 async function releaseSideThread(client: AppServerClient | null, threadId: string, turnId?: string) {
@@ -51,12 +74,12 @@ interface SideChatEntry {
   draftVersion: number;
   completedTurnId: string | null;
   modelOverride: ModelSettings | null;
-  inheritedContext: boolean;
+  forkPoint: string | null;
   retryingMessage: string | null;
 }
 
 export function useSideChat({
-  clientRef, ensureConnected, mainThread, mainTurns, projectCwd, settings, personalization,
+  clientRef, ensureConnected, mainThread, mainTurns, olderCursor, projectCwd, settings, personalization,
   markThreadRunning, markThreadStopped,
 }: Props) {
   const entries = useRef(new Map<string | null, SideChatEntry>());
@@ -118,31 +141,38 @@ export function useSideChat({
     if (parentId !== null && entries.current.has(null)) discardDraft();
   }, [discardDraft, parentId]);
 
-  const openChat = useCallback(async () => {
+  const latestCompleted = useMemo(() => mainThread && lastForkableTurn(mainTurns), [mainThread, mainTurns]);
+  const openChat = useCallback(async (replace = false) => {
     const existing = entries.current.get(parentId);
-    if (existing) return Boolean(existing.state.thread);
+    if (existing && !replace) return Boolean(existing.state.thread);
+    if (replace && (!existing?.state.thread || existing.running || existing.submitting)) return false;
     const cwd = mainThread?.cwd ?? projectCwd;
     if (!cwd) return false;
-    if (entries.current.size >= MAX_SIDE_CHATS) {
+    if (!existing && entries.current.size >= MAX_SIDE_CHATS) {
       setOpenError({ parentId, message: `最多保留 ${MAX_SIDE_CHATS} 个侧聊，请先返回已有会话关闭一个侧聊。` });
       return false;
     }
-    const lastTurnId = mainThread && lastForkableTurn(mainTurns);
-    const entry: SideChatEntry = {
-      parentId, state: initialAgentSessionState, client: null, submitting: true, running: false,
+    const entry: SideChatEntry = existing ?? {
+      parentId, state: initialAgentSessionState, client: null, submitting: false, running: false,
       error: "", draft: "", draftVersion: 0, completedTurnId: null,
-      modelOverride: null, inheritedContext: Boolean(lastTurnId), retryingMessage: null,
+      modelOverride: null, forkPoint: null, retryingMessage: null,
     };
+    entry.submitting = true;
+    entry.error = "";
     entries.current.set(parentId, entry);
     setOpenError(null);
     refresh();
     try {
       const client = await ensureConnected();
       if (!isRetained(entry)) return false;
-      entry.client = client;
+      const lastTurnId = mainThread && !latestCompleted && olderCursor
+        ? await olderForkPoint(client, mainThread, olderCursor, () => isRetained(entry))
+        : latestCompleted;
+      if (!isRetained(entry)) return false;
+      const model = entry.modelOverride ?? settings;
       const options = {
         approvalPolicy: "never", approvalsReviewer: "user", permissions: ":read-only",
-        model: settings.modelId, serviceTier: settings.serviceTier, cwd,
+        model: model.modelId, serviceTier: model.serviceTier, cwd,
         developerInstructions: buildHostInstructions(personalization?.customInstructions),
         ephemeral: true, threadSource: SIDE_CHAT_SOURCE,
       } as const;
@@ -157,20 +187,33 @@ export function useSideChat({
         await releaseSideThread(client, response.thread.id);
         throw new Error("内核未确认侧边聊天的只读权限，已停止打开。");
       }
+      // Keep the previous side chat usable on failure. Swap only after Core
+      // has confirmed the replacement's permissions, retaining draft and model.
+      if (existing) {
+        void release(existing);
+        entry.state = initialAgentSessionState;
+        entry.completedTurnId = null;
+        entry.retryingMessage = null;
+      }
+      entry.client = client;
+      entry.forkPoint = lastTurnId;
       // Inherited parent turns are context, not messages in the side timeline.
       apply(entry, { type: "loadThread", thread: { ...response.thread, turns: [] } });
       return entries.current.get(visibleParentId.current) === entry;
     } catch (error) {
       if (isRetained(entry)) {
-        entries.current.delete(entry.parentId);
-        setOpenError({ parentId: entry.parentId, message: errorMessage(error) });
+        if (existing) entry.error = errorMessage(error);
+        else {
+          entries.current.delete(entry.parentId);
+          setOpenError({ parentId: entry.parentId, message: errorMessage(error) });
+        }
       }
       return false;
     } finally {
       if (isRetained(entry)) entry.submitting = false;
       refresh();
     }
-  }, [apply, ensureConnected, isRetained, mainThread, mainTurns, parentId, personalization?.customInstructions, projectCwd, settings.modelId, settings.serviceTier]);
+  }, [apply, ensureConnected, isRetained, latestCompleted, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, release, settings]);
 
   const setModelOverride = useCallback((model: ModelSettings | null) => {
     const entry = entries.current.get(parentId);
@@ -326,7 +369,9 @@ export function useSideChat({
   return {
     thread: state.thread, turns: state.turns,
     modelSettings: entry?.modelOverride ?? settings, followsMain: !entry?.modelOverride, setModelOverride,
-    inheritedContext: entry?.inheritedContext ?? false, retryingMessage: entry?.retryingMessage ?? null,
+    inheritedContext: !!entry?.forkPoint,
+    hasNewContext: !!entry?.state.thread && !!latestCompleted && entry.forkPoint !== latestCompleted,
+    retryingMessage: entry?.retryingMessage ?? null,
     running: entry?.running ?? false, submitting: entry?.submitting ?? false,
     anySubmitting: [...entries.current.values()].some((item) => item.submitting),
     error: entry?.error || (openError?.parentId === parentId ? openError.message : ""),
@@ -334,7 +379,8 @@ export function useSideChat({
     tokenUsage: state.tokenUsage,
     plansByTurnId: state.plansByTurnId, activeItemTurnIds: state.activeItemTurnIds,
     mcpProgressByItemId: state.mcpProgressByItemId, processEventsByTurnId: state.processEventsByTurnId,
-    openChat, close, closeForParent, adoptDraft, discardDraft, send, answerQuestions, interrupt, reset, subscriptionHandlers,
+    openChat, restartChat: () => openChat(true),
+    close, closeForParent, adoptDraft, discardDraft, send, answerQuestions, interrupt, reset, subscriptionHandlers,
   };
 }
 

@@ -52,6 +52,15 @@ describe("SideChatPanel", () => {
     expect(chat.setModelOverride).toHaveBeenLastCalledWith(null);
     expect(chat.sendDraft).not.toHaveBeenCalled();
   });
+  it("offers an empty side chat the latest reply without sending or losing the draft", () => {
+    const restartChat = vi.fn().mockResolvedValue(true);
+    const chat = fakeChat({ hasNewContext: true, draft: "保留", restartChat });
+    render(<SideChatPanel chat={chat} loadModels={loadModels} maximized={false} onToggleMaximize={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "读取最新回复" }));
+    expect(restartChat).toHaveBeenCalledOnce();
+    expect(chat.sendDraft).not.toHaveBeenCalled();
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("保留");
+  });
   it("wires model questions to the side-chat answer handler", async () => {
     const answerQuestions = vi.fn(async () => true);
     const chat = fakeChat({ answerQuestions, turns: [{ id: "turn", clientTurnId: null, rootTurnId: null, itemsView: "full", status: "completed", error: null, startedAt: 1, completedAt: 2, durationMs: 1000, items: [{ type: "agentMessage", id: "question", text: "请选择", phase: "final_answer", moderation: null, memoryCitation: null, delivery: null, questions: [{ title: "方向", options: ["方案 A", "方案 B"] }] }] }] });

@@ -259,8 +259,15 @@ try {
   await turn(side.thread.id, "Side chat input", { model: "gpt-6.2-sol", effort: "high" });
   assert.equal(requests.at(-1).model, "gpt-6.2-sol");
   assert.equal(requests.at(-1).reasoning?.effort, "high");
+  const snapshot = JSON.stringify(requests.at(-1).input);
+  assert(snapshot.includes("First input") && !snapshot.includes("Replacement input"), "Side chat must inherit only up to the chosen main turn");
   const checkMain = await turn(thread.id, "Check main model");
   assert.equal(requests.at(-1).model, "gpt-6.1-sol");
+  const refreshed = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: checkMain, ephemeral: true, excludeTurns: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "xizhou-side-chat" });
+  await turn(refreshed.thread.id, "Refreshed side input");
+  const refreshedInput = JSON.stringify(requests.at(-1).input);
+  assert(refreshedInput.includes("Check main model") && !refreshedInput.includes("Side chat input"), "Refresh must read the new main reply without the old side discussion");
+  await client.rpc("thread/unsubscribe", { threadId: refreshed.thread.id });
   const otherSide = await client.rpc("thread/start", { cwd: home, ephemeral: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "xizhou-side-chat" });
   await client.rpc("thread/unsubscribe", { threadId: thread.id });
   await turn(otherSide.thread.id, "Other side chat input");
@@ -270,6 +277,7 @@ try {
   const retainedInput = JSON.stringify(requests[requests.length - 1].input);
   assert(retainedInput.includes("Side chat input"), "Retained side chat must keep its earlier model context");
   assert(!retainedInput.includes("Check main model"), "Side chat must not inherit later main messages");
+  assert(!retainedInput.includes("Refreshed side input"), "A staged replacement must not mutate the retained side chat");
   assert(!retainedInput.includes("Other side chat input"), "Side chats must not mix context");
   await client.rpc("thread/unsubscribe", { threadId: otherSide.thread.id });
   await client.rpc("thread/unsubscribe", { threadId: side.thread.id });

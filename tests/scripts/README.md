@@ -25,7 +25,7 @@
 | `pnpm runtime:probe-queue` | 编辑后分两页按游标读完整队列，核对顺序、实际执行和同目录重启恢复。 |
 | `pnpm runtime:probe-goal` | 用隔离内核与本机模拟网关验证新旧会话目标启动次数、暂停和重启回读。 |
 | `pnpm runtime:probe-async-question [Runtime exe]` | 提问、答案封装、冷恢复与运行中引导。 |
-| `pnpm runtime:probe-upgrade [候选 exe] [旧版 exe]` | 权限、恢复、模型目录、审查、已读、分组、分叉、队列与侧聊等。提供旧版时生成隔离旧历史并验证 CLI 和后台迁移。 |
+| `pnpm runtime:probe-upgrade [候选 exe] [旧版 exe]` | 权限、恢复、模型目录、审查、已读、分组、分叉、队列、侧聊快照与重新读取主对话等。提供旧版时生成隔离旧历史并验证 CLI 和后台迁移。 |
 | `pnpm runtime:probe-tools [程序目录]` | 默认使用已构建的 Debug 目录，隔离 PATH 后检查随包 `rg`。 |
 
 跨盘迁移专项：先运行 `pnpm rust:check`，将当前进程的 `XIZHOU_STORAGE_TEST_BIN` 指向本次 `Running unittests src\lib.rs` 打印的可信测试程序，再运行 `pnpm runtime:probe-upgrade`。测试从系统临时目录复制到仓库内独立临时子目录，只有两者在不同磁盘时才覆盖跨盘。检查历史恢复、附件副本和原会话未被追加；两个临时目录在结束时清理。
@@ -52,7 +52,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 
 | pnpm 命令 | 默认端口 | 重点 |
 | --- | --- | --- |
-| `pnpm test:studio-workspace` | 1435 | 工作台导航、模式、主题、动画开关取消与保存、草稿、弹窗焦点恢复、分栏拖动与三档预览宽度跨页对齐，含 1920×1080。 |
+| `pnpm test:studio-workspace` | 1435 | 工作台导航、模式、主题、动画开关取消与保存、草稿、弹窗焦点恢复、独立更新入口、分栏拖动、侧聊宽度下的分隔线对齐与三档预览宽度跨页对齐，含 1920×1080。 |
 | `pnpm test:workbench-layout` | 1435 | 消息时间与操作布局、复制反馈与重试、标题截断、列对齐、菜单键盘与外部关闭。reduced-motion 仅截图。 |
 | `pnpm test:soft-notebook-layout` | 1435 | 插件／MCP／技能分栏与独立搜索、三栏来源标签对齐与键盘切换、包内成员去重、栖舟办公成员启停和逐层返回、MCP 编辑草稿跨标签保留及取消、360px 窄列操作区、技能列表与详情、组合编辑、插件预览与取消、成员读取失败、作用范围切换与禁用过滤、斜杠菜单、设置（后台任务提醒、目录统计延迟、工作目录切换与恢复、清理预览与确认配色、沙箱重试忙态和诊断清空范围）、空状态、Portal、对比度、系统主题切换与浅深预览取色。 |
 | `pnpm test:history-projects` | 1437 | 置顶、项目和最近分区，项目收起后转入最近、展开去重、跨目录排序、移除与重新添加、刷新保序。 |
@@ -60,7 +60,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 | `pnpm test:history-order-layout` | 1436 | 会话拖拽与键盘排序、状态圆点、禁用隐藏按钮时无过渡动画、悬停提示、未读菜单、取消、焦点与边缘滚动。 |
 | `pnpm test:composer-layout` | 1435 | 输入区随宽度换行、手动调高与取消、栖舟办公与单项技能的行内删除及光标恢复、队列、权限、菜单与焦点、系统减少动态效果时停止键描边仍移动及应用关闭动画后静止，以及窄输入框中图片和文件移除的点击区与键盘操作。 |
 | `pnpm test:composer-timeline-layout` | 1436 | 三档宽度下输入框与回合对齐，按输入区完整高度避让，拖高输入框后的导航命中、滚动轨道、最新回复避让与历史锚点。 |
-| `pnpm test:side-chat-layout` | 1436 | 侧聊输入框上边框拖动与键盘调高、选模、推理强度、恢复跟随、焦点、切换保留、草稿、后台回复、关闭／重置、滚动和错误提示。 |
+| `pnpm test:side-chat-layout` | 1436 | 侧聊输入框上边框拖动与键盘调高、选模、推理强度、恢复跟随、焦点、切换保留、草稿、后台回复、收起与恢复、刷新主对话时取消或确认、关闭／重置、滚动和错误提示。 |
 | `pnpm test:async-question-layout` | 1436 | 选项、自由输入、提交锁定和键盘操作。 |
 | `pnpm test:terminal-layout` | 1435 | 折叠、键盘、字号与溢出。 |
 | `pnpm test:markdown-code-layout` | 1435 | 代码长行与换行、表头复制与焦点、表格对比度、流式横滚位置与 TSV 内容。 |
