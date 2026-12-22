@@ -34,10 +34,25 @@ const SLOTS: u32 = 12;
 const SIZE: usize = 48;
 static MARK: Image<'static> = tauri::include_image!("icons/32x32.png");
 
+// Explorer anchors the overlay to a corner of the pinned button. Start at
+// the top edge nearest the app's centre and curve back clear of the blue mark.
+const TASKBAR_DOTS: [(f32, f32); SLOTS as usize] = [
+    (5.0, 6.5),
+    (14.5, 6.5),
+    (24.0, 6.5),
+    (33.25, 8.0),
+    (41.0, 14.0),
+    (43.0, 23.0),
+    (43.0, 32.0),
+    (38.0, 39.5),
+    (29.0, 40.0),
+    (26.0, 31.5),
+    (23.0, 23.0),
+    (15.0, 17.0),
+];
+
 fn attention_icon(count: u32, tray: bool) -> Image<'static> {
     let mut pixels = vec![0; SIZE * SIZE * 4];
-    // A pinned taskbar button owns its base icon. Windows positions the transparent
-    // overlay in a corner, while the tray needs a complete image around the mark.
     if tray {
         let width = MARK.width() as usize;
         let inset = (SIZE - width) / 2;
@@ -46,14 +61,17 @@ fn attention_icon(count: u32, tray: bool) -> Image<'static> {
             pixels[start..start + row.len()].copy_from_slice(row);
         }
     }
-    let orbit = if tray { 20.0 } else { 17.5 };
     let slots = count.min(SLOTS);
     for i in 0..slots {
-        let angle = std::f32::consts::TAU * i as f32 / SLOTS as f32;
-        let cx = SIZE as f32 / 2.0 + orbit * angle.sin();
-        let cy = SIZE as f32 / 2.0 - orbit * angle.cos();
+        let (cx, cy) = if tray {
+            let angle = std::f32::consts::TAU * i as f32 / SLOTS as f32;
+            let center = SIZE as f32 / 2.0;
+            (center + 20.0 * angle.sin(), center - 20.0 * angle.cos())
+        } else {
+            TASKBAR_DOTS[i as usize]
+        };
         let radius = match (tray, slots, i + 1 == slots) {
-            (false, 1, _) => 6.5,
+            (false, 1, _) => 5.0,
             (false, _, true) => 3.9,
             (true, _, false) => 2.7,
             _ => 3.3,
@@ -98,22 +116,57 @@ pub fn set_taskbar_badge(window: WebviewWindow, count: u32) -> Result<(), String
 mod tests {
     use super::*;
 
+    fn red(icon: &Image<'_>, x: usize, y: usize) -> bool {
+        let pixel = &icon.rgba()[(y * SIZE + x) * 4..];
+        pixel[..3] == [248, 63, 70] && pixel[3] > 128
+    }
+
     #[test]
-    fn dots_start_at_twelve_oclock_and_grow_clockwise_on_both_icons() {
-        for (tray, edge) in [(false, 6), (true, 4)] {
+    fn tray_starts_at_noon_and_taskbar_starts_at_the_innermost_top_edge() {
+        for count in 0..=SLOTS {
+            let tray = attention_icon(count, true);
+            let taskbar = attention_icon(count, false);
+            assert_eq!(red(&tray, 24, 4), count >= 1);
+            assert_eq!(red(&tray, 34, 7), count >= 2);
+            assert_eq!(red(&tray, 44, 24), count >= 4);
+            assert_eq!(red(&tray, 24, 44), count >= 7);
+            assert_eq!(red(&tray, 4, 24), count >= 10);
+            assert_eq!(red(&tray, 14, 7), count == 12);
+            assert_eq!(red(&taskbar, 5, 6), count >= 1);
+            assert_eq!(red(&taskbar, 14, 6), count >= 2);
+            assert_eq!(red(&taskbar, 24, 6), count >= 3);
+            assert_eq!(red(&taskbar, 43, 23), count >= 6);
+            assert_eq!(red(&taskbar, 29, 40), count >= 9);
+            assert_eq!(red(&taskbar, 15, 17), count == 12);
+        }
+    }
+
+    #[test]
+    fn dots_remain_separate_and_cap_at_one_ring() {
+        for tray in [false, true] {
             for count in 0..=SLOTS {
                 let icon = attention_icon(count, tray);
-                let red = |x: usize, y: usize| {
-                    let pixel = &icon.rgba()[(y * SIZE + x) * 4..];
-                    pixel[..3] == [248, 63, 70] && pixel[3] > 200
-                };
-                assert_eq!(red(24, edge), count >= 1);
-                assert_eq!(red(33, edge + 3), count >= 2);
-                assert_eq!(red(SIZE - edge - 1, 24), count >= 4);
-                assert_eq!(red(24, SIZE - edge - 1), count >= 7);
-                assert_eq!(red(edge, 24), count >= 10);
-                assert_eq!(red(14, edge + 3), count == 12);
-                assert!(!red(24, 24));
+                let mut remaining = (0..SIZE * SIZE)
+                    .filter(|i| red(&icon, i % SIZE, i / SIZE))
+                    .collect::<std::collections::HashSet<_>>();
+                let mut dots = 0;
+                while let Some(&start) = remaining.iter().next() {
+                    dots += 1;
+                    let mut pending = vec![start];
+                    while let Some(i) = pending.pop() {
+                        if !remaining.remove(&i) {
+                            continue;
+                        }
+                        pending.extend([i.wrapping_sub(SIZE), i + SIZE]);
+                        if i % SIZE > 0 {
+                            pending.push(i - 1);
+                        }
+                        if i % SIZE < SIZE - 1 {
+                            pending.push(i + 1);
+                        }
+                    }
+                }
+                assert_eq!(dots, count);
             }
             assert_eq!(
                 attention_icon(SLOTS, tray).rgba(),
