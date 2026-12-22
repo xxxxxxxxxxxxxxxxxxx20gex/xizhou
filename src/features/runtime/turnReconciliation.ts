@@ -159,39 +159,27 @@ export function appendIndexedText(values: string[], index: number, delta: string
   return next;
 }
 
-export function applyAgentDelta(turns: Turn[], notification: AgentMessageDeltaNotification) {
-  if (!turns.some((turn) => turn.id === notification.turnId)) {
-    return applyAgentDelta([...turns, pendingTurn(notification.turnId)], notification);
+export function applyTextDelta(
+  turns: Turn[],
+  type: "agentMessage" | "plan",
+  { turnId, itemId, delta }: AgentMessageDeltaNotification | PlanDeltaNotification,
+) {
+  const turnIndex = turns.findIndex(turn => turn.id === turnId);
+  const turn = turnIndex < 0 ? pendingTurn(turnId) : turns[turnIndex];
+  const itemIndex = turn.items.findIndex(item => item.id === itemId);
+  const existing = turn.items[itemIndex];
+  const items = turn.items.slice();
+  let item: ThreadItem;
+  if (existing?.type === type) {
+    item = { ...existing, text: existing.text + delta };
+  } else if (type === "plan") {
+    item = { type, id: itemId, text: delta };
+  } else {
+    item = { type, id: itemId, text: delta, moderation: null, phase: null,
+      memoryCitation: null, questions: null, delivery: null };
   }
-  return turns.map((turn) => {
-    if (turn.id !== notification.turnId) return turn;
-    const existing = turn.items.find((item) => item.id === notification.itemId);
-    const item: ThreadItem = existing?.type === "agentMessage"
-      ? { ...existing, text: existing.text + notification.delta }
-      : {
-          type: "agentMessage",
-          moderation: null,
-          id: notification.itemId,
-          text: notification.delta,
-          phase: null,
-          memoryCitation: null,
-          questions: null,
-          delivery: null,
-        };
-    return upsertItem(turn, item);
-  });
-}
-
-export function applyPlanDelta(turns: Turn[], notification: PlanDeltaNotification) {
-  if (!turns.some((turn) => turn.id === notification.turnId)) {
-    return applyPlanDelta([...turns, pendingTurn(notification.turnId)], notification);
-  }
-  return turns.map((turn) => {
-    if (turn.id !== notification.turnId) return turn;
-    const existing = turn.items.find((item) => item.id === notification.itemId);
-    const item: ThreadItem = existing?.type === "plan"
-      ? { ...existing, text: existing.text + notification.delta }
-      : { type: "plan", id: notification.itemId, text: notification.delta };
-    return upsertItem(turn, item);
-  });
+  items[itemIndex < 0 ? items.length : itemIndex] = item;
+  const next = turns.slice();
+  next[turnIndex < 0 ? next.length : turnIndex] = { ...turn, items };
+  return next;
 }

@@ -105,12 +105,7 @@ export class ServerInteractionStore {
   }
 
   dismiss = (requestId: JsonRpcId) => {
-    const resolver = this.resolvers.get(requestId);
-    if (!resolver) return;
-    this.resolvers.delete(requestId);
-    this.entries = this.entries.filter((entry) => entry.requestId !== requestId);
-    resolver(REVERSE_REQUEST_DISMISSED);
-    this.emitChange();
+    this.resolve(requestId, REVERSE_REQUEST_DISMISSED);
   };
 
   clear = () => {

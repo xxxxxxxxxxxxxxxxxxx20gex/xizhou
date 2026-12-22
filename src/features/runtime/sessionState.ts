@@ -22,7 +22,7 @@ import type { TurnCompletedNotification } from "../../generated/app-server/v2/Tu
 import type { TurnPlanUpdatedNotification } from "../../generated/app-server/v2/TurnPlanUpdatedNotification";
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
 import {
-  appendIndexedText, applyAgentDelta, applyPlanDelta, ensureTurnStartedAt, mergeCompletedTurn,
+  appendIndexedText, applyTextDelta, ensureTurnStartedAt, mergeCompletedTurn,
   mergeSubmittedTurn, optimisticTurn, updateExistingItem, updateTurnItem, type TurnSubmission,
 } from "./turnReconciliation";
 import type { ThreadPermissions } from "../approvals/permissionModes";
@@ -310,9 +310,9 @@ export function agentSessionReducer(
       );
     }
     case "agentDelta":
-      return withTurns(state, applyAgentDelta(state.turns, action.notification));
+      return withTurns(state, applyTextDelta(state.turns, "agentMessage", action.notification));
     case "planDelta":
-      return withTurns(state, applyPlanDelta(state.turns, action.notification));
+      return withTurns(state, applyTextDelta(state.turns, "plan", action.notification));
     case "commandDelta":
       return {
         ...state,

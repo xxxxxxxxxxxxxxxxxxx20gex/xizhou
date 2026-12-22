@@ -289,6 +289,32 @@ describe("agentSessionReducer", () => {
     expect(items[items.length - 1]).toMatchObject({ type: "agentMessage", text: "你好" });
   });
 
+  it("preserves metadata and untouched rows when streaming into the middle of a conversation", () => {
+    const answer: ThreadItem = { type: "agentMessage", id: "reply", text: "one", phase: "commentary",
+      moderation: null, memoryCitation: null, questions: null, delivery: null };
+    const loaded = agentSessionReducer(initialAgentSessionState, {
+      type: "loadThread",
+      thread: thread([turn("older"), turn("live", [userMessage("input", "query"), answer]), turn("newer")]),
+    });
+    const result = agentSessionReducer(loaded, {
+      type: "agentDelta",
+      notification: { threadId: "thread-1", turnId: "live", itemId: "reply", delta: " two" },
+    });
+    expect(result.turns[0]).toBe(loaded.turns[0]);
+    expect(result.turns[2]).toBe(loaded.turns[2]);
+    expect(result.turns[1].items[0]).toBe(loaded.turns[1].items[0]);
+    expect(result.turns[1].items[1]).toEqual({ ...answer, text: "one two" });
+    expect(loaded.turns[1].items[1]).toMatchObject({ text: "one" });
+  });
+
+  it("creates a missing turn for an early plan and does not concatenate different item types", () => {
+    const notification = { threadId: "thread-1", turnId: "early", itemId: "item", delta: "plan" };
+    const plan = agentSessionReducer(initialAgentSessionState, { type: "planDelta", notification });
+    expect(plan.turns[0]).toMatchObject({ id: "early", items: [{ type: "plan", text: "plan" }] });
+    const answer = agentSessionReducer(plan, { type: "agentDelta", notification: { ...notification, delta: "reply" } });
+    expect(answer.turns[0].items).toMatchObject([{ type: "agentMessage", id: "item", text: "reply" }]);
+  });
+
   it("uses the completed turn as the final persisted state", () => {
     const submitted = agentSessionReducer(initialAgentSessionState, {
       type: "turnSubmitted",
