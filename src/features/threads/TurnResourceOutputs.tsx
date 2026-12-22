@@ -44,25 +44,31 @@ const parser = unified().use(remarkParse).use(remarkGfm);
 
 function replyPaths(items: ThreadItem[]) {
   const result: string[] = [];
-  const messages = items.filter((item) => item.type === "agentMessage" && item.phase !== "commentary");
-  for (const message of messages) {
-    if (message.type !== "agentMessage") continue;
-    const tree = parser.parse(normalizeFileCitations(message.text));
-    const definitions = new Map(tree.children.flatMap((node) => node.type === "definition" ? [[node.identifier, node.url] as const] : []));
-    function visit(node: { type: string; url?: string; identifier?: string; children?: typeof tree.children }) {
-      const url = node.type === "link" || node.type === "image" ? node.url
-        : node.type === "linkReference" || node.type === "imageReference" ? definitions.get(node.identifier!) : undefined;
-      const target = url ? markdownLinkTarget(url) : null;
-      if (target?.type === "localPath") result.push(target.value);
-      node.children?.forEach(visit);
-    }
-    visit(tree);
-    for (const match of message.text.matchAll(/`([^`\r\n]+\.(?:md|markdown)(?::\d+(?::\d+)?)?)`/gi)) {
+  for (const message of items) {
+    if (message.type !== "agentMessage" || message.phase === "commentary") continue;
+    const markdown = normalizeFileCitations(message.text);
+    // Local links need brackets or an angle autolink. Skip the second Markdown
+    // parse for ordinary text, tables and code. Inline document paths still count.
+    if (markdown.includes("[") || markdown.includes("<")) collectLinks(markdown, result);
+    for (const match of message.text.matchAll(/`([^`\r\n]+\.(?:md|markdown))(?::\d+(?::\d+)?)?`/gi)) {
       const target = markdownLinkTarget(match[1]);
       if (target?.type === "localPath") result.push(target.value);
     }
   }
   return result;
+}
+
+function collectLinks(markdown: string, result: string[]) {
+  const tree = parser.parse(markdown);
+  const definitions = new Map(tree.children.flatMap(node => node.type === "definition" ? [[node.identifier, node.url] as const] : []));
+  function visit(node: { type: string; url?: string; identifier?: string; children?: typeof tree.children }) {
+    const url = node.type === "link" || node.type === "image" ? node.url
+      : node.type === "linkReference" || node.type === "imageReference" ? definitions.get(node.identifier!) : undefined;
+    const target = url ? markdownLinkTarget(url) : null;
+    if (target?.type === "localPath") result.push(target.value);
+    node.children?.forEach(visit);
+  }
+  visit(tree);
 }
 
 export function TurnResourceOutputs(props: Props) {
@@ -105,12 +111,9 @@ export function TurnResourceOutputs(props: Props) {
 }
 
 function ResourceList({ resources, title, compact = false, readFile, onOpenPath, onOpenInExplorer }: Omit<Props, "items"> & { resources: string[]; title: string; compact?: boolean }) {
-  const paths = new Set<string>();
   const images: string[] = [];
   const files: string[] = [];
   resources.forEach((path) => {
-    if (paths.has(path)) return;
-    paths.add(path);
     if (!compact && isImagePath(path)) images.push(path);
     else files.push(path);
   });

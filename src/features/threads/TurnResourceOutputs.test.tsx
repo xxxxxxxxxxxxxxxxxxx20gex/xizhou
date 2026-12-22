@@ -56,6 +56,19 @@ it("lists Markdown documents from reply links and opens them through the file vi
   expect(onOpenPath).toHaveBeenCalledWith("notes.md");
 });
 
+it("keeps standalone citations, inline Markdown paths and file autolinks without other links", () => {
+  const messages = [':codex-file-citation{path="C:/work/report.pdf" purpose="output"}',
+    "参见 `notes.markdown:42`", "<file:///C:/work/extra.csv>", "**完毕**\n\n| 进度 |\n| --- |\n| 100% |"];
+  const items = messages.map((text, id): ThreadItem => ({
+    type: "agentMessage", id: String(id), text, phase: "final_answer",
+    moderation: null, memoryCitation: null, questions: null, delivery: null,
+  }));
+  const view = render(<TurnResourceOutputs items={items} onOpenPath={vi.fn()} />);
+  expect([...view.container.querySelectorAll("code")].map(node => node.textContent)).toEqual([
+    "report.pdf", "notes.markdown", "extra.csv",
+  ]);
+});
+
 it("keeps file actions together when both actions are available", () => {
   const message: ThreadItem = { type: "agentMessage", id: "a", text: "[notes](notes.md)", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
   const view = render(<TurnResourceOutputs items={[message]} onOpenPath={vi.fn()} onOpenInExplorer={vi.fn()} />);
