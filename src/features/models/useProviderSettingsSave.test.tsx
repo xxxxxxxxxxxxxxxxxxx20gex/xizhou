@@ -27,6 +27,23 @@ function setup(ready = true) {
   return { ...hook, initial, next, session, release, synchronize };
 }
 
+it("restarts when switching catalog source, but not when editing Responses IDs", async () => {
+  const { result, initial, session } = setup();
+  const current = initial.channels[0];
+  function withGateway(ids: string[]): ProviderSettings {
+    return { ...initial, channels: [{
+      ...current, conversation: { ...current.conversation, modelId: ids[0] },
+      catalog: { kind: "gateway", models: ids.map(id => ({ id, protocol: "responses" })) },
+    }] };
+  }
+  await act(() => result.current.save(withGateway(["first"])));
+  expect(session.restart).toHaveBeenCalledTimes(1);
+  await act(() => result.current.save(withGateway(["second", "first"])));
+  expect(session.restart).toHaveBeenCalledTimes(1);
+  await act(() => result.current.save(initial));
+  expect(session.restart).toHaveBeenCalledTimes(2);
+});
+
 it("restarts once for mixed routes but not for changing models on that channel", async () => {
   const { result, initial, session, synchronize } = setup();
   const current = initial.channels[0];

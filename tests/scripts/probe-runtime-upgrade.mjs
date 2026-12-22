@@ -14,10 +14,12 @@ const testMxc = process.env.XIZHOU_TEST_MXC === "1";
 const home = await mkdtemp(join(tmpdir(), "cs-runtime-upgrade-"));
 const requests = [];
 let hold = false;
+let catalogReads = 0;
 const gateway = createServer((request, response) => {
   let body = "";
   request.on("data", (chunk) => { body += chunk; });
   request.on("end", () => {
+    if (request.method === "GET" && request.url.split("?")[0].endsWith("/models")) catalogReads++;
     if (!request.url.endsWith("/responses")) { response.writeHead(404); response.end(); return; }
     requests.push(JSON.parse(body));
     if (hold) return;
@@ -318,6 +320,21 @@ try {
   console.log("PASS inline review and file metadata size");
   console.log("PASS new history, revert, replacement, fork, archive, settings, queue, notifications and cold resume");
   await client.stop();
+  // Loopback HTTP skips implicit discovery. Set a catalog URL so an accidental fetch is observable.
+  const readsBeforeResume = catalogReads;
+  await connect(runtime, [
+    "-c", "features.api_key_model_discovery=false",
+    "-c", `model_providers.upgrade_probe.model_catalog_url="http://127.0.0.1:${gateway.address().port}/v1/models"`,
+  ]);
+  const gatewayResume = await client.rpc("thread/resume", {
+    threadId: thread.id, excludeTurns: true,
+    initialTurnsPage: { limit: 16, sortDirection: "desc", itemsView: "summary" },
+  });
+  assert.equal(gatewayResume.thread.id, thread.id);
+  assert(gatewayResume.initialTurnsPage.data.length > 0);
+  assert.equal(catalogReads, readsBeforeResume, "opening saved history must not fetch the gateway catalog");
+  await client.stop();
+  console.log("PASS gateway cold resume without remote model discovery");
   const catalogPath = join(root, "assets/catalogs/deepseek-models.json");
   const ids = JSON.parse(await readFile(catalogPath, "utf8")).models.map(model => model.slug);
   await connect(runtime, ["-c", `model=${JSON.stringify(ids[0])}`, "-c", `model_catalog_json=${JSON.stringify(catalogPath)}`, "-c", 'web_search="disabled"']);

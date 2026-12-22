@@ -1,5 +1,5 @@
 use crate::codex_home::resolve_codex_home;
-use crate::config::{Channel, VENDOR_DEEPSEEK, active_channel_with_key};
+use crate::config::{Channel, ChannelCatalog, VENDOR_DEEPSEEK, active_channel_with_key};
 use crate::runtime::resolve_codex_executable;
 use crate::workspace::resolve_default_project_directory;
 use serde::Serialize;
@@ -293,6 +293,11 @@ fn app_server_arguments(
         "-c".to_string(),
         format!("model_providers.{PROVIDER_ID}.requires_openai_auth=false"),
     ]);
+    // The app already has the selected gateway IDs. Core otherwise waits for
+    // a Codex-format catalog on every cold resume when /models returns data[].
+    if matches!(channel.catalog, ChannelCatalog::Gateway { .. }) {
+        arguments.extend(["-c".to_string(), "features.api_key_model_discovery=false".to_string()]);
+    }
     if local_url.is_some() {
         for option in ["request_max_retries=0", "stream_max_retries=0"] {
             arguments.extend(["-c".to_string(), format!("model_providers.{PROVIDER_ID}.{option}")]);

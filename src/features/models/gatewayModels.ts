@@ -7,6 +7,8 @@ function mixedRoutes(catalog?: Channel["catalog"]) {
 
 export function routingChanged(before?: Channel["catalog"], after?: Channel["catalog"]) {
   if (before === after) return false;
+  // Catalog discovery is fixed at Core startup, even for pure Responses routes.
+  if (before?.kind !== after?.kind) return true;
   const previous = mixedRoutes(before);
   const current = mixedRoutes(after);
   if (!previous || !current) return previous !== current;

@@ -97,6 +97,27 @@ fn native_routes_do_not_require_a_bridge_and_mixed_routes_do_not_fall_back() {
 }
 
 #[test]
+fn selected_gateway_models_skip_remote_discovery_on_resume() {
+    use crate::config::gateway::{ModelRoute, Protocol};
+
+    let mut channel = channel(
+        "yunyi",
+        "https://gateway.example/v1",
+        ChannelConversationSettings::default(),
+    );
+    channel.catalog = ChannelCatalog::Gateway {
+        models: vec![ModelRoute { id: "gpt-test".into(), protocol: Protocol::Responses }],
+    };
+    let args = app_server_arguments(&channel, None, None, None).unwrap();
+    assert!(args.windows(2).any(|pair| pair == ["-c", "features.api_key_model_discovery=false"]));
+    assert!(!args.iter().any(|arg| arg.starts_with("model_catalog_json=")));
+
+    channel.catalog = ChannelCatalog::VendorDefault;
+    let args = app_server_arguments(&channel, None, None, None).unwrap();
+    assert!(!args.iter().any(|arg| arg.contains("api_key_model_discovery")));
+}
+
+#[test]
 fn builds_environment_authenticated_gateway_provider() {
     let channel = channel(
         VENDOR_OPENAI,
