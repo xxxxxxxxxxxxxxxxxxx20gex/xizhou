@@ -32,7 +32,7 @@ import {
   threadReferenceKind,
   threadTitle,
   threadFullTitle,
-  threadBranchDepth,
+  threadBranchIndent,
 } from "./threadPresentation";
 
 interface Props {
@@ -119,8 +119,9 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
   }, [copyFeedback]);
 
   function rename(thread: Thread) {
-    const name = window.prompt("重命名会话", threadFullTitle(thread));
-    if (name?.trim() && name.trim() !== threadFullTitle(thread)) props.onRename(thread.id, name);
+    const previous = threadFullTitle(thread);
+    const name = window.prompt("重命名会话", previous);
+    if (name?.trim() && name.trim() !== previous) props.onRename(thread.id, name);
   }
 
   function confirmPendingDelete() {
@@ -182,6 +183,7 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
   }
 
   function renderThreads(group: (typeof groups)[number]) {
+    const byId = new Map(group.threads.map(thread => [thread.id, thread]));
     return group.threads.map((thread) => {
       const busy = props.disabled || props.actionThreadId === thread.id;
       const running = props.runningThreadIds.has(thread.id);
@@ -191,7 +193,7 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
       const opening = thread.id === props.openingThreadId;
       const feedback = copyFeedback?.threadId === thread.id ? copyFeedback.label : null;
       return (
-        <div className={`thread-row ${thread.id === props.activeThreadId ? "active" : ""} ${running ? "running" : ""} ${thread.forkedFromId ? "branched" : ""} ${menuOpen ? "action-open" : ""}`} style={{ "--thread-depth": Math.min(2, threadBranchDepth(thread, group.threads)) } as CSSProperties} key={thread.id} onContextMenu={(event) => openMenu(event, thread.id)}
+        <div className={`thread-row ${thread.id === props.activeThreadId ? "active" : ""} ${running ? "running" : ""} ${thread.forkedFromId ? "branched" : ""} ${menuOpen ? "action-open" : ""}`} style={{ "--thread-depth": threadBranchIndent(thread, byId) } as CSSProperties} key={thread.id} onContextMenu={(event) => openMenu(event, thread.id)}
           data-history-thread={thread.id} aria-busy={opening || undefined}
         >
           {drag.target?.id === thread.id && <span aria-hidden="true" className={`thread-drop-marker ${drag.target.after ? "after" : "before"}`} />}

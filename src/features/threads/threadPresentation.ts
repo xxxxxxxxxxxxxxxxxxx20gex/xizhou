@@ -6,7 +6,10 @@ import remarkGfm from "remark-gfm";
 
 const titleParser = unified().use(remarkParse).use(remarkGfm);
 
-export function threadFullTitle(thread: Thread) {
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const titles = new WeakMap<Thread, { name: Thread["name"]; preview: string; full: string; display: string }>();
+
+function titleText(thread: Thread) {
   if (thread.name?.trim()) return thread.name.trim();
   const tree = titleParser.parse(thread.preview);
   function plain(node: { type: string; value?: string; alt?: string | null; children?: readonly Parameters<typeof plain>[0][] }): string {
@@ -26,10 +29,34 @@ export function isThreadPinned(thread: Thread) {
   return thread.section?.id === PINNED_THREAD_SECTION_ID;
 }
 
+function displayTitle(full: string) {
+  const title = full.replace(/\s+/g, " ");
+  if (title.length <= 60) return title;
+  let count = 0, end = 0;
+  for (const { index } of graphemes.segment(title)) {
+    if (++count === 60) end = index;
+    if (count > 60) return title.slice(0, end).trimEnd() + "…";
+  }
+  return title;
+}
+
+// Both the caption and tooltip are rendered on every selection. Let the
+// parsed preview expire with the history row, including after a home change.
+function titlesFor(thread: Thread) {
+  const cached = titles.get(thread);
+  if (cached && cached.name === thread.name && cached.preview === thread.preview) return cached;
+  const full = titleText(thread);
+  const value = { name: thread.name, preview: thread.preview, full, display: displayTitle(full) };
+  titles.set(thread, value);
+  return value;
+}
+
 export function threadTitle(thread: Thread) {
-  const title = threadFullTitle(thread).replace(/\s+/g, " ");
-  const characters = Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(title), (part) => part.segment);
-  return characters.length <= 60 ? title : `${characters.slice(0, 59).join("").trimEnd()}…`;
+  return titlesFor(thread).display;
+}
+
+export function threadFullTitle(thread: Thread) {
+  return titlesFor(thread).full;
 }
 
 /** Put pinned sessions first, then keep the remaining fork branches in server recency order. */
@@ -65,19 +92,11 @@ export function orderThreadsByBranch(threads: Thread[]): Thread[] {
   ];
 }
 
-export function threadBranchDepth(thread: Thread, threads: Thread[]): number {
-  const byId = new Map(threads.map((item) => [item.id, item]));
-  const visited = new Set<string>();
-  let depth = 0;
-  let parentId = thread.forkedFromId;
-  while (parentId && !visited.has(parentId)) {
-    visited.add(parentId);
-    const parent = byId.get(parentId);
-    if (!parent) break;
-    depth += 1;
-    parentId = parent.forkedFromId;
-  }
-  return depth;
+/** The sidebar indents at most two levels, and only within the visible group. */
+export function threadBranchIndent(thread: Thread, group: ReadonlyMap<string, Thread>) {
+  const parent = thread.forkedFromId && group.get(thread.forkedFromId);
+  if (!parent) return 0;
+  return parent.forkedFromId && parent.forkedFromId !== parent.id && group.has(parent.forkedFromId) ? 2 : 1;
 }
 
 export function threadReference(thread: Thread) {
