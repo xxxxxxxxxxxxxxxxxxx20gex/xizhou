@@ -29,6 +29,12 @@ function mergeThread(threads: Thread[], thread: Thread) {
   return [thread, ...threads.filter((item) => item.id !== thread.id)];
 }
 
+function appendPage(current: Thread[], page: Map<string, Thread>) {
+  const rows = new Map(current.map(thread => [thread.id, thread]));
+  page.forEach((thread, id) => rows.set(id, thread));
+  return [...rows.values()];
+}
+
 function retainBranchAncestors(listedThreads: Thread[], currentThreads: Thread[]) {
   const currentById = new Map(currentThreads.map((thread) => [thread.id, thread]));
   const retained = new Map(listedThreads.map((thread) => [thread.id, thread]));
@@ -57,7 +63,8 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [hasMore, setHasMore] = useState(false);
-  const [archived, setArchived] = useState(false);
+  // Browsing the archive must not replace live rows or their read receipts.
+  const [archiveRows, setArchiveRows] = useState<Thread[] | null>(null);
 
   const load = useCallback(async (append: boolean, archivedView: boolean) => {
     initialLoadStartedRef.current = true;
@@ -78,19 +85,30 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
       if (pendingPage.current !== page) return;
       const listedThreads = response.data.filter(thread => isMainConversation(thread) && !page.removed.has(thread.id))
         .map(thread => page.fields.has(thread.id) ? { ...thread, ...page.fields.get(thread.id) } : thread);
-      const activeId = currentThreadId();
       const listed = new Map(listedThreads.map(thread => [thread.id, thread]));
+      nextCursorRef.current = response.nextCursor;
+      setHasMore(response.nextCursor !== null);
+      if (archivedView) {
+        setArchiveRows(current => append && current ? appendPage(current, listed) : listedThreads);
+        return true;
+      }
+      const activeId = currentThreadId();
       const active = activeId ? listed.get(activeId) : undefined;
       if (active) dispatch({ type: "updateThread", thread: active });
       setHistory(current => {
         let rows = listedThreads;
         if (append) {
-          const byId = new Map(current.threads.map(thread => [thread.id, thread]));
-          listed.forEach((thread, id) => byId.set(id, thread));
-          rows = [...byId.values()];
-        } else if (!archivedView) {
+          rows = appendPage(current.threads, listed);
+        } else {
           const retainedActive = !active && current.threads.find(thread => thread.id === activeId);
-          rows = retainBranchAncestors(retainedActive ? [retainedActive, ...rows] : rows, current.threads);
+          if (retainedActive) rows = [retainedActive, ...rows];
+          // Completion refreshes only page one. Never infer a removal from a partial list.
+          if (response.nextCursor !== null) {
+            const pending = current.threads.filter(thread => thread.id !== activeId && !listed.has(thread.id)
+              && (thread.status.type === "active" || (page.receipts.get(thread.id) ?? current.readStates.get(thread.id))?.firstUnread));
+            rows = [...rows, ...pending.slice(0, 128)];
+          }
+          rows = retainBranchAncestors(rows, current.threads);
         }
         const receipts = new Map<string, ThreadReadState>();
         for (const { id } of rows) {
@@ -99,8 +117,6 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
         }
         return { threads: rows, readStates: receipts };
       });
-      nextCursorRef.current = response.nextCursor;
-      setHasMore(response.nextCursor !== null);
       return true;
     } catch (loadError) {
       if (pendingPage.current === page) setError(errorMessage(loadError));
@@ -159,16 +175,22 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
     setHistory(current => ({ ...current, readStates: new Map() }));
   }, []);
 
-  const resetHistory = useCallback((nextArchived = false) => {
-    clearReceipts();
-    initialLoadStartedRef.current = false;
-    archivedRef.current = nextArchived;
+  const switchList = useCallback((archived: boolean) => {
+    pendingPage.current = null;
+    sectionRequests.current.clear();
+    archivedRef.current = archived;
     nextCursorRef.current = null;
     setError("");
-    setArchived(nextArchived);
+    setArchiveRows(archived ? [] : null);
     setHasMore(false);
+  }, []);
+
+  const resetHistory = useCallback(() => {
+    clearReceipts();
+    initialLoadStartedRef.current = false;
+    switchList(false);
     setHistory({ threads: [], readStates: new Map() });
-  }, [clearReceipts]);
+  }, [clearReceipts, switchList]);
 
   useEffect(() => {
     // A directory switched offline needs its first page on the next connection.
@@ -177,9 +199,9 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
 
   const showArchived = useCallback((nextArchived: boolean) => {
     if (nextArchived === archivedRef.current) return;
-    resetHistory(nextArchived);
+    switchList(nextArchived);
     void load(false, nextArchived);
-  }, [resetHistory, load]);
+  }, [switchList, load]);
 
   const upsert = useCallback((thread: Thread) => {
     setHistory(current => ({ ...current, threads: mergeThread(current.threads, thread) }));
@@ -188,7 +210,9 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
   const patchThread = useCallback((threadId: string, patch: ThreadPatch) => {
     const fields = pendingPage.current?.fields;
     fields?.set(threadId, { ...fields.get(threadId), ...patch });
-    setHistory(current => ({ ...current, threads: current.threads.map(t => t.id === threadId ? { ...t, ...patch } : t) }));
+    const update = (rows: Thread[]) => rows.map(t => t.id === threadId ? { ...t, ...patch } : t);
+    setHistory(current => ({ ...current, threads: update(current.threads) }));
+    if (archivedRef.current) setArchiveRows(current => current && update(current));
   }, []);
 
   const onSectionChanged = useCallback(async ({ threadId }: ThreadSectionChangedNotification) => {
@@ -221,6 +245,7 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
     pendingPage.current?.removed.add(threadId);
     sectionRequests.current.delete(threadId);
     pendingWrites.current.delete(threadId);
+    if (archivedRef.current) setArchiveRows(current => current && current.filter(thread => thread.id !== threadId));
     setHistory(current => {
       const next = new Map(current.readStates);
       next.delete(threadId);
@@ -229,16 +254,10 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
   }, []);
 
   const showActiveWith = useCallback((thread: Thread) => {
-    const wasArchived = archivedRef.current;
-    if (wasArchived) clearReceipts();
-    pendingPage.current = null;
-    archivedRef.current = false;
-    nextCursorRef.current = null;
-    setArchived(false);
+    switchList(false);
     setLoading(false);
-    setHasMore(false);
-    setHistory(current => ({ ...current, threads: wasArchived ? [thread] : mergeThread(current.threads, thread) }));
-  }, [clearReceipts]);
+    upsert(thread);
+  }, [switchList, upsert]);
 
   const search = useMemo(() => ({
     async titles(searchTerm: string, archived: boolean, cursor: string | null) {
@@ -258,13 +277,14 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
 
   return {
     search,
-    threads,
+    threads: archiveRows ?? threads,
+    activeThreads: threads,
     readStates,
     markRead,
     onReadStateChanged,
     clearReceipts,
     resetHistory,
-    archived,
+    archived: archiveRows !== null,
     loading,
     error,
     hasMore,

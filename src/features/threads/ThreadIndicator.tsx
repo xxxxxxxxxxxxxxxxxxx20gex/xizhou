@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import type { Thread } from "../../generated/app-server/v2";
 import type { AgentSession } from "../runtime/useAgentSession";
 import { turnOutcome } from "../runtime/liveTurns";
@@ -11,19 +11,22 @@ const labels = {
 export type Indicator = { kind: keyof typeof labels; queued?: number; unread?: boolean; running?: boolean };
 
 export function useThreadIndicator(session: AgentSession) {
-  const { interactionStore, runningTurns, queuedTurnsByThread, liveTurns } = session;
+  const { interactionStore, runningTurns, queuedTurnsByThread, liveTurns, historyReadStates, hasActiveGoal, submitting } = session;
   const requests = useSyncExternalStore(interactionStore.subscribe, interactionStore.getSnapshot);
-  return (thread: Thread): Indicator | undefined => {
+  const outcomes = useSyncExternalStore(liveTurns.subscribe, liveTurns.getOutcomes);
+  const currentId = session.thread?.id;
+  const last = session.turns[session.turns.length - 1];
+  const currentOutcome = last && turnOutcome(last);
+  return useCallback((thread: Thread): Indicator | undefined => {
     const id = thread.id;
     const request = requests.find(value => value.params.threadId === id);
     const running = runningTurns.get(id);
     const flags = running?.activeFlags ?? (thread.status.type === "active" ? thread.status.activeFlags : []);
     const queue = queuedTurnsByThread.get(id);
     const queued = queue?.filter(item => !item.addFailure).length;
-    const last = id === session.thread?.id ? session.turns[session.turns.length - 1] : undefined;
-    const outcome = liveTurns.outcome(id) ?? (last && turnOutcome(last));
-    const unread = !!session.historyReadStates.get(id)?.firstUnread;
-    const executing = !!running || thread.status.type === "active" || session.hasActiveGoal(id) || (id === session.thread?.id && session.submitting);
+    const outcome = outcomes.get(id) ?? (id === currentId ? currentOutcome : undefined);
+    const unread = !!historyReadStates.get(id)?.firstUnread;
+    const executing = !!running || thread.status.type === "active" || hasActiveGoal(id) || (id === currentId && submitting);
     const status = (kind: Indicator["kind"]) => ({ kind, queued, unread, running: executing });
     if (request) return status(request.kind === "userInput" || request.kind === "mcpElicitation" ? "question" : "approval");
     if (flags.includes("waitingOnApproval")) return status("approval");
@@ -34,7 +37,7 @@ export function useThreadIndicator(session: AgentSession) {
     if (executing) return status("running");
     if (outcome) return status(outcome);
     if (unread) return status("unread");
-  };
+  }, [currentId, currentOutcome, hasActiveGoal, historyReadStates, outcomes, queuedTurnsByThread, requests, runningTurns, submitting]);
 }
 
 export function ThreadIndicator({ state }: { state?: Indicator }) {

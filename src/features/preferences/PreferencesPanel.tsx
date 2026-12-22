@@ -149,9 +149,9 @@ export function PreferencesPanel({
                 </div>
                 <div className="preferences-toggle-row">
                   <div>后台任务提醒<small className="preferences-hint" id="task-notification-hint">{draft.taskNotifications && systemEnabled === false
-                    ? <>Windows 通知已关闭。<button type="button" className="notification-settings" onClick={() => void invoke("open_notification_settings")
+                    ? <>图标红点提示未读和待处理会话。Windows 通知已关闭。<button type="button" className="notification-settings" onClick={() => void invoke("open_notification_settings")
                       .catch(() => setStatus("请在 Windows 设置的「系统 → 通知」中开启通知。"))}>打开系统设置</button></>
-                    : "窗口不在前台时，用系统通知提醒审批、提问和任务结果。"}</small></div>
+                    : "任务栏和托盘图标每个红点代表一个未读或待处理会话，后台另发系统通知。"}</small></div>
                   <button type="button" role="switch" className="skill-enable-switch" aria-label="后台任务提醒" aria-describedby="task-notification-hint" aria-checked={draft.taskNotifications}
                     onClick={() => setDraft({ ...draft, taskNotifications: !draft.taskNotifications })}><span /></button>
                 </div>

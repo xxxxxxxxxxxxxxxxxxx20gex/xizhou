@@ -60,6 +60,8 @@ pub fn run() {
             #[cfg(windows)]
             window_tray::quit_application,
             #[cfg(windows)]
+            window_icon::set_taskbar_badge,
+            #[cfg(windows)]
             task_notifications::show_task_notification,
             #[cfg(windows)]
             task_notifications::task_notifications_enabled,

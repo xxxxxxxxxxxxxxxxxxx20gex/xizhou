@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：主标题和活跃历史使用同一[会话圆点](../../src/features/threads/ThreadIndicator.tsx)。悬停显示状态及待发数，未读使用蓝色圆环，复制反馈独立保留。个性化增加后台系统通知开关。
+- 最近变更：任务栏与托盘按未读或待处理的主会话数显示红点。收起后重新显示主窗会恢复角标，系统通知关闭时仍可显示红点。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-22
 
@@ -35,13 +35,15 @@
 - [更新控制器](../../src/features/preferences/useUpdateNotice.ts)随主窗口运行。默认自动检查、不开启自动下载；启动后延迟 20 秒检查，窗口隐藏时跳过，恢复可见时按间隔判断。自动检查按应用版本限频 24 小时，失败也限频。手动检查只展示结果；下载前重新检查，目标版本变化需重新确认。安装只由用户点击触发，核对主会话、侧聊、插件任务、待发队列与沙箱，期间暂停提交，失败后恢复并显示错误。
 - Studio Notebook 新配置默认浅色，保留已有偏好。主界面与右键 Portal 共用主题并可跟随系统。`contentWidth` 与主题共用本地个性化设置，顶栏和设置页分别更新自己的字段。缺失或未知档位按标准显示；独立侧聊、文件预览和对话框不继承主栏宽度。宽度保存失败保留原档，菜单内可重试；菜单已收起时在按钮下方短暂提示，不抢焦点。
 - Windows 名称：产品名、文件描述和发布者为“栖舟”。安装路径、旧注册键与快捷方式归属见[安装兼容说明](../../src-tauri/installer/README.md)。从 v0.4.0 起，普通安装创建快捷方式时也会检查同名冲突。
-- 标题栏与浏览器标签共用[栖舟双弧 SVG](../../assets/branding/xizhou-app-icon.svg)，主程序、安装器与卸载器使用派生 ICO。任务栏大图标取自 EXE，托盘沿用 Tauri 默认窗口图标，快捷方式指向主程序。[图标规范](../../DESIGN.md#product-mark)约定生成方式；`build.rs` 跟踪图标资源，不修改系统图标缓存或固定快捷方式。
+- 标题栏与浏览器标签共用[栖舟双弧 SVG](../../assets/branding/xizhou-app-icon.svg)，主程序、安装器与卸载器使用派生 ICO。任务栏基础图标取自 EXE，托盘空闲时沿用 Tauri 默认窗口图标，快捷方式指向主程序。[图标规范](../../DESIGN.md#product-mark)约定生成方式；`build.rs` 跟踪图标资源，不修改系统图标缓存或固定快捷方式。
 
 ## 后台任务提醒
 
-![主会话事件、应用内待办、Windows 通知与返回原窗口的条件](../diagrams/task-return.svg)
+![主会话状态、图标红点、Windows 通知与返回原窗口的条件](../diagrams/task-return.svg)
 
 - [主会话事件](../../src/features/runtime/useAgentSession.ts)保留应用内待办和内核未读回执。审批、待回答优先于排队与运行。按会话暂存最近 128 个状态结果，未加载的旧会话不据空闲状态推算成功。
+- 主标题和活跃历史共用[会话圆点](../../src/features/threads/ThreadIndicator.tsx)，悬停显示状态及待发数，未读使用蓝色圆环。[图标红点](../../src/features/window/useTaskbarBadge.ts)复用这份状态，按已加载的活跃主会话和当前打开的会话去重，排除隐藏项目。未读、待审批、待回答均计入，单纯排队或执行不计入。无额外历史扫描，关闭偏好、断开或归零立即清除。
+- [主窗命令](../../src-tauri/src/window_icon.rs) `set_taskbar_badge` 只接收数量。Windows 为固定快捷方式定位任务栏角标，托盘则在完整标志外围绘制。顺时针最多 12 颗，悬停托盘显示准确计数。[恢复主窗](../../src-tauri/src/window_tray.rs)时发送 `taskbar-restore`，界面延迟 300 毫秒合并正数更新，等任务栏按钮重建和前台已读回执。
 - [提醒调度](../../src/features/runtime/taskReminders.ts)仅在主窗后台、偏好开启时提交事件分类和随机标识。最终结果延迟 1.2 秒合并，工具进度、重试、停止和自动续答不逐步通知。最多暂存 64 个待确认结果和 512 个去重键。
 - [Windows 通知](../../src-tauri/src/task_notifications.rs)检查主窗口与系统权限，使用应用现有标识，静音且无正文、路径、命令或凭据。系统拒绝时仍可从应用内处理。个性化中的 `taskNotifications` 缺省开启，系统未允许时提供「打开系统设置」。
 - 免安装运行可能缺少[开始菜单快捷方式](../../src-tauri/installer/brand-migration.nsh)。Windows 允许发送且应用标识未注册时，在当前用户的 `Software\Classes\AppUserModelId` 下用同一标识临时登记显示名，注册表配置单元卸载时清除。已有注册和通知权限保持原样。登记失败仍尝试通过原标识投递。

@@ -93,6 +93,30 @@ it("keeps receipts for the off-page active thread and ancestors but prunes disca
   expect(result.current.readStates.has("discard")).toBe(false);
 });
 
+it("keeps pending rows across archive pages and partial refreshes, but removes resolved or missing rows", async () => {
+  const { result, receipt, listThreads } = setup();
+  const old = { id: "old", status: {type: "idle"} };
+  const busy = { id: "busy", status: { type: "active", activeFlags: ["waitingOnApproval"] } };
+  const recent = { data: [{ id: "t" }], nextCursor: "older" };
+  listThreads.mockResolvedValueOnce(recent)
+    .mockResolvedValueOnce({ data: [old, busy], readStates: { old: receipt }, nextCursor: null })
+    .mockResolvedValueOnce({ data: [{ id: "archived" }], nextCursor: "more" })
+    .mockResolvedValueOnce({ data: [{ id: "second" }], nextCursor: null })
+    .mockResolvedValueOnce(recent).mockResolvedValueOnce(recent);
+  await act(async () => { await result.current.refresh(); await result.current.loadMore(); });
+  await act(async () => { result.current.showArchived(true); });
+  await act(async () => { await result.current.loadMore(); });
+  expect(result.current.threads.map(row => row.id)).toEqual(["archived", "second"]);
+  expect(result.current.readStates.get("old")).toEqual(receipt);
+  await act(async () => { result.current.showArchived(false); });
+  expect(result.current.threads.map(row => row.id)).toEqual(["t", "old", "busy"]);
+  act(() => result.current.onReadStateChanged({threadId: "old", readState: {revision: "b", firstUnread: null}}));
+  await act(async () => { await result.current.refresh(); });
+  expect(result.current.threads.map(row => row.id)).toEqual(["t", "busy"]);
+  await act(async () => { await result.current.refresh(); });
+  expect(result.current.threads.map(row => row.id)).toEqual(["t"]);
+});
+
 it("drops a stale receipt when Core no longer lists one for the row", async () => {
   const { result, listThreads, page } = setup();
   await act(async () => { await result.current.refresh(); });

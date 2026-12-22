@@ -420,10 +420,8 @@ export function useThreadController(props: Props) {
     const main = isMainConversation(notification.thread);
     if (main) subscribedThreadIdsRef.current.add(notification.thread.id);
     applyThreadRuntimeState(notification.thread);
-    if (!historyArchived && main) {
-      upsertHistory(notification.thread);
-    }
-  }, [applyThreadRuntimeState, historyArchived, upsertHistory]);
+    if (main) upsertHistory(notification.thread);
+  }, [applyThreadRuntimeState, upsertHistory]);
 
   const onThreadStatus = useCallback((notification: ThreadStatusChangedNotification) => {
     markThreadStatus(notification.threadId, notification.status);
@@ -510,6 +508,7 @@ export function useThreadController(props: Props) {
     onThreadReverted,
     ensureActiveThread,
     history,
+    activeHistory: threadHistory.activeThreads,
     historyArchived,
     historyLoading,
     historyError,

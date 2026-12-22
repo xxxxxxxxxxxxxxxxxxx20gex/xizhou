@@ -36,6 +36,7 @@ import { useUpdateNotice } from "./features/preferences/useUpdateNotice";
 import { RuntimeNoticeBanner } from "./features/runtime/RuntimeNoticeBanner";
 import { visibleMainThread } from "./features/threads/historyGroups";
 import { useTaskReturn } from "./features/app/useTaskReturn";
+import { useTaskbarBadge } from "./features/window/useTaskbarBadge";
 import { useAppController } from "./features/app/useAppController";
 import { ServerInteractionDialog } from "./features/interactions/ServerInteractionDialog";
 import { ConversationTimeline } from "./features/threads/ConversationTimeline";
@@ -160,6 +161,7 @@ function App() {
   } = useAppController({ onOpenSketch: () => setSketchOpen(true) });
   const [positions] = useState(() => new Map<string, { id: string; offset: number }>());
   const indicator = useThreadIndicator(session);
+  useTaskbarBadge(session, indicator, sidebarProjects.removed, personalization.taskNotifications !== false);
   const returnToTask = useTaskReturn({
     session, hidden: sidebarProjects.removed, positions, report: setUiError,
     showConversation: () => { setSideChatMaximized(false); setMainView("conversation"); },
@@ -608,7 +610,7 @@ function App() {
       />}
       <ServerInteractionDialog store={session.interactionStore} activeThreadId={session.thread?.id ?? null}
         visible={id => {
-          const thread = session.history.find(item => item.id === id);
+          const thread = session.activeHistory.find(item => item.id === id);
           return !thread || visibleMainThread(thread, sidebarProjects.removed);
         }}
         isMainThread={session.hasMainThread} onOpen={id => void returnToTask(id)} />

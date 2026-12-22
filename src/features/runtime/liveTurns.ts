@@ -18,14 +18,23 @@ export function turnOutcome(turn: Turn): TurnOutcome | undefined {
 export class LiveTurns {
   private readonly latest = new Map<string, AgentSessionState>();
   private readonly completed = new Set<string>();
-  private readonly outcomes = new Map<string, TurnOutcome>();
+  private outcomes = new Map<string, TurnOutcome>();
+  private readonly listeners = new Set<() => void>();
 
-  outcome(id: string) { return this.outcomes.get(id); }
+  // A question in a background thread can arrive without a foreground reducer action.
+  getOutcomes = (): ReadonlyMap<string, TurnOutcome> => this.outcomes;
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  };
 
   mark(id: string, outcome?: TurnOutcome) {
+    if (this.outcomes.get(id) === outcome) return;
+    this.outcomes = new Map(this.outcomes);
     this.outcomes.delete(id);
     if (outcome) this.outcomes.set(id, outcome);
     if (this.outcomes.size > 128) this.outcomes.delete(this.outcomes.keys().next().value!);
+    this.listeners.forEach(listener => listener());
   }
 
   private store(id: string, state: AgentSessionState) {
@@ -48,7 +57,7 @@ export class LiveTurns {
     if ("notification" in action && "turnId" in action.notification && action.notification.turnId !== live.turns[0].id) return;
     const next = agentSessionReducer(live, action);
     this.latest.set(id, next);
-    if (action.type === "itemCompleted" && action.notification.item.type === "userMessage" && this.outcome(id) === "question") {
+    if (action.type === "itemCompleted" && action.notification.item.type === "userMessage" && this.outcomes.get(id) === "question") {
       this.mark(id, turnOutcome(next.turns[0]));
     }
   }
@@ -86,6 +95,11 @@ export class LiveTurns {
   }
 
   close(id: string) { this.latest.delete(id); }
-  forget(id: string) { this.close(id); this.outcomes.delete(id); }
-  reset() { this.latest.clear(); this.completed.clear(); this.outcomes.clear(); }
+  forget(id: string) { this.close(id); this.mark(id); }
+  reset() {
+    this.latest.clear();
+    this.completed.clear();
+    this.outcomes = new Map();
+    this.listeners.forEach(listener => listener());
+  }
 }

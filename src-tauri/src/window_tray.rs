@@ -1,10 +1,11 @@
 use tauri::{
-    AppHandle, Manager, WebviewWindow, WindowEvent,
+    AppHandle, Emitter, Manager, WebviewWindow, WindowEvent,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
 };
 use tauri_plugin_dialog::DialogExt;
 
+pub const MAIN_TRAY: &str = "xizhou.main";
 const SHOW: &str = "xizhou.tray.show";
 const QUIT: &str = "xizhou.tray.quit";
 
@@ -13,9 +14,13 @@ pub fn show_main(app: &AppHandle) -> Result<(), String> {
     if main.is_minimized().map_err(|e| e.to_string())? {
         main.unminimize().map_err(|e| e.to_string())?;
     }
-    main.show()
-        .and_then(|()| main.set_focus())
-        .map_err(|e| e.to_string())
+    main.show().map_err(|e| e.to_string())?;
+    // Explorer recreates the taskbar button after hiding, even if WebView2
+    // never lost DOM focus. Ask the main view to reapply its current count.
+    if let Err(error) = app.emit_to("main", "taskbar-restore", ()) {
+        eprintln!("恢复任务栏角标失败：{error}");
+    }
+    main.set_focus().map_err(|e| e.to_string())
 }
 
 pub(crate) fn restore(app: &AppHandle) {
@@ -56,7 +61,7 @@ fn build_tray(main: &WebviewWindow) -> Result<TrayIcon, Box<dyn std::error::Erro
     let show = MenuItem::with_id(app, SHOW, "显示栖舟", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT, "退出栖舟", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit])?;
-    let tray = TrayIconBuilder::new()
+    let tray = TrayIconBuilder::with_id(MAIN_TRAY)
         .icon(icon.clone())
         .tooltip("栖舟")
         .menu(&menu)

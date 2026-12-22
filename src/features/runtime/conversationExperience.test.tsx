@@ -8,6 +8,7 @@ import { useTaskReturn } from "../app/useTaskReturn";
 import { useComposerDraft } from "../composer/useComposerDraft";
 import { ServerInteractionStore, type ServerInteractionPayload } from "../interactions/serverInteractionStore";
 import { useThreadIndicator } from "../threads/ThreadIndicator";
+import { useTaskbarBadge } from "../window/useTaskbarBadge";
 import { agentSessionReducer, initialAgentSessionState } from "./sessionState";
 import { setup, thread, turn } from "./threadControllerFixtures";
 import { TaskReminders } from "./taskReminders";
@@ -18,7 +19,7 @@ import { useThreadController } from "./useThreadController";
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 vi.mock("@tauri-apps/api/core", async original => ({ ...await original<typeof import("@tauri-apps/api/core")>(),
   isTauri: () => true, invoke: vi.fn(async () => true) }));
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 function harness() {
   const { props, client, runningTurns } = setup();
@@ -26,7 +27,8 @@ function harness() {
   const positions = new Map();
   const report = vi.fn();
   vi.spyOn(document, "hasFocus").mockReturnValue(false);
-  const hooks = renderHook(({ home, hidden }: { home: string; hidden: string[] }) => {
+  const initialProps: { home: string; hidden: string[]; remindersEnabled?: boolean } = { home: "home", hidden: [] };
+  const hooks = renderHook(({ home, hidden, remindersEnabled = true }: typeof initialProps) => {
     const [state, dispatch] = useReducer(agentSessionReducer, initialAgentSessionState);
     const controller = useThreadController({ ...props, dispatch });
     const historyWindow = useHistoryWindow(props.clientRef.current, state);
@@ -36,10 +38,108 @@ function harness() {
       reminders, interactionStore: store } as unknown as AgentSession;
     const open = useTaskReturn({ session, hidden, positions, showConversation: vi.fn(), report });
     const indicator = useThreadIndicator(session);
+    useTaskbarBadge(session, indicator, hidden, remindersEnabled);
     return { ...controller, state, composer, historyWindow, open, reminders, indicator };
-  }, { initialProps: { home: "home", hidden: [] as string[] } });
+  }, { initialProps });
   return { ...hooks, client, store, positions, report };
 }
+
+it("counts visible main conversations once across unread, approval and question changes even in the archive", async () => {
+  const { result, store, client, rerender } = harness();
+  await waitFor(() => expect(result.current.history).toHaveLength(3));
+  await act(async () => { await result.current.openThread("thread-a"); });
+  vi.useFakeTimers();
+  const badges = () => vi.mocked(invoke).mock.calls.filter(([method]) => method === "set_taskbar_badge").map(([, args]) => args);
+  const unread = { revision: "1", firstUnread: { type: "turn" as const, turnId: "t" } };
+  const read = { revision: "2", firstUnread: null };
+  const wait = () => act(() => { vi.advanceTimersByTime(350); });
+  act(() => {
+    result.current.onReadStateChanged({ threadId: "thread-a", readState: unread });
+    for (const id of [1, 2]) void store.request(id, { kind: "commandApproval", params: { threadId: "thread-a" } } as ServerInteractionPayload);
+    result.current.liveTurns.mark("thread-b", "question");
+    result.current.onThreadStarted({ thread: thread("working", { status: { type: "active", activeFlags: [] } }) });
+    result.current.onThreadStarted({ thread: thread("plugin", { threadSource: "xizhou-plugin" }) });
+    result.current.liveTurns.mark("plugin", "question");
+    result.current.onThreadStarted({ thread: thread("hidden", { cwd: "C:\\private" }) });
+    result.current.liveTurns.mark("hidden", "question");
+  });
+  rerender({ home: "home", hidden: ["c:/private"] });
+  wait();
+  expect(badges()).toEqual([{ count: 0 }, { count: 2 }]);
+  client.listThreads.mockResolvedValueOnce({ data: [thread("archived")], nextCursor: null });
+  await act(async () => { result.current.showArchivedHistory(true); });
+  expect(result.current.history.map(row => row.id)).toEqual(["archived"]);
+  expect(result.current.activeHistory.some(row => row.id === "hidden")).toBe(true);
+  act(() => result.current.onThreadStatus({ threadId: "working", status: { type: "active", activeFlags: ["waitingOnApproval"] } }));
+  wait();
+  expect(badges().pop()).toEqual({ count: 3 });
+  act(() => result.current.onThreadStatus({ threadId: "working", status: { type: "idle" } }));
+  wait();
+  expect(badges().pop()).toEqual({ count: 2 });
+  act(() => {
+    result.current.onReadStateChanged({ threadId: "thread-a", readState: read });
+    result.current.onReadStateChanged({ threadId: "archived", readState: unread });
+    store.dismiss(1);
+  });
+  wait();
+  expect(badges()).toHaveLength(4);
+  act(() => store.dismiss(2));
+  wait();
+  expect(badges().pop()).toEqual({ count: 1 });
+  act(() => result.current.liveTurns.mark("thread-b", "completed"));
+  expect(badges().pop()).toEqual({ count: 0 });
+  expect(client.listThreads).toHaveBeenCalledTimes(2);
+  expect(client.startTurn).not.toHaveBeenCalled();
+});
+
+it("cancels transient badges and clears counts on opt-out, removal and disconnect", async () => {
+  const { result, rerender, unmount } = harness();
+  await waitFor(() => expect(result.current.history).toHaveLength(3));
+  vi.useFakeTimers();
+  const active = { home: "home", hidden: [] as string[] };
+  const mark = (threadId: string, unread: boolean) => act(() => result.current.onReadStateChanged({
+    threadId, readState: { revision: "v", firstUnread: unread ? { type: "threadStart" } : null },
+  }));
+  const wait = () => act(() => { vi.advanceTimersByTime(350); });
+  mark("thread-a", true);
+  mark("thread-a", false);
+  wait();
+  expect(invoke).not.toHaveBeenCalledWith("set_taskbar_badge", { count: 1 });
+  mark("thread-a", true);
+  wait();
+  expect(invoke).toHaveBeenLastCalledWith("set_taskbar_badge", { count: 1 });
+  vi.mocked(invoke).mockClear();
+  const handlers = vi.mocked(listen).mock.calls.filter(([name]) => name === "taskbar-restore");
+  const restore = handlers[handlers.length - 1][1];
+  const event = { event: "taskbar-restore", id: 1, payload: null };
+  act(() => { handlers[0][1](event); });
+  wait();
+  expect(invoke).not.toHaveBeenCalled();
+  act(() => { restore(event); restore(event); });
+  wait();
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("set_taskbar_badge", { count: 1 });
+  act(() => { restore(event); });
+  rerender({ ...active, remindersEnabled: false });
+  wait();
+  expect(invoke).toHaveBeenLastCalledWith("set_taskbar_badge", { count: 0 });
+  rerender(active);
+  wait();
+  expect(invoke).toHaveBeenLastCalledWith("set_taskbar_badge", { count: 1 });
+  act(() => result.current.removeThread("thread-a"));
+  expect(invoke).toHaveBeenLastCalledWith("set_taskbar_badge", { count: 0 });
+  mark("thread-b", true);
+  wait();
+  rerender({ ...active, home: "" });
+  expect(invoke).toHaveBeenLastCalledWith("set_taskbar_badge", { count: 0 });
+  rerender(active);
+  unmount();
+  vi.mocked(invoke).mockClear();
+  for (const [name, handler] of vi.mocked(listen).mock.calls) {
+    if (name === "taskbar-restore") handler(event);
+  }
+  wait();
+  expect(invoke).not.toHaveBeenCalled();
+});
 
 it("returns from the first search hit in B to a pending request in A and keeps B's draft and anchor", async () => {
   const { result, client, store } = harness();
