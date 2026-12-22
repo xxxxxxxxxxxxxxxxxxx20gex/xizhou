@@ -38,8 +38,11 @@ function SettingsHost() {
     onSave:()=>new Promise((_,reject)=>{window.failSave=()=>reject(new Error('偏好写入失败'));}),
   });
 }
-function AdvancedHost() {
-  const [settings, setSettings] = React.useState(providerSettings);
+const routes = Array.from({length:1000}, (_, i)=>({id:"Relay-"+i,protocol:i % 2 ? "chat" : "responses"}));
+const singleRelay = {...providerSettings, channels:[{...providerSettings.channels[0], name:"多模型中转", vendor:"gateway",
+  catalog:{kind:"gateway", models:routes}, conversation:{...conversation,modelId:"Relay-0"}}]};
+function AdvancedHost({relay}) {
+  const [settings, setSettings] = React.useState(relay ? singleRelay : providerSettings);
   const switching = React.useRef(false);
   const session = {
     acquireRuntimeChange() { switching.current = true; return () => { switching.current = false; }; },
@@ -56,17 +59,33 @@ function AdvancedHost() {
     settings: settings.channels.find(item => item.id === settings.activeChannelId).conversation,
     providerSettings: settings, loadModels, onClose:noop,
     onManageChannels:()=>{window.__managed=(window.__managed||0)+1;},
-    onSave: async ({channelId, requiresRestart}) => {
-      await save({...settings, activeChannelId:channelId}, requiresRestart);
+    onSave: async ({channelId, conversation, requiresRestart}) => {
+      await save({...settings, activeChannelId:channelId, channels: settings.channels.map(channel=>channel.id===channelId ? {...channel, conversation} : channel)}, requiresRestart);
+      window.chosen = conversation.modelId;
       root.render(null);
     },
   });
 }
+function QuickHost({scope}) {
+  const [settings,setSettings] = React.useState(singleRelay.channels[0].conversation);
+  const loadModels = React.useCallback(async () => gatewayModels(routes, []), []);
+  const onChange = next => {window.chosen = next.modelId;setSettings(next);};
+  const props = {settings,loadModels,onChange};
+  return React.createElement("div",{className:"composer-actions",style:{position:"fixed",bottom:48,right:64}},
+    scope ? React.createElement(ScopedModelPicker,{...props,scope,followsMain:false})
+      : React.createElement("div",{className:"model-picker-anchor"},React.createElement(ModelQuickPicker,{...props,onClose:noop})));
+}
 window.show = (kind) => {
+  window.chosen = null;
+  window.finishRestart = null;
+  if (kind === 'quick' || kind === '侧聊' || kind === '工坊') {
+    root.render(React.createElement(QuickHost,{key:kind,scope:kind==="quick" ? "" : kind}));
+    return;
+  }
   localStorage.removeItem('xizhou.update-check');
   const content = kind === "providers"
     ? React.createElement(SettingsHost)
-    : React.createElement(AdvancedHost);
+    : React.createElement(AdvancedHost,{key:kind,relay:kind==="relay"});
   root.render(content);
 };
 `;
@@ -100,6 +119,9 @@ window.updateIPC = {
   }
 };
 const {PreferencesPanel} = await import("/src/features/preferences/PreferencesPanel.tsx");
+const {ModelQuickPicker} = await import("/src/features/models/ModelQuickPicker.tsx");
+const {ScopedModelPicker} = await import("/src/features/models/ScopedModelPicker.tsx");
+const {gatewayModels} = await import("/src/features/models/gatewayModels.ts");
 const {ModelSettingsPanel} = await import("/src/features/models/ModelSettingsPanel.tsx");
 const {useProviderSettingsSave} = await import("/src/features/models/useProviderSettingsSave.ts");
 const {RuntimeLogStore} = await import("/src/features/runtime/runtimeLogStore.ts");
@@ -203,10 +225,16 @@ try {
           assert.notEqual(await activate.evaluate(el=>getComputedStyle(el).boxShadow),'none');
           await activate.hover();
           assert.equal((await activate.boundingBox()).x,actionBoxes[0].left);
-          await page.getByRole('button',{name:'新增渠道 · DeepSeek'}).click();
-          await page.getByRole('heading',{name:'新增 DeepSeek 渠道'}).waitFor();
+          const add = page.getByRole('button',{name:'新增渠道',exact:true});
+          assert.equal(await add.count(),1);
+          await add.click();
+          await page.getByRole('heading',{name:'新增渠道'}).waitFor();
+          assert.equal(await page.getByLabel('渠道预设').inputValue(), 'gateway');
+          await page.getByLabel('渠道预设').selectOption('deepseek');
+          assert.equal(await page.getByLabel('Base URL').inputValue(), 'https://api.deepseek.com');
           await page.getByRole('button',{name:'取消',exact:true}).click();
-          await page.getByRole('button',{name:'新增渠道 · 云驿'}).click();
+          await add.click();
+          await page.getByLabel('渠道预设').selectOption('yunyi');
           assert.equal(await page.getByLabel("Base URL").inputValue(), "https://gateway.doublell.online/v1");
           await page.evaluate(() => {
             window.__TAURI_INTERNALS__ = { invoke: async (method) => {
@@ -221,18 +249,43 @@ try {
             }};
           });
           await page.getByLabel("API Key").fill("fixture-only");
-          await page.getByRole("button",{name:"测试连接并获取模型"}).click();
-          await page.getByRole("button",{name:"全选对话模型"}).click();
-          await page.getByRole("button",{name:"调整协议"}).click();
-          await page.getByLabel("approved-chat 协议").selectOption("claude");
-          await page.getByText("更多模型 · 1").click();
-          await page.getByLabel("unknown 协议").selectOption("gemini");
+          const fetchModels = page.getByRole("button",{name:"获取模型"});
+          const saveChannel = page.getByRole("button",{name:"保存渠道"});
+          const saveBounds = await saveChannel.boundingBox();
+          await fetchModels.click();
+          await page.getByText("对话模型 3").waitFor();
           await page.getByRole("button",{name:"unknown 设为默认"}).click();
-          assert.equal(await page.getByLabel("默认模型 ID").inputValue(),"unknown");
-          await page.locator('.gateway-directory').scrollIntoViewIfNeeded();
-          assert.equal(await page.locator('.gateway-list').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+          await screenshot(page, `models-${theme}-${width}.png`);
+          await page.getByRole("button",{name:"管理模型"}).click();
+          await page.getByLabel("approved-chat 协议").selectOption("claude");
+          await page.getByLabel("unknown 协议").selectOption("gemini");
+          assert.equal(await page.getByRole("button",{name:"unknown 设为默认"}).getAttribute("aria-pressed"),"true");
+          assert.equal(await page.locator(".gateway-list").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
           await assertSurface(kind,viewport);
           await screenshot(page, `gateway-${theme}-${width}.png`);
+          await page.getByRole("button",{name:"完成管理"}).click();
+          await page.evaluate(() => {
+            window.__TAURI_INTERNALS__.invoke = async () => {
+              const models = Array.from({length:1000}, (_, i)=>({id:i ? "relay-"+i : "unknown", protocol:"chat",toolOnly:false}));
+              return { status:200,modelCount:models.length,models,message:"连接正常，模型目录返回 1000 个模型。" };
+            };
+          });
+          await fetchModels.click();
+          await page.getByRole("button",{name:"全部加入"}).click();
+          assert(await page.locator(".gateway-row").count() <= 50);
+          assert.deepEqual(await saveChannel.boundingBox(),saveBounds);
+          assert(await page.locator(".gateway-list").evaluate(el=>{
+            const outer = el.closest(".preferences-content");
+            const footer = document.querySelector(".channel-editor-actions");
+            return el.scrollHeight>el.clientHeight && el.getBoundingClientRect().bottom<=footer.getBoundingClientRect().top
+              && outer.scrollHeight<=outer.clientHeight;
+          }), `${viewport} ${theme} model list and footer must not overlap or cause outer scrolling`);
+          const search = page.getByLabel("搜索或添加模型");
+          await search.fill("RELAY-999");
+          await search.press("Enter");
+          assert.equal(await page.getByRole("button",{name:"relay-999 设为默认"}).getAttribute("aria-pressed"),"true");
+          await search.clear();
+          await screenshot(page, `large-${theme}-${width}.png`);
           await page.getByRole('button',{name:'取消',exact:true}).click();
           await page.evaluate(()=>{delete window.__TAURI_INTERNALS__;});
           await page.getByRole("button", { name: "编辑 DeepSeek 官方直连备用路由" }).click();
@@ -328,6 +381,32 @@ try {
           await page.mouse.click(2, 2);
           assert.equal(await page.evaluate(() => window.__closed ?? 0), before + 1);
         }
+      }
+      await page.evaluate(() => window.show("relay"));
+      await page.locator(".channel-models summary").click();
+      await page.getByLabel("搜索模型").fill("RELAY-999");
+      await screenshot(page, `advanced-models-${theme}-${width}.png`);
+      await page.getByLabel("搜索模型").press("Enter");
+      await page.getByText("模型 · Relay-999").waitFor();
+      assert(await page.locator(".channel-models summary").evaluate(el=>el===document.activeElement));
+      await page.getByRole('button',{name:'保存配置'}).click();
+      await page.waitForFunction(() => window.chosen === "Relay-999" && !window.finishRestart);
+      for (const scope of ["quick","侧聊","工坊"]) {
+        await page.evaluate(value => window.show(value), scope);
+        if (scope !== "quick") await page.locator(".model-button").click();
+        const filter = page.getByLabel("搜索模型");
+        await filter.fill("RELAY-998");
+        await filter.press("ArrowDown");
+        const button = page.getByRole("button",{name:"Relay-998",exact:true});
+        assert(await button.evaluate(el=>el===document.activeElement));
+        await button.press("Enter");
+        await page.waitForFunction(() => window.chosen === "Relay-998");
+        await filter.clear();
+        assert(await page.locator(".model-picker-popover").evaluate(el=>{
+          const rect = el.getBoundingClientRect();
+          return rect.top>=0 && rect.right<=innerWidth && rect.bottom<=innerHeight && el.scrollWidth<=el.clientWidth;
+        }));
+        if (scope==="quick") await screenshot(page, `picker-${theme}-${width}.png`);
       }
     }
   }

@@ -43,6 +43,15 @@ function model(id: string, serviceTiers: Model["serviceTiers"] = []): Model {
 }
 
 describe("ModelQuickPicker", () => {
+  it("keeps the return to the main model available when the catalog fails", async () => {
+    const select = vi.fn();
+    render(<ModelQuickPicker settings={settings} loadModels={async () => { throw new Error("offline"); }}
+      followMain={{ scope: "侧聊", active: false, select }} onChange={vi.fn()} onClose={vi.fn()} />);
+    await screen.findByText(/目录加载失败/);
+    fireEvent.click(screen.getByText("跟随主对话"));
+    expect(select).toHaveBeenCalledOnce();
+  });
+
   it("filters a large gateway and only reuses exact native metadata", async () => {
     const items = gatewayModels([
       { id: "Native", protocol: "responses" }, { id: "native", protocol: "responses" },
@@ -58,14 +67,29 @@ describe("ModelQuickPicker", () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ modelId: "alias-11", reasoningEffort: null }));
   });
 
+  it("keeps exact aliases distinct, searches beyond the rendered page and selects with Enter", async () => {
+    const items = [model("Native"), model("native"), ...Array.from({ length: 998 }, (_, i) => model("Alias-" + i))];
+    const onChange = vi.fn();
+    const read = vi.fn(async () => items);
+    render(<ModelQuickPicker settings={settings} loadModels={read} onChange={onChange} onClose={vi.fn()} />);
+    const search = await screen.findByLabelText("搜索模型");
+    expect(screen.getByText("Native")).toBeTruthy();
+    expect(screen.getByText("native")).toBeTruthy();
+    expect(screen.queryByText("Alias-997")).toBeNull();
+    fireEvent.change(search, { target: { value: "ALIAS-997" } });
+    fireEvent.keyDown(search, { key: "Enter", isComposing: true });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ modelId: "Alias-997" }));
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it("changes the model and reasoning effort without requesting a new Session", async () => {
     const onChange = vi.fn();
-    const onDisplayName = vi.fn();
-    render(<ModelQuickPicker settings={settings} loadModels={vi.fn(async () => [model("gpt-current"), model("gpt-next")])} onChange={onChange} onDisplayName={onDisplayName} onAdvanced={vi.fn()} onClose={vi.fn()} />);
+    render(<ModelQuickPicker settings={settings} loadModels={vi.fn(async () => [model("gpt-current"), model("gpt-next")])} onChange={onChange} onAdvanced={vi.fn()} onClose={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole("button", { name: "gpt-next" }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ modelId: "gpt-next", reasoningEffort: "low" }));
-    expect(onDisplayName).toHaveBeenLastCalledWith("gpt-next");
     expect(screen.getByRole("dialog").querySelectorAll(".chevron-icon").length).toBe(0);
 
     expect(screen.getByRole("button", { name: /高级设置/ })).toBeTruthy();
@@ -74,7 +98,7 @@ describe("ModelQuickPicker", () => {
 
   it("exposes the native reasoning efforts for the selected model", async () => {
     const onChange = vi.fn();
-    render(<ModelQuickPicker settings={{ ...settings, modelId: "gpt-current", reasoningEffort: "low" }} loadModels={vi.fn(async () => [model("gpt-current")])} onChange={onChange} onDisplayName={vi.fn()} onAdvanced={vi.fn()} onClose={vi.fn()} />);
+    render(<ModelQuickPicker settings={{ ...settings, modelId: "gpt-current", reasoningEffort: "low" }} loadModels={vi.fn(async () => [model("gpt-current")])} onChange={onChange} onAdvanced={vi.fn()} onClose={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole("button", { name: "high" }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ modelId: "gpt-current", reasoningEffort: "high" }));
@@ -82,7 +106,7 @@ describe("ModelQuickPicker", () => {
 
   it("resets an unsupported service tier when switching models", async () => {
     const onChange = vi.fn();
-    render(<ModelQuickPicker settings={{ ...settings, serviceTier: "priority" }} loadModels={vi.fn(async () => [model("gpt-current", [{ id: "priority", name: "Fast", description: "" }]), model("gpt-6.1-sol")])} onChange={onChange} onDisplayName={vi.fn()} onAdvanced={vi.fn()} onClose={vi.fn()} />);
+    render(<ModelQuickPicker settings={{ ...settings, serviceTier: "priority" }} loadModels={vi.fn(async () => [model("gpt-current", [{ id: "priority", name: "Fast", description: "" }]), model("gpt-6.1-sol")])} onChange={onChange} onAdvanced={vi.fn()} onClose={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole("button", { name: "gpt-6.1-sol" }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ modelId: "gpt-6.1-sol", serviceTier: "default" }));
@@ -90,7 +114,7 @@ describe("ModelQuickPicker", () => {
 
   it("preserves a service tier declared by the target model", async () => {
     const onChange = vi.fn();
-    render(<ModelQuickPicker settings={{ ...settings, serviceTier: "priority" }} loadModels={vi.fn(async () => [model("gpt-current"), model("gpt-next", [{ id: "priority", name: "Fast", description: "" }])])} onChange={onChange} onDisplayName={vi.fn()} onAdvanced={vi.fn()} onClose={vi.fn()} />);
+    render(<ModelQuickPicker settings={{ ...settings, serviceTier: "priority" }} loadModels={vi.fn(async () => [model("gpt-current"), model("gpt-next", [{ id: "priority", name: "Fast", description: "" }])])} onChange={onChange} onAdvanced={vi.fn()} onClose={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole("button", { name: "gpt-next" }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ modelId: "gpt-next", serviceTier: "priority" }));
@@ -106,7 +130,6 @@ describe("ModelQuickPicker", () => {
         model("gpt-5.20-custom"),
       ]))}
       onChange={vi.fn()}
-      onDisplayName={vi.fn()}
       onAdvanced={vi.fn()}
       onClose={vi.fn()}
     />);

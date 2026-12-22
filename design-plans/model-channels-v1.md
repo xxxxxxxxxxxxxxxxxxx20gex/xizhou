@@ -1,6 +1,6 @@
 # 模型渠道后续目标
 
-厂商分组、渠道独立参数、内置 DeepSeek 目录和单渠道切换已经进入实现，当前事实以 [模型配置状态](../docs/status/model-config-status.md) 为准；决策理由见 [ADR-004](../docs/decisions/ADR-004-model-provider-channels.md)。已完成的 v1 过程、旧单 Provider 现状与过期接口草案由 Git 保留，不再作为当前开发说明。
+现有能力见[模型配置状态](../docs/status/model-config-status.md)。以下只列未实施的范围。
 
 ## 未实施范围
 

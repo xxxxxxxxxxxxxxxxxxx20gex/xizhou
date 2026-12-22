@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, X } from "lucide-react";
 import type { ReasoningSummary } from "../../generated/app-server/ReasoningSummary";
 import type { Model } from "../../generated/app-server/v2/Model";
 import { useSettingsDialog } from "../../shared/useSettingsDialog";
 import { errorMessage } from "../../shared/errors";
-import { vendorDescriptor } from "./channels";
+import { selectModel, vendorDescriptor } from "./channels";
+import { ModelChoices } from "./ModelChoices";
 import type { ModelSettings, ProviderSettings, ServiceTier, Verbosity } from "./types";
 
 interface Props {
@@ -32,6 +33,7 @@ export function ModelSettingsPanel({
   const [draft, setDraft] = useState(settings);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
+  const choicesRef = useRef<HTMLDetailsElement>(null);
   const dialogRef = useSettingsDialog(() => { if (!saving) onClose(); });
   const [catalog, setCatalog] = useState<{ channelId: string; models: Model[]; error?: string }>();
 
@@ -50,6 +52,7 @@ export function ModelSettingsPanel({
   }, [activeChannelId, loadModels, saving, saveError]);
 
   // 模型目录属于当前运行的渠道；选择其他渠道时不能拿它的目录冒充。
+  const directory = providerSettings.channels.find(item => item.id === channelId)?.catalog;
   const currentCatalog = channelId === activeChannelId && catalog?.channelId === channelId ? catalog : undefined;
   const error = saveError || currentCatalog?.error;
   const requiresRestart = channelId !== activeChannelId || draft.verbosity !== settings.verbosity;
@@ -99,12 +102,25 @@ export function ModelSettingsPanel({
                 >
                   <Check aria-hidden="true" />
                   <strong>{item.name}</strong>
-                  <small>{vendorDescriptor(item.vendor).label}</small>
+                  <small>{item.catalog.kind === "gateway" ? `${item.catalog.models.length} 个模型` : vendorDescriptor(item.vendor).label}</small>
                 </button>
               ))}
             </div>
           </div>
-          <label className="field"><span>自定义模型 ID</span><input value={draft.modelId} onChange={(event) => setDraft({ ...draft, modelId: event.target.value })} placeholder="留空则使用该渠道目录的默认模型" /></label>
+          {directory?.kind === "gateway" ? <details ref={choicesRef} className="field channel-models" key={channelId}>
+            <summary title={draft.modelId}>模型 · {draft.modelId}</summary>
+            <ModelChoices items={directory.models} selectedId={draft.modelId} onChoose={({ id, protocol }) => {
+              const model = currentCatalog?.models.find(item => item.model === id || item.id === id);
+              // Pending channels get their native capabilities only after Core restarts.
+              setDraft(channelId !== activeChannelId && protocol === "responses"
+                ? { ...draft, modelId: id } : selectModel(draft, id, model));
+              const details = choicesRef.current;
+              if (details) {
+                details.open = false;
+                details.querySelector("summary")?.focus();
+              }
+            }} />
+          </details> : <label className="field"><span>自定义模型 ID</span><input value={draft.modelId} onChange={(event) => setDraft({ ...draft, modelId: event.target.value })} placeholder="留空则使用该渠道目录的默认模型" /></label>}
           </section>
           <section className="model-settings-group"><h3>回答偏好</h3>
           <div className="field"><span>推理摘要</span><div className="segmented five"><button aria-pressed={draft.reasoningSummary === null} className={draft.reasoningSummary === null ? "active" : ""} onClick={() => setDraft({ ...draft, reasoningSummary: null })}>默认</button>{(["auto", "concise", "detailed", "none"] as ReasoningSummary[]).map((summary) => <button key={summary} aria-pressed={draft.reasoningSummary === summary} className={draft.reasoningSummary === summary ? "active" : ""} onClick={() => setDraft({ ...draft, reasoningSummary: summary })}>{summary === "auto" ? "自动" : summary === "concise" ? "简洁" : summary === "detailed" ? "详细" : "关闭"}</button>)}</div></div>

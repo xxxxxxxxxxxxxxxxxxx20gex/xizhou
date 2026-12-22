@@ -100,6 +100,15 @@ export function activeChannel(settings: ProviderSettings): Channel | null {
   return settings.channels[0] ?? null;
 }
 
+export function selectModel(settings: ModelSettings, id: string, model?: Model): ModelSettings {
+  if (settings.modelId === id) return settings;
+  return {
+    ...settings, modelId: id,
+    reasoningEffort: model?.supportedReasoningEfforts.length ? model.defaultReasoningEffort : null,
+    serviceTier: model?.serviceTiers.some(tier => tier.id === settings.serviceTier) ? settings.serviceTier : "default",
+  };
+}
+
 export function activeConversation(settings: ProviderSettings): ModelSettings {
   return activeChannel(settings)?.conversation ?? defaultConversation();
 }

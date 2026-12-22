@@ -63,7 +63,6 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const [settingsReady, setSettingsReady] = useState(false);
   const [personalization, setPersonalization] = useState(initialPersonalization);
   const [preferenceState, setPreferenceState] = useState<"loading" | "ready" | "saving" | "failed">("loading");
-  const [modelDisplayName, setModelDisplayName] = useState<string | null>(null);
   const [createdId, setCreatedId] = useState<string>();
   const [draftMode, setDraftMode] = useState<PermissionMode>(DEFAULT_PERMISSION_MODE);
   const [draftReviewer, setDraftReviewer] = useState<ApprovalReviewerMode>(DEFAULT_APPROVAL_REVIEWER);
@@ -86,8 +85,12 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const modelVendor = provider?.vendor;
   const modelCatalog = provider?.catalog;
   const loadModels = useCallback(async () => {
+    if (modelCatalog?.kind === "gateway") {
+      const routes = modelCatalog.models;
+      const core = routes.some(row => row.protocol === "responses") ? await listModels() : [];
+      return gatewayModels(routes, core);
+    }
     const models = await listModels();
-    if (modelCatalog?.kind === "gateway") return gatewayModels(modelCatalog.models, models);
     return modelVendor === "openai" ? appendOpenAiBuiltinModels(models) : models;
   }, [listModels, modelVendor, modelCatalog]);
   const submission = useComposerSubmission({
@@ -135,7 +138,6 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     if (!channel) return;
     const nextSettings = replaceChannel(settings, { ...channel, conversation: next });
     await providerSave.save(nextSettings, requiresRestart);
-    setModelDisplayName(null);
   }
 
   const saveProviderSettings = providerSave.save;
@@ -143,7 +145,6 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     const target = settings.channels.find((channel) => channel.id === channelId);
     if (!target) throw new Error("所选渠道不存在，请重新打开设置");
     await saveProviderSettings({ ...replaceChannel(settings, { ...target, conversation: next }), activeChannelId: channelId }, requiresRestart);
-    setModelDisplayName(null);
     setSettingsOpen(false);
   }
   const persistedSettings = providerSave.persisted;
@@ -221,7 +222,6 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   useEffect(() => {
     if (!authoritativeThreadSettings || !("model" in authoritativeThreadSettings) || providerSave.saving.current) return;
     setSettings((current) => providerSettingsFromThread(current, authoritativeThreadSettings));
-    setModelDisplayName(null);
   }, [authoritativeThreadSettings, providerSave.saving]);
 
   useEffect(() => {
@@ -454,8 +454,6 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     personalization,
     preferenceState,
     savePersonalization,
-    modelDisplayName,
-    setModelDisplayName,
     changeModelSettings,
     queuedEdit: composer.queuedEdit, setQueuedEdit: composer.setQueuedEdit,
     draft,

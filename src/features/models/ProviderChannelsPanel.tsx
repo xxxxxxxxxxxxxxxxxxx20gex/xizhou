@@ -3,9 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
 import { CompactIconButton } from "../../shared/CompactIconButton";
-import { VENDORS, activeChannel, createChannel, defaultConversation, vendorDescriptor } from "./channels";
-import { modelIdDisplayName } from "./modelPresentation";
-import type { Channel, ChannelSecretChange, DiscoveredModel, ModelRoute, ProviderSettings, VendorId } from "./types";
+import { VENDORS, activeChannel, createChannel, vendorDescriptor } from "./channels";
+import { channelFromDraft, editChannel, refreshDirectory, type ChannelDraft } from "./channelDraft";
+import type { Channel, ChannelSecretChange, DiscoveredModel, ProviderSettings, VendorId } from "./types";
 import { GatewayDirectory } from "./GatewayDirectory";
 import { routingChanged } from "./gatewayModels";
 
@@ -19,7 +19,6 @@ interface Props {
 
 /** 目录可读不代表拥有模型调用权限。 */
 interface ChannelProbeReport {
-  endpoint: string;
   status: number;
   modelCount: number | null;
   models?: DiscoveredModel[];
@@ -29,18 +28,6 @@ interface ChannelProbeReport {
 interface ChannelProbe {
   ok: boolean;
   message: string;
-}
-
-interface ChannelDraft {
-  id: string;
-  vendor: VendorId;
-  name: string;
-  baseUrl: string;
-  modelId: string;
-  isNew: boolean;
-  rows?: DiscoveredModel[];
-  enabled?: ModelRoute[];
-  unavailable?: string[];
 }
 
 function isTauri() {
@@ -57,22 +44,6 @@ function hostOf(baseUrl: string): string {
   } catch {
     return baseUrl;
   }
-}
-
-function channelFromDraft(draft: ChannelDraft, existing: Channel | null): Channel {
-  const modelId = draft.modelId.trim();
-  const manual = draft.vendor === "gateway" || draft.vendor === "yunyi";
-  const enabled: ModelRoute[] = draft.enabled?.length ? draft.enabled : manual && modelId ? [{ id: modelId, protocol: "responses" }] : [];
-  const conversation = enabled.length && existing?.conversation.modelId !== modelId
-    ? defaultConversation() : existing?.conversation ?? defaultConversation();
-  return {
-    id: draft.id,
-    vendor: draft.vendor,
-    name: draft.name.trim(),
-    baseUrl: draft.baseUrl.trim(),
-    catalog: enabled.length ? { kind: "gateway", models: enabled } : { kind: "vendorDefault" },
-    conversation: { ...conversation, modelId },
-  };
 }
 
 export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false, syncError }: Props) {
@@ -112,9 +83,13 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     setApiKey("");
     resetProbe();
     setStatus("");
-    const channel = settings.channels.find(item => item.id === next?.id);
-    const enabled = channel?.catalog.kind === "gateway" ? channel.catalog.models : [];
-    setDraft(next && { ...next, enabled, rows: enabled.map(item => ({ ...item, toolOnly: false })) });
+    setPendingDelete(null);
+    setDraft(next);
+  }
+
+  function addChannel(vendor: VendorId) {
+    const channel = createChannel(vendor, settings.channels);
+    openDraft({ ...editChannel(channel), name: vendor === "gateway" ? "" : channel.name, isNew: true });
   }
 
   async function testConnection() {
@@ -128,6 +103,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       setProbe({ ok: false, message: "连接测试只能在桌面应用中运行" });
       return;
     }
+    setStatus("");
     const request = ++probeRequest.current;
     setProbing(true);
     setProbe(null);
@@ -139,19 +115,13 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       });
       if (request !== probeRequest.current) return;
       const ok = report.status >= 200 && report.status < 300 && report.modelCount != null;
-      setProbe({ ok, message: report.message });
-      if (ok && report.models) {
-        const rows = report.models;
-        setDraft(current => {
-          if (!current) return current;
-          const enabled = current.enabled ?? [];
-          const selectable = new Set(rows.filter(item => !item.toolOnly).map(item => item.id));
-          const retained = enabled.filter(item => selectable.has(item.id));
-          const removed = enabled.filter(item => !selectable.has(item.id));
-          return { ...current, rows, enabled: retained, unavailable: removed.map(item => item.id),
-            modelId: removed.some(item => item.id === current.modelId) ? retained[0]?.id ?? "" : current.modelId };
-        });
+      const models = report.models;
+      if (ok && models && !models.some(model => !model.toolOnly)) {
+        setProbe({ ok: false, message: "未找到对话模型，原配置已保留。" });
+        return;
       }
+      setProbe({ ok, message: report.message });
+      if (ok && models) setDraft(current => current && refreshDirectory(current, models));
     } catch (error) {
       if (request === probeRequest.current) setProbe({ ok: false, message: errorMessage(error) });
     } finally {
@@ -183,20 +153,17 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       setStatus("渠道名称与 Base URL 不能为空");
       return;
     }
-    const channel = channelFromDraft(draft, existing);
+    const channel = channelFromDraft(draft, existing, draft.id === current?.id);
     if (!channel.name) channel.name = hostOf(channel.baseUrl);
-    if ((draft.vendor === "gateway" || draft.vendor === "yunyi" || draft.unavailable?.length) && !channel.conversation.modelId) {
-      setStatus("请获取并勾选对话模型，或填写默认模型 ID。");
-      return;
-    }
-    if (channel.catalog.kind === "gateway" && !channel.catalog.models.some(m => m.id === channel.conversation.modelId)) {
-      setStatus("请选择已启用的默认模型。");
+    if ((draft.rows || draft.vendor === "gateway" || draft.vendor === "yunyi") &&
+        (channel.catalog.kind !== "gateway" || !channel.catalog.models.some(m => m.id === channel.conversation.modelId))) {
+      setStatus(draft.rows ? "请在列表中选择默认模型。" : "请获取模型，或手动填写模型 ID。");
       return;
     }
     const channels = existing
       ? settings.channels.map((current) => (current.id === channel.id ? channel : current))
       : [...settings.channels, channel];
-    const activeChannelId = settings.activeChannelId ?? channel.id;
+    const activeChannelId = current?.id ?? channel.id;
     const baseUrlChanged = Boolean(existing) && existing?.baseUrl !== channel.baseUrl;
     const requiresRestart = activeChannelId === channel.id && (Boolean(apiKey) || !existing || baseUrlChanged || routingChanged(existing?.catalog, channel.catalog));
 
@@ -226,118 +193,130 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     await commit({ ...settings, channels, activeChannelId }, settings.activeChannelId === channel.id, { channelId: channel.id, secret: null });
   }
 
+  const defaultMissing = draft?.rows && !draft.rows.some(row => row.enabled && row.id === draft.modelId);
+  const hasNativeCatalog = draft?.vendor === "openai" || draft?.vendor === "deepseek";
   return (
     <div className="preferences-section preferences-providers">
-      <h3>{draft ? (draft.isNew ? `新增 ${vendorDescriptor(draft.vendor).label} 渠道` : "编辑渠道") : "模型渠道"}</h3>
+      <header className="channels-heading">
+        <h3>{draft ? (draft.isNew ? "新增渠道" : "编辑渠道") : "模型渠道"}</h3>
+        {!draft && <button className="secondary-button" type="button" disabled={busy} onClick={() => addChannel("gateway")}>
+          <Plus aria-hidden="true" />新增渠道
+        </button>}
+        {draft?.isNew && <label className="channel-preset">预设
+          <select aria-label="渠道预设" disabled={busy} value={draft.vendor} onChange={e => addChannel(e.target.value as VendorId)}>
+            {VENDORS.map(vendor => <option key={vendor.id} value={vendor.id}>{vendor.label}</option>)}
+          </select>
+        </label>}
+      </header>
       {!draft && syncError ? <div className="channel-sync-failure">
         <span role="alert">{status || syncError}</span>
         <button type="button" className="secondary-button" disabled={busy || switchDisabled} onClick={() => void commit(settings, false)}>{busy ? "同步中…" : "重试同步"}</button>
-      </div> : !draft?.isNew && <p>{draft ? vendorDescriptor(draft.vendor).label : "切换渠道会重启执行核心。"}</p>}
-      {!draft && VENDORS.map((vendor) => {
-        const channels = settings.channels.filter((channel) => channel.vendor === vendor.id);
-        return (
-          <section className="preferences-group channel-vendor" key={vendor.id} aria-label={vendor.label}>
-            <header>
-              <strong>{vendor.label}</strong>
-              <button
-                className="secondary-button"
-                aria-label={`新增渠道 · ${vendor.label}`}
-                type="button"
-                disabled={busy}
-                onClick={() => openDraft({
-                  id: createChannel(vendor.id, settings.channels).id,
-                  vendor: vendor.id,
-                  name: vendor.id === "yunyi" ? vendor.label : "",
-                  baseUrl: vendor.defaultBaseUrl,
-                  modelId: "",
-                  isNew: true,
-                })}
-              >
-                <Plus aria-hidden="true" />新增渠道
-              </button>
-            </header>
-            {channels.length === 0 && <p className="channel-empty">尚未配置渠道</p>}
-            {channels.map((channel) => (
-              <article className={`channel-row ${channel.id === current?.id ? "active" : ""}`} key={channel.id} aria-label={channel.name}>
-                <div className="channel-row-main">
+      </div> : !draft && <p>一个渠道可切换多个模型。切换渠道会重启执行核心。</p>}
+      {!draft && (
+        <section className="preferences-group channel-list" aria-label="已配置渠道">
+          {settings.channels.length === 0 && <p className="channel-empty">尚未配置渠道</p>}
+          {settings.channels.map((channel) => (
+            <article className={`channel-row ${channel.id === current?.id ? "active" : ""}`} key={channel.id} aria-label={channel.name}>
+              <div className="channel-row-main">
+                <div className="channel-row-title">
                   <strong title={channel.name}>{channel.name}</strong>
-                  <small>
-                    {hostOf(channel.baseUrl)} · {channel.conversation.modelId ? modelIdDisplayName(channel.conversation.modelId) : "目录默认模型"} · {keyedChannels.includes(channel.id) ? "已保存密钥" : "未保存密钥"}
-                  </small>
+                  <span>{channel.catalog.kind === "gateway" ? `${channel.catalog.models.length} 个模型` : vendorDescriptor(channel.vendor).label}</span>
                 </div>
-                <div className="channel-row-actions">
-                  {channel.id === current?.id
-                    ? <span className="channel-active-flag">{busy ? "同步中" : syncError ? "待同步" : <><Check aria-hidden="true" />当前</>}</span>
-                    : <button
-                        className="secondary-button"
-                        type="button"
-                        disabled={busy || switchDisabled}
-                        title={switchDisabled ? "有回合正在执行，完成或中断后再切换渠道" : `切换到 ${channel.name}`}
-                        onClick={() => void commit({ ...settings, activeChannelId: channel.id }, true)}
-                      >激活</button>}
-                  <CompactIconButton
-                    label={`编辑 ${channel.name}`}
-                    icon={<Pencil aria-hidden="true" />}
-                    title="编辑渠道"
-                    disabled={busy}
-                    onClick={() => openDraft({ id: channel.id, vendor: channel.vendor, name: channel.name, baseUrl: channel.baseUrl, modelId: channel.conversation.modelId, isNew: false })}
-                  />
-                  <CompactIconButton disabled={busy} label={`删除 ${channel.name}`} title="删除渠道" className="danger"
-                    icon={<Trash2 aria-hidden="true" />} onClick={() => setPendingDelete(channel.id)} />
+                <small title={channel.baseUrl}>
+                  {hostOf(channel.baseUrl)} · {channel.conversation.modelId || "目录默认模型"} · {keyedChannels.includes(channel.id) ? "已保存密钥" : "未保存密钥"}
+                </small>
+              </div>
+              <div className="channel-row-actions">
+                {channel.id === current?.id
+                  ? <span className="channel-active-flag">{busy ? "同步中" : syncError ? "待同步" : <><Check aria-hidden="true" />当前</>}</span>
+                  : <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={busy || switchDisabled}
+                      title={switchDisabled ? "有回合正在执行，完成或中断后再切换渠道" : `切换到 ${channel.name}`}
+                      onClick={() => void commit({ ...settings, activeChannelId: channel.id }, true)}
+                    >激活</button>}
+                <CompactIconButton
+                  label={`编辑 ${channel.name}`}
+                  icon={<Pencil aria-hidden="true" />}
+                  title="编辑渠道"
+                  disabled={busy}
+                  onClick={() => openDraft(editChannel(channel))}
+                />
+                <CompactIconButton disabled={busy} label={`删除 ${channel.name}`} title="删除渠道" className="danger"
+                  icon={<Trash2 aria-hidden="true" />} onClick={() => setPendingDelete(channel.id)} />
+              </div>
+              {pendingDelete === channel.id && (
+                <div className="channel-confirm">
+                  <span>删除后该渠道的密钥也会移除，历史对话不受影响。</span>
+                  <button type="button" className="secondary-button" onClick={() => setPendingDelete(null)}>取消</button>
+                  <button type="button" disabled={busy} className="secondary-button danger-button" onClick={() => void remove(channel)}>确认删除</button>
                 </div>
-                {pendingDelete === channel.id && (
-                  <div className="channel-confirm">
-                    <span>删除后该渠道的密钥也会移除，历史对话不受影响。</span>
-                    <button type="button" className="secondary-button" onClick={() => setPendingDelete(null)}>取消</button>
-                    <button type="button" disabled={busy} className="secondary-button danger-button" onClick={() => void remove(channel)}>确认删除</button>
-                  </div>
-                )}
-              </article>
-            ))}
-          </section>
-        );
-      })}
+              )}
+            </article>
+          ))}
+        </section>
+      )}
       {draft && (
         <section className="channel-editor" inert={busy} onChange={() => setStatus("")}>
-          <label className="preferences-field"><span>名称</span><input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="例如 官方直连、备用中转" /></label>
-          <label className="preferences-field"><span>Base URL</span><input value={draft.baseUrl} onChange={(event) => {
-            resetProbe();
-            const changed = destination(event.target.value) !== destination(draft.baseUrl);
-            if (changed) setApiKey("");
-            setDraft({ ...draft, baseUrl: event.target.value, ...(changed && {
-              rows: [], enabled: [], unavailable: [], modelId: draft.enabled?.length ? "" : draft.modelId,
-            }) });
-          }} /></label>
-          <label className="preferences-field"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => {
-            resetProbe();
-            setApiKey(event.target.value);
-            setDraft({ ...draft, rows: draft.enabled?.map(item => ({ ...item, toolOnly: false })), unavailable: [] });
-          }} placeholder={changedAddress || draft.isNew ? "填写此地址的 API Key" : "保留为空则继续使用已保存的密钥"} autoComplete="off" /></label>
-          <label className="preferences-field"><span>默认模型 ID</span><input value={draft.modelId} onChange={(event) => setDraft({ ...draft, modelId: event.target.value })} placeholder="留空则使用该渠道目录的默认模型" /></label>
-          <small className="preferences-hint">{needsKey ? "地址已更改，请重新填写 API Key。" : "密钥保存在 Windows 凭据管理器中。"}</small>
-          {probe && (
-            <small className={`channel-probe ${probe.ok ? "ok" : "error"}`} role="status">
-              {probe.ok ? <Check aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}
-              {probe.message}
-            </small>
-          )}
-          {!!draft.unavailable?.length && <small className="preferences-hint" role="status">
-            有 {draft.unavailable.length} 个原模型未列为对话模型，已取消勾选。取消编辑可保留原配置。
-          </small>}
-          {(!!draft.rows?.length || draft.vendor === "gateway" || draft.vendor === "yunyi") && (
-            <GatewayDirectory rows={draft.rows ?? []} enabled={draft.enabled ?? []} modelId={draft.modelId}
-              onChange={(enabled, modelId, added) => setDraft({ ...draft, enabled, modelId,
-                rows: added ? [...(draft.rows ?? []), added] : draft.rows })} />
-          )}
+          <div className="channel-fields">
+            <label className="preferences-field"><span>名称</span><input value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} placeholder={draft.vendor === "gateway" ? "留空使用服务地址" : "渠道名称"} /></label>
+            <label className="preferences-field"><span>Base URL</span><input value={draft.baseUrl} placeholder="https://example.com/v1" onChange={event => {
+              resetProbe();
+              const baseUrl = event.target.value;
+              const changed = destination(baseUrl) !== destination(draft.baseUrl);
+              if (changed) setApiKey("");
+              setDraft({ ...draft, baseUrl, ...(changed && {
+                rows: undefined, tools: undefined, missing: undefined, modelId: "",
+              }) });
+            }} /></label>
+            <label className="preferences-field"><span>API Key</span><input type="password" value={apiKey} onChange={event => {
+              resetProbe();
+              setApiKey(event.target.value);
+              if (draft.tools) {
+                const saved = existing && !changedAddress ? editChannel(existing) : null;
+                setDraft({ ...draft, rows: saved?.rows, modelId: saved?.modelId ?? "", tools: undefined, missing: undefined });
+              }
+            }} placeholder={changedAddress || draft.isNew ? "填写此地址的 API Key" : "保留为空则继续使用已保存的密钥"} autoComplete="off" /></label>
+            <div className="channel-connection">
+              {probe ? <small className={`channel-probe ${probe.ok ? "ok" : "error"}`} role="status">
+                {probe.ok ? <Check aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}{probe.message}
+              </small> : <small className="preferences-hint">{needsKey ? "地址已更改，请重新填写 API Key。" : "密钥保存在 Windows 凭据管理器中。"}</small>}
+              <button type="button" className="secondary-button" disabled={probing || needsKey} onClick={() => void testConnection()}>{probing ? "正在获取…" : "获取模型"}</button>
+            </div>
+          </div>
+          {draft.rows ? <GatewayDirectory
+            rows={draft.rows} modelId={draft.modelId} tools={draft.tools}
+            onChange={(rows, modelId) => {
+              setStatus("");
+              setDraft({ ...draft, rows, modelId, missing: draft.missing?.filter(row => row.id !== modelId) });
+            }}
+            onUseNative={hasNativeCatalog ? () => {
+              setStatus("");
+              resetProbe();
+              setDraft({ ...draft, rows: undefined, modelId: "", tools: undefined, missing: undefined });
+            } : undefined}
+          /> : <div className="channel-manual">
+            <label className="preferences-field"><span>模型 ID</span><input value={draft.modelId} maxLength={256}
+              onChange={event => setDraft({ ...draft, modelId: event.target.value })}
+              placeholder={hasNativeCatalog ? "留空使用内置目录的默认模型" : "获取模型，或手动输入模型 ID"} /></label>
+            {draft.modelId.trim() && <button type="button" className="secondary-button" onClick={() => {
+              const id = draft.modelId.trim();
+              setDraft({ ...draft, modelId: id, rows: [{ id, protocol: "responses", enabled: true, manual: true }] });
+            }}>添加到列表</button>}
+          </div>}
           <div className="channel-editor-actions">
-            <button type="button" className="secondary-button" disabled={probing || busy || needsKey} onClick={() => void testConnection()}>{probing ? "正在测试" : "测试连接并获取模型"}</button>
+            {status ? <span role="alert" className="form-status">{status}</span>
+              : defaultMissing ? <span role="alert">{draft.modelId ? `原默认模型 ${draft.modelId} 不可用，请重新选择。` : "请调整协议后选择默认模型。"}</span>
+              : draft.missing?.length ? <span role="status">保存将移除 {draft.missing.length} 个已不在对话目录中的模型。</span>
+              : draft.rows?.some(item => item.enabled && item.protocol !== "responses") && <span>部分模型使用本机协议转换</span>}
             <button type="button" className="secondary-button" disabled={busy} onClick={() => openDraft(null)}>取消</button>
-            <button type="button" className="primary-button" disabled={busy || needsKey} onClick={() => void saveDraft()}>{busy ? "正在保存" : "保存渠道"}</button>
+            <button type="button" className="primary-button" disabled={busy || probing || needsKey || defaultMissing} onClick={() => void saveDraft()}>{busy ? "正在保存" : "保存渠道"}</button>
           </div>
         </section>
       )}
       {!draft && presenceError && <div role="alert" className="form-status">{presenceError}</div>}
-      {status && (draft || !syncError) && <div role="alert" className="form-status">{status}</div>}
+      {status && !draft && !syncError && <div role="alert" className="form-status">{status}</div>}
     </div>
   );
 }

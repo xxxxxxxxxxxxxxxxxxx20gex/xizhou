@@ -355,8 +355,8 @@ describe("PreferencesPanel", () => {
     render(<PreferencesPanel {...panelProps()} initialSection="providers" onSave={async () => undefined} />);
 
     expect(screen.getByRole("button", { name: "模型渠道" }).classList.contains("active")).toBe(true);
-    expect(screen.getByText("OpenAI")).toBeTruthy();
-    expect(screen.getByText("DeepSeek")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "新增渠道" })).toHaveLength(1);
+    expect(screen.queryByText("DeepSeek")).toBeNull();
     expect(screen.getByText("OpenAI 官方")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
     expect(screen.getByRole("button", { name: "关闭设置" })).toBeTruthy();

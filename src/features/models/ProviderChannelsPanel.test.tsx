@@ -63,7 +63,7 @@ describe("ProviderChannelsPanel", () => {
       ] });
     render(<ProviderChannelsPanel settings={{ ...providerSettings, channels: [channel] }} onSave={onSave} />);
     fireEvent.click(screen.getByLabelText("编辑 OpenAI 官方"));
-    fireEvent.click(screen.getByText("测试连接并获取模型"));
+    fireEvent.click(screen.getByText("获取模型"));
     expect(await screen.findByText("old")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "replacement" } });
     expect(screen.queryByText("old")).toBeNull();
@@ -82,10 +82,14 @@ describe("ProviderChannelsPanel", () => {
     vi.mocked(invoke).mockImplementation(async command => command === "channel_secret_presence" ? []
       : { models, status: 200, modelCount: 3, message: "读取成功" });
     render(<ProviderChannelsPanel settings={providerSettings} onSave={onSave} />);
-    fireEvent.click(screen.getByRole("button", { name: "新增渠道 · 云驿" }));
+    fireEvent.click(screen.getByRole("button", { name: "新增渠道" }));
+    fireEvent.change(screen.getByLabelText("渠道预设"), { target: { value: "yunyi" } });
     fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "test-only" } });
-    fireEvent.click(screen.getByText("测试连接并获取模型"));
-    fireEvent.click(await screen.findByText("全选对话模型"));
+    fireEvent.click(screen.getByText("获取模型"));
+    await screen.findByText("ChatAlias");
+    expect(screen.getByLabelText("ChatAlias 设为默认").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByLabelText("image-1 设为默认")).toBeNull();
+    fireEvent.click(screen.getByText("管理模型"));
     fireEvent.change(screen.getByLabelText("Unknown 协议"), { target: { value: "claude" } });
     fireEvent.click(screen.getByRole("button", { name: "Unknown 设为默认" }));
     fireEvent.click(screen.getByText("保存渠道"));
@@ -96,10 +100,164 @@ describe("ProviderChannelsPanel", () => {
     expect(saved.channels[2].catalog).toEqual({kind:"gateway",models:[{id:"ChatAlias",protocol:"chat"},{id:"Unknown",protocol:"claude"}]});
     expect(saved.channels[2].conversation.modelId).toBe("Unknown");
   });
-  it("groups channels by vendor and reports key presence instead of keys", async () => {
+  it("fetches once for an existing native relay and saves a mixed directory with one click", async () => {
+    const onSave = createOnSave();
+    const models = [
+      { id: "Vendor/A", protocol: "claude", toolOnly: false },
+      { id: "gpt-test", protocol: null, toolOnly: false },
+      { id: "vendor/a", protocol: null, toolOnly: false },
+      { id: "audio", protocol: null, toolOnly: true },
+    ];
+    vi.mocked(invoke).mockImplementation(async cmd => cmd === "channel_secret_presence" ? ["openai-1"]
+      : { models, modelCount: models.length, message: "已读取", status: 200 });
+    render(<ProviderChannelsPanel settings={providerSettings} onSave={onSave} />);
+    fireEvent.click(screen.getByLabelText("编辑 OpenAI 官方"));
+    fireEvent.click(screen.getByText("获取模型"));
+    expect((await screen.findByLabelText("gpt-test 设为默认")).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByLabelText("Vendor/A 设为默认"));
+    fireEvent.click(screen.getByText("保存渠道"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    const { channels } = savedSettings(onSave);
+    expect(channels).toHaveLength(2);
+    expect(channels[0].conversation.modelId).toBe("Vendor/A");
+    expect(channels[0].catalog).toEqual({ kind: "gateway", models: [
+      { id: "Vendor/A", protocol: "claude" }, { id: "gpt-test", protocol: "responses" }, { id: "vendor/a", protocol: "chat" },
+    ] });
+    expect(onSave.mock.calls[0][1]).toBe(true);
+  });
+
+  it("preserves a custom protocol and saved subset across refresh and requires a replacement for a lost default", async () => {
+    const onSave = createOnSave();
+    const channel: Channel = { ...openAiChannel, catalog: { kind: "gateway", models: [
+      { id: "gpt-test", protocol: "chat" }, { id: "pinned", protocol: "claude" },
+    ] } };
+    const models = ["pinned", "extra", "backup"].map(id => ({ id, protocol: "responses", toolOnly: false }));
+    vi.mocked(invoke).mockImplementation(async cmd => cmd === "channel_secret_presence" ? []
+      : { status: 200, modelCount: models.length, message: "已读取", models });
+    render(<ProviderChannelsPanel settings={{ ...providerSettings, channels: [channel] }} onSave={onSave} />);
+    fireEvent.click(screen.getByLabelText("编辑 OpenAI 官方"));
+    fireEvent.click(screen.getByText("获取模型"));
+    expect(await screen.findByText(/原默认模型 gpt-test/)).toBeTruthy();
+    expect(screen.getByText("保存渠道").hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByLabelText("extra 设为默认"));
+    fireEvent.click(screen.getByText("获取模型"));
+    await screen.findByText("已读取");
+    expect(screen.getByText(/保存将移除 1 个/)).toBeTruthy();
+    fireEvent.click(screen.getByText("保存渠道"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(savedSettings(onSave).channels[0].catalog).toEqual({ kind: "gateway", models: [
+      { id: "pinned", protocol: "claude" }, { id: "extra", protocol: "responses" },
+    ] });
+  });
+
+  it("restores a returning route with its saved protocol and keeps native parameters until activation", async () => {
+    const onSave = createOnSave();
+    const channel: Channel = { ...deepSeekChannel,
+      conversation: { ...deepSeekChannel.conversation, reasoningEffort: "high", serviceTier: "priority" },
+      catalog: { kind: "gateway", models: [{ id: "deepseek-flash", protocol: "responses" }, { id: "next", protocol: "responses" }] } };
+    const models = [{ id: "deepseek-flash", protocol: "responses", toolOnly: false }];
+    vi.mocked(invoke).mockImplementation(async cmd => cmd === "channel_secret_presence" ? []
+      : { status: 200, modelCount: models.length, message: "已读取", models });
+    render(<ProviderChannelsPanel settings={{ ...providerSettings, channels: [openAiChannel, channel] }} onSave={onSave} />);
+    fireEvent.click(screen.getByLabelText("编辑 DeepSeek 官方"));
+    fireEvent.click(screen.getByText("获取模型"));
+    await screen.findByText(/保存将移除 1 个/);
+    models.push({ id: "next", protocol: "chat", toolOnly: false });
+    fireEvent.click(screen.getByText("获取模型"));
+    fireEvent.click(await screen.findByLabelText("next 设为默认"));
+    expect(screen.queryByText(/保存将移除/)).toBeNull();
+    fireEvent.click(screen.getByText("保存渠道"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(savedSettings(onSave).channels[1]).toEqual({ ...channel, conversation: { ...channel.conversation, modelId: "next" } });
+    expect(onSave.mock.calls[0][1]).toBe(false);
+  });
+
+  it("keeps the saved directory if fetching returns only tools and switches models without restarting", async () => {
+    const onSave = createOnSave();
+    const channel: Channel = { ...openAiChannel, conversation: { ...openAiChannel.conversation, verbosity: "high" },
+      catalog: { kind: "gateway", models: [{ id: "gpt-test", protocol: "responses" }, { id: "other", protocol: "chat" }] } };
+    vi.mocked(invoke).mockImplementation(async cmd => cmd === "channel_secret_presence" ? []
+      : { status: 200, modelCount: 1, models: [{ id: "audio", protocol: null, toolOnly: true }] });
+    render(<ProviderChannelsPanel settings={{ ...providerSettings, channels: [channel] }} onSave={onSave} />);
+    fireEvent.click(screen.getByLabelText("编辑 OpenAI 官方"));
+    fireEvent.click(screen.getByText("获取模型"));
+    await screen.findByText(/未找到对话模型/);
+    fireEvent.click(screen.getByLabelText("other 设为默认"));
+    fireEvent.click(screen.getByText("保存渠道"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(savedSettings(onSave).channels[0].conversation).toEqual({ ...channel.conversation, modelId: "other" });
+    expect(savedSettings(onSave).channels[0].catalog).toEqual(channel.catalog);
+    expect(onSave.mock.calls[0][1]).toBe(false);
+  });
+
+  it("isolates incompatible Gemini aliases without blocking the rest of a directory", async () => {
+    const onSave = createOnSave();
+    const models = [
+      { id: "tenant/name", protocol: "gemini", toolOnly: false },
+      { id: "tenant/second", protocol: "gemini", toolOnly: false },
+      { id: "models/valid", protocol: "gemini", toolOnly: false },
+      { id: "tenant/native", protocol: "responses", toolOnly: false },
+    ];
+    vi.mocked(invoke).mockImplementation(async cmd => cmd === "channel_secret_presence" ? []
+      : { status: 200, modelCount: models.length, message: "已读取", models });
+    render(<ProviderChannelsPanel settings={providerSettings} onSave={onSave} />);
+    fireEvent.click(screen.getByText("新增渠道"));
+    fireEvent.change(screen.getByLabelText("渠道预设"), { target: { value: "yunyi" } });
+    fireEvent.click(screen.getByText("获取模型"));
+    const invalid = await screen.findByLabelText("tenant/name 设为默认");
+    expect(invalid.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByLabelText("models/valid 设为默认").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByText("全部加入")).toBeNull();
+    fireEvent.change(screen.getByLabelText("tenant/second 协议"), { target: { value: "chat" } });
+    expect(screen.getByLabelText("tenant/second 设为默认").hasAttribute("disabled")).toBe(false);
+    fireEvent.click(screen.getByText("保存渠道"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(savedSettings(onSave).channels[2].catalog).toEqual({ kind: "gateway", models: [
+      { id: "tenant/second", protocol: "chat" }, { id: "models/valid", protocol: "gemini" }, { id: "tenant/native", protocol: "responses" },
+    ] });
+  });
+
+  it("selects the first eligible result after refreshing a directory of unsupported aliases", async () => {
+    const models = [{ id: "vendor/path", protocol: "gemini", toolOnly: false }];
+    vi.mocked(invoke).mockImplementation(async cmd => cmd === "channel_secret_presence" ? []
+      : { status: 200, modelCount: models.length, message: "已读取", models });
+    render(<ProviderChannelsPanel settings={providerSettings} onSave={createOnSave()} />);
+    fireEvent.click(screen.getByText("新增渠道"));
+    fireEvent.change(screen.getByLabelText("渠道预设"), { target: { value: "yunyi" } });
+    fireEvent.click(screen.getByText("获取模型"));
+    await screen.findByText(/请调整协议后选择默认模型/);
+    models.push({ id: "valid", protocol: "chat", toolOnly: false });
+    fireEvent.click(screen.getByText("获取模型"));
+    fireEvent.click(await screen.findByText("全部加入"));
+    expect(screen.getByLabelText("valid 设为默认").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("保存渠道").hasAttribute("disabled")).toBe(false);
+  });
+
+  it("allows manual setup without calling discovery and keeps bulk edits within the search", async () => {
+    const onSave = createOnSave();
+    render(<ProviderChannelsPanel settings={providerSettings} onSave={onSave} />);
+    fireEvent.click(screen.getByText("新增渠道"));
+    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://relay.example.test/v1" } });
+    fireEvent.change(screen.getByLabelText("模型 ID"), { target: { value: "Manual" } });
+    fireEvent.click(screen.getByText("添加到列表"));
+    const search = screen.getByLabelText("搜索或添加模型");
+    fireEvent.change(search, { target: { value: "Extra" } });
+    fireEvent.click(screen.getByText("添加此 ID"));
+    fireEvent.click(screen.getByText("管理模型"));
+    fireEvent.change(search, { target: { value: "EX" } });
+    fireEvent.change(screen.getByLabelText("批量设置协议"), { target: { value: "gemini" } });
+    fireEvent.click(screen.getByText("保存渠道"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(savedSettings(onSave).channels[2]).toMatchObject({ name: "relay.example.test", conversation: { modelId: "Extra" },
+      catalog: { kind: "gateway", models: [{ id: "Extra", protocol: "gemini" }, { id: "Manual", protocol: "responses" }] } });
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists all channels together and reports key presence instead of keys", async () => {
     render(<ProviderChannelsPanel settings={providerSettings} onSave={vi.fn()} />);
 
     expect(screen.getByText("模型渠道")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /新增渠道/ })).toHaveLength(1);
     expect(screen.getByText("OpenAI 官方")).toBeTruthy();
     expect(screen.getByText("DeepSeek 官方")).toBeTruthy();
     await waitFor(() => expect(screen.getByText(/已保存密钥/)).toBeTruthy());
@@ -108,12 +266,13 @@ describe("ProviderChannelsPanel", () => {
     expect(vi.mocked(invoke).mock.calls.map(([command]) => command)).toEqual(["channel_secret_presence"]);
   });
 
-  it("adds a channel to its vendor group without activating it", async () => {
+  it("uses the preset for a new channel without activating it", async () => {
     const onSave = createOnSave();
     render(<ProviderChannelsPanel settings={providerSettings} onSave={onSave} />);
 
-    fireEvent.click(screen.getAllByRole("button", { name: /新增渠道/ })[1]);
-    fireEvent.change(screen.getByPlaceholderText("例如 官方直连、备用中转"), { target: { value: "备用中转" } });
+    fireEvent.click(screen.getByRole("button", { name: "新增渠道" }));
+    fireEvent.change(screen.getByLabelText("渠道预设"), { target: { value: "deepseek" } });
+    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "备用中转" } });
     fireEvent.click(screen.getByRole("button", { name: "保存渠道" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
@@ -182,7 +341,7 @@ describe("ProviderChannelsPanel", () => {
     render(<ProviderChannelsPanel settings={providerSettings} onSave={vi.fn()} />);
 
     fireEvent.click(screen.getByRole("button", { name: "编辑 DeepSeek 官方" }));
-    fireEvent.click(screen.getByRole("button", { name: "测试连接并获取模型" }));
+    fireEvent.click(screen.getByRole("button", { name: "获取模型" }));
 
     expect(await screen.findByText("连接正常，模型目录返回 2 个模型。")).toBeTruthy();
     expect(invoke).toHaveBeenCalledWith("test_channel_connection", {
@@ -200,13 +359,13 @@ describe("ProviderChannelsPanel", () => {
       : new Promise(resolve => { finish = () => resolve({ status: 200, message: "旧连接成功" }); }));
     render(<ProviderChannelsPanel settings={providerSettings} onSave={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "编辑 OpenAI 官方" }));
-    fireEvent.click(screen.getByText("测试连接并获取模型"));
+    fireEvent.click(screen.getByText("获取模型"));
     fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://second.example.test" } });
     const first = finish;
     fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "replacement" } });
-    fireEvent.click(screen.getByText("测试连接并获取模型"));
+    fireEvent.click(screen.getByText("获取模型"));
     await act(async () => first());
-    expect(screen.getByText("正在测试")).toBeTruthy();
+    expect(screen.getByText("正在获取…")).toBeTruthy();
     fireEvent.click(screen.getByText("取消"));
     fireEvent.click(screen.getByRole("button", { name: "编辑 DeepSeek 官方" }));
     await act(async () => finish());
@@ -222,7 +381,7 @@ describe("ProviderChannelsPanel", () => {
     fireEvent.change(key, { target: { value: "previous" } });
     fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://api.openai.com/other" } });
     expect(key.value).toBe("");
-    fireEvent.click(screen.getByText("测试连接并获取模型"));
+    fireEvent.click(screen.getByText("获取模型"));
     fireEvent.click(screen.getByText("保存渠道"));
     expect(invoke).not.toHaveBeenCalledWith("test_channel_connection", expect.anything());
     expect(onSave).not.toHaveBeenCalled();
@@ -238,7 +397,7 @@ describe("ProviderChannelsPanel", () => {
       ? [] : { status: 200, modelCount: null, message: "目录无效" });
     render(<ProviderChannelsPanel settings={providerSettings} onSave={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "编辑 OpenAI 官方" }));
-    fireEvent.click(screen.getByText("测试连接并获取模型"));
+    fireEvent.click(screen.getByText("获取模型"));
     expect((await screen.findByText("目录无效")).classList.contains("error")).toBe(true);
   });
 
@@ -266,7 +425,7 @@ describe("ProviderChannelsPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "编辑 OpenAI 官方" }));
     fireEvent.change(screen.getByPlaceholderText("保留为空则继续使用已保存的密钥"), { target: { value: "sk-test-only" } });
-    fireEvent.click(screen.getByRole("button", { name: "测试连接并获取模型" }));
+    fireEvent.click(screen.getByRole("button", { name: "获取模型" }));
 
     expect(await screen.findByText(/API Key 被拒绝/)).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
@@ -289,8 +448,9 @@ describe("ProviderChannelsPanel", () => {
     const onSave = createOnSave();
     render(<ProviderChannelsPanel settings={providerSettings} onSave={onSave} switchDisabled />);
 
-    fireEvent.click(screen.getAllByRole("button", { name: /新增渠道/ })[0]);
-    fireEvent.change(screen.getByPlaceholderText("例如 官方直连、备用中转"), { target: { value: "第二条路由" } });
+    fireEvent.click(screen.getByRole("button", { name: "新增渠道" }));
+    fireEvent.change(screen.getByLabelText("渠道预设"), { target: { value: "openai" } });
+    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "第二条路由" } });
     fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "test-only-key" } });
     fireEvent.click(screen.getByRole("button", { name: "保存渠道" }));
 
