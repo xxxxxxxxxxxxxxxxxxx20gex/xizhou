@@ -210,8 +210,17 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
   const patchThread = useCallback((threadId: string, patch: ThreadPatch) => {
     const fields = pendingPage.current?.fields;
     fields?.set(threadId, { ...fields.get(threadId), ...patch });
-    const update = (rows: Thread[]) => rows.map(t => t.id === threadId ? { ...t, ...patch } : t);
-    setHistory(current => ({ ...current, threads: update(current.threads) }));
+    const update = (rows: Thread[]) => {
+      const index = rows.findIndex(thread => thread.id === threadId);
+      if (index === -1) return rows;
+      const next = rows.slice();
+      next[index] = { ...rows[index], ...patch };
+      return next;
+    };
+    setHistory(current => {
+      const threads = update(current.threads);
+      return threads === current.threads ? current : { ...current, threads };
+    });
     if (archivedRef.current) setArchiveRows(current => current && update(current));
   }, []);
 

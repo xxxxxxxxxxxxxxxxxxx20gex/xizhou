@@ -70,6 +70,17 @@ function props(overrides: Partial<ComponentProps<typeof ThreadHistoryList>> = {}
 }
 
 describe("ThreadHistoryList behavior", () => {
+  it("only builds each visible row once when the whole project section is collapsed", () => {
+    const indicator = vi.fn<(thread: Thread) => undefined>();
+    const pinned = { ...thread("pin"), section: { id: PINNED_THREAD_SECTION_ID } } as Thread;
+    render(<ThreadHistoryList {...props({ threads: [thread("a"), pinned], indicator })} />);
+    indicator.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "项目" }));
+    const visits = indicator.mock.calls.map(([row]) => row.id);
+    expect(visits).toContain("a");
+    expect(visits.filter(id => id === "a")).toHaveLength(visits.filter(id => id === "pin").length);
+  });
+
   it("keeps project shortcuts usable when folded and reopens the section only after adding a project", async () => {
     const values = props({ threads: [thread("a"), { ...thread("pin"), section: { id: PINNED_THREAD_SECTION_ID } } as Thread] });
     const view = render(<ThreadHistoryList {...values} />);

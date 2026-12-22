@@ -29,6 +29,27 @@ it("keeps the same main conversation boundary as search and notification returns
   expect(result.current.threads.map(thread => thread.id)).toEqual(["t", "fork"]);
 });
 
+it("preserves both lists when a side-chat status arrives and merges pending rows on load", async () => {
+  const { result, listThreads } = setup();
+  await act(async () => { await result.current.refresh(); });
+  listThreads.mockResolvedValueOnce({ data: [{ id: "archived" }], nextCursor: null });
+  await act(async () => { result.current.showArchived(true); });
+  const { activeThreads, threads } = result.current;
+  act(() => result.current.updateStatus("side-chat", { type: "idle" }));
+  expect(result.current.activeThreads).toBe(activeThreads);
+  expect(result.current.threads).toBe(threads);
+  act(() => result.current.updateStatus("t", { type: "idle" }));
+  expect(result.current.activeThreads[0].status).toEqual({ type: "idle" });
+  expect(result.current.threads).toBe(threads);
+  listThreads.mockResolvedValueOnce({ data: [{ id: "new" }], nextCursor: null });
+  await act(async () => {
+    const loading = result.current.refresh();
+    result.current.updateStatus("new", { type: "active", activeFlags: [] });
+    await loading;
+  });
+  expect(result.current.threads[0].status.type).toBe("active");
+});
+
 it("drops rows and cursors on an offline switch, then loads the new home once", async () => {
   const listThreads = vi.fn().mockResolvedValueOnce({ data: [{ id: "old" }], nextCursor: "old-page" })
     .mockResolvedValue({ data: [{ id: "new" }], nextCursor: null });

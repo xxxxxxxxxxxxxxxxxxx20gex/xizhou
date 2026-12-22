@@ -117,7 +117,7 @@ function ProjectSection({ projects, archived, disclosure, children }: {
       <CompactIconButton label="添加项目" icon={<Plus aria-hidden="true" />} disabled={projects.choosing}
         onClick={async () => { if (await projects.add()) setExpanded(true); }} />
     </div>
-    {expanded && children}
+    {children}
   </section>;
 }
 
@@ -318,7 +318,7 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
           {renderThreads(pinned)}
         </details>}
         {projectGroups.length > 0 && <ProjectSection key={dragScope} projects={projects} archived={props.archived} disclosure={disclosure}>
-          {projectGroups.map(group => {
+          {disclosure.expanded && projectGroups.map(group => {
             const key = projectPathKey(group.path);
             const open = disclosure.open.get(key);
             return <details key={key} className="history-project project" aria-label={group.label} data-history-project={key}
