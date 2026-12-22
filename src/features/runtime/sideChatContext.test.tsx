@@ -60,6 +60,27 @@ it("stops on a circular cursor instead of silently discarding context, and allow
   expect(result.current.inheritedContext).toBe(false);
 });
 
+it("starts another tab at the latest completed main reply without replacing the first fork", async () => {
+  const { client, result, rerender } = setup();
+  await act(async () => { await result.current.openChat(); });
+  const first = result.current.tabs[0].id;
+  rerender("second");
+  await act(async () => { expect(await result.current.addChat()).toBe(true); });
+  expect(client.forkThread).toHaveBeenLastCalledWith(expect.objectContaining({ threadId: "main", lastTurnId: "second" }));
+  expect(result.current.hasNewContext).toBe(false);
+  expect(result.current.thread?.id).toBe("side-2");
+  act(() => result.current.selectTab(first));
+  expect(result.current.hasNewContext).toBe(true);
+  expect(result.current.thread?.id).toBe("side-1");
+  expect(client.unsubscribeThread).not.toHaveBeenCalled();
+  await act(async () => { await result.current.restartChat(); });
+  expect(result.current.activeTabId).toBe(first);
+  expect(result.current.tabs).toHaveLength(2);
+  expect(client.unsubscribeThread).toHaveBeenCalledExactlyOnceWith({ threadId: "side-1" });
+  await act(async () => { await result.current.close(); });
+  expect(result.current.thread?.id).toBe("side-2");
+});
+
 it("reads a new main reply on request and preserves the old side discussion on failure", async () => {
   const { client, result, rerender } = setup();
   await act(async () => { await result.current.openChat(); });

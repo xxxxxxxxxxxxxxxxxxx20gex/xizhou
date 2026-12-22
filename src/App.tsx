@@ -535,12 +535,12 @@ function App() {
             <div className="inspector-project-empty">项目路径尚未准备好。选择项目或等待默认工作区加载后，再从功能区打开项目文件。</div>
           </>}
           {inspectorView === "chat" && <SideChatPanel
-            key={session.sideChat.thread?.id ?? session.thread?.id ?? "new"}
+            key={session.thread?.id ?? "new"}
             chat={session.sideChat} loadModels={loadModels} maximized={sideChatMaximized}
             onToggleMaximize={toggleInspectorMaximized}
             onHide={() => { setSideChatMaximized(false); setInspectorOpen(false); }}
             onBack={() => { setSideChatMaximized(false); setInspectorView("home"); }}
-            onClose={() => { setSideChatMaximized(false); void session.sideChat.close(); setInspectorView("home"); }}
+            onClose={session.sideChat.close} addingDisabled={session.openingThreadId !== null}
           />}
         </aside>
       </section>

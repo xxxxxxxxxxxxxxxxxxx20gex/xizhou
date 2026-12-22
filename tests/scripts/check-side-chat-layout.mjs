@@ -53,6 +53,48 @@ async function checkComposerResize(page) {
   assert.deepEqual(await footer.boundingBox(), toolbar);
 }
 
+async function checkSiblingTabs(page, theme, width) {
+  const add = page.getByRole("button", { name: "新建侧聊" });
+  const strip = page.getByRole("tablist", { name: "侧聊标签" });
+  const active = strip.getByRole("tab", { selected: true });
+  const input = page.getByRole("textbox");
+  await page.getByRole("button", { name: "打开侧聊" }).click();
+  await input.fill("草稿一");
+  await add.click();
+  await input.fill("第二个问题");
+  await input.press("Enter");
+  await page.getByRole("button", { name: "停止侧边聊天" }).waitFor();
+  await add.click();
+  await input.fill("草稿三");
+  assert.equal(await strip.getByRole("tab").count(), 3);
+  assert.equal(await strip.getByRole("img", { name: "运行中" }).count(), 1);
+  assert.deepEqual(await page.evaluate(() => window.interrupted), []);
+  assert(await strip.evaluate(el => el.scrollWidth > el.clientWidth && el.scrollLeft > 0));
+  const bounds = await add.boundingBox();
+  await active.press("Home");
+  assert.equal(await input.inputValue(), "草稿一");
+  assert(await active.evaluate(el => el === document.activeElement));
+  assert(await strip.evaluate(el => el.scrollLeft === 0));
+  await active.press("ArrowRight");
+  await page.getByRole("button", { name: "停止侧边聊天" }).waitFor();
+  await active.press("End");
+  assert.equal(await input.inputValue(), "草稿三");
+  assert.deepEqual(await add.boundingBox(), bounds);
+  assert(await active.locator(".side-chat-name").evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page.locator('.side-chat-header'), `tabs-${theme}-${width}.png`);
+  await page.getByRole("button", { name: "最大化侧边栏" }).click();
+  await strip.getByRole("tab").first().hover();
+  await strip.getByRole("button", { name: "关闭 侧聊 1" }).click();
+  assert.equal(await input.inputValue(), "草稿三");
+  assert.equal(await strip.getByRole("tab").count(), 2);
+  await page.getByRole("button", { name: "关闭侧边聊天" }).click();
+  await page.getByRole("button", { name: "停止侧边聊天" }).waitFor();
+  await page.getByRole("button", { name: "关闭侧边聊天" }).click();
+  await page.getByRole("button", { name: "打开侧聊" }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.interrupted), ["side-5"]);
+  assert.deepEqual(await page.evaluate(() => window.released.slice(-3)), ["side-4", "side-6", "side-5"]);
+}
+
 const browser = await chromium.launch({ executablePath: process.argv[3], headless: true });
 try {
   const page = await browser.newPage();
@@ -95,7 +137,7 @@ function Host(){
  return h('div',{style:{height:'100vh',display:'grid',gridTemplateRows:'40px minmax(0,1fr)'}},
   h('nav',null,...['A','B'].map(id=>h('button',{key:id,onClick:()=>{setParentId(id);setVisible(true)}},'主会话 '+id)),h('button',{onClick:()=>chat.reset()},'模拟 Runtime 重置')),
   h('aside',{style:{width:maximized?'100%':'288px',maxWidth:'100%',justifySelf:'end',minHeight:0}},
-   chat.thread && visible ? h(SideChatPanel,{key:chat.thread.id,chat:{...chat,error},loadModels,maximized,onToggleMaximize:()=>setMaximized(v=>!v),onBack:()=>setVisible(false),onHide:()=>setVisible(false),onClose:()=>chat.close()})
+   (chat.thread || chat.submitting) && visible ? h(SideChatPanel,{key:parentId,chat:{...chat,error},loadModels,maximized,onToggleMaximize:()=>setMaximized(v=>!v),onBack:()=>setVisible(false),onHide:()=>setVisible(false),onClose:chat.close})
     : h('button',{onClick:async()=>{await chat.openChat();setVisible(true)}},'打开侧聊')));
 }
 ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
@@ -199,9 +241,17 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       assert.equal(await page.getByRole('textbox').inputValue(), '草稿 A');
       assert.deepEqual(await page.evaluate(() => window.released), []);
       await page.evaluate(() => window.completeMain());
-      const refresh = page.getByRole('button',{name:'读取最新主对话并新建侧聊'});
+      const refresh = page.getByRole('button',{name:'读取最新主对话'});
+      await page.locator('aside').evaluate(el => { el.style.width = '240px'; });
+      for (const action of [page.getByRole('button', { name: '新建侧聊' }), refresh]) {
+        assert(await action.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+        }));
+      }
+      await page.locator('aside').evaluate(el => { el.style.width = '288px'; });
       await refresh.click();
-      const confirm = page.getByRole('dialog',{name:'新建侧聊'});
+      const confirm = page.getByRole('dialog',{name:'刷新当前侧聊'});
       await confirm.waitFor();
       await page.keyboard.press('Escape');
       await confirm.waitFor({state:'hidden'});
@@ -209,7 +259,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       assert.equal(await page.evaluate(() => window.forked), undefined);
       assert(await panel.locator('.timeline').isVisible());
       await refresh.click();
-      await confirm.getByRole('button',{name:'新建'}).click();
+      await confirm.getByRole('button',{name:'刷新'}).click();
       await page.getByText('已读取主对话').waitFor();
       assert.equal(await panel.locator('.timeline').count(),0);
       assert.equal(await page.getByRole('textbox').inputValue(),'草稿 A');
@@ -221,8 +271,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       await page.getByRole("button", { name: "模拟 Runtime 重置" }).click();
       await page.getByRole("button", { name: "打开侧聊" }).waitFor();
       assert.deepEqual(await page.evaluate(() => window.released), ["side-1", "side-3", "side-2"]);
+      await checkSiblingTabs(page, theme, width);
     }
-    console.log(`${width}x${height}: side chat resize, model picker, background reply, drafts, context refresh, close/reset and layout passed`);
+    console.log(`${width}x${height}: side chat tabs, keyboard, resize, model picker, background reply, drafts, context refresh, close/reset and layout passed`);
   }
   assert.deepEqual(errors, []);
 

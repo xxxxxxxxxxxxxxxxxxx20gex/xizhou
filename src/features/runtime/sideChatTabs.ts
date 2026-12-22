@@ -1,0 +1,83 @@
+import type { ModelSettings } from "../models/types";
+import type { AppServerClient } from "./appServerClient";
+import { initialAgentSessionState, type AgentSessionState } from "./sessionState";
+
+export interface SideChatEntry {
+  id: number;
+  parentId: string | null;
+  state: AgentSessionState;
+  client: AppServerClient | null;
+  submitting: boolean;
+  running: boolean;
+  error: string;
+  draft: string;
+  draftVersion: number;
+  completedTurnId: string | null;
+  modelOverride: ModelSettings | null;
+  forkPoint: string | null;
+  retryingMessage: string | null;
+}
+
+// A tab exists before Core returns a thread ID and survives a context refresh.
+// All parents share one bounded collection, including in-flight creations.
+export class SideChatTabs {
+  private nextId = 1;
+  private selected = new Map<string | null, SideChatEntry>();
+  readonly all = new Set<SideChatEntry>();
+
+  active(parentId: string | null) {
+    return this.selected.get(parentId);
+  }
+
+  clear() {
+    this.all.clear();
+    this.selected.clear();
+  }
+
+  findThread(threadId: string) {
+    for (const entry of this.all) {
+      if (entry.state.thread?.id === threadId) return entry;
+    }
+  }
+
+  forParent(parentId: string | null) {
+    return [...this.all].filter(entry => entry.parentId === parentId);
+  }
+
+  create(parentId: string | null) {
+    const entry: SideChatEntry = {
+      id: this.nextId++, parentId, state: initialAgentSessionState, client: null,
+      submitting: true, running: false, error: "", draft: "", draftVersion: 0,
+      completedTurnId: null, modelOverride: null, forkPoint: null, retryingMessage: null,
+    };
+    this.all.add(entry);
+    this.selected.set(parentId, entry);
+    return entry;
+  }
+
+  get(parentId: string | null, id: number) {
+    return this.forParent(parentId).find(item => item.id === id);
+  }
+
+  select(parentId: string | null, id: number) {
+    const tab = this.get(parentId, id);
+    if (tab) this.selected.set(parentId, tab);
+  }
+
+  remove(entry: SideChatEntry, restore?: SideChatEntry) {
+    if (!this.all.delete(entry) || this.active(entry.parentId) !== entry) return;
+    const siblings = this.forParent(entry.parentId);
+    const next = restore && this.all.has(restore) ? restore
+      : siblings.find(item => item.id > entry.id) ?? siblings[siblings.length - 1];
+    if (next) this.selected.set(entry.parentId, next);
+    else this.selected.delete(entry.parentId);
+  }
+
+  adoptDraft(parentId: string) {
+    const selected = this.active(null);
+    if (!selected) return;
+    for (const tab of this.forParent(null)) tab.parentId = parentId;
+    this.selected.delete(null);
+    this.selected.set(parentId, selected);
+  }
+}

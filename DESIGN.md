@@ -336,7 +336,8 @@ Radii:
 
 ## Responsive Behavior
 
-- Side chat uses a single compact title tab with its own close action. Use the first side question as its title. Put new chat or refresh beside the tab and keep maximize and hide at the far right. The two-corner control expands or restores the panel. The divided rectangle hides it and keeps its contents. Replacing a populated chat requires confirmation.
+- Side chats use a single row of compact tabs. Use the first question as the title and distinguish empty tabs by number. Keep the selected tab in view as the strip scrolls. Keep the add button beside the strip even when the chat is empty or running. Closing affects only that tab.
+- Offer context refresh separately. Confirm before replacing a populated chat. Keep maximize and hide at the far right. The two-corner control expands or restores the panel. The divided rectangle hides it and keeps all its tabs.
 - The inspector starts closed. At `>= 1180px`, opening it adds an inline column alongside the conversation and any visible sidebar.
 - From `900px` to `1179px`, the inspector opens as an overlay.
 - Below `900px`, sidebar and inspector are independent overlays; the conversation and composer remain primary.

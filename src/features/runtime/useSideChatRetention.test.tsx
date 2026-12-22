@@ -107,6 +107,98 @@ it("restores each parent's messages and draft, including background deltas and c
   expect(client.unsubscribeThread).not.toHaveBeenCalled();
 });
 
+it("keeps sibling drafts, models and background replies independent and remembers the selected tab", async () => {
+  const { client, result, rerender } = setup();
+  const chat = () => result.current;
+  await act(async () => { await chat().openChat(); });
+  const first = chat().tabs[0].id;
+  await act(async () => {
+    chat().setModelOverride({ ...settings, modelId: "side-only" });
+    await chat().send("first question");
+    chat().setDraft("first draft");
+    expect(await chat().addChat()).toBe(true);
+  });
+  expect(chat().tabs.map(tab => tab.running)).toEqual([true, false]);
+  expect(chat().draft).toBe("");
+  expect(chat().followsMain).toBe(true);
+  act(() => chat().setDraft("second draft"));
+  const foreground = chat();
+  act(() => chat().subscriptionHandlers.dispatch("side-1", {
+    type: "agentDelta", notification: { threadId: "side-1", turnId: "turn-1", itemId: "reply", delta: "first reply" },
+  }));
+  expect(chat()).toBe(foreground);
+  act(() => chat().subscriptionHandlers.onTurnCompleted({
+    threadId: "side-1", turn: { ...fakeTurn("completed"), itemsView: "notLoaded" },
+  }));
+  expect(chat().turns).toEqual([]);
+  expect(chat().tabs[0].running).toBe(false);
+  expect(chat().draft).toBe("second draft");
+  act(() => chat().selectTab(first));
+  expect(chat().modelSettings.modelId).toBe("side-only");
+  expect(JSON.stringify(chat().turns)).toContain("first reply");
+  rerender({ parentId: "main-b" });
+  expect(chat().tabs).toEqual([]);
+  rerender({ parentId: "main-a" });
+  await act(async () => { await chat().openChat(); });
+  expect(chat().activeTabId).toBe(first);
+  expect(chat().draft).toBe("first draft");
+  expect(client.startThread).toHaveBeenCalledTimes(2);
+  expect(client.interruptTurn).not.toHaveBeenCalled();
+  expect(client.unsubscribeThread).not.toHaveBeenCalled();
+  await act(async () => { await chat().close(); });
+  expect(chat().draft).toBe("second draft");
+  expect(client.unsubscribeThread).toHaveBeenCalledExactlyOnceWith({ threadId: "side-1" });
+});
+
+it("restores the previous tab if adding fails and drops a cancelled tab's late response", async () => {
+  const { client, result } = setup();
+  await act(async () => { await result.current.openChat(); await result.current.addChat(); });
+  const first = result.current.tabs[0].id;
+  act(() => { result.current.selectTab(first); result.current.setDraft("keep"); });
+  client.startThread.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => { expect(await result.current.addChat()).toBe(false); });
+  expect(result.current.tabs).toHaveLength(2);
+  expect(result.current.error).toBe("offline");
+  expect(result.current.activeTabId).toBe(first);
+  let finish!: (response: Awaited<ReturnType<typeof client.startThread>>) => void;
+  client.startThread.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  let opening!: Promise<boolean>;
+  await act(async () => { opening = result.current.addChat(); });
+  const pending = result.current.activeTabId;
+  expect(result.current.error).toBe("");
+  await act(async () => {
+    expect(await result.current.addChat()).toBe(false);
+    result.current.selectTab(first);
+    await result.current.close(pending);
+    finish({ thread: { ...fakeThread(), id: "late" }, ...sidePermissions });
+    expect(await opening).toBe(false);
+  });
+  expect(result.current.activeTabId).toBe(first);
+  expect(result.current.draft).toBe("keep");
+  expect(result.current.tabs).toHaveLength(2);
+  expect(client.unsubscribeThread).toHaveBeenCalledExactlyOnceWith({ threadId: "late" });
+});
+
+it("counts all sibling tabs toward the global limit and releases them with their parent", async () => {
+  const { client, result, rerender } = setup();
+  rerender({ parentId: null });
+  await act(async () => {
+    await result.current.openChat();
+    for (let index = 1; index < 10; index++) expect(await result.current.addChat()).toBe(true);
+    result.current.adoptDraft("created-main");
+  });
+  rerender({ parentId: "created-main" });
+  expect(result.current.tabs).toHaveLength(10);
+  expect(result.current.thread?.id).toBe("side-10");
+  await act(async () => { expect(await result.current.addChat()).toBe(false); });
+  expect(result.current.error).toContain("最多保留 10 个侧聊");
+  expect(client.startThread).toHaveBeenCalledTimes(10);
+  await act(async () => { await result.current.closeForParent("created-main"); });
+  expect(client.unsubscribeThread).toHaveBeenCalledTimes(10);
+  expect(result.current.tabs).toEqual([]);
+  expect(result.current.thread).toBeNull();
+});
+
 it("retains a late-created chat without navigating the newly selected parent", async () => {
   const { client, result, rerender } = setup();
   let finish!: (response: Awaited<ReturnType<typeof client.startThread>>) => void;

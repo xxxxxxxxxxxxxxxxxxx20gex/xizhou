@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：左侧会话分区与设置旁的下载入口独立操作。右侧区分关闭、收起与放大，功能首页、项目文件、侧聊在窗口内分别记住调整后的宽度。
+- 最近变更：右侧「＋」常驻标签旁，新增侧聊和刷新当前标签分开操作。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-22
 
@@ -59,6 +59,7 @@
 - 任务运行且有草稿时，点击停止键左侧的时钟箭头或按 Enter 排队。悬停箭头或聚焦后按上下键可在输入框上方选择排队或立即引导。方向键跳过禁用项，Escape 或外部点击关闭。
 - 已建会话的工具栏显示上下文占比，悬停或键盘聚焦可查看用量与会话累计。空闲时点击可请求压缩，运行中与请求未完成时仅可查看。
 - [useComposerSubmission](../../src/features/composer/useComposerSubmission.ts) 协调输入、引导、斜杠命令与编辑，`useComposerDraft` 管理草稿版本。
+- [侧聊标签](../../src/features/app/SideChatPanel.tsx)用首问或空白编号区分，运行和出错显示状态点。滚轮横移标签栏，标签聚焦时用左右键切换，Home / End 到首尾。关闭选中项后优先显示右侧邻居，最后一个关闭后回到功能区。功能首页、项目文件和侧聊在窗口内分别记住宽度。
 - 侧聊拖动上边框调高（42–120px），底部工具栏固定。支持上下方向键，拖动时按 Esc 还原；结束后恢复输入焦点。链接图标表示跟随主对话，菜单可恢复跟随。空白页区分独立对话和已继承上下文；重连提示随回合显示，长错误在提示区内滚动。
 - 输入区：目标和队列为 Composer 上方独立无框行；提示关闭、目标清除、队列操作复用紧凑图标按钮。主输入框在支持 `field-sizing` 的 WebView2 中随内容和列宽自动调整，旧版按输入测高。右上手柄和方向键可指定 64–320px 的高度，清空草稿后恢复自动调整。Escape 取消拖动并还原原先的高度模式。编辑历史消息直接显示原文。叠放布局和导航避让见 [时间线](timeline-status.md)，队列及提交生命周期见 [项目与线程](workspace-thread-status.md)。
 - 失败队列项可恢复编辑或丢弃本地副本，不提供引导。继续发送仅统计原生队列和正在提交的消息。
@@ -68,7 +69,7 @@
 
 ## 风险与验证
 
-- 已知问题：侧聊标题与确认操作已从面板主体分离。Archify 提示 `useSideChat` 和 `ThreadHistoryList` 仍有较多条件分支。文件／会话完整键盘导航、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。`App.css` 仍有部分多规则单行。
+- 已知问题：Archify 提示 `useSideChat` 和 `ThreadHistoryList` 仍有较多条件分支。文件／会话完整键盘导航、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。`App.css` 仍有部分多规则单行。
 - 下一步：补齐上述键盘与播报边界；验收真实 WebView2 手写触控、长期动画性能和跨实体显示器行为，不将浏览器夹具结果视作完整桌面验收。
 - 验证证据：[对话与输入](testing-release-status.md#对话与输入)和[工作台与插件](testing-release-status.md#工作台与插件)分别记录浏览器、隔离桌面端与未验收范围。
 - 2026-12-03，Windows UI Automation 验证真实 Debug 窗口打开技能、返回工作台、打开外观和关闭设置。

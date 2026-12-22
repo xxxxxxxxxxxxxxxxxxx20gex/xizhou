@@ -7,7 +7,8 @@ import type { ErrorNotification } from "../../generated/app-server/v2/ErrorNotif
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import { buildUserInput, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
 import type { AppServerClient } from "./appServerClient";
-import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction, type AgentSessionState } from "./sessionState";
+import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction } from "./sessionState";
+import { SideChatTabs, type SideChatEntry } from "./sideChatTabs";
 import { errorMessage } from "../../shared/errors";
 import { buildHostInstructions } from "./hostInstructions";
 import { HISTORY_PAGE_SIZE, historyItemsView } from "./threadHistoryClient";
@@ -63,26 +64,13 @@ async function releaseSideThread(client: AppServerClient | null, threadId: strin
 
 const MAX_SIDE_CHATS = 10;
 
-interface SideChatEntry {
-  parentId: string | null;
-  state: AgentSessionState;
-  client: AppServerClient | null;
-  submitting: boolean;
-  running: boolean;
-  error: string;
-  draft: string;
-  draftVersion: number;
-  completedTurnId: string | null;
-  modelOverride: ModelSettings | null;
-  forkPoint: string | null;
-  retryingMessage: string | null;
-}
-
 export function useSideChat({
   clientRef, ensureConnected, mainThread, mainTurns, olderCursor, projectCwd, settings, personalization,
   markThreadRunning, markThreadStopped,
 }: Props) {
-  const entries = useRef(new Map<string | null, SideChatEntry>());
+  const tabsRef = useRef<SideChatTabs | null>(null);
+  if (!tabsRef.current) tabsRef.current = new SideChatTabs();
+  const tabs = tabsRef.current;
   const parentId = mainThread?.id ?? null;
   const visibleParentId = useRef(parentId);
   visibleParentId.current = parentId;
@@ -91,13 +79,13 @@ export function useSideChat({
 
   // Entry identity fences off replies from closed/reset chats, while switches
   // keep the same entry alive for background events and pending RPCs.
-  const isRetained = useCallback((entry: SideChatEntry) => [...entries.current.values()].includes(entry), []);
-  const findThread = useCallback((threadId: string) =>
-    [...entries.current.values()].find((entry) => entry.state.thread?.id === threadId), []);
+  const isRetained = useCallback((entry: SideChatEntry) => tabs.all.has(entry), [tabs]);
+  const findThread = useCallback((threadId: string) => tabs.findThread(threadId), [tabs]);
   const apply = useCallback((entry: SideChatEntry, action: AgentSessionAction) => {
     entry.state = agentSessionReducer(entry.state, action);
-    if (entry.parentId === visibleParentId.current) refresh();
-  }, []);
+    if (entry.parentId === visibleParentId.current && (tabs.active(entry.parentId) === entry
+      || action.type === "turnStarted" || action.type === "turnCompleted")) refresh();
+  }, [tabs]);
 
   const release = useCallback(async (entry: SideChatEntry) => {
     const threadId = entry.state.thread?.id;
@@ -108,58 +96,67 @@ export function useSideChat({
   }, [clientRef, markThreadStopped]);
 
   const reset = useCallback(() => {
-    const previous = [...entries.current.values()];
-    entries.current.clear();
+    const previous = [...tabs.all];
+    tabs.clear();
     setOpenError(null);
     refresh();
     for (const entry of previous) void release(entry);
-  }, [release]);
+  }, [release, tabs]);
 
   const closeForParent = useCallback(async (id: string | null) => {
-    const entry = entries.current.get(id);
-    entries.current.delete(id);
+    const siblings = tabs.forParent(id);
+    for (const tab of siblings) tabs.remove(tab);
     setOpenError(error => error?.parentId === id ? null : error);
     refresh();
-    if (entry) await release(entry);
-  }, [release]);
+    await Promise.all(siblings.map(release));
+  }, [release, tabs]);
 
-  const close = useCallback(() => closeForParent(parentId), [closeForParent, parentId]);
+  const close = useCallback(async (id?: number) => {
+    const entry = id === undefined ? tabs.active(parentId) : tabs.get(parentId, id);
+    if (!entry) return;
+    tabs.remove(entry);
+    setOpenError(error => error?.parentId === parentId ? null : error);
+    refresh();
+    await release(entry);
+  }, [parentId, release, tabs]);
+
+  const selectTab = useCallback((id: number) => {
+    tabs.select(parentId, id);
+    setOpenError(error => error?.parentId === parentId ? null : error);
+    refresh();
+  }, [parentId, tabs]);
   const discardDraft = useCallback(() => { void closeForParent(null); }, [closeForParent]);
   const adoptDraft = useCallback((id: string) => {
-    const entry = entries.current.get(null);
-    if (!entry) return;
-    entries.current.delete(null);
-    entry.parentId = id;
-    entries.current.set(id, entry);
+    tabs.adoptDraft(id);
     setOpenError(null);
     refresh();
-  }, []);
+  }, [tabs]);
 
   // Opening existing history abandons the unnamed draft; creation explicitly
   // adopts it before publishing the new main thread to React.
   useEffect(() => {
-    if (parentId !== null && entries.current.has(null)) discardDraft();
-  }, [discardDraft, parentId]);
+    if (parentId !== null && tabs.active(null)) discardDraft();
+  }, [discardDraft, parentId, tabs]);
 
   const latestCompleted = useMemo(() => mainThread && lastForkableTurn(mainTurns), [mainThread, mainTurns]);
-  const openChat = useCallback(async (replace = false) => {
-    const existing = entries.current.get(parentId);
-    if (existing && !replace) return Boolean(existing.state.thread);
-    if (replace && (!existing?.state.thread || existing.running || existing.submitting)) return false;
+  const openChat = useCallback(async (mode: "open" | "add" | "refresh" = "open") => {
+    const current = tabs.active(parentId);
+    if (current && mode === "open") return Boolean(current.state.thread);
+    if (mode === "add" && current && !current.state.thread) return false;
+    const existing = mode === "refresh" ? current : undefined;
+    if (mode === "refresh" && (!existing?.state.thread || existing.running || existing.submitting)) return false;
     const cwd = mainThread?.cwd ?? projectCwd;
-    if (!cwd) return false;
-    if (!existing && entries.current.size >= MAX_SIDE_CHATS) {
-      setOpenError({ parentId, message: `最多保留 ${MAX_SIDE_CHATS} 个侧聊，请先返回已有会话关闭一个侧聊。` });
+    if (!cwd) {
+      setOpenError({ parentId, message: "项目路径尚未准备好，请稍后再试。" });
       return false;
     }
-    const entry: SideChatEntry = existing ?? {
-      parentId, state: initialAgentSessionState, client: null, submitting: false, running: false,
-      error: "", draft: "", draftVersion: 0, completedTurnId: null,
-      modelOverride: null, forkPoint: null, retryingMessage: null,
-    };
+    if (!existing && tabs.all.size >= MAX_SIDE_CHATS) {
+      setOpenError({ parentId, message: `最多保留 ${MAX_SIDE_CHATS} 个侧聊，请先关闭一个侧聊。` });
+      return false;
+    }
+    const entry = existing ?? tabs.create(parentId);
     entry.submitting = true;
     entry.error = "";
-    entries.current.set(parentId, entry);
     setOpenError(null);
     refresh();
     try {
@@ -199,12 +196,12 @@ export function useSideChat({
       entry.forkPoint = lastTurnId;
       // Inherited parent turns are context, not messages in the side timeline.
       apply(entry, { type: "loadThread", thread: { ...response.thread, turns: [] } });
-      return entries.current.get(visibleParentId.current) === entry;
+      return tabs.active(visibleParentId.current) === entry;
     } catch (error) {
       if (isRetained(entry)) {
         if (existing) entry.error = errorMessage(error);
         else {
-          entries.current.delete(entry.parentId);
+          tabs.remove(entry, current);
           setOpenError({ parentId: entry.parentId, message: errorMessage(error) });
         }
       }
@@ -213,19 +210,19 @@ export function useSideChat({
       if (isRetained(entry)) entry.submitting = false;
       refresh();
     }
-  }, [apply, ensureConnected, isRetained, latestCompleted, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, release, settings]);
+  }, [apply, ensureConnected, isRetained, latestCompleted, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, release, settings, tabs]);
 
   const setModelOverride = useCallback((model: ModelSettings | null) => {
-    const entry = entries.current.get(parentId);
+    const entry = tabs.active(parentId);
     if (!entry?.state.thread) return;
     entry.modelOverride = model;
     refresh();
-  }, [parentId]);
+  }, [parentId, tabs]);
 
   const send = useCallback(async (
     text: string, mentions: FileMention[] = [], skills: ExtensionMention[] = [], images: ImageAttachment[] = [],
   ) => {
-    const entry = entries.current.get(parentId);
+    const entry = tabs.active(parentId);
     const threadId = entry?.state.thread?.id;
     const message = text.trim();
     if (!entry || !threadId || (!message && mentions.length === 0 && images.length === 0) || entry.submitting || entry.running) return false;
@@ -261,18 +258,18 @@ export function useSideChat({
     } finally {
       if (isRetained(entry)) { entry.submitting = false; refresh(); }
     }
-  }, [apply, ensureConnected, isRetained, markThreadRunning, parentId, settings]);
+  }, [apply, ensureConnected, isRetained, markThreadRunning, parentId, settings, tabs]);
 
   const setDraft = useCallback((draft: string) => {
-    const entry = entries.current.get(parentId);
+    const entry = tabs.active(parentId);
     if (!entry) return;
     entry.draft = draft;
     entry.draftVersion += 1;
     refresh();
-  }, [parentId]);
+  }, [parentId, tabs]);
 
   const sendDraft = useCallback(async () => {
-    const entry = entries.current.get(parentId);
+    const entry = tabs.active(parentId);
     if (!entry) return false;
     const version = entry.draftVersion;
     const sent = await send(entry.draft);
@@ -281,10 +278,10 @@ export function useSideChat({
       refresh();
     }
     return sent;
-  }, [isRetained, parentId, send]);
+  }, [isRetained, parentId, send, tabs]);
 
   const answerQuestions = useCallback(async (text: string) => {
-    const entry = entries.current.get(parentId);
+    const entry = tabs.active(parentId);
     const turn = entry && [...entry.state.turns].reverse().find((item) => item.status === "inProgress");
     if (!turn) return send(text);
     const threadId = entry.state.thread?.id;
@@ -305,16 +302,16 @@ export function useSideChat({
     } finally {
       if (isRetained(entry)) { entry.submitting = false; refresh(); }
     }
-  }, [apply, ensureConnected, isRetained, parentId, send]);
+  }, [apply, ensureConnected, isRetained, parentId, send, tabs]);
 
   const interrupt = useCallback(async () => {
-    const entry = entries.current.get(parentId);
+    const entry = tabs.active(parentId);
     const threadId = entry?.state.thread?.id;
     const turn = entry && [...entry.state.turns].reverse().find((item) => item.status === "inProgress");
     if (!entry || !threadId || !turn || !entry.client) return;
     try { await entry.client.interruptTurn({ threadId, turnId: turn.id }); }
     catch (error) { if (isRetained(entry)) { entry.error = errorMessage(error); refresh(); } }
-  }, [isRetained, parentId]);
+  }, [isRetained, parentId, tabs]);
 
   const onTurnStarted = useCallback((notification: TurnStartedNotification) => {
     const entry = findThread(notification.threadId);
@@ -364,7 +361,7 @@ export function useSideChat({
     onTurnStarted, onTurnCompleted, onError,
   }), [apply, findThread, onError, onTurnCompleted, onTurnStarted]);
 
-  const entry = entries.current.get(parentId);
+  const entry = tabs.active(parentId);
   const state = entry?.state ?? initialAgentSessionState;
   return {
     thread: state.thread, turns: state.turns,
@@ -373,13 +370,17 @@ export function useSideChat({
     hasNewContext: !!entry?.state.thread && !!latestCompleted && entry.forkPoint !== latestCompleted,
     retryingMessage: entry?.retryingMessage ?? null,
     running: entry?.running ?? false, submitting: entry?.submitting ?? false,
-    anySubmitting: [...entries.current.values()].some((item) => item.submitting),
-    error: entry?.error || (openError?.parentId === parentId ? openError.message : ""),
+    anySubmitting: [...tabs.all].some((item) => item.submitting),
+    error: openError?.parentId === parentId ? openError.message : entry?.error ?? "",
     draft: entry?.draft ?? "", setDraft, sendDraft,
     tokenUsage: state.tokenUsage,
     plansByTurnId: state.plansByTurnId, activeItemTurnIds: state.activeItemTurnIds,
     mcpProgressByItemId: state.mcpProgressByItemId, processEventsByTurnId: state.processEventsByTurnId,
-    openChat, restartChat: () => openChat(true),
+    tabs: tabs.forParent(parentId).map(tab => ({
+      id: tab.id, firstTurn: tab.state.turns[0], running: tab.running, error: !!tab.error,
+    })),
+    activeTabId: entry?.id, selectTab,
+    openChat, addChat: () => openChat("add"), restartChat: () => openChat("refresh"),
     close, closeForParent, adoptDraft, discardDraft, send, answerQuestions, interrupt, reset, subscriptionHandlers,
   };
 }

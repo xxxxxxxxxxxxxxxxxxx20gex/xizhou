@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SideChatPanel } from "./SideChatPanel";
 import type { SideChat } from "../runtime/useSideChat";
-import { settings } from "../runtime/sideChatTestFixtures";
+import { fakeTurn, settings } from "../runtime/sideChatTestFixtures";
 import { appendOpenAiBuiltinModels } from "../models/channels";
 
 const loadModels = async () => appendOpenAiBuiltinModels([]);
@@ -14,6 +14,7 @@ afterEach(cleanup);
 function fakeChat(overrides: Partial<SideChat> = {}) {
   return {
     thread: { id: "side-thread" },
+    activeTabId: 1, tabs: [{ id: 1 }], selectTab: vi.fn(), addChat: vi.fn(),
     turns: [],
     running: false,
     submitting: false,
@@ -52,6 +53,23 @@ describe("SideChatPanel", () => {
     expect(chat.setModelOverride).toHaveBeenLastCalledWith(null);
     expect(chat.sendDraft).not.toHaveBeenCalled();
   });
+  it("adds a sibling from a blank or busy chat without refreshing the current tab", () => {
+    const restartChat = vi.fn();
+    const chat = fakeChat({ restartChat });
+    const props = { chat, loadModels, maximized: false, onToggleMaximize: vi.fn(), onClose: vi.fn() };
+    const { rerender } = render(<SideChatPanel {...props} />);
+    const add = screen.getByRole("button", { name: "新建侧聊" });
+    fireEvent.click(add);
+    rerender(<SideChatPanel {...props} chat={{ ...chat, running: true, hasNewContext: true, turns: [fakeTurn("inProgress")] }} />);
+    expect((screen.getByRole("button", { name: "读取最新主对话" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(add);
+    expect(chat.addChat).toHaveBeenCalledTimes(2);
+    expect(restartChat).not.toHaveBeenCalled();
+    expect(chat.interrupt).not.toHaveBeenCalled();
+    rerender(<SideChatPanel {...props} addingDisabled />);
+    expect((add as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("offers an empty side chat the latest reply without sending or losing the draft", () => {
     const restartChat = vi.fn().mockResolvedValue(true);
     const chat = fakeChat({ hasNewContext: true, draft: "保留", restartChat });
@@ -94,7 +112,7 @@ describe("SideChatPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "最大化侧边栏" }));
     fireEvent.click(screen.getByRole("button", { name: "关闭侧边聊天" }));
     expect(onToggleMaximize).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledExactlyOnceWith(1);
   });
 
   it("does not submit while the ephemeral thread is still preparing", async () => {
