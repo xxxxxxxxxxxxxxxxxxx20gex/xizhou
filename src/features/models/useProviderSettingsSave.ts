@@ -2,37 +2,51 @@ import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { errorMessage } from "../../shared/errors";
-import type { AgentSession } from "../runtime/useAgentSession";
-import { activeChannel, reconcileConversation, replaceChannel } from "./channels";
-import { gatewayModels, routingChanged } from "./gatewayModels";
-import type { ChannelSecretChange, ProviderSettings } from "./types";
+import { runtimeChange } from "./gatewayModels";
+import type { ChannelSecretChange, ModelSettings, ProviderSettings } from "./types";
+
+export class SettingsSyncError extends Error {}
 
 export function useProviderSettingsSave(
   settings: ProviderSettings,
   setSettings: Dispatch<SetStateAction<ProviderSettings>>,
-  session: AgentSession,
+  session: {
+    conversation: ModelSettings;
+    acquireRuntimeChange: () => () => void;
+    restart: (connect: boolean) => Promise<boolean>;
+  },
   ready: boolean,
-  synchronize: (next: ProviderSettings) => Promise<void>,
+  credentials?: { ids: string[]; set: (ids: string[]) => void },
 ) {
   const saving = useRef(false);
   const persisted = useRef<ProviderSettings | null>(null);
   const restartRequired = useRef(false);
-  const synchronizationRequired = useRef(false);
   const [syncFailure, setSyncFailure] = useState<{ settings: ProviderSettings; message: string } | null>(null);
 
   async function save(next: ProviderSettings, requiresRestart = false, secretChange?: ChannelSecretChange) {
     if (!ready) throw new Error("模型配置尚未成功读取，请修复配置后重新启动");
     if (saving.current) throw new Error("渠道配置正在保存，请稍后重试");
-    const previous = activeChannel(settings);
-    const target = activeChannel(next);
-    if (target?.catalog.kind === "gateway" && !target.catalog.models.some(m => m.id === target.conversation.modelId)) {
-      throw new Error("请先在渠道中启用该模型，或选择已启用的模型。");
+    if (settings.routed || next.channels.length > 1 || settings.channels.some(old => !next.channels.some(item => item.id === old.id))) {
+      next = { ...next, routed: true };
     }
-    const restart = restartRequired.current || requiresRestart || previous?.id !== target?.id
-      || previous?.baseUrl !== target?.baseUrl || previous?.vendor !== target?.vendor
-      || routingChanged(previous?.catalog, target?.catalog)
-      || previous?.conversation.verbosity !== target?.conversation.verbosity
-      || (secretChange !== undefined && secretChange.channelId === target?.id);
+    // A legacy single-site preset exposed Core's whole catalog. Keep its default and
+    // the user's current choice when the second channel needs an explicit route table.
+    if (!settings.routed && settings.channels.length === 1 && next.channels.length > 1) {
+      const original = settings.channels[0];
+      const choice = session.conversation.route;
+      if (original.catalog.kind === "vendorDefault" && choice?.channelId === original.id && choice.originalId) {
+        const modelId = original.conversation.modelId || choice.originalId;
+        const ids = [...new Set([modelId, choice.originalId])];
+        next = { ...next, channels: next.channels.map(channel => channel.id !== original.id ? channel : {
+          ...channel,
+          conversation: { ...channel.conversation, modelId },
+          catalog: { kind: "gateway", models: ids.map(id => ({ id, protocol: "responses" })) },
+        }) };
+      }
+    }
+    const restart = restartRequired.current || requiresRestart || runtimeChange(settings, next, secretChange);
+    const keyed = credentials?.ids.filter(id => id !== secretChange?.channelId && next.channels.some(channel => channel.id === id));
+    if (secretChange?.secret) keyed?.push(secretChange.channelId);
     const release = restart ? session.acquireRuntimeChange() : () => {};
     saving.current = true;
     let committed = false;
@@ -43,33 +57,22 @@ export function useProviderSettingsSave(
       persisted.current = next;
       committed = true;
       restartRequired.current = restart;
-      synchronizationRequired.current ||= restart || JSON.stringify(previous?.conversation) !== JSON.stringify(target?.conversation);
-      // Thread 恢复读取 Hook 参数，必须先提交新渠道的 React 状态。
-      flushSync(() => setSettings(next));
-      if (restart) {
-        if (!await session.restart(Boolean(target))) throw new Error("执行核心重启失败");
-        if (target) {
-          const core = await session.listModels();
-          const reconciled = reconcileConversation(target.conversation, target.catalog.kind === "gateway"
-            ? gatewayModels(target.catalog.models, core) : core);
-          if (reconciled) {
-            const calibrated = replaceChannel(next, { ...target, conversation: reconciled });
-            if ("__TAURI_INTERNALS__" in window) await invoke("save_model_settings", { settings: calibrated, expected: next });
-            next = calibrated;
-            persisted.current = next;
-            flushSync(() => setSettings(next));
-          }
-        }
-      }
-      if (target && synchronizationRequired.current) await synchronize(next);
-      flushSync(() => setSettings({ ...next }));
+      // Reconnect and restore the displayed thread under the new routing table.
+      flushSync(() => {
+        setSettings(next);
+        if (keyed && secretChange) credentials?.set(keyed);
+      });
+      const connect = next.channels.some(channel => !keyed || keyed.includes(channel.id));
+      if (restart && !await session.restart(connect)) throw new Error("执行核心重启失败");
       restartRequired.current = false;
-      synchronizationRequired.current = false;
       setSyncFailure(null);
     } catch (error) {
       const message = committed ? `配置已保存，但运行状态同步失败：${errorMessage(error)}。请重试保存。` : errorMessage(error);
-      // 会话切换会回填当前线程参数；重试必须使用已经落盘的渠道快照。
-      if (committed) setSyncFailure({ settings: next, message });
+      // 重试必须使用已经落盘的渠道快照。
+      if (committed) {
+        setSyncFailure({ settings: next, message });
+        throw new SettingsSyncError(message);
+      }
       throw new Error(message);
     } finally {
       saving.current = false;
@@ -77,5 +80,5 @@ export function useProviderSettingsSave(
     }
   }
 
-  return { save, saving, persisted, syncFailure };
+  return { save, persisted, syncFailure };
 }

@@ -117,6 +117,11 @@ try {
         assert(Math.abs(text.y + text.height / 2 - (box.y + box.height / 2)) < 1, 'mode label must be vertically centered');
       }
       await screenshot(page.locator('.conversation-empty'), `${theme}-${width}.png`);
+      await page.getByRole('button',{name:'添加模型',exact:true}).click();
+      await page.getByRole('dialog',{name:'设置'}).getByRole('button',{name:'新增渠道'}).waitFor();
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog',{name:'设置'}).waitFor({state:'detached'});
+      assert.equal(await draft.inputValue(), '/');
       const settingsButton = page.getByRole('button',{name:'打开设置', exact:true});
       const updateButton = page.getByRole('button',{name:'下载更新 · v1.2.3'});
       const settingsBox = await settingsButton.boundingBox(), updateBox = await updateButton.boundingBox();

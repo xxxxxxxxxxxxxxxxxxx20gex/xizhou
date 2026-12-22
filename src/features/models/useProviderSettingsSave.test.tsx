@@ -3,8 +3,7 @@ import { useState } from "react";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
-import type { AgentSession } from "../runtime/useAgentSession";
-import { createChannel } from "./channels";
+import { createChannel, defaultConversation } from "./channels";
 import type { ProviderSettings } from "./types";
 import { useProviderSettingsSave } from "./useProviderSettingsSave";
 
@@ -16,59 +15,62 @@ function setup(ready = true) {
   const channels = [createChannel("openai", []), createChannel("deepseek", [])];
   channels[1].conversation.modelId = "custom-id";
   const initial: ProviderSettings = { schemaVersion: 2, channels, activeChannelId: channels[0].id };
-  const next = { ...initial, activeChannelId: channels[1].id };
+  const next = { ...initial, routed: true, channels: [channels[1]], activeChannelId: channels[1].id };
   const release = vi.fn();
-  const session = { acquireRuntimeChange: vi.fn(() => release), restart: vi.fn(async () => true), listModels: vi.fn(async () => []) };
-  const synchronize = vi.fn(async () => {});
+  const session = { conversation: channels[0].conversation, acquireRuntimeChange: vi.fn(() => release), restart: vi.fn(async () => true) };
+
   const hook = renderHook(() => {
     const [settings, setSettings] = useState(initial);
-    return { settings, ...useProviderSettingsSave(settings, setSettings, session as unknown as AgentSession, ready, synchronize) };
+    return { settings, ...useProviderSettingsSave(settings, setSettings, session, ready) };
   });
-  return { ...hook, initial, next, session, release, synchronize };
+  return { ...hook, session, initial, next, release };
 }
 
-it("restarts when switching catalog source, but not when editing Responses IDs", async () => {
+it("keeps the chosen native ID alongside the saved default when adding a second channel", async () => {
+  const original = createChannel("openai", []);
+  original.conversation.modelId = "old-default";
+  const initial = { schemaVersion: 2, channels: [original], activeChannelId: original.id };
+  const choice = { ...defaultConversation(), modelId: "team/Chosen", route: {
+    originalId: "team/Chosen", channelId: original.id, channelName: original.name,
+  } };
+  const session = { conversation: choice, acquireRuntimeChange: () => () => {}, restart: async () => true };
+  const setSettings = vi.fn();
+  const { result } = renderHook(() => useProviderSettingsSave(initial, setSettings, session, true));
+  const second = createChannel("gateway", initial.channels);
+  second.conversation.modelId = "other";
+  await act(() => result.current.save({ ...initial, channels: [original, second] }));
+  expect(setSettings.mock.lastCall?.[0]).toMatchObject({
+    routed: true, activeChannelId: original.id,
+    channels: [{ conversation: { modelId: "old-default" }, catalog: { kind: "gateway", models: [
+      { id: "old-default", protocol: "responses" }, { id: "team/Chosen", protocol: "responses" },
+    ] } }, second],
+  });
+  expect(original.catalog.kind).toBe("vendorDefault");
+});
+
+it("changes default and order without touching the runtime, but refreshes every changed route", async () => {
   const { result, initial, session } = setup();
-  const current = initial.channels[0];
-  function withGateway(ids: string[]): ProviderSettings {
-    return { ...initial, channels: [{
-      ...current, conversation: { ...current.conversation, modelId: ids[0] },
-      catalog: { kind: "gateway", models: ids.map(id => ({ id, protocol: "responses" })) },
-    }] };
-  }
-  await act(() => result.current.save(withGateway(["first"])));
+  const next = { ...initial, activeChannelId: initial.channels[1].id, channels: [...initial.channels].reverse() };
+  await act(() => result.current.save(next));
+  expect(session.restart).not.toHaveBeenCalled();
+  const catalog = { kind: "gateway" as const, models: [{ id: "other", protocol: "chat" as const }] };
+  const changed = { ...next, channels: [next.channels[0], { ...next.channels[1], catalog }] };
+  await act(() => result.current.save(changed));
   expect(session.restart).toHaveBeenCalledTimes(1);
-  await act(() => result.current.save(withGateway(["second", "first"])));
-  expect(session.restart).toHaveBeenCalledTimes(1);
-  await act(() => result.current.save(initial));
-  expect(session.restart).toHaveBeenCalledTimes(2);
 });
 
-it("restarts once for mixed routes but not for changing models on that channel", async () => {
-  const { result, initial, session, synchronize } = setup();
-  const current = initial.channels[0];
-  const catalog = {kind:"gateway" as const, models:[{ id:"original", protocol:"responses" as const },{ id:"second",protocol:"chat" as const }]};
-  const change = (modelId:string) => ({...initial,channels:[{...current,catalog,conversation:{...current.conversation,modelId}}]});
-  await act(() => result.current.save(change("original")));
-  await act(() => result.current.save(change("second")));
-  expect(session.restart).toHaveBeenCalledTimes(1);
-  expect(synchronize).toHaveBeenCalledTimes(2);
-  await expect(result.current.save(change("unknown"))).rejects.toThrow("启用");
-  await act(() => result.current.save(initial));
-  expect(session.restart).toHaveBeenCalledTimes(2);
-});
-
-it("commits active identity before restart and waits for catalog and synchronization", async () => {
-  const { result, next, session, release, synchronize } = setup();
+it("commits the destination before restart and blocks overlapping writes", async () => {
+  const { result, next, session, release } = setup();
   let finish!: () => void;
-  session.listModels.mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve([]); }));
-  session.restart.mockImplementationOnce(async () => { expect(result.current.settings.activeChannelId).toBe(next.activeChannelId); return true; });
+  session.restart.mockImplementationOnce(async () => {
+    expect(result.current.settings.activeChannelId).toBe(next.activeChannelId);
+    return new Promise<boolean>(resolve => { finish = () => resolve(true); });
+  });
   let save!: Promise<void>;
   await act(async () => { save = result.current.save(next); await Promise.resolve(); });
   expect(release).not.toHaveBeenCalled();
   await expect(result.current.save(next)).rejects.toThrow("正在保存");
   await act(async () => { finish(); await save; });
-  expect(synchronize).toHaveBeenCalledWith(next);
   expect(release).toHaveBeenCalledOnce();
 });
 
@@ -103,10 +105,10 @@ it("forwards credentials with config and preserves state on failed persistence",
   expect(release).toHaveBeenCalledOnce();
 });
 
-it("does not restart for inactive channel credentials and refuses unloaded configuration", async () => {
+it("restarts for other configured channel credentials and refuses unloaded configuration", async () => {
   const { result, initial, next, session } = setup();
   await act(() => result.current.save(initial, false, { channelId: next.activeChannelId, secret: "test-only-key" }));
-  expect(session.restart).not.toHaveBeenCalled();
+  expect(session.restart).toHaveBeenCalledOnce();
   const unloaded = setup(false);
   await expect(unloaded.result.current.save(unloaded.next)).rejects.toThrow("尚未成功读取");
 });

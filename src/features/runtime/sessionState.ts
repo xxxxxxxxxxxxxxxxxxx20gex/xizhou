@@ -8,6 +8,7 @@ import type { PlanDeltaNotification } from "../../generated/app-server/v2/PlanDe
 import type { ReasoningSummaryTextDeltaNotification } from "../../generated/app-server/v2/ReasoningSummaryTextDeltaNotification";
 import type { ReasoningTextDeltaNotification } from "../../generated/app-server/v2/ReasoningTextDeltaNotification";
 import type { Thread } from "../../generated/app-server/v2/Thread";
+import type { ModelSettings } from "../models/types";
 import type { ThreadSettings } from "../../generated/app-server/v2/ThreadSettings";
 import type { ThreadGoal } from "../../generated/app-server/v2/ThreadGoal";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
@@ -92,6 +93,7 @@ export type AgentSessionAction =
   | { type: "fileChangeUpdated"; notification: FileChangePatchUpdatedNotification }
   | { type: "turnPlanUpdated"; notification: TurnPlanUpdatedNotification }
   | { type: "tokenUsageUpdated"; notification: ThreadTokenUsageUpdatedNotification }
+  | { type: "threadModelAccepted"; threadId: string; model: ModelSettings }
   | { type: "threadSettingsUpdated"; notification: { threadId: string; threadSettings: ThreadSettings } }
   | { type: "threadGoalUpdated"; notification: { threadId: string; goal: ThreadGoal } }
   | { type: "threadGoalCleared"; threadId: string }
@@ -249,11 +251,21 @@ export function agentSessionReducer(
       return state.thread?.id === action.threadId
         ? { ...state, thread: { ...state.thread, section: action.section, sectionEnteredAt: action.sectionEnteredAt } }
         : state;
+    case "threadModelAccepted": {
+      if (state.thread?.id !== action.threadId) return state;
+      const { modelId: model, reasoningEffort: effort, reasoningSummary: summary, serviceTier } = action.model;
+      return {
+        ...state, thread: { ...state.thread, model, reasoningEffort: effort },
+        threadSettings: state.threadSettings && "model" in state.threadSettings
+          ? { ...state.threadSettings, model, effort, summary, serviceTier } : state.threadSettings,
+      };
+    }
     case "threadSettingsUpdated":
       return state.thread?.id === action.notification.threadId
         ? {
             ...state,
-            thread: { ...state.thread, cwd: action.notification.threadSettings.cwd },
+            thread: { ...state.thread, cwd: action.notification.threadSettings.cwd,
+              model: action.notification.threadSettings.model, reasoningEffort: action.notification.threadSettings.effort },
             threadSettings: action.notification.threadSettings,
           }
         : state;

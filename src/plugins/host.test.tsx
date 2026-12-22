@@ -8,7 +8,8 @@ import { createPluginHost, PluginSlot } from "./host";
 import { reportActivity, useComposerActivity, watchActivity } from "./workspaceActivity";
 import { rejected } from "../pluginRegistry";
 import { AgentPluginPage } from "../features/app/AgentPluginPage";
-import { appendOpenAiBuiltinModels, defaultConversation } from "../features/models/channels";
+import { createModelDirectory } from "../features/models/modelDirectory";
+import { appendOpenAiBuiltinModels, defaultConversation, createChannel } from "../features/models/channels";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -63,7 +64,7 @@ it("retains only an open editor across navigation and releases it on exit", () =
   const { PluginHost, pluginPages } = createPluginHost([{ ...notes, page: { ...notes.page, Panel } }, clock]);
   const page = (id: string) => <StrictMode><PluginHost label="main">
     {pluginPages.map(p => <AgentPluginPage key={p.id} active={p.id === id} Panel={p.Panel} onClose={vi.fn()}
-      channelId={null} settings={defaultConversation()} loadModels={vi.fn()} askAgent={vi.fn()} />)}
+      directory={createModelDirectory({ schemaVersion: 2, channels: [], activeChannelId: null })} settings={defaultConversation()} loadModels={vi.fn()} askAgent={vi.fn()} />)}
   </PluginHost></StrictMode>;
   const view = render(page("conversation"));
   expect(screen.queryByLabelText("草稿")).toBeNull();
@@ -92,9 +93,10 @@ it("scopes a plugin model to its page and channel without replacing the draft or
   }
   const { PluginHost, pluginPages } = createPluginHost([{ ...notes, page: { ...notes.page, Panel } }]);
   const catalog = appendOpenAiBuiltinModels([]);
+  const preset = createChannel("openai", []);
   const loadModels = vi.fn(async () => catalog);
   const page = (channelId: string, modelId: string) => <PluginHost label="main">
-    <AgentPluginPage Panel={pluginPages[0].Panel} onClose={vi.fn()} channelId={channelId}
+    <AgentPluginPage Panel={pluginPages[0].Panel} onClose={vi.fn()} directory={createModelDirectory({ schemaVersion: 2, activeChannelId: channelId, channels: [{ ...preset, id: channelId }] })}
       settings={{ ...defaultConversation(), modelId }} loadModels={loadModels} askAgent={agent} />
   </PluginHost>;
   const view = render(page("a", "main"));
@@ -108,9 +110,8 @@ it("scopes a plugin model to its page and channel without replacing the draft or
   expect(agent).toHaveBeenLastCalledWith(request, expect.objectContaining({ modelId: catalog[0].model }));
   view.rerender(page("b", "another"));
   expect(screen.getByDisplayValue("保留")).toBe(draft);
-  expect(screen.queryByRole("dialog")).toBeNull();
   fireEvent.click(screen.getByText("发送"));
-  expect(agent).toHaveBeenLastCalledWith(request, expect.objectContaining({ modelId: "another" }));
+  expect(agent).toHaveBeenLastCalledWith(request, expect.objectContaining({ modelId: catalog[0].model }));
 });
 
 it("registers two plugins, keeps the first on conflicts and rejects reserved routes and unsupported API versions", () => {

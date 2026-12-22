@@ -4,7 +4,7 @@ import type { Model } from "../../generated/app-server/v2/Model";
 import type { ModelSettings } from "./types";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import { ModelChoices } from "./ModelChoices";
-import { selectModel } from "./channels";
+import { chooseModel, modelTitle } from "./modelDirectory";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 
 interface Props {
@@ -46,9 +46,9 @@ export function ModelQuickPicker({ settings, loadModels, onChange, onAdvanced, o
   return (
     <div ref={rootRef} className="model-picker-popover" role="dialog" aria-label={`${followMain?.scope ?? ""}模型选择`}>
       <div className="model-picker-section">
-        <span className="model-picker-label" title={settings.modelId}>模型{models && models.length > 6 && settings.modelId && ` · ${settings.modelId}`}</span>
+        <span className="model-picker-label" title={modelTitle(settings)}>模型{models && models.length > 6 && settings.modelId && ` · ${modelTitle(settings)}`}</span>
         {models ? <ModelChoices items={models} selectedId={followMain?.active ? undefined : selected?.id}
-          onChoose={model => onChange(selectModel(settings, model.model, model))}>
+          onChoose={model => onChange(chooseModel(settings, model))}>
           {followButton}
         </ModelChoices> : <div className="model-picker-options">
           {followButton}

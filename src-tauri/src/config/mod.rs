@@ -10,7 +10,7 @@ use crate::credentials::channel_id_is_valid;
 
 mod channel_keys;
 pub(crate) mod gateway;
-pub(crate) use channel_keys::{active_channel_with_key, key_for_destination};
+pub(crate) use channel_keys::{channels_with_keys, key_for_destination};
 
 const CONFIG_FILE_NAME: &str = "settings.json";
 const PREFERENCES_FILE_NAME: &str = "preferences.json";
@@ -93,6 +93,9 @@ pub struct ModelSettings {
     pub schema_version: u32,
     #[serde(default)]
     pub active_channel_id: Option<String>,
+    // Keep namespaced history unambiguous even after removing the penultimate channel.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub routed: bool,
     #[serde(default)]
     pub channels: Vec<Channel>,
 }
@@ -169,6 +172,7 @@ pub fn default_settings() -> ModelSettings {
     ModelSettings {
         schema_version: SETTINGS_SCHEMA_VERSION,
         active_channel_id: Some(id),
+        routed: false,
         channels: vec![channel],
     }
 }
@@ -277,6 +281,7 @@ fn migrate_legacy_settings(legacy: LegacyModelSettings) -> (ModelSettings, Strin
         ModelSettings {
             schema_version: SETTINGS_SCHEMA_VERSION,
             active_channel_id: Some(channel_id.clone()),
+            routed: false,
             channels: vec![channel],
         },
         channel_id,
@@ -325,6 +330,7 @@ fn normalize_settings(mut settings: ModelSettings) -> ModelSettings {
         seen.push(channel.id.clone());
         true
     });
+    settings.routed |= settings.channels.len() > 1;
     let active_is_present = settings
         .active_channel_id
         .as_deref()
@@ -375,7 +381,7 @@ fn validate_settings(settings: &ModelSettings) -> Result<(), String> {
     if let Some(active) = settings.active_channel_id.as_deref()
         && !settings.channels.iter().any(|channel| channel.id == active)
     {
-        return Err("激活渠道不存在".to_string());
+        return Err("新对话默认渠道不存在".to_string());
     }
     Ok(())
 }
@@ -462,12 +468,14 @@ pub fn load_model_settings(app: AppHandle) -> Result<ModelSettings, String> {
 pub fn save_model_settings(app: AppHandle, settings: ModelSettings, expected: ModelSettings, secret_change: Option<ChannelSecretChange>) -> Result<(), String> {
     let _guard = SETTINGS_LOCK.lock().map_err(|_| "模型配置锁不可用")?;
     validate_settings(&settings)?;
-    let settings = normalize_settings(settings);
+    let mut settings = normalize_settings(settings);
     let path = config_path(&app)?;
     let current = read_settings_file(&path)?;
     if current != normalize_settings(expected) {
         return Err("模型配置已被其他操作修改，请重新打开设置后重试".to_string());
     }
+    let removed = current.channels.iter().find(|old| !settings.channels.iter().any(|ch| ch.id == old.id));
+    settings.routed |= current.routed || removed.is_some();
     channel_keys::validate_destinations(&current, &settings, secret_change.as_ref(), |id| {
         crate::credentials::read_channel_secret(id).map(|secret| secret.is_some())
     })?;
@@ -476,7 +484,9 @@ pub fn save_model_settings(app: AppHandle, settings: ModelSettings, expected: Mo
         if change.secret.is_some() && !settings.channels.iter().any(|channel| channel.id == change.channel_id) {
             return Err("密钥对应的渠道不存在".to_string());
         }
-        crate::credentials::save_channel_secret_with(change.channel_id, change.secret, commit)
+        crate::credentials::save_channel_secret_with(
+            change.channel_id, change.secret, removed.map(|old| old.id.as_str()), commit,
+        )
     } else {
         commit()
     }

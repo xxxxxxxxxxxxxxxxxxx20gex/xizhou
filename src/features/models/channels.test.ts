@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { Model } from "../../generated/app-server/v2/Model";
 import {
   activeChannel,
-  activeConversation,
   appendOpenAiBuiltinModels,
   createChannel,
   defaultConversation,
@@ -115,7 +114,6 @@ describe("channel bookkeeping", () => {
     expect(activeChannel(settings("gone", [openAi, deepSeek]))?.id).toBe("openai-1");
     expect(activeChannel(settings("deepseek-2", [openAi, deepSeek]))?.id).toBe("deepseek-2");
     expect(activeChannel(settings(null, []))).toBeNull();
-    expect(activeConversation(settings(null, []))).toEqual(defaultConversation());
   });
 
   it("replaces only the matching channel and keeps the others untouched", () => {

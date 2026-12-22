@@ -142,9 +142,25 @@ fn generated_channel_ids_are_accepted_by_the_secret_store() {
 }
 
 #[test]
+fn legacy_multi_channel_files_enable_routing_before_launch_and_keep_it_after_removal() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("settings.json");
+    let mut old = default_settings();
+    old.channels.push(channel("second", "openai", "https://example.test/v1"));
+    super::write_settings_file(&path, &old).unwrap();
+    let mut settings = super::read_settings_file(&path).unwrap();
+    assert!(settings.routed);
+    assert_eq!(settings.channels.len(), 2);
+    settings.channels.pop();
+    super::write_settings_file(&path, &settings).unwrap();
+    assert!(super::read_settings_file(&path).unwrap().routed);
+}
+
+#[test]
 fn normalization_drops_unusable_channels_and_repairs_the_active_channel() {
     let settings = ModelSettings {
         schema_version: 1,
+        routed: false,
         active_channel_id: Some("missing".to_string()),
         channels: vec![
             channel("openai-00000001", "openai", "  https://api.openai.com/v1  "),

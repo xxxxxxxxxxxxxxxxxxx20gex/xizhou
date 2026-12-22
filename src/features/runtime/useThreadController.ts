@@ -13,8 +13,6 @@ import type { ThreadStartedNotification } from "../../generated/app-server/v2/Th
 import type { ThreadStatusChangedNotification } from "../../generated/app-server/v2/ThreadStatusChangedNotification";
 import type { TurnCompletedNotification } from "../../generated/app-server/v2/TurnCompletedNotification";
 import type { TurnStartedNotification } from "../../generated/app-server/v2/TurnStartedNotification";
-import type { ThreadSettingsUpdateParams } from "../../generated/app-server/v2/ThreadSettingsUpdateParams";
-import type { TurnSettingsUpdateParams } from "../../generated/app-server/v2/TurnSettingsUpdateParams";
 import { errorMessage } from "../../shared/errors";
 import type { ApprovalReviewerMode, PermissionMode } from "../approvals/permissionModes";
 import { readSavedPermission, resumeWithHistory } from "./threadHistoryClient";
@@ -46,6 +44,10 @@ interface Props {
   clientRef: MutableRefObject<AppServerClient | null>;
   ensureConnected: EnsureConnected;
   settings: ModelSettings;
+  modelError?: string;
+  modelChanged?: boolean;
+  originalUnavailable?: boolean;
+  onModelAccepted?: (threadId: string, model: ModelSettings) => void;
   personalization?: PersonalizationSettings;
   permissionMode: PermissionMode;
   approvalReviewer: ApprovalReviewerMode;
@@ -148,6 +150,25 @@ export function useThreadController(props: Props) {
     threadIdRef, ensureConnected, isThreadRunning, hasActiveGoal, onRuntimeLog, dispatch, applyThreadRuntimeState,
   });
 
+  // These Core operations take only a thread ID. Set the selected model on the idle
+  // thread before starting one. Previously queued submissions keep the original route.
+  const { modelError, modelChanged, originalUnavailable, onModelAccepted } = props;
+  const ensureModelThread = useCallback(async () => {
+    if (modelError) throw new Error(modelError);
+    const active = await ensureActiveThread();
+    const { client, threadId } = active;
+    if (modelChanged) {
+      if (isThreadRunning(threadId)) throw new Error("请等待当前回合完成。");
+      await client.updateThreadSettings({
+        threadId, model: settings.modelId, effort: settings.reasoningEffort, summary: settings.reasoningSummary,
+        serviceTier: settings.serviceTier === "default" ? null : settings.serviceTier,
+      });
+      if (threadId !== threadIdRef.current) throw new Error("当前会话已切换");
+      onModelAccepted?.(threadId, settings);
+    }
+    return active;
+  }, [modelError, ensureActiveThread, modelChanged, isThreadRunning, settings, onModelAccepted]);
+
   const reportQueueError = useCallback((threadId: string, message: string) => {
     if (threadIdRef.current === threadId) setError(message);
     else onRuntimeLog("后台会话队列操作失败，请返回对应会话核对队列。");
@@ -178,7 +199,7 @@ export function useThreadController(props: Props) {
     subscribedThreadIdsRef,
     ensureConnected: ensureConnected,
     ensureActiveThread,
-    settings: settings,
+    settings, modelError, onModelAccepted,
     personalization,
     permissionMode: permissionMode,
     approvalReviewer: approvalReviewer,
@@ -192,25 +213,6 @@ export function useThreadController(props: Props) {
     markThreadRunning: markThreadRunning,
     showActiveWith,
   });
-
-  /**
-   * Apply settings through app-server without recreating the thread. The
-   * server remains authoritative and emits thread/settings/updated, which is
-   * consumed by the session reducer. When a live turn supports publication,
-   * also publish the same model controls to that turn.
-   */
-  const updateThreadSettings = useCallback(async (params: Pick<ThreadSettingsUpdateParams, "model" | "effort" | "summary" | "serviceTier">) => {
-    const threadId = threadIdRef.current;
-    if (!threadId) return false;
-    const { client } = await ensureActiveThread();
-    await client.updateThreadSettings({ threadId, ...params });
-    const runningTurn = getRunningTurn(threadId);
-    if (runningTurn?.turnId) {
-      const turnParams: TurnSettingsUpdateParams = { threadId, turnId: runningTurn.turnId, ...params };
-      await client.updateTurnSettings(turnParams);
-    }
-    return true;
-  }, [ensureActiveThread, getRunningTurn]);
 
   const queue = useCallback((
     text: string,
@@ -378,7 +380,7 @@ export function useThreadController(props: Props) {
     threadIdRef,
     completedTurnIdRef,
     threadOperationRef,
-    ensureActiveThread,
+    ensureActiveThread: ensureModelThread,
     dispatch,
     markThreadRunning,
     setError,
@@ -514,8 +516,12 @@ export function useThreadController(props: Props) {
   const resumeQueued = useCallback(async () => {
     const threadId = threadIdRef.current;
     if (!threadId || threadOperationRef.current || submitting || isThreadRunning(threadId)) return false;
+    if (originalUnavailable) {
+      setError("原渠道不可用，请取回排队消息后重新选择模型发送。");
+      return false;
+    }
     return startQueued(threadId);
-  }, [isThreadRunning, startQueued, submitting]);
+  }, [isThreadRunning, originalUnavailable, setError, startQueued, submitting]);
 
   return {
     liveTurns,
@@ -552,7 +558,7 @@ export function useThreadController(props: Props) {
     steer,
     interrupt,
     changePermissions,
-    updateThreadSettings,
+    ensureModelThread,
     openThread,
     startNewTask,
     renameThread,

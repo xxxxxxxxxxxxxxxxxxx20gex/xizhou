@@ -7,6 +7,8 @@ import type { PluginAgent } from "@xizhou/plugin-api";
 import { hasPluginTask, ownsPluginThread, runPluginAgent } from "./pluginAgent";
 import type { ServerInteractionStore } from "../interactions/serverInteractionStore";
 import { declineResult, ServerInteractionStore as InteractionStore } from "../interactions/serverInteractionStore";
+import type { ModelDirectory } from "../models/modelDirectory";
+import { useConversationModel } from "./useConversationModel";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { ApprovalReviewerMode, PermissionMode } from "../approvals/permissionModes";
 import { AppServerClient } from "./appServerClient";
@@ -79,17 +81,20 @@ function useStableStore<T>(create: () => T) {
 }
 
 export function useAgentSession(
-  settings: ModelSettings,
+  initialModel: ModelSettings,
   permissionMode: PermissionMode,
   approvalReviewer: ApprovalReviewerMode,
   projectCwd: string | null,
   personalization?: PersonalizationSettings,
   settingsReady = true,
   onCreated?: (threadId: string) => void,
+  directory?: ModelDirectory,
 ) {
   const clientRef = useRef<AppServerClient | null>(null);
   clientRef.current ??= new AppServerClient();
   const [sessionState, dispatch] = useReducer(agentSessionReducer, initialAgentSessionState);
+  const selection = useConversationModel(initialModel, directory, sessionState, dispatch);
+  const { settings, missing: modelError, accepted: acceptModel } = selection;
   const historyWindow = useHistoryWindow(clientRef.current, sessionState);
   const goalRevision = useRef(0);
   const [codexHome, setCodexHome] = useState("");
@@ -166,11 +171,17 @@ export function useAgentSession(
     mainTurns: sessionState.turns,
     olderCursor: sessionState.history?.older,
     projectCwd,
-    settings,
+    settings, directory,
     personalization,
     markThreadRunning,
     markThreadStopped,
   });
+  const { discardDraft } = selection;
+  const discardSideChat = sideChat.discardDraft;
+  const resetDraft = useCallback(() => {
+    discardDraft();
+    discardSideChat();
+  }, [discardDraft, discardSideChat]);
   const closeSideChatForParent = sideChat.closeForParent;
   const closeDeletedSideChat = useCallback((id: string) => { void closeSideChatForParent(id); }, [closeSideChatForParent]);
   const threads = useThreadController({
@@ -179,10 +190,10 @@ export function useAgentSession(
     codexHome,
     onThreadCreated: id => { sideChat.adoptDraft(id); onCreated?.(id); },
     onThreadDeleted: closeDeletedSideChat,
-    onNewTask: sideChat.discardDraft,
+    onNewTask: resetDraft,
     clientRef,
     ensureConnected,
-    settings,
+    settings, modelError, modelChanged: selection.pending, originalUnavailable: selection.originalUnavailable, onModelAccepted: acceptModel,
     personalization,
     permissionMode,
     approvalReviewer,
@@ -521,6 +532,7 @@ export function useAgentSession(
     activeProjectCwd,
     markThreadRunning,
     markThreadStopped,
+    threads.ensureModelThread,
   );
   const extensions = useExtensions(ensureConnected);
   const {
@@ -542,10 +554,12 @@ export function useAgentSession(
   }, [currentThreadId, readThreadGoal, updateGoal]);
   const setThreadGoal = useCallback(async (change: Parameters<typeof writeThreadGoal>[0]) => {
     goalRevision.current++;
+    if (change.status === "active" && modelError) throw new Error(modelError);
     const goal = await writeThreadGoal(change, settings);
+    if (change.status === "active") acceptModel(goal.threadId, settings);
     dispatch({ type: "threadGoalUpdated", notification: { threadId: goal.threadId, goal } });
     return goal;
-  }, [writeThreadGoal, settings]);
+  }, [writeThreadGoal, modelError, acceptModel, settings]);
   const clearThreadGoal = useCallback(async () => {
     const threadId = currentThreadId();
     goalRevision.current++;
@@ -624,9 +638,15 @@ export function useAgentSession(
   }, [rename, titles]);
 
   return {
+    conversation: settings,
+    selectModel: selection.choose,
+    modelNotice: !settingsReady ? "" : selection.pending && running && !modelError
+      ? "当前回合和排队消息沿用原模型。新选择在下次手动发送时生效。" : selection.notice,
+    modelPending: selection.pending,
     askPluginAgent: async (request: Parameters<PluginAgent>[0], model: ModelSettings) => {
-      if (!settingsReady || !model.modelId) throw Error("请先在设置中选择可用模型");
-      return runPluginAgent(await ensureConnected(), model, request);
+      const selected = directory ? directory.current(model) : model;
+      if (!settingsReady || !selected?.modelId) throw Error("请重新选择可用模型。");
+      return runPluginAgent(await ensureConnected(), selected, request);
     },
     acquireRuntimeChange: () => {
       if (hasRunningTurns() || submitting || sideChat.anySubmitting || hasPluginTask(clientRef.current!)) throw new Error("有任务正在执行或提交，请完成后再试");

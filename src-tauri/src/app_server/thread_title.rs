@@ -82,7 +82,7 @@ pub async fn generate_thread_title(
         }
         let local = session.bridge.as_ref()
             .map(|bridge| (bridge.base_url.clone(), bridge.token.clone()));
-        if session.channel.mixed_routes().is_some() && local.is_none() {
+        if session.routed && local.is_none() {
             return Ok(None);
         }
         (session.channel.clone(), local)

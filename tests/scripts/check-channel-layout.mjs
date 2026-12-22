@@ -11,6 +11,8 @@ const { chromium } = module.default ?? module;
 const browser = await chromium.launch({ executablePath: process.argv[3], headless: true });
 const port = process.argv[4] ?? "1435";
 const page = await browser.newPage();
+page.setDefaultTimeout(9000);
+page.setDefaultNavigationTimeout(45000);
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 
@@ -28,10 +30,10 @@ function SettingsHost() {
     acquireRuntimeChange:()=>noop, listModels:async()=>models,
     restart:()=>new Promise(resolve=>{window.finishRestart=resolve;}),
   };
-  const {save,syncFailure} = useProviderSettingsSave(settings,setSettings,session,true,noop);
+  const {save,syncFailure} = useProviderSettingsSave(settings,setSettings,session,true);
   return React.createElement(PreferencesPanel,{
     updates:useUpdateNotice(),acquireRuntimeChange:session.acquireRuntimeChange,settings:{customInstructions:"",theme:"dark",smartTitles:false,uiAnimations:true},
-    providerSettings:syncFailure?.settings ?? settings,onSaveProviderSettings:save,providerSyncError:syncFailure?.message,initialSection:"providers",
+    providerSettings:syncFailure?.settings ?? settings,keyedChannels:settings.channels.map(item=>item.id),onSaveProviderSettings:save,providerSyncError:syncFailure?.message,initialSection:"providers",
     codexHome:"C:/cs",codexHomeDisabled:false,windowsSandboxReadiness:"notConfigured",
     noticeStore:new RuntimeNoticeStore(),logStore:new RuntimeLogStore(),onSetupWindowsSandbox:async()=>true,
     onClose:()=>{window.__closed=(window.__closed||0)+1;},
@@ -49,14 +51,14 @@ function AdvancedHost({relay}) {
     restart: () => new Promise(resolve => { window.finishRestart = resolve; }),
     listModels: async () => models,
   };
-  const {save} = useProviderSettingsSave(settings, setSettings, session, true, noop);
+  const {save} = useProviderSettingsSave(settings, setSettings, session, true);
   const loadModels = React.useCallback(async () => {
     window.panelReads = (window.panelReads ?? 0) + 1;
     if (switching.current) throw new Error('运行环境正在切换，请稍后重试');
-    return models;
+    return createModelDirectory(settings).choices(models);
   }, [settings]);
   return React.createElement(ModelSettingsPanel, {
-    settings: settings.channels.find(item => item.id === settings.activeChannelId).conversation,
+    settings: createModelDirectory(settings).defaultModel,
     providerSettings: settings, loadModels, onClose:noop,
     onManageChannels:()=>{window.__managed=(window.__managed||0)+1;},
     onSave: async ({channelId, conversation, requiresRestart}) => {
@@ -67,8 +69,12 @@ function AdvancedHost({relay}) {
   });
 }
 function QuickHost({scope}) {
-  const [settings,setSettings] = React.useState(singleRelay.channels[0].conversation);
-  const loadModels = React.useCallback(async () => gatewayModels(routes, []), []);
+  const catalog = React.useMemo(() => createModelDirectory({...singleRelay,channels:[
+    {...singleRelay.channels[0],id:"relay-two",name:"备用中转",catalog:{kind:"gateway",models:routes.slice(0,2)}},
+    ...singleRelay.channels
+  ]}), []);
+  const [settings,setSettings] = React.useState(catalog.defaultModel);
+  const loadModels = React.useCallback(async () => catalog.choices([]), [catalog]);
   const onChange = next => {window.chosen = next.modelId;setSettings(next);};
   const props = {settings,loadModels,onChange};
   return React.createElement("div",{className:"composer-actions",style:{position:"fixed",bottom:48,right:64}},
@@ -121,7 +127,7 @@ window.updateIPC = {
 const {PreferencesPanel} = await import("/src/features/preferences/PreferencesPanel.tsx");
 const {ModelQuickPicker} = await import("/src/features/models/ModelQuickPicker.tsx");
 const {ScopedModelPicker} = await import("/src/features/models/ScopedModelPicker.tsx");
-const {gatewayModels} = await import("/src/features/models/gatewayModels.ts");
+const {createModelDirectory} = await import("/src/features/models/modelDirectory.ts");
 const {ModelSettingsPanel} = await import("/src/features/models/ModelSettingsPanel.tsx");
 const {useProviderSettingsSave} = await import("/src/features/models/useProviderSettingsSave.ts");
 const {RuntimeLogStore} = await import("/src/features/runtime/runtimeLogStore.ts");
@@ -133,7 +139,7 @@ window.show("providers");
 </script></body></html>` }));
 
 async function assertSurface(kind, viewport) {
-  const label = kind === "providers" ? "模型渠道" : "网关与自定义模型";
+  const label = kind === "providers" ? "模型渠道" : "模型与回答偏好";
   await page.getByText(label).first().waitFor();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   assert.equal(overflow, false, `${kind} ${viewport} horizontal overflow`);
@@ -167,7 +173,7 @@ try {
         await assertSurface(kind, viewport);
         await screenshot(page, `${kind}-${theme}-${width}.png`);
         if (kind === "advanced") {
-          const dialog = page.getByRole("dialog", { name: "网关与自定义模型" });
+          const dialog = page.getByRole("dialog", { name: "模型与回答偏好" });
           await dialog.getByRole("button", { name: "保存配置" }).focus();
           await page.keyboard.press("Tab");
           assert.equal(await dialog.getByRole("button", { name: "关闭高级设置" }).evaluate(el => el === document.activeElement), true);
@@ -178,15 +184,17 @@ try {
           const managed = await page.evaluate(() => window.__managed ?? 0);
           await page.keyboard.press("Enter");
           assert.equal(await page.evaluate(() => window.__managed), managed + 1);
+          await dialog.locator(".channel-models summary").click();
           const choice = page.getByRole("button", { name: /DeepSeek 官方直连备用路由/ });
-          await choice.click();
-          assert.equal(await choice.getAttribute("aria-pressed"), "true");
           assert.equal((await choice.boundingBox()).height, 32);
-          await choice.locator("strong").evaluate(el => { el.textContent = "长渠道名称".repeat(30); });
+          await choice.locator("small").evaluate(el => { el.textContent = "长渠道名称".repeat(30); });
+          assert(await dialog.locator(".channel-models small").nth(1).evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === "ellipsis"));
+          await dialog.locator(".channel-models button").nth(1).click();
+          assert.match(await dialog.locator("summary").innerText(), /deepseek-flash · DeepSeek 官方/);
           await assertSurface(kind, viewport);
-          assert.equal(await page.locator('.channel-picker button[aria-pressed="true"] strong').evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === "ellipsis"), true);
           const save = dialog.locator('footer .primary-button');
-          assert.match(await dialog.getByRole('status').innerText(), /保存后会重启/);
+          assert.equal(await dialog.getByRole("status").count(), 0);
+          await dialog.getByRole("button", {name:"适中"}).click();
           const reads = await page.evaluate(() => window.panelReads);
           const bounds = await dialog.boundingBox();
           const button = await save.boundingBox();
@@ -219,12 +227,9 @@ try {
             const hit = x => button.contains(document.elementFromPoint(x,top + height/2));
             return {left,top,width,height,reachable:hit(left+2) && hit(left+width-2)};
           }));
-          assert.equal(actionBoxes.length,3);
+          assert.equal(actionBoxes.length,2);
           assert(actionBoxes.every(box=>box.reachable && box.height>=28 && box.width>=28 && box.top===actionBoxes[0].top));
-          const activate = row.getByRole('button', {name:'激活'});
-          assert.notEqual(await activate.evaluate(el=>getComputedStyle(el).boxShadow),'none');
-          await activate.hover();
-          assert.equal((await activate.boundingBox()).x,actionBoxes[0].left);
+          assert.equal(await page.getByRole("button",{name:"激活"}).count(),0);
           const add = page.getByRole('button',{name:'新增渠道',exact:true});
           assert.equal(await add.count(),1);
           await add.click();
@@ -240,38 +245,41 @@ try {
             window.__TAURI_INTERNALS__ = { invoke: async (method) => {
               if (method !== "test_channel_connection") throw Error("unexpected IPC " + method);
               const models = [
-                {id:"approved-chat",protocol:"chat",toolOnly:false},
-                {id:"gateway/"+"long-alias".repeat(12),protocol:"responses",toolOnly:false},
-                {id:"unknown",protocol:null,toolOnly:false},
-                {id:"picture",protocol:null,toolOnly:true},
+                {id:"approved-chat",protocols:["chat"],toolOnly:false},
+                {id:"gateway/"+"long-alias".repeat(12),protocols:["responses"],toolOnly:false},
+                {id:"unknown",protocols:[],toolOnly:false},
+                {id:"picture",protocols:[],toolOnly:true},
               ];
               return { status:200,modelCount:models.length,models,message:"已读取模型目录" };
             }};
           });
           await page.getByLabel("API Key").fill("fixture-only");
           const fetchModels = page.getByRole("button",{name:"获取模型"});
-          const saveChannel = page.getByRole("button",{name:"保存渠道"});
+          const saveChannel = page.getByRole("button",{name:/保存渠道|添加并保存/});
           const saveBounds = await saveChannel.boundingBox();
           await fetchModels.click();
-          await page.getByText("对话模型 3").waitFor();
-          await page.getByRole("button",{name:"unknown 设为默认"}).click();
+          await page.getByRole("button", {name:"获取结果 3"}).waitFor();
+          assert.equal(await page.locator(".gateway-row input:checked").count(),0);
+          await page.getByLabel("approved-chat", {exact:true}).check();
+          await page.getByLabel("unknown", {exact:true}).check();
+          assert.equal(await saveChannel.innerText(),"添加并保存");
           await screenshot(page, `models-${theme}-${width}.png`);
-          await page.getByRole("button",{name:"管理模型"}).click();
-          await page.getByLabel("approved-chat 协议").selectOption("claude");
-          await page.getByLabel("unknown 协议").selectOption("gemini");
-          assert.equal(await page.getByRole("button",{name:"unknown 设为默认"}).getAttribute("aria-pressed"),"true");
+          await page.getByRole("button",{name:"添加所选 (2)"}).click();
+          await page.getByRole("button",{name:"unknown 设为默认"}).click();
+          await page.getByRole("button",{name:"approved-chat 修改接入方式"}).click();
+          await page.getByLabel("approved-chat 接入方式").selectOption("claude");
+          assert.equal(await page.getByRole("button",{name:"unknown 默认模型"}).isDisabled(),true);
           assert.equal(await page.locator(".gateway-list").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
           await assertSurface(kind,viewport);
           await screenshot(page, `gateway-${theme}-${width}.png`);
-          await page.getByRole("button",{name:"完成管理"}).click();
           await page.evaluate(() => {
             window.__TAURI_INTERNALS__.invoke = async () => {
-              const models = Array.from({length:1000}, (_, i)=>({id:i ? "relay-"+i : "unknown", protocol:"chat",toolOnly:false}));
+              const models = Array.from({length:1000}, (_, i)=>({id:i ? "relay-"+i : "unknown", protocols:["chat"],toolOnly:false}));
               return { status:200,modelCount:models.length,models,message:"连接正常，模型目录返回 1000 个模型。" };
             };
           });
-          await fetchModels.click();
-          await page.getByRole("button",{name:"全部加入"}).click();
+          await page.getByRole("button",{name:"刷新模型"}).click();
+          await page.getByRole("button", {name:"获取结果 1000"}).waitFor();
           assert(await page.locator(".gateway-row").count() <= 50);
           assert.deepEqual(await saveChannel.boundingBox(),saveBounds);
           assert(await page.locator(".gateway-list").evaluate(el=>{
@@ -283,7 +291,7 @@ try {
           const search = page.getByLabel("搜索或添加模型");
           await search.fill("RELAY-999");
           await search.press("Enter");
-          assert.equal(await page.getByRole("button",{name:"relay-999 设为默认"}).getAttribute("aria-pressed"),"true");
+          assert(await page.getByLabel("relay-999",{exact:true}).isChecked());
           await search.clear();
           await screenshot(page, `large-${theme}-${width}.png`);
           await page.getByRole('button',{name:'取消',exact:true}).click();
@@ -313,8 +321,9 @@ try {
           assert(await page.locator('.preferences-content :focus').count());
           await page.keyboard.press("Tab");
           assert.equal(await page.getByRole("button", { name: "关闭设置", exact: true }).evaluate(el => el === document.activeElement), true);
-          await page.getByRole('button', {name:'激活',exact:true}).first().click();
-          await page.getByText('同步中',{exact:true}).waitFor();
+          await page.getByRole('button',{name:"删除 备用中转"}).click();
+          await page.getByRole('button',{name:"确认删除"}).click();
+          await page.waitForFunction(() => !!window.finishRestart);
           await page.keyboard.press('Escape');
           await page.mouse.click(2,2);
           assert.equal(await page.evaluate(()=>window.__closed ?? 0),before);
@@ -322,9 +331,9 @@ try {
           await page.getByText('待同步').waitFor();
           await screenshot(page, `channel-retry-${theme}-${width}.png`);
           await page.getByRole('button',{name:'重试同步'}).click();
-          await page.getByText('同步中',{exact:true}).waitFor();
+          await page.getByText('同步中…',{exact:true}).waitFor();
           await page.evaluate(()=>window.finishRestart(true));
-          await page.getByText('当前',{exact:true}).waitFor();
+          await page.getByText('新对话默认',{exact:true}).waitFor();
           assert.equal(await page.getByRole('alert').count(),0);
           await page.getByRole('button',{name:'个性化'}).click();
           const footer = page.locator('.preferences-modal > footer');
@@ -387,7 +396,7 @@ try {
       await page.getByLabel("搜索模型").fill("RELAY-999");
       await screenshot(page, `advanced-models-${theme}-${width}.png`);
       await page.getByLabel("搜索模型").press("Enter");
-      await page.getByText("模型 · Relay-999").waitFor();
+      await page.getByText("Relay-999 · 多模型中转").waitFor();
       assert(await page.locator(".channel-models summary").evaluate(el=>el===document.activeElement));
       await page.getByRole('button',{name:'保存配置'}).click();
       await page.waitForFunction(() => window.chosen === "Relay-999" && !window.finishRestart);
@@ -395,12 +404,18 @@ try {
         await page.evaluate(value => window.show(value), scope);
         if (scope !== "quick") await page.locator(".model-button").click();
         const filter = page.getByLabel("搜索模型");
+        await filter.fill("备用中转");
+        assert.equal(await page.locator(".model-choice-name").count(),2);
+        await filter.fill("Relay-0");
+        assert.equal(await page.locator(".model-choice-name").count(),2);
+        await filter.press("Enter");
+        assert.equal(await page.evaluate(()=>window.chosen),null);
         await filter.fill("RELAY-998");
         await filter.press("ArrowDown");
-        const button = page.getByRole("button",{name:"Relay-998",exact:true});
+        const button = page.getByRole("button",{name:"Relay-998 多模型中转",exact:true});
         assert(await button.evaluate(el=>el===document.activeElement));
         await button.press("Enter");
-        await page.waitForFunction(() => window.chosen === "Relay-998");
+        await page.waitForFunction(() => window.chosen === "xz-openai-1/Relay-998");
         await filter.clear();
         assert(await page.locator(".model-picker-popover").evaluate(el=>{
           const rect = el.getBoundingClientRect();

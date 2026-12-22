@@ -1,90 +1,61 @@
 import { defaultConversation } from "./channels";
-import type { Channel, DiscoveredModel, ModelRoute } from "./types";
-
-export interface DirectoryRow extends ModelRoute {
-  enabled: boolean;
-  inferred?: boolean;
-  manual?: boolean;
-}
+import type { Channel, DiscoveredModel, ModelProtocol, ModelRoute } from "./types";
 
 export interface ChannelDraft extends Pick<Channel, "id" | "vendor" | "name" | "baseUrl"> {
   modelId: string;
   isNew: boolean;
-  rows?: DirectoryRow[];
-  tools?: string[];
-  missing?: DirectoryRow[];
+  protocol: ModelProtocol;
+  models: ModelRoute[];
+  pending: ModelRoute[];
+  directory?: DiscoveredModel[];
 }
 
 export function editChannel(channel: Channel): ChannelDraft {
   const { id, vendor, name, baseUrl, catalog, conversation } = channel;
-  return {
-    id, vendor, name, baseUrl, modelId: conversation.modelId, isNew: false,
-    rows: catalog.kind === "gateway" ? catalog.models.map(item => ({ ...item, enabled: true })) : undefined,
-  };
+  const models: ModelRoute[] = catalog.kind === "gateway" ? catalog.models
+    : conversation.modelId ? [{ id: conversation.modelId, protocol: "responses" }] : [];
+  const protocol = models.find(model => model.id === conversation.modelId)?.protocol ?? "responses";
+  return { id, vendor, name, baseUrl, modelId: conversation.modelId, isNew: false, models, protocol, pending: [] };
 }
 
-// Keep the editor's Gemini option aligned with the single path segment accepted by config/gateway.rs.
+// 与 config/gateway.rs 的单段路径限制一致。
 export function supportsGeminiId(id: string) {
   const name = id.replace(/^models\//, "");
   return !!name && name !== "." && name !== ".." && !/[/:?#%\\]/.test(name);
 }
 
-export function refreshDirectory(draft: ChannelDraft, models: DiscoveredModel[]): ChannelDraft {
-  const previous = new Map(draft.missing?.map(row => [row.id, row]));
-  for (const row of draft.rows ?? []) previous.set(row.id, row);
-  const tools: string[] = [];
-  const rows: DirectoryRow[] = [];
-  for (const model of models) {
-    const { id, protocol } = model;
-    if (model.toolOnly) {
-      tools.push(id);
-      continue;
-    }
-    const known = previous.get(id);
-    previous.delete(id);
-    if (known && !known.inferred) {
-      rows.push(known);
-      continue;
-    }
-    // A saved subset doesn't tell us which unlisted IDs the user intentionally excluded.
-    const native = !draft.rows && id === draft.modelId.trim();
-    rows.push({
-      id, protocol: protocol ?? known?.protocol ?? (native ? "responses" : "chat"),
-      inferred: !protocol,
-      enabled: (known?.enabled ?? !draft.rows) && (protocol !== "gemini" || supportsGeminiId(id)),
-    });
-  }
-  const missing = [];
-  for (const row of previous.values()) {
-    if (row.manual && !tools.includes(row.id)) rows.push(row);
-    else if (row.enabled) missing.push(row);
-  }
-  return { ...draft, rows, tools, missing, modelId: draft.modelId.trim() || rows.find(row => row.enabled)?.id || "" };
+export function routeFor(item: DiscoveredModel, connection: ModelProtocol): ModelRoute {
+  const protocol = item.protocols.length && !item.protocols.includes(connection) ? item.protocols[0] : connection;
+  return {
+    id: item.id, protocol, source: item.protocols.length ? "directory" : "connection",
+    ...(protocol === "gemini" && { googleAuth: true }),
+  };
 }
 
-export function channelFromDraft(draft: ChannelDraft, existing: Channel | null, active: boolean): Channel {
-  const modelId = draft.modelId.trim();
-  const manual = draft.vendor === "gateway" || draft.vendor === "yunyi";
-  const models: ModelRoute[] = draft.rows
-    ? draft.rows.filter(row => row.enabled).map(({ id, protocol }) => ({ id, protocol }))
-    : manual && modelId ? [{ id: modelId, protocol: "responses" }] : [];
+export function addSelected(draft: ChannelDraft): ChannelDraft {
+  if (!draft.pending.length) return draft;
+  return {
+    ...draft, models: [...draft.models, ...draft.pending], pending: [],
+    modelId: draft.modelId || draft.pending[0].id,
+  };
+}
+
+export function channelFromDraft(draft: ChannelDraft, existing: Channel | null): Channel {
+  const { models, modelId } = addSelected(draft);
   const conversation = existing?.conversation ?? defaultConversation();
   const previousProtocol = existing?.catalog.kind === "gateway"
     ? existing.catalog.models.find(item => item.id === conversation.modelId)?.protocol
     : "responses";
   const nextProtocol = models.find(item => item.id === modelId)?.protocol;
   const changed = conversation.modelId !== modelId || previousProtocol !== nextProtocol;
-  // Inactive Responses routes are calibrated against the target Core catalog upon activation.
-  const clearOverrides = changed && nextProtocol && (active || nextProtocol !== "responses");
+  // Merely opening a legacy native preset or refreshing its directory doesn't replace the Core catalog.
+  const unchangedNative = existing?.catalog.kind === "vendorDefault" && !changed && models.length === 1 && !models[0].source;
   return {
-    id: draft.id,
-    vendor: draft.vendor,
-    name: draft.name.trim(),
-    baseUrl: draft.baseUrl.trim(),
-    catalog: models.length ? { kind: "gateway", models } : { kind: "vendorDefault" },
+    id: draft.id, vendor: draft.vendor, name: draft.name.trim(), baseUrl: draft.baseUrl.trim(),
+    catalog: unchangedNative ? { kind: "vendorDefault" } : { kind: "gateway", models },
     conversation: {
       ...conversation, modelId,
-      ...(clearOverrides && { reasoningEffort: null, serviceTier: "default" }),
+      ...(changed && { reasoningEffort: null, serviceTier: "default" }),
     },
   };
 }

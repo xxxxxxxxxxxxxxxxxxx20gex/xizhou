@@ -1,7 +1,8 @@
 use serde::Serialize;
 use std::time::Duration;
 
-use crate::config::key_for_destination;
+use crate::config::{gateway::Protocol, key_for_destination};
+use directory::Directory;
 mod directory;
 #[cfg(all(test, windows))]
 mod live;
@@ -20,8 +21,7 @@ pub struct ChannelProbeReport {
     pub message: String,
 }
 
-/// `GET {base}/models` 是 OpenAI 兼容路由的通用目录接口，OpenAI 与 DeepSeek 都提供。
-fn models_endpoint(base_url: &str) -> Result<String, String> {
+fn models_endpoint(base_url: &str, protocol: Protocol) -> Result<String, String> {
     let trimmed = base_url.trim().trim_end_matches('/');
     if !crate::config::is_allowed_base_url(trimmed) {
         return Err("Base URL 必须使用 HTTPS；本机调试地址可使用 HTTP".to_string());
@@ -29,7 +29,21 @@ fn models_endpoint(base_url: &str) -> Result<String, String> {
     if trimmed.contains(['?', '#']) {
         return Err("网关地址不能包含查询参数或片段。".to_string());
     }
-    Ok(format!("{trimmed}/models"))
+    let base = match protocol {
+        Protocol::Claude if reqwest::Url::parse(trimmed).is_ok_and(|url| url.path() == "/") => {
+            format!("{trimmed}/v1")
+        }
+        Protocol::Gemini => {
+            let prefix = trimmed.strip_suffix("/v1").unwrap_or(trimmed);
+            if prefix.ends_with("/v1beta") {
+                prefix.into()
+            } else {
+                format!("{prefix}/v1beta")
+            }
+        }
+        _ => trimmed.to_string(),
+    };
+    Ok(format!("{base}/models"))
 }
 
 /// 优先使用界面上刚输入的密钥；没有时才回读该渠道已经保存的密钥。
@@ -48,7 +62,9 @@ fn resolve_secret(
 
 #[cfg(test)]
 fn count_models(body: &str) -> Option<usize> {
-    directory::parse(body).map(|models| models.len())
+    let mut directory = Directory::default();
+    directory.append(body.as_bytes())?;
+    Some(directory.models.len())
 }
 
 fn describe_probe(status: u16, model_count: Option<usize>) -> String {
@@ -80,16 +96,21 @@ pub async fn test_channel_connection(
     base_url: String,
     channel_id: Option<String>,
     secret: Option<String>,
+    protocol: Protocol,
 ) -> Result<ChannelProbeReport, String> {
-    let endpoint = models_endpoint(&base_url)?;
+    let endpoint = models_endpoint(&base_url, protocol)?;
     let api_key = resolve_secret(secret, || {
         let id = channel_id.as_deref().ok_or("请先填写 API Key")?;
         key_for_destination(&app, id, &base_url)
     })?;
-    fetch_directory(endpoint, &api_key).await
+    fetch_directory(endpoint, &api_key, protocol).await
 }
 
-async fn fetch_directory(endpoint: String, api_key: &str) -> Result<ChannelProbeReport, String> {
+async fn fetch_directory(
+    endpoint: String,
+    api_key: &str,
+    protocol: Protocol,
+) -> Result<ChannelProbeReport, String> {
     install_crypto_provider();
     let client = reqwest::Client::builder()
         .timeout(PROBE_TIMEOUT)
@@ -98,43 +119,181 @@ async fn fetch_directory(endpoint: String, api_key: &str) -> Result<ChannelProbe
         .user_agent(USER_AGENT)
         .build()
         .map_err(|error| format!("无法初始化网络客户端：{error}"))?;
-    let mut response = client
-        .get(&endpoint)
-        .bearer_auth(api_key)
-        .send()
-        .await
-        .map_err(|error| format!("无法连接 {endpoint}：{error}"))?;
-    let status = response.status().as_u16();
-    let models = if response.status().is_success() {
-        let mut body = Vec::new();
-        while let Some(chunk) = response
-            .chunk()
-            .await
-            .map_err(|_| "读取模型列表失败，请重试")?
-        {
-            if body.len() + chunk.len() > 4 * 1024 * 1024 {
-                return Err("模型目录超过 4 MiB，请手动输入模型 ID。".into());
-            }
-            body.extend_from_slice(&chunk);
+    let mut directory = Directory::default();
+    let started = std::time::Instant::now();
+    let mut total = 0;
+    let mut cursor: Option<String> = None;
+    let mut pages = 0;
+    loop {
+        let remaining = PROBE_TIMEOUT
+            .checked_sub(started.elapsed())
+            .ok_or("获取模型超时，请稍后重试。")?;
+        let mut url = reqwest::Url::parse(&endpoint).map_err(|_| "模型目录地址无效。")?;
+        if let Some(value) = cursor.as_deref() {
+            let parameter = match protocol {
+                Protocol::Gemini => "pageToken",
+                Protocol::Claude => "after_id",
+                _ => "after",
+            };
+            url.query_pairs_mut().append_pair(parameter, value);
         }
-        directory::parse(std::str::from_utf8(&body).map_err(|_| "目录编码无效")?)
-            .filter(|items| !items.iter().any(|m| m.id.contains(api_key)))
-    } else {
-        None
-    };
-    let model_count = models.as_ref().map(Vec::len);
-    Ok(ChannelProbeReport {
-        models: models.unwrap_or_default(),
-        message: describe_probe(status, model_count),
-        endpoint,
-        status,
-        model_count,
-    })
+        let request = client.get(url).timeout(remaining);
+        let request = match protocol {
+            Protocol::Claude => request
+                .header("x-api-key", api_key)
+                .header("anthropic-version", "2023-06-01"),
+            Protocol::Gemini => request.header("x-goog-api-key", api_key),
+            Protocol::Chat | Protocol::Responses => request.bearer_auth(api_key),
+        };
+        let mut response = request
+            .send()
+            .await
+            .map_err(|err| format!("无法连接 {endpoint}：{}", err.without_url()))?;
+        let status = response.status().as_u16();
+        let mut next = None;
+        let valid = if response.status().is_success() {
+            let mut body = Vec::new();
+            while let Some(chunk) = response
+                .chunk()
+                .await
+                .map_err(|_| "读取模型列表失败，请重试")?
+            {
+                total += chunk.len();
+                if total > 4 * 1024 * 1024 {
+                    return Err("模型目录超过 4 MiB，请手动输入模型 ID。".into());
+                }
+                body.extend_from_slice(&chunk);
+            }
+            if let Some(token) = directory.append(&body) {
+                next = token;
+                true
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+        pages += 1;
+        if next.is_some() {
+            if cursor == next || pages >= 10 {
+                return Err("目录分页异常或超过 10 页，请手动输入模型 ID。".into());
+            }
+            cursor = next;
+            continue;
+        }
+        if !valid || directory.models.iter().any(|m| m.id.contains(api_key)) {
+            return Ok(ChannelProbeReport {
+                endpoint,
+                status,
+                model_count: None,
+                models: vec![],
+                message: describe_probe(status, None),
+            });
+        }
+        let model_count = Some(directory.models.len());
+        return Ok(ChannelProbeReport {
+            endpoint,
+            status,
+            models: directory.models,
+            model_count,
+            message: describe_probe(status, model_count),
+        });
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{count_models, describe_probe, models_endpoint, resolve_secret};
+    use super::{Protocol, count_models, describe_probe, resolve_secret};
+
+    fn models_endpoint(url: &str) -> Result<String, String> {
+        super::models_endpoint(url, Protocol::Responses)
+    }
+
+    #[test]
+    fn protocol_paths_respect_existing_roots() {
+        for (base, protocol, expected) in [
+            ("https://host/v1/", Protocol::Chat, "https://host/v1/models"),
+            ("https://host", Protocol::Claude, "https://host/v1/models"),
+            (
+                "https://host/relay/v1",
+                Protocol::Claude,
+                "https://host/relay/v1/models",
+            ),
+            (
+                "https://host/v1",
+                Protocol::Gemini,
+                "https://host/v1beta/models",
+            ),
+            (
+                "https://host/proxy/v1beta/",
+                Protocol::Gemini,
+                "https://host/proxy/v1beta/models",
+            ),
+        ] {
+            assert_eq!(super::models_endpoint(base, protocol).unwrap(), expected)
+        }
+    }
+
+    #[test]
+    fn sends_protocol_headers_and_follows_only_local_pagination() {
+        use std::io::{BufRead, BufReader, Write};
+        for (protocol, header, page, first, second) in [
+            (
+                Protocol::Claude,
+                "x-api-key: fixture",
+                "after_id",
+                r#"{"data":[{"id":"A"}],"has_more":true,"last_id":"A/B"}"#,
+                r#"{"data":[{"id":"B"}]}"#,
+            ),
+            (
+                Protocol::Gemini,
+                "x-goog-api-key: fixture",
+                "pageToken",
+                r#"{"models":[{"name":"models/a"}],"nextPageToken":"A/B"}"#,
+                r#"{"models":[{"name":"models/b"}]}"#,
+            ),
+            (
+                Protocol::Chat,
+                "authorization: bearer fixture",
+                "after",
+                r#"{"data":[{"id":"A"}],"has_more":true,"last_id":"A/B"}"#,
+                r#"{"data":[{"id":"B"}]}"#,
+            ),
+        ] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let base = format!("http://{}/v1", listener.local_addr().unwrap());
+            let url = super::models_endpoint(&base, protocol).unwrap();
+            let worker = std::thread::spawn(move || {
+                for (i, body) in [first, second].iter().enumerate() {
+                    let (mut stream, _) = listener.accept().unwrap();
+                    stream.set_read_timeout(Some(super::PROBE_TIMEOUT)).unwrap();
+                    let reader = BufReader::new(&stream);
+                    let request = reader
+                        .lines()
+                        .map_while(Result::ok)
+                        .take_while(|s| !s.is_empty())
+                        .collect::<Vec<_>>();
+                    assert!(request.iter().any(|s| s.eq_ignore_ascii_case(header)));
+                    assert!(!request[0].contains("fixture"));
+                    if i == 1 {
+                        assert!(request[0].contains(&format!("?{page}=A%2FB ")))
+                    }
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",
+                        body.len(),
+                        body
+                    )
+                    .unwrap();
+                }
+            });
+            let report =
+                tauri::async_runtime::block_on(super::fetch_directory(url, "fixture", protocol))
+                    .unwrap();
+            assert_eq!(report.models.len(), 2);
+            worker.join().unwrap();
+        }
+    }
 
     #[test]
     fn builds_the_openai_compatible_models_endpoint() {

@@ -23,7 +23,7 @@ import { ComposerAddMenu, ComposerAttachmentMenu } from "./features/composer/Com
 import { ComposerIntentControl } from "./features/composer/ComposerIntentControl";
 import { ComposerGoalStatus } from "./features/composer/ComposerGoalStatus";
 import { SlashCommandMenu } from "./features/commands/SlashCommandMenu";
-import { activeChannel } from "./features/models/channels";
+import { modelLabel, modelTitle } from "./features/models/modelDirectory";
 import { ModelQuickPicker } from "./features/models/ModelQuickPicker";
 import { ModelSettingsPanel } from "./features/models/ModelSettingsPanel";
 import { PreferencesPanel } from "./features/preferences/PreferencesPanel";
@@ -96,7 +96,7 @@ function App() {
     openPreferences,
     modelPickerOpen,
     setModelPickerOpen,
-    settings,
+    settings, keyedChannels, directory,
     conversation,
     saveAdvancedModelSettings,
     saveProviderSettings,
@@ -263,6 +263,7 @@ function App() {
   }
 
   const switchingThread = session.openingThreadId !== null;
+  const needsModelSetup = !session.thread && !session.modelPending && !!session.modelNotice && !keyedChannels?.length;
   const threadBusy = session.submitting || session.threadActionId !== null;
   const mcp = {
     revision: session.mcpRevision, onChanged: session.mcpChanged,
@@ -312,7 +313,7 @@ function App() {
           <WorkspaceHistory key={session.codexHome} session={session} projects={sidebarProjects}
             defaultProjectRoots={defaultProjectDirectory?.rootPaths} indicator={indicator}
             positions={positions} setMainView={setMainView} />
-          <SidebarFooter channel={activeChannel(settings)?.name ?? "未配置渠道"} updates={updateNotice} openPreferences={openPreferences} />
+          <SidebarFooter channel={conversation.route?.channelName ?? "请选择模型"} updates={updateNotice} openPreferences={openPreferences} />
         </aside>
 
         <div
@@ -339,7 +340,7 @@ function App() {
             {(!inspectorOpen || inspectorView !== "chat") && <CompactIconButton className="drawer-toggle-right" onClick={() => setInspectorOpen((open) => !open)} label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<SidebarIcon />} />}
           </header>
           {pluginPages.map(({ id, Panel }) => <AgentPluginPage key={id} Panel={Panel} active={mainView === id} askAgent={session.askPluginAgent}
-            channelId={settings.activeChannelId} settings={conversation} loadModels={loadModels}
+            directory={directory} settings={conversation} loadModels={loadModels}
             onClose={() => setMainView("conversation")} />)}
           {page ? null : mainView === "skills" ?
             <SkillManagementPage key={session.codexHome} mcp={mcp} loadSkills={session.listSkills} revision={session.skillsRevision}
@@ -387,6 +388,13 @@ function App() {
               onShowStatus={(destination) => openPreferences(destination)}
             />
             {session.error && <div className="composer-error" role="alert">{session.error}{session.canRestore && <button type="button" className="secondary-button" onClick={() => void session.restart()}>重新连接</button>}</div>}
+            {session.modelNotice && !needsModelSetup && <div role="status" className="model-route-notice">
+              <span>{session.modelNotice}</span>
+              {session.modelPending ? <button type="button" onClick={() => session.selectModel(null)}>撤销</button>
+                : <button type="button" onClick={() => keyedChannels?.length ? setModelPickerOpen(true) : openPreferences("providers")}>
+                  {keyedChannels?.length ? "选择模型" : "管理渠道"}
+                </button>}
+            </div>}
             <TransientNotice key={session.thread?.id ?? "new"} message={uiError} onDismiss={() => setUiError("")} />
             <TransientNotice message={commandNotice} onDismiss={() => setCommandNotice("")} tone="success" />
             {!session.thread && !session.turns.length && <WorkspaceSelector
@@ -469,7 +477,16 @@ function App() {
                 </div>
                 <div className="composer-actions">
                   <div className="model-picker-anchor">
-                    <button type="button" className="model-button" onClick={() => setModelPickerOpen((open) => !open)} aria-haspopup="dialog" aria-expanded={modelPickerOpen} title="选择模型与推理强度"><span>{conversation.modelId || "选择模型"}</span>{conversation.reasoningEffort && <small>{conversation.reasoningEffort}</small>}<ChevronDown className="chevron-icon" aria-hidden="true" /></button>
+                    {needsModelSetup
+                      ? <button type="button" className="model-button" onClick={() => openPreferences("providers")}>添加模型</button>
+                      : <button type="button" className="model-button" onClick={() => setModelPickerOpen((open) => !open)}
+                          aria-haspopup="dialog" aria-expanded={modelPickerOpen} disabled={session.submitting || switchingThread}
+                          title={`选择模型与推理强度 · ${modelTitle(conversation)}`}>
+                          <span>{modelLabel(conversation)}</span>
+                          {settings.channels.length > 1 && conversation.route && <small className="model-source">{conversation.route.channelName}</small>}
+                          {conversation.reasoningEffort && <small>{conversation.reasoningEffort}</small>}
+                          <ChevronDown className="chevron-icon" aria-hidden="true" />
+                        </button>}
                     {modelPickerOpen && <ModelQuickPicker settings={conversation} loadModels={loadModels} onChange={changeModelSettings} onAdvanced={() => { setModelPickerOpen(false); setSettingsOpen(true); }} onClose={() => setModelPickerOpen(false)} />}
                   </div>
                   <SendModeControl
@@ -555,11 +572,11 @@ function App() {
         </aside>
       </section>
 
-      {settingsOpen && <ModelSettingsPanel settings={conversation} providerSettings={settings} loadModels={loadModels} onManageChannels={() => { setSettingsOpen(false); openPreferences("providers"); }} switchDisabled={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting} onClose={() => setSettingsOpen(false)} onSave={saveAdvancedModelSettings} />}
+      {settingsOpen && <ModelSettingsPanel settings={directory.defaultModel} providerSettings={settings} loadModels={loadModels} onManageChannels={() => { setSettingsOpen(false); openPreferences("providers"); }} switchDisabled={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting} onClose={() => setSettingsOpen(false)} onSave={saveAdvancedModelSettings} />}
       {preferencesOpen && preferenceState !== "loading" && <PreferencesPanel
         updates={updateNotice}
         settings={personalization}
-        providerSettings={providerSyncFailure?.settings ?? settings}
+        providerSettings={providerSyncFailure?.settings ?? settings} keyedChannels={keyedChannels}
         onSaveProviderSettings={saveProviderSettings}
         providerSyncError={providerSyncFailure?.message}
         providerSwitchBlocked={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting}

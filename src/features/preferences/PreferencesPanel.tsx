@@ -22,6 +22,7 @@ interface Props extends WorkspaceSettingsProps {
   acquireRuntimeChange: () => () => void;
   settings: PersonalizationSettings;
   providerSettings: ProviderSettings;
+  keyedChannels?: string[];
   onSaveProviderSettings: (settings: ProviderSettings, requiresRestart?: boolean, secretChange?: ChannelSecretChange) => Promise<void>;
   providerSwitchBlocked?: boolean;
   providerSyncError?: string;
@@ -49,7 +50,7 @@ const themeOptions: Array<{ value: ThemePreference; label: string }> = [
 export function PreferencesPanel({
   updates,
   settings,
-  providerSettings,
+  providerSettings, keyedChannels,
   onSaveProviderSettings,
   providerSwitchBlocked = false,
   providerSyncError,
@@ -180,7 +181,7 @@ export function PreferencesPanel({
                 </div>
               </div>
             )}
-            {section === "providers" && <ProviderChannelsPanel settings={providerSettings} onSave={saveProvider} switchDisabled={providerSwitchBlocked} syncError={providerSyncError} />}
+            {section === "providers" && <ProviderChannelsPanel settings={providerSettings} keyedChannels={keyedChannels} onSave={saveProvider} switchDisabled={providerSwitchBlocked} syncError={providerSyncError} />}
             {section === "runtime" && <RuntimePreferences
               codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} onChangeHome={onChangeHome}
               windowsSandboxReadiness={windowsSandboxReadiness} sandboxSetup={sandboxSetup} onSetupWindowsSandbox={onSetupWindowsSandbox}

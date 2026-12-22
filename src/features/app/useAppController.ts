@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { FuzzyFileSearchResult } from "../../generated/app-server/FuzzyFileSearchResult";
 import {
@@ -17,8 +17,8 @@ import { useComposerSubmission } from "../composer/useComposerSubmission";
 import { useDropPaths } from "../../shared/useDropPaths";
 import { useComposerDraft } from "../composer/useComposerDraft";
 import { useResizablePanels } from "../layout/useResizablePanels";
-import { activeChannel, activeConversation, appendOpenAiBuiltinModels, replaceChannel } from "../models/channels";
-import { gatewayModels } from "../models/gatewayModels";
+import { replaceChannel } from "../models/channels";
+import { createModelDirectory } from "../models/modelDirectory";
 import { useProviderSettingsSave } from "../models/useProviderSettingsSave";
 import type { ModelSettings, PersonalizationSettings, ProviderSettings } from "../models/types";
 import type { PreferencesSection } from "../preferences/PreferencesPanel";
@@ -34,10 +34,7 @@ import { errorMessage } from "../../shared/errors";
 import { useSidebarProjects } from "../threads/useSidebarProjects";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import { reportActivity } from "../../plugins/workspaceActivity";
-import {
-  permissionModeFromThread,
-  providerSettingsFromThread,
-} from "../runtime/authoritativeThreadSettings";
+import { permissionModeFromThread } from "../runtime/authoritativeThreadSettings";
 
 const initialProviderSettings: ProviderSettings = {
   schemaVersion: 2,
@@ -76,23 +73,23 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const [slashSelectedIndex, setSlashSelectedIndex] = useState(0);
   const panels = useResizablePanels();
   const newThreadCwd = pendingProjectPath ?? (loadingDirectory ? null : defaultProjectDirectory?.path ?? null);
-  const conversation = activeConversation(settings);
-  const session = useAgentSession(conversation, draftMode, draftReviewer, newThreadCwd, personalization, settingsReady, id => { setCreatedId(id); setPendingProjectPath(null); });
+  const [keyedChannels, setKeyedChannels] = useState<string[]>();
+  const directory = useMemo(() => createModelDirectory(settings, keyedChannels), [settings, keyedChannels]);
+  const session = useAgentSession(directory.defaultModel, draftMode, draftReviewer, newThreadCwd, personalization, settingsReady,
+    id => { setCreatedId(id); setPendingProjectPath(null); }, directory);
+  const conversation = session.conversation;
   const composer = useComposerDraft(session.codexHome, session.thread?.id ?? "", createdId);
   const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills } = composer;
   const listModels = session.listModels;
-  const provider = activeChannel(settings);
-  const modelVendor = provider?.vendor;
-  const modelCatalog = provider?.catalog;
   const loadModels = useCallback(async () => {
-    if (modelCatalog?.kind === "gateway") {
-      const routes = modelCatalog.models;
-      const core = routes.some(row => row.protocol === "responses") ? await listModels() : [];
-      return gatewayModels(routes, core);
+    if (!directory.needMetadata || keyedChannels?.length === 0) return directory.choices([]);
+    try { return directory.choices(await listModels()); }
+    catch (error) {
+      if (directory.native) throw error;
+      setUiError(`模型参数目录读取失败：${errorMessage(error)}`);
+      return directory.choices([]);
     }
-    const models = await listModels();
-    return modelVendor === "openai" ? appendOpenAiBuiltinModels(models) : models;
-  }, [listModels, modelVendor, modelCatalog]);
+  }, [directory, keyedChannels, listModels]);
   const submission = useComposerSubmission({
     session, composer, setUiError, setSlashMenuDismissed,
     onOpenSketch: options.onOpenSketch,
@@ -120,26 +117,9 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const approvalReviewer = authoritativeThreadSettings?.approvalsReviewer ?? draftReviewer;
   const activeThreadId = session.thread?.id ?? null;
   const readAuthoritativeGoal = session.getThreadGoal;
-  const providerSave = useProviderSettingsSave(settings, setSettings, session, settingsReady, async (next) => {
-    if (!session.thread) return;
-    const model = activeConversation(next);
-    await session.updateThreadSettings({
-      model: model.modelId || null, effort: model.reasoningEffort, summary: model.reasoningSummary,
-      serviceTier: model.serviceTier === "default" ? null : model.serviceTier,
-    });
-  });
-  async function changeModelSettings(next: ModelSettings) {
-    try { await saveModelSettings(next); }
-    catch (error) { setUiError(errorMessage(error)); }
-  }
-
-  async function saveModelSettings(next: ModelSettings, requiresRestart = false) {
-    const channel = activeChannel(settings);
-    if (!channel) return;
-    const nextSettings = replaceChannel(settings, { ...channel, conversation: next });
-    await providerSave.save(nextSettings, requiresRestart);
-  }
-
+  const providerSave = useProviderSettingsSave(settings, setSettings, session, settingsReady,
+    keyedChannels && { ids: keyedChannels, set: setKeyedChannels });
+  const changeModelSettings = session.selectModel;
   const saveProviderSettings = providerSave.save;
   async function saveAdvancedModelSettings({ conversation: next, channelId, requiresRestart }: { conversation: ModelSettings; channelId: string; requiresRestart: boolean }) {
     const target = settings.channels.find((channel) => channel.id === channelId);
@@ -202,6 +182,14 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
         setSettings(normalized);
       })
       .catch((error) => { if (active) setUiError(`模型配置读取失败：${errorMessage(error)}`); });
+    // v1 migration can move the key when loading settings.
+    const loadKeys = loadSettings.then(() => invoke<string[]>("channel_secret_presence")).then(ids => {
+      if (active) setKeyedChannels(ids);
+    }).catch(error => {
+      if (!active) return;
+      setKeyedChannels([]);
+      setUiError(`渠道密钥状态读取失败：${errorMessage(error)}`);
+    });
     const loadPersonalization = invoke<PersonalizationSettings>("load_personalization_settings")
       .then((loaded) => {
         if (!active) return;
@@ -213,16 +201,11 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
         setPreferenceState("failed");
         setUiError(errorMessage(error));
       });
-    void Promise.allSettled([loadSettings, loadPersonalization, loadProjectDirectory()]).then(() => {
+    void Promise.allSettled([loadSettings, loadKeys, loadPersonalization, loadProjectDirectory()]).then(() => {
       if (active && persistedSettings.current) setSettingsReady(true);
     });
     return () => { active = false; directoryRequest.current = null; };
   }, [persistedSettings, loadProjectDirectory]);
-
-  useEffect(() => {
-    if (!authoritativeThreadSettings || !("model" in authoritativeThreadSettings) || providerSave.saving.current) return;
-    setSettings((current) => providerSettingsFromThread(current, authoritativeThreadSettings));
-  }, [authoritativeThreadSettings, providerSave.saving]);
 
   useEffect(() => {
     setUiError("");
@@ -444,7 +427,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     openPreferences,
     modelPickerOpen,
     setModelPickerOpen,
-    settings,
+    settings, keyedChannels, directory,
     conversation,
     setSettings,
     saveAdvancedModelSettings,

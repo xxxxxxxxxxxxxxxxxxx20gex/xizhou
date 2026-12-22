@@ -37,7 +37,7 @@ const session = vi.hoisted(() => ({
   onThreadCreated: undefined as ((id: string) => void) | undefined,
   canSteer: true,
   steer: vi.fn(async () => true),
-  updateThreadSettings: vi.fn(async () => true),
+  selectModel: vi.fn(),
   currentThreadId: (): string | null => session.thread?.id ?? null,
   getThreadGoal: vi.fn(async () => null),
   acquireRuntimeChange: vi.fn(() => () => {}),
@@ -48,7 +48,7 @@ const session = vi.hoisted(() => ({
 vi.mock("../runtime/useAgentSession", () => ({
   useAgentSession: (...args: Parameters<typeof import("../runtime/useAgentSession").useAgentSession>) => {
     session.onThreadCreated = args[6];
-    return session;
+    return { ...session, conversation: args[0] };
   },
 }));
 vi.mock("../../shared/useDropPaths", () => ({ useDropPaths: vi.fn() }));
@@ -257,17 +257,15 @@ it("consumes a standalone /skills but preserves drafts opened from the add menu"
   expect(result.current.draft).toBe("正文 /skills");
 });
 
-it("activates the advanced editor's chosen channel and only closes after restart succeeds", async () => {
+it("sets a new-chat default without changing the current thread or restarting Core", async () => {
   const { result } = renderHook(useAppController);
   const target = { ...channelSettings.channels[0], id: "openai-2", name: "Alternate" };
   act(() => { result.current.setSettings({ ...channelSettings, channels: [...channelSettings.channels, target] }); result.current.setSettingsOpen(true); });
-  session.restart.mockResolvedValueOnce(false);
-  await act(async () => { await expect(result.current.saveAdvancedModelSettings({ conversation: target.conversation, channelId: target.id, requiresRestart: true })).rejects.toThrow("配置已保存"); });
-  expect(result.current.settings.activeChannelId).toBe(target.id);
-  expect(result.current.settingsOpen).toBe(true);
   await act(() => result.current.saveAdvancedModelSettings({ conversation: target.conversation, channelId: target.id, requiresRestart: false }));
+  expect(result.current.settings.activeChannelId).toBe(target.id);
   expect(result.current.settingsOpen).toBe(false);
-  expect(session.restart).toHaveBeenCalledTimes(2);
+  expect(session.restart).not.toHaveBeenCalled();
+  expect(session.selectModel).not.toHaveBeenCalled();
 });
 
 it("saves header width and settings edits without resetting each other", async () => {
@@ -519,7 +517,7 @@ it("keeps both messages if typing begins during withdrawal", async () => {
   expect(result.current.skills).toEqual([{ ...queued.skills[0], offset: result.current.draft.indexOf("original") + 2 }]);
   expect(result.current.draft).toContain("new");
   expect(result.current.conversation.modelId).toBe("gpt-test");
-  expect(session.updateThreadSettings).not.toHaveBeenCalled();
+  expect(session.selectModel).not.toHaveBeenCalled();
   expect(result.current.permissionMode).toBe("full");
 });
 
@@ -536,11 +534,11 @@ it("keeps the catalog mounted through model and effort writes but reloads for a 
   act(() => result.current.setSettings(channelSettings));
   const picker = () => <ModelQuickPicker settings={result.current.conversation} loadModels={result.current.loadModels} onChange={result.current.changeModelSettings} onClose={vi.fn()} />;
   const view = render(picker());
-  const button = await screen.findByRole("button", { name: "gpt-6-sol" });
+  const button = await screen.findByRole("button", { name: /gpt-6-sol OpenAI 官方/ });
   await act(async () => { fireEvent.click(button); });
   view.rerender(picker());
   expect(session.listModels).toHaveBeenCalledOnce();
-  expect(screen.getByRole("button", { name: "gpt-6-sol" })).toBe(button);
+  expect(screen.getByRole("button", { name: /gpt-6-sol OpenAI 官方/ })).toBe(button);
   act(() => result.current.setSettings({ ...channelSettings, channels: [{ ...channelSettings.channels[0], vendor: "deepseek" }] }));
   view.rerender(picker());
   await screen.findByText("暂无可选模型");
@@ -554,10 +552,11 @@ it.each(["full", "workspace", "read"] as const)("preserves %s permission when sw
   };
   const { result } = renderHook(useAppController);
   act(() => result.current.setSettings(channelSettings));
-  session.updateThreadSettings.mockClear();
+  session.selectModel.mockClear();
   await act(() => result.current.changeModelSettings({ ...result.current.conversation, modelId: "other-model", reasoningEffort: "high" }));
   expect(result.current.permissionMode).toBe(mode);
-  expect(session.updateThreadSettings).toHaveBeenCalledWith({ model: "other-model", effort: "high", summary: null, serviceTier: null });
+  expect(session.selectModel).toHaveBeenCalledWith(expect.objectContaining({ modelId: "other-model", reasoningEffort: "high" }));
+  expect(result.current.settings).toEqual(channelSettings);
   session.threadSettings = null;
 });
 it("does not clear identical text retyped while the first send is pending", async () => {

@@ -7,8 +7,8 @@
 - `pnpm test:commit`：用 Git 的 `hook run` 对临时消息验证[提交格式](../../AGENTS.md#提交与复查)和 Git 自动生成的标题。无需启用钩子，不创建提交，不修改本地配置；独立于 `pnpm test:quality`。
 - `pnpm test:quality`：依次运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:amap`、`pnpm build`、`pnpm quality:knip`、兼容组件构建和 Go test/vet、`pnpm bridge:probe`、Rust 检查及 `git diff --check`。需 Bun、Go 和已暂存的 Core。[四协议探针](probe-model-bridge.mjs)从 `src-tauri/binaries` 启动 Core，[完整检查](run-quality-gates.ps1)不会暂存 Core 或构建桌面程序。验证候选版本前先按[升级步骤](../../README.md#升级内核)暂存。
 - 大并发下组件测试偶发超时时，先用 `pnpm test McpStatusPanel` 等命令单独复现。对照运行可在独立 PowerShell 窗口设 `$env:VITEST_MAX_WORKERS=4` 后执行 `pnpm test:quality`。记录两次结果，不放宽断言。
-- `pnpm bridge:stage` 后运行 `pnpm bridge:probe`：使用本机回环模拟四种协议，在临时工作区仅批准读取测试文件，验证同线程切换、工具回传、冷恢复和断管退出。设置 `XIZHOU_BRIDGE_METRICS=1` 另采样 Windows 进程工作集及短时空闲 CPU。
-- 仅在用户明确授权时运行忽略项 `cargo test --manifest-path src-tauri/Cargo.toml --lib probe_named_gateway -- --ignored --nocapture`。只设置 `XIZHOU_PROBE_CHANNEL` 为已激活的 HTTPS 渠道名时只读目录；另指定 `XIZHOU_PROBE_MODEL`（目录中的 ID）和 `XIZHOU_PROBE_PROTOCOL`（responses/chat/claude/gemini）会额外发起一次**可能计费**的短回复测试。不设置密钥环境变量、不触碰真实会话，不包含在日常检查内。
+- `pnpm bridge:stage` 后运行 `pnpm bridge:probe`，使用随包 Core 和本机回环服务模拟四协议，临时工作区仅批准读取测试文件。验证工具回传、同线程换模、冷恢复和断管退出。[双渠道探针](bridge-routing.mjs)另验同名模型、并发切站、历史与密钥隔离。设置 `XIZHOU_BRIDGE_METRICS=1` 另采样 Windows 进程工作集及短时空闲 CPU。
+- 仅在用户明确授权时运行忽略项 `cargo test --manifest-path src-tauri/Cargo.toml --lib probe_named_gateway -- --ignored --nocapture`。只设置 `XIZHOU_PROBE_CHANNEL` 为新对话默认的 HTTPS 渠道名时只读目录；另指定 `XIZHOU_PROBE_MODEL`（目录中的 ID）和 `XIZHOU_PROBE_PROTOCOL`（responses/chat/claude/gemini）会额外发起一次**可能计费**的短回复测试。不设置密钥环境变量、不触碰真实会话，不包含在日常检查内。
 - `pnpm rust:check`：加载 Windows C++ 编译环境，在仓库根目录的 `.codex-shell-cargo-check/` 执行 Cargo check、库测试与严格 Clippy。该目录与桌面构建隔离，不随系统临时目录变化。首次准备见[源码运行](../../README.md#从源码运行)。
 - `pnpm test:protocol-surface`：单独测试协议调用面检查逻辑，不代替[候选内核门禁](../../README.md#升级内核)。
 
@@ -68,7 +68,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 | `pnpm test:explorer-menu-layout` | 1435 | 文件树上下文菜单与窗口边界。 |
 | `pnpm test:image-annotation-layout` | 1435 | 图片批注与草图编辑。 |
 | `pnpm test:pdf-preview` | 固定 1436 | **第三个参数必须是两页 PDF 的绝对路径**。真实 PDF.js 和 Worker 验证渲染、翻页、损坏文件和卸载。 |
-| `pnpm test:channel-layout` | 1435 | 统一新增入口与预设、渠道行操作、编辑、删除确认、同步重试、千项模型搜索、列表与底栏边界、主对话及独立选模、同渠道换模免重启；偏好保存、关于页更新开关与模拟下载、取消及安装失败恢复、关于和高级设置焦点循环与目录请求。 |
+| `pnpm test:channel-layout` | 1435 | 统一新增入口与预设、渠道行操作、编辑、删除确认、同步重试、千项模型搜索、列表与底栏边界、按协议获取和勾选、主对话及独立选模、同名模型搜索、修改新对话默认免重启；偏好保存、关于页更新开关与模拟下载、取消及安装失败恢复、关于和高级设置焦点循环与目录请求。 |
 | `pnpm test:mcp-layout` | 1435 | 列表刷新、表单校验位置、连接切换、两类请求头、窄窗滚动、刷新保留草稿、删除确认与关闭。 |
 | `pnpm test:workspace-dogs` | 1441 | 通过宿主验证欢迎页、停靠和悬浮窗，覆盖模拟导入、改名、删除、动作关联和规则恢复。[精灵图专项](pet-sprites.mjs)检查素材包菜单、键盘焦点与试用重试、小白连播与扩展时序、同规格换图与循环帧替换、编码失败重试、PNG 往返、保存时离开页面及停用后的跨窗同步。[双狗联动](pet-friends.mjs)核对精选来源、扩展帧边界、四尺寸双主题下的预览与动作区布局、按角色试播、动作模板与步骤、任务打断。悬浮菜单仅测右键和键盘命令触发，系统菜单另用 Windows Debug 验收。 |
 | `XIZHOU_TEST_WORKSHOP=1` 下运行 `pnpm test:workspace-dogs` | 1441 | [工坊专项](pet-workshop.mjs)使用真实内置 GIF；端口后可另传原版 GIF 目录。逐张解码、四尺寸双主题切页定位、管理页标题对齐与制作菜单键盘操作、拖放与连线、取消与替换、节点删除与撤销、编排默认展开与选模、目录重试与恢复跟随、内嵌工坊切换会话、后台完成与焦点隔离、模拟插件对话连续编辑与撤销、取消、手改后切会话、冲突两种选择与撤销、失败恢复、工具条焦点与缩放、贴边和未接线试播、素材与整链预览、方案启用和文件往返、停用链引用的 2 秒 GIF 回读与 62 秒 GIF 导出拦截、错误恢复、实际播放器与模拟工作台信号。连播跨模板后进入画布，复测草稿定位、绑定冲突取消和确认替换。 |

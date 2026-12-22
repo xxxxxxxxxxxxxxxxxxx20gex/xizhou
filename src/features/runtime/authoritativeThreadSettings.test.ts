@@ -1,34 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ThreadSettings } from "../../generated/app-server/v2/ThreadSettings";
-import type { ModelSettings, ProviderSettings } from "../models/types";
+import type { ModelSettings } from "../models/types";
 import {
   modelSettingsFromThread,
   permissionModeFromThread,
-  providerSettingsFromThread,
 } from "./authoritativeThreadSettings";
-
-const providerSettings: ProviderSettings = {
-  schemaVersion: 2,
-  activeChannelId: "openai-1",
-  channels: [
-    {
-      id: "openai-1",
-      vendor: "openai",
-      name: "OpenAI 官方",
-      baseUrl: "https://api.openai.com/v1",
-      catalog: { kind: "vendorDefault" },
-      conversation: { modelId: "gpt-a", reasoningEffort: "low", reasoningSummary: null, verbosity: null, serviceTier: "default" },
-    },
-    {
-      id: "deepseek-2",
-      vendor: "deepseek",
-      name: "DeepSeek 官方",
-      baseUrl: "https://api.deepseek.com",
-      catalog: { kind: "vendorDefault" },
-      conversation: { modelId: "deepseek-flash", reasoningEffort: "high", reasoningSummary: "detailed", verbosity: null, serviceTier: "default" },
-    },
-  ],
-};
 
 const current: ModelSettings = {
   modelId: "pending-model",
@@ -67,15 +43,6 @@ function threadSettings(overrides: Partial<ThreadSettings> = {}): ThreadSettings
 }
 
 describe("authoritative Thread settings", () => {
-  it("ignores retired models from a resumed thread but accepts another enabled route", () => {
-    const gateway: ProviderSettings = { ...providerSettings, channels: [{
-      ...providerSettings.channels[0],
-      catalog: { kind: "gateway", models: [{ id: "gpt-a", protocol: "responses" }, { id: "alias", protocol: "chat" }] },
-    }] };
-    expect(providerSettingsFromThread(gateway, threadSettings({ model: "retired" }))).toBe(gateway);
-    expect(providerSettingsFromThread(gateway, threadSettings({ model: "alias" })).channels[0].conversation.modelId).toBe("alias");
-  });
-
   it("applies Core-owned model parameters without replacing provider-only settings", () => {
     expect(modelSettingsFromThread(current, threadSettings())).toEqual({
       ...current,
@@ -99,19 +66,9 @@ describe("authoritative Thread settings", () => {
     expect(modelSettingsFromThread(current, threadSettings({ serviceTier: "future-tier" })).serviceTier).toBe("default");
   });
 
-  it("writes authoritative settings back only into the active channel", () => {
-    const next = providerSettingsFromThread(providerSettings, threadSettings({ model: "gpt-b", effort: "medium" }));
-
-    expect(next.channels[0].conversation).toMatchObject({ modelId: "gpt-b", reasoningEffort: "medium" });
-    expect(next.channels[1]).toEqual(providerSettings.channels[1]);
-    expect(next.activeChannelId).toBe("openai-1");
-  });
-
-  it("keeps other channels untouched when the active channel is not the first one", () => {
-    const switched: ProviderSettings = { ...providerSettings, activeChannelId: "deepseek-2" };
-    const next = providerSettingsFromThread(switched, threadSettings({ model: "deepseek-v4-pro" }));
-
-    expect(next.channels[1].conversation.modelId).toBe("deepseek-v4-pro");
-    expect(next.channels[0]).toEqual(providerSettings.channels[0]);
+  it("applies authoritative parameters without exposing a raw legacy ID to a routed request", () => {
+    const route = { channelId: "one", channelName: "First", originalId: "gpt-a" };
+    const actual = modelSettingsFromThread({ ...current, route, modelId: "xz-one/gpt-a" }, threadSettings({ model: "gpt-a" }));
+    expect(actual).toMatchObject({ modelId: "xz-one/gpt-a", route, reasoningEffort: "high" });
   });
 });

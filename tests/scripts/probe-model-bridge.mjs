@@ -7,6 +7,7 @@ import { createInterface } from "node:readline";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { fixture } from "./bridge-fixtures.mjs";
+import { checkRouting, completeRouting, routesFor, routingUpstream } from "./bridge-routing.mjs";
 
 const binaries = resolve(import.meta.dirname, "../../src-tauri/binaries");
 const temp = await realpath(tmpdir());
@@ -27,6 +28,7 @@ const mock = createServer((req, res) => {
   upstream(req, res).catch(error => { res.destroy(); fail(error); });
 });
 async function upstream(req, res) {
+  if (!req.url.startsWith("/v1")) return routingUpstream(req, res);
   assert.equal(req.url, routes[protocols.indexOf(protocol)]);
   assert.equal(protocol === "claude" ? req.headers["x-api-key"] : req.headers.authorization, protocol === "claude" ? "mock" : "Bearer mock");
   let raw = "";
@@ -55,14 +57,16 @@ try {
   await once(mock, "listening");
   const started = performance.now();
   bridge = run("xizhou-bridge", []);
-  bridge.stdin.write(JSON.stringify({ baseUrl: "http://127.0.0.1:" + mock.address().port + "/v1", key: "mock", models }) + "\n");
+  const mockRoot = "http://127.0.0.1:" + mock.address().port;
+  const channels = [{ prefix: "xz-fixture/", baseUrl: mockRoot + "/v1", key: "mock", models }, ...routesFor(mockRoot)];
+  bridge.stdin.write(JSON.stringify({ channels }) + "\n");
   const [ready] = await timeout(once(createInterface({ input: bridge.stdout }), "line"));
   const { port, token } = JSON.parse(ready);
   console.log("Bridge ready in", Math.round(performance.now() - started), "ms");
   const base = "http://127.0.0.1:" + port + "/v1";
   const blocked = await fetch(base + "/responses", { method: "POST", body: "{}" });
   assert.equal(blocked.status, 403);
-  const args = ['model_provider="gateway"', 'model_providers.gateway.name="Gateway"',
+  const args = ['model_provider="gateway"', 'features.api_key_model_discovery=false', 'check_for_update_on_startup=false', 'model_providers.gateway.name="Gateway"',
     "model_providers.gateway.base_url=" + JSON.stringify(base), 'model_providers.gateway.env_key="OPENAI_API_KEY"',
     'model_providers.gateway.wire_api="responses"', "model_providers.gateway.requires_openai_auth=false",
     "model_providers.gateway.request_max_retries=0", "model_providers.gateway.stream_max_retries=0"];
@@ -94,7 +98,9 @@ try {
       assert.equal(calls, 2);
       approvals++;
       send({ id, result: { decision: "accept" } });
-    } else if (method === "turn/completed") complete(params.turn);
+    } else if (method === "turn/completed") {
+      if (!completeRouting(params.threadId, params.turn)) complete(params.turn);
+    }
     else if (method === "item/completed" && params.item.type === "agentMessage") finalText = params.item.text;
     else if (pending.has(id)) {
       const entry = pending.get(id);
@@ -104,7 +110,7 @@ try {
     }
   }
   await connect();
-  const { thread } = await rpc("thread/start", { model: models[0].id, cwd, sandbox: "read-only", approvalPolicy: "on-request",
+  const { thread } = await rpc("thread/start", { model: "xz-fixture/" + models[0].id, cwd, sandbox: "read-only", approvalPolicy: "on-request",
     dynamicTools: [{ type: "function", name: "xz_probe", description: "Test tool", deferLoading: false,
       inputSchema: { type: "object", properties: { value: { type: "string" } }, required: ["value"], additionalProperties: false } }] });
   for (const entry of models) {
@@ -112,7 +118,7 @@ try {
     calls = executions = approvals = 0;
     finalText = "";
     const done = new Promise(resolveTurn => { complete = resolveTurn; });
-    await rpc("turn/start", { model: entry.id, threadId: thread.id,
+    await rpc("turn/start", { model: "xz-fixture/" + entry.id, threadId: thread.id,
       input: [{ type: "text", text: sequence === 0 ? "first-turn" : "continue", text_elements: [] }] });
     const turn = await timeout(Promise.race([done, failure]));
     assert.equal(turn.status, "completed", turn.error?.message);
@@ -137,6 +143,11 @@ try {
     assert.ok(execution.aggregatedOutput?.includes("Minimal upstream SSE conversations"), "actual file read missing");
   }
   console.log("Cold resume OK");
+  await checkRouting(rpc, async () => {
+    core.stdin.end();
+    await timeout(once(core, "exit"), 5000);
+    await connect();
+  }, cwd, task => timeout(Promise.race([failure, task])));
   if (process.env.XIZHOU_BRIDGE_METRICS === "1") {
     const sample = () => JSON.parse(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
       `Get-Process -Id ${bridge.pid} | Select-Object WorkingSet64,CPU | ConvertTo-Json -Compress`],

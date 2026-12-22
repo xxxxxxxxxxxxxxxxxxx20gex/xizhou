@@ -2,8 +2,8 @@
 
 - 模块职责：维护双向 JSON-RPC 请求、响应、通知和反向请求。
 - 当前状态：主会话、临时侧聊和插件对话复用同一连接。业务接口按[协议与生成类型](protocol-status.md)适配；有生成类型不代表存在业务调用。
-- 最近变更：`searchThreads`、`searchOccurrences` 封装实验性正文查询，标题沿用 `thread/list.searchTerm`。见[历史搜索](workspace-thread-status.md#目录与历史)。
-- 当前接口：Tauri Transport、Thread／Turn、文件读写与监听、Skills、MCP、模型、Review、压缩、目标、Windows 沙箱和 Item 事件。插件工具处理 `item/tool/call`，审批与问答按[审批规则](approvals-status.md)分派。
+- 最近变更：选择模型使用现有 `thread/start`、`turn/start` 和空闲时的 `thread/settings/update`。移除运行中写 `turn/settings/update` 的客户端入口，保留协议生成类型。
+- 当前接口：Tauri Transport、Thread／Turn、文件读写与监听、Skills、MCP、模型、Review、压缩、目标、Windows 沙箱和 Item 事件。`searchThreads`、`searchOccurrences` 负责正文查询，标题沿用 `thread/list.searchTerm`。见[历史搜索](workspace-thread-status.md#目录与历史)。插件工具处理 `item/tool/call`，审批与问答按[审批规则](approvals-status.md)分派。
 - 最后更新：2026-12-22
 
 ## 连接和消息归属
@@ -15,7 +15,7 @@
 - [插件对话](../../src/features/runtime/pluginAgent.ts)按次绑定动态工具，插件管理与桌宠共用临时线程入口，不向主对话注册安装工具。`turn/start` 过滤时保留非托管禁用项；记录上限 256 条，缺少托管包所需的上下文时要求重新打开会话。
 
 - `xizhou-plugin` 不加入普通线程退订集合，完成时不刷新主历史。调用必须匹配进程代际、临时线程、回合及无命名空间的本轮工具名。取消或超时后释放监听，在原连接可用时尝试中断及退订；断开不重放。
-- 渠道和数据目录切换共用重连入口，切换中禁止业务组件自行启动 Core。启动失败仅在已取得进程时请求停止。
+- [路由表或凭据变更](model-config-status.md#保存与切换)与数据目录切换共用重连入口。选择已配置模型或更改新对话默认无需重连。切换中禁止业务组件自行启动 Core，启动失败仅在已取得进程时请求停止。
 - 连接按进程代际隔离。发送 `initialized` 后复核进程身份与连接状态。握手期间退出则启动失败，保持停止，下次显式启动重新握手。
 - [客户端](../../src/features/runtime/appServerClient.ts)用 `RpcNotSentError` 标识排队前插件校验、执行暂停或连接未就绪导致的本地拦截。`RpcResponseError` 表示收到内核拒绝。传输超时或断开时无法判定请求是否执行。
 - 普通分叉先取元数据再分页，回退复用响应和游标并合并通知加载。旧历史例外见[协议状态](protocol-status.md)，消息 ID、占位和编辑见[时间线](timeline-status.md#输入确认与历史编辑)。

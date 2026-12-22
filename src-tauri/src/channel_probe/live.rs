@@ -15,13 +15,13 @@ fn probe_named_gateway() -> Result<(), String> {
         .active_channel()
         .filter(|c| c.name == name)
         .ok_or("Active channel mismatch")?;
-    let endpoint = models_endpoint(&channel.base_url)?;
+    let endpoint = models_endpoint(&channel.base_url, Protocol::Responses)?;
     if !endpoint.starts_with("https://") {
         return Err("HTTPS required".into());
     }
     let key =
         crate::credentials::read_channel_secret(&channel.id)?.ok_or("No channel credential")?;
-    let report = tauri::async_runtime::block_on(fetch_directory(endpoint, &key))
+    let report = tauri::async_runtime::block_on(fetch_directory(endpoint, &key, Protocol::Responses))
         .map_err(|_| "Directory request failed")?;
     println!("status={} models={:?}", report.status, report.model_count);
     report.model_count.ok_or("Invalid model response")?;
@@ -40,19 +40,13 @@ fn probe_named_gateway() -> Result<(), String> {
         };
         probe.catalog = crate::config::ChannelCatalog::Gateway {
             models: vec![
-                ModelRoute {
-                    id: id.clone(),
-                    protocol,
-                },
-                ModelRoute {
-                    id: "probe-unused".into(),
-                    protocol: Protocol::Chat,
-                },
+                ModelRoute::new(id.clone(), protocol),
+                ModelRoute::new("probe-unused".into(), Protocol::Chat),
             ],
         };
         let executable = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("binaries/xizhou-bridge-x86_64-pc-windows-msvc.exe");
-        let local = crate::app_server::bridge::Bridge::launch(&executable, &probe, &key)?
+        let local = crate::app_server::bridge::Bridge::launch(&executable, std::slice::from_ref(&probe), false, &std::collections::BTreeMap::from([(probe.id.clone(), key)]))?
             .ok_or("No bridge")?;
         tauri::async_runtime::block_on(async {
             let client = reqwest::Client::builder()

@@ -10,10 +10,37 @@ pub enum Protocol {
     Gemini,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RouteSource {
+    Directory,
+    Connection,
+    Manual,
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct ModelRoute {
     pub id: String,
     pub protocol: Protocol,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<RouteSource>,
+    #[serde(
+        default,
+        rename = "googleAuth",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub google_auth: bool,
+}
+
+impl ModelRoute {
+    pub fn new(id: String, protocol: Protocol) -> Self {
+        Self {
+            id,
+            protocol,
+            source: None,
+            google_auth: false,
+        }
+    }
 }
 
 pub fn valid_id(id: &str) -> bool {
@@ -40,14 +67,8 @@ pub fn validate(routes: &[ModelRoute]) -> Result<(), String> {
 }
 
 impl super::Channel {
-    pub fn mixed_routes(&self) -> Option<&[ModelRoute]> {
-        match &self.catalog {
-            super::ChannelCatalog::Gateway { models }
-                if models.iter().any(|m| m.protocol != Protocol::Responses) =>
-            {
-                Some(models)
-            }
-            _ => None,
-        }
+    pub fn needs_translation(&self) -> bool {
+        matches!(&self.catalog, super::ChannelCatalog::Gateway { models }
+            if models.iter().any(|r| r.protocol != Protocol::Responses))
     }
 }

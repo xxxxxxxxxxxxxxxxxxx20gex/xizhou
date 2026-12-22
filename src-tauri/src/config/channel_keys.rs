@@ -1,6 +1,5 @@
 use super::{
-    AppHandle, Channel, ChannelSecretChange, ModelSettings, SETTINGS_LOCK, config_path,
-    read_settings_file,
+    AppHandle, ChannelSecretChange, ModelSettings, SETTINGS_LOCK, config_path, read_settings_file,
 };
 use crate::credentials::read_channel_secret;
 
@@ -13,16 +12,19 @@ fn same_destination(settings: &ModelSettings, id: &str, base_url: &str) -> bool 
 
 const REENTER_KEY: &str = "渠道地址已更改，请重新填写 API Key。";
 
-// Hold the same lock as save_model_settings until both values have been read.
-pub(crate) fn active_channel_with_key(app: &AppHandle) -> Result<(Channel, String), String> {
+// Read one consistent snapshot under the same lock as save_model_settings.
+// Never propagate orphaned credentials, including old IDs, to the bridge.
+pub(crate) fn channels_with_keys(
+    app: &AppHandle,
+) -> Result<(ModelSettings, std::collections::BTreeMap<String, String>), String> {
     let _guard = SETTINGS_LOCK.lock().map_err(|_| "模型配置锁不可用")?;
     let settings = read_settings_file(&config_path(app)?)?;
-    let channel = settings
-        .active_channel()
-        .ok_or("尚未配置模型渠道，请先在设置中新增渠道")?;
-    let key = read_channel_secret(&channel.id)?
-        .ok_or_else(|| format!("渠道「{}」尚未保存 API Key", channel.name))?;
-    Ok((channel.clone(), key))
+    let mut keys = crate::credentials::read_channel_secrets()?;
+    keys.retain(|id, key| !key.is_empty() && settings.channels.iter().any(|c| c.id == *id));
+    if keys.is_empty() {
+        return Err("请在设置中添加模型渠道并保存 API Key。".into());
+    }
+    Ok((settings, keys))
 }
 
 pub(crate) fn key_for_destination(

@@ -4,12 +4,15 @@ type ReasoningEffort = string;
 export type Verbosity = "low" | "medium" | "high";
 export type ServiceTier = "default" | "priority" | "flex";
 
-/**
- * 一个渠道自己的对话参数。
- *
- * 每个渠道各持有一份，切换渠道只切换使用哪一份，不会覆盖其他渠道已经调好的值。
- */
+/** 仅供选择器与本次请求使用。渠道配置始终保留上游原始模型 ID。 */
+export interface RouteIdentity {
+  channelId: string;
+  channelName: string;
+  originalId: string;
+}
+
 export interface ModelSettings {
+  route?: RouteIdentity;
   modelId: string;
   reasoningEffort: ReasoningEffort | null;
   reasoningSummary: ReasoningSummary | null;
@@ -20,8 +23,13 @@ export interface ModelSettings {
 export type VendorId = "openai" | "deepseek" | "yunyi" | "gateway";
 
 export type ModelProtocol = "responses" | "chat" | "claude" | "gemini";
-export interface ModelRoute { id: string; protocol: ModelProtocol }
-export interface DiscoveredModel { id: string; protocol: ModelProtocol | null; toolOnly: boolean }
+export interface ModelRoute {
+  id: string;
+  protocol: ModelProtocol;
+  source?: "directory" | "connection" | "manual";
+  googleAuth?: boolean;
+}
+export interface DiscoveredModel { id: string; protocols: ModelProtocol[]; toolOnly: boolean }
 type ChannelCatalog = { kind: "vendorDefault" } | { kind: "file"; path: string } | { kind: "gateway"; models: ModelRoute[] };
 
 /** 渠道 = 路由 + 模型目录 + 该渠道的对话参数。密钥不在这里，只以 `id` 索引系统凭据。 */
@@ -34,10 +42,11 @@ export interface Channel {
   conversation: ModelSettings;
 }
 
-/** 渠道列表与当前激活渠道。同一时刻只有一个渠道生效。 */
+/** activeChannelId 兼容原配置，表示新对话的默认渠道。 */
 export interface ProviderSettings {
   schemaVersion: number;
   activeChannelId: string | null;
+  routed?: boolean;
   channels: Channel[];
 }
 

@@ -1,20 +1,33 @@
 import type { Model } from "../../generated/app-server/v2/Model";
-import type { Channel, ModelRoute } from "./types";
+import type { Channel, ChannelSecretChange, ModelRoute, ProviderSettings } from "./types";
 
-function mixedRoutes(catalog?: Channel["catalog"]) {
-  return catalog?.kind === "gateway" && catalog.models.some(item => item.protocol !== "responses") ? catalog.models : null;
+function routesChanged(before: Channel, after: Channel, multi: boolean) {
+  const a = before.catalog;
+  const b = after.catalog;
+  if (a.kind !== b.kind) return true;
+  if (a.kind !== "gateway" || b.kind !== "gateway") {
+    return multi && before.conversation.modelId !== after.conversation.modelId;
+  }
+  if (a === b) return false;
+  if (!multi && !a.models.some(route => route.protocol !== "responses") &&
+      !b.models.some(route => route.protocol !== "responses")) return false;
+  if (a.models.length !== b.models.length) return true;
+  const previous = new Map(a.models.map(route => [route.id, route]));
+  return b.models.some(route => {
+    const other = previous.get(route.id);
+    return other?.protocol !== route.protocol || !!other.googleAuth !== !!route.googleAuth;
+  });
 }
 
-export function routingChanged(before?: Channel["catalog"], after?: Channel["catalog"]) {
-  if (before === after) return false;
-  // Catalog discovery is fixed at Core startup, even for pure Responses routes.
-  if (before?.kind !== after?.kind) return true;
-  const previous = mixedRoutes(before);
-  const current = mixedRoutes(after);
-  if (!previous || !current) return previous !== current;
-  if (previous.length !== current.length) return true;
-  const protocols = new Map(previous.map(item => [item.id, item.protocol]));
-  return current.some(item => protocols.get(item.id) !== item.protocol);
+// Only connection/bridge changes require replacing the process. Per-thread selection never enters here.
+export function runtimeChange(before: ProviderSettings, after: ProviderSettings, secret?: ChannelSecretChange) {
+  if (secret || before.channels.length !== after.channels.length) return true;
+  return after.channels.some(channel => {
+    const previous = before.channels.find(item => item.id === channel.id);
+    return !previous || previous.vendor !== channel.vendor || previous.baseUrl !== channel.baseUrl
+      || previous.conversation.verbosity !== channel.conversation.verbosity
+      || routesChanged(previous, channel, after.routed || after.channels.length > 1);
+  });
 }
 
 // Gateways expose aliases, not a trusted Codex prompt, context size or tool policy.

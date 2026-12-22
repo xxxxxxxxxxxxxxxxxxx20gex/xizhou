@@ -170,6 +170,7 @@ export function SideChatPanel(props: Props) {
       </div>
       <form className="side-chat-composer" onSubmit={submit}>
         <ComposerResizeHandle inputRef={inputRef} variant="edge" />
+        {chat.modelNotice && <div role="status" className="model-route-notice">{chat.modelNotice}</div>}
         <textarea ref={inputRef} aria-label="侧聊消息" value={draft} onChange={(event) => chat.setDraft(event.target.value)} onKeyDown={handleKeyDown}
           placeholder={!chat.thread ? "正在准备侧聊…" : chat.running ? "可先起草，回复后再发送…" : "输入侧聊消息…"}
           readOnly={preparing || chat.submitting} rows={2} />

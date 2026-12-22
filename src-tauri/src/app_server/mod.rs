@@ -1,5 +1,5 @@
 use crate::codex_home::resolve_codex_home;
-use crate::config::{Channel, ChannelCatalog, VENDOR_DEEPSEEK, active_channel_with_key};
+use crate::config::{Channel, ChannelCatalog, VENDOR_DEEPSEEK, channels_with_keys};
 use crate::runtime::resolve_codex_executable;
 use crate::workspace::resolve_default_project_directory;
 use serde::Serialize;
@@ -26,6 +26,7 @@ struct AppServerSession {
     stdin: ChildStdin,
     channel: Channel,
     bridge: Option<bridge::Bridge>,
+    routed: bool,
     _startup_dir: Option<tempfile::TempDir>,
 }
 
@@ -131,12 +132,26 @@ pub fn app_server_start(
         }
     }
 
-    let (channel, api_key) = active_channel_with_key(&app)?;
+    let (settings, keys) = channels_with_keys(&app)?;
+    let multi = settings.routed;
+    let mut channel = settings.active_channel().cloned().ok_or("请在设置中新增模型渠道。")?;
     let executable = resolve_codex_executable()?;
     let codex_home = resolve_codex_home(&app)?;
     let previous_homes = crate::codex_home::previous_homes(&codex_home)?;
     let personal_plugins = crate::plugin_packages::installed(&codex_home);
-    let catalog_path = crate::catalog::materialize_catalog(&codex_home, &channel.vendor)?;
+    let catalog_path = if multi {
+        crate::catalog::combined_catalog(&codex_home, &executable, &settings.channels)?
+    } else {
+        crate::catalog::materialize_catalog(&codex_home, &channel.vendor)?
+    };
+    if multi {
+        let model_id = channel.conversation.model_id.as_ref()
+            .map(|id| format!("{}{}", bridge::prefix(&channel, true), id));
+        // The per-turn controls and the bridge supply channel-specific defaults.
+        channel.conversation = crate::config::ChannelConversationSettings {
+            model_id, ..Default::default()
+        };
+    }
     // A disconnected workspace drive must not prevent opening other projects.
     // This empty directory is process-only: new threads require an explicit cwd.
     let (process_directory, startup_dir) = match resolve_default_project_directory(&app)?.path {
@@ -158,7 +173,7 @@ pub fn app_server_start(
     let tool_path =
         crate::runtime::bundled_tool_path(&application, std::env::var_os("PATH").as_deref())?;
     let bridge = bridge::Bridge::launch(
-        &application.with_file_name("xizhou-bridge.exe"), &channel, &api_key,
+        &application.with_file_name("xizhou-bridge.exe"), &settings.channels, multi, &keys,
     )?;
     if bridge.is_some() {
         // The session token and conversations must not traverse a configured HTTP proxy.
@@ -169,14 +184,18 @@ pub fn app_server_start(
     }
     let arguments = app_server_arguments(
         &channel, catalog_path.as_deref(), model.as_deref(),
-        bridge.as_ref().map(|b| b.base_url.as_str()),
+        bridge.as_ref().map(|b| b.base_url.as_str()), multi,
     )?;
+    let authentication = match &bridge {
+        Some(bridge) => &bridge.token,
+        None => keys.get(&channel.id).ok_or("请先在模型渠道中保存 API Key。")?,
+    };
     command
         .args(arguments)
         .current_dir(process_directory)
         .env("CODEX_HOME", &codex_home)
         .envs(crate::mcp_credentials::read_environment(&codex_home)?)
-        .env("OPENAI_API_KEY", bridge.as_ref().map_or(&api_key, |b| &b.token))
+        .env("OPENAI_API_KEY", authentication)
         .env("PATH", tool_path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -223,6 +242,7 @@ pub fn app_server_start(
         stdin,
         channel,
         bridge,
+        routed: mixed,
         _startup_dir: startup_dir,
     });
     std::thread::spawn(move || {
@@ -255,14 +275,13 @@ pub fn app_server_start(
     Ok(StartedServer { process, previous_homes, personal_plugins })
 }
 
-/// 把激活渠道翻译成 app-server 启动参数。
-///
-/// provider 是进程级属性，切换渠道意味着重启进程，因此这里只处理单个渠道。
+/// Keep the original provider ID so existing threads can resume after routing changes.
 fn app_server_arguments(
     channel: &Channel,
     catalog_path: Option<&Path>,
     encoded_model: Option<&str>,
     local_url: Option<&str>,
+    routed: bool,
 ) -> Result<Vec<String>, String> {
     const PROVIDER_ID: &str = "codex_shell_gateway";
     let base_url = serde_json::to_string(local_url.unwrap_or(&channel.base_url))
@@ -298,7 +317,7 @@ fn app_server_arguments(
     ]);
     // The app already has the selected gateway IDs. Core otherwise waits for
     // a Codex-format catalog on every cold resume when /models returns data[].
-    if matches!(channel.catalog, ChannelCatalog::Gateway { .. }) {
+    if local_url.is_some() || matches!(channel.catalog, ChannelCatalog::Gateway { .. }) {
         arguments.extend(["-c".to_string(), "features.api_key_model_discovery=false".to_string()]);
     }
     if local_url.is_some() {
@@ -311,7 +330,8 @@ fn app_server_arguments(
             .map_err(|error| format!("模型目录路径编码失败：{error}"))?;
         arguments.extend(["-c".to_string(), format!("model_catalog_json={encoded}")]);
     }
-    if channel.vendor == VENDOR_DEEPSEEK {
+    // Only a channel-aware bridge can filter search per destination.
+    if channel.vendor == VENDOR_DEEPSEEK && !routed {
         arguments.extend(["-c".to_string(), "web_search=\"disabled\"".to_string()]);
     }
     let conversation = &channel.conversation;

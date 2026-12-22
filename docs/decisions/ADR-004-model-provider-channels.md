@@ -1,6 +1,6 @@
 # ADR-004：以厂商分组的渠道承载模型路由，并把对话参数归属到渠道
 
-- 状态：accepted
+- 状态：superseded，已由 [ADR-009](ADR-009-conversation-model-routing.md) 替代
 - 记录日期：2026-09-10
 - 影响范围：模型配置、凭据、Runtime 启动参数、设置 UI
 

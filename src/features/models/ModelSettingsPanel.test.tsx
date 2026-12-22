@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Model } from "../../generated/app-server/v2/Model";
 import type { Channel, ProviderSettings } from "./types";
+import { createModelDirectory } from "./modelDirectory";
 import { ModelSettingsPanel } from "./ModelSettingsPanel";
 
 afterEach(cleanup);
@@ -80,42 +81,14 @@ function renderPanel(overrides: Partial<ComponentProps<typeof ModelSettingsPanel
 }
 
 describe("ModelSettingsPanel", () => {
-  it("selects a saved alias on an inactive gateway before switching channels", async () => {
-    const gateway: Channel = { ...deepSeekChannel, catalog: { kind: "gateway", models: [
-      { id: "deepseek-flash", protocol: "responses" }, { id: "Alias", protocol: "claude" },
-    ] } };
-    const { onSave } = renderPanel({ providerSettings: { ...providerSettings, channels: [openAiChannel, gateway] } });
-    fireEvent.click(screen.getByRole("button", { name: /DeepSeek 官方/ }));
-    expect(screen.queryByLabelText("自定义模型 ID")).toBeNull();
-    fireEvent.click(screen.getByText("模型 · deepseek-flash"));
-    fireEvent.click(screen.getByText("Alias"));
-    fireEvent.click(screen.getByText("保存配置"));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith({
-      channelId: gateway.id, requiresRestart: true, conversation: { ...gateway.conversation, modelId: "Alias" },
-    }));
-  });
-
-  it("defers native parameter calibration until the target gateway is running", async () => {
-    const gateway: Channel = { ...deepSeekChannel, conversation: { ...deepSeekChannel.conversation, serviceTier: "priority", reasoningEffort: "high" },
-      catalog: { kind: "gateway", models: [
-        { id: "deepseek-flash", protocol: "responses" }, { id: "Next", protocol: "responses" },
-      ] } };
-    const { onSave } = renderPanel({ providerSettings: { ...providerSettings, channels: [openAiChannel, gateway] } });
-    fireEvent.click(screen.getByRole("button", { name: /DeepSeek 官方/ }));
-    fireEvent.click(screen.getByText("模型 · deepseek-flash"));
-    fireEvent.click(screen.getByText("Next"));
-    fireEvent.click(screen.getByText("保存配置"));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith({
-      channelId: gateway.id, requiresRestart: true, conversation: { ...gateway.conversation, modelId: "Next" },
-    }));
-  });
-
-  it("preserves tiers while another channel's catalog is unknown", async () => {
-    const { onSave } = renderPanel({ providerSettings: { ...providerSettings, channels: [openAiChannel, { ...deepSeekChannel, conversation: { ...deepSeekChannel.conversation, serviceTier: "priority" } }] } });
-    await screen.findByDisplayValue("custom-model");
-    fireEvent.click(screen.getByRole("button", { name: /DeepSeek 官方/ }));
+  it("sets one saved model as the new-chat default, retaining the original ID and allowing active work", async () => {
+    const directory = createModelDirectory(providerSettings);
+    const { onSave } = renderPanel({ settings: directory.defaultModel, loadModels: async () => directory.choices(await loadModels()), switchDisabled: true });
+    expect(screen.queryByLabelText("渠道选择")).toBeNull();
+    fireEvent.click(screen.getByText(/custom-model ·/));
+    fireEvent.click(await screen.findByRole("button", { name: /deepseek-flash DeepSeek 官方/ }));
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ conversation: expect.objectContaining({ serviceTier: "priority" }) })));
+    expect(onSave).toHaveBeenCalledWith({ conversation: deepSeekChannel.conversation, channelId: deepSeekChannel.id, requiresRestart: false });
   });
 
   it("ignores late catalog failures while saving and keeps the real failure on screen", async () => {
@@ -138,18 +111,15 @@ describe("ModelSettingsPanel", () => {
   it("reports a genuine catalog error only for its own channel", async () => {
     renderPanel({ loadModels: async () => { throw new Error("连接失败"); } });
     expect((await screen.findByRole("alert")).textContent).toContain("连接失败");
-    fireEvent.click(screen.getByRole("button", { name: /DeepSeek 官方/ }));
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("重启执行核心");
   });
 
   it("keeps the draft and reports restart failures", async () => {
     const onClose = vi.fn();
     renderPanel({ onClose, onSave: vi.fn(async () => { throw new Error("重启失败"); }) });
-    fireEvent.change(screen.getByDisplayValue("custom-model"), { target: { value: "keep-me" } });
+    fireEvent.click(screen.getByRole("button", { name: "适中" }));
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
     expect(await screen.findByText("重启失败")).toBeTruthy();
-    expect(screen.getByDisplayValue("keep-me")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "适中" }).getAttribute("aria-pressed")).toBe("true");
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -158,60 +128,12 @@ describe("ModelSettingsPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "适中" }));
     expect(screen.getByRole("button", { name: "保存配置" }).hasAttribute("disabled")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
-    expect(await screen.findByText(/完成后再保存需要重启/)).toBeTruthy();
+    expect(await screen.findByText(/完成后再保存回答详细程度/)).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
     fireEvent.click(screen.getAllByRole("button", { name: "默认" })[1]);
-    expect(screen.queryByText(/完成后再保存需要重启/)).toBeNull();
+    expect(screen.queryByText(/完成后再保存回答详细程度/)).toBeNull();
     expect(screen.getByRole("button", { name: "保存配置" }).hasAttribute("disabled")).toBe(false);
   });
-  it("selects a channel instead of asking for a route and key again", () => {
-    const onManageChannels = vi.fn();
-    renderPanel({ onManageChannels });
-
-    expect(screen.getByText("网关与自定义模型")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /OpenAI 官方/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /DeepSeek 官方/ }));
-    expect(screen.getByRole("button", { name: /DeepSeek 官方/ }).className).toContain("active");
-    expect(screen.getByRole("button", { name: /DeepSeek 官方/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: /OpenAI 官方/ }).getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByRole("group", { name: "渠道选择" }).contains(screen.getByRole("button", { name: "管理渠道" }))).toBe(false);
-
-    fireEvent.click(screen.getByRole("button", { name: "管理渠道" }));
-    expect(onManageChannels).toHaveBeenCalled();
-
-    expect(screen.getByDisplayValue("deepseek-flash")).toBeTruthy();
-    expect(screen.queryByDisplayValue("https://api.deepseek.com")).toBeNull();
-    expect(screen.queryByText("能力模板")).toBeNull();
-  });
-
-  it("requests a restart when the selected channel is not the active one", async () => {
-    const { onSave } = renderPanel();
-    await waitFor(() => expect(screen.getByRole("button", { name: /DeepSeek 官方/ })).toBeTruthy());
-
-    fireEvent.click(screen.getByRole("button", { name: /DeepSeek 官方/ }));
-    fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
-
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith({
-      conversation: deepSeekChannel.conversation,
-      channelId: deepSeekChannel.id,
-      requiresRestart: true,
-    }));
-  });
-
-  it("keeps the other channel's parameters out of the saved payload", async () => {
-    const { onSave } = renderPanel();
-    await waitFor(() => expect(screen.getByRole("button", { name: /DeepSeek 官方/ })).toBeTruthy());
-
-    fireEvent.change(screen.getByDisplayValue("custom-model"), { target: { value: "  next-model  " } });
-    fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
-
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith({
-      conversation: { ...conversation, modelId: "next-model" },
-      channelId: openAiChannel.id,
-      requiresRestart: false,
-    }));
-  });
-
   it("saves native reasoning summary and catalog-declared service tier without restarting", async () => {
     const { onSave } = renderPanel();
 
@@ -262,13 +184,4 @@ describe("ModelSettingsPanel", () => {
     }));
   });
 
-  it("refuses to switch channels while a turn is running", () => {
-    renderPanel({ switchDisabled: true });
-
-    const other = screen.getByRole("button", { name: /DeepSeek 官方/ });
-    expect(other.hasAttribute("disabled")).toBe(true);
-    fireEvent.click(other);
-    expect(other.className).not.toContain("active");
-    expect(other.getAttribute("title")).toContain("完成或中断");
-  });
 });

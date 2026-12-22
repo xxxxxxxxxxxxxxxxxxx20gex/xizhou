@@ -4,6 +4,8 @@ import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { TurnCompletedNotification } from "../../generated/app-server/v2/TurnCompletedNotification";
 import type { TurnStartedNotification } from "../../generated/app-server/v2/TurnStartedNotification";
 import type { ErrorNotification } from "../../generated/app-server/v2/ErrorNotification";
+import { defaultConversation } from "../models/channels";
+import type { ModelDirectory } from "../models/modelDirectory";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import { buildUserInput, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
 import type { AppServerClient } from "./appServerClient";
@@ -22,6 +24,7 @@ interface Props {
   olderCursor?: string | null;
   projectCwd?: string | null;
   settings: ModelSettings;
+  directory?: ModelDirectory;
   personalization?: PersonalizationSettings;
   markThreadRunning: (threadId: string, turnId: string | null, kind: "regular" | "unknown") => void;
   markThreadStopped: (threadId: string) => void;
@@ -65,7 +68,7 @@ async function releaseSideThread(client: AppServerClient | null, threadId: strin
 const MAX_SIDE_CHATS = 10;
 
 export function useSideChat({
-  clientRef, ensureConnected, mainThread, mainTurns, olderCursor, projectCwd, settings, personalization,
+  clientRef, ensureConnected, mainThread, mainTurns, olderCursor, projectCwd, settings, directory, personalization,
   markThreadRunning, markThreadStopped,
 }: Props) {
   const tabsRef = useRef<SideChatTabs | null>(null);
@@ -165,7 +168,9 @@ export function useSideChat({
         lastTurnId = await olderForkPoint(client, mainThread, olderCursor, () => isRetained(entry));
       }
       if (!isRetained(entry)) return false;
-      const model = entry.modelOverride ?? settings;
+      const target = entry.modelOverride ?? settings;
+      const model = directory ? directory.current(target) : target;
+      if (!model) throw new Error("请先选择可用模型。");
       const options = {
         approvalPolicy: "never", approvalsReviewer: "user", permissions: ":read-only",
         model: model.modelId, serviceTier: model.serviceTier, cwd,
@@ -193,6 +198,7 @@ export function useSideChat({
       }
       entry.client = client;
       entry.forkPoint = lastTurnId;
+      entry.historyChannelId = lastTurnId ? directory?.resolve(mainThread?.model ?? "")?.route?.channelId : undefined;
       // Inherited parent turns are context, not messages in the side timeline.
       apply(entry, { type: "loadThread", thread: { ...response.thread, turns: [] } });
       return tabs.active(visibleParentId.current) === entry;
@@ -207,7 +213,7 @@ export function useSideChat({
       if (isRetained(entry)) entry.submitting = false;
       refresh();
     }
-  }, [apply, ensureConnected, isRetained, latestCompleted, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, release, settings, tabs]);
+  }, [apply, ensureConnected, isRetained, latestCompleted, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, release, settings, directory, tabs]);
 
   const setModelOverride = useCallback((model: ModelSettings | null) => {
     const entry = tabs.active(parentId);
@@ -225,7 +231,13 @@ export function useSideChat({
     if (!entry || !threadId || (!message && mentions.length === 0 && images.length === 0) || entry.submitting || entry.running) return false;
     setOpenError(error => error?.parentId === parentId ? null : error);
     const clientId = crypto.randomUUID();
-    const model = entry.modelOverride ?? settings;
+    const target = entry.modelOverride ?? settings;
+    const model = directory ? directory.current(target) : target;
+    if (!model) {
+      entry.error = "请重新选择可用模型。";
+      refresh();
+      return false;
+    }
     entry.submitting = true;
     entry.error = "";
     entry.retryingMessage = null;
@@ -245,6 +257,7 @@ export function useSideChat({
         markThreadRunning(threadId, response.turn.id, "regular");
         entry.running = true;
       }
+      entry.historyChannelId = model.route?.channelId;
       apply(entry, { type: "turnSubmitted", turn: response.turn, clientId, userInput: input, submittedAt });
       return true;
     } catch (error) {
@@ -256,7 +269,7 @@ export function useSideChat({
     } finally {
       if (isRetained(entry)) { entry.submitting = false; refresh(); }
     }
-  }, [apply, ensureConnected, isRetained, markThreadRunning, parentId, settings, tabs]);
+  }, [apply, ensureConnected, isRetained, markThreadRunning, parentId, settings, directory, tabs]);
 
   const setDraft = useCallback((draft: string) => {
     const entry = tabs.active(parentId);
@@ -361,9 +374,15 @@ export function useSideChat({
 
   const entry = tabs.active(parentId);
   const state = entry?.state ?? initialAgentSessionState;
+  const selected = entry?.modelOverride ?? settings;
+  const modelSettings = directory ? directory.current(selected) ?? defaultConversation() : selected;
+  const destination = modelSettings.route;
+  const modelNotice = directory && !destination ? "请重新选择可用模型。"
+    : destination && (entry?.forkPoint || state.turns.length) && entry?.historyChannelId !== destination.channelId
+      ? `下次发送时，「${destination.channelName}」将收到侧聊历史。` : "";
   return {
     thread: state.thread, turns: state.turns,
-    modelSettings: entry?.modelOverride ?? settings, followsMain: !entry?.modelOverride, setModelOverride,
+    modelSettings, modelNotice, followsMain: !entry?.modelOverride, setModelOverride,
     inheritedContext: !!entry?.forkPoint,
     hasNewContext: !!entry?.state.thread && !!latestCompleted && entry.forkPoint !== latestCompleted,
     retryingMessage: entry?.retryingMessage ?? null,

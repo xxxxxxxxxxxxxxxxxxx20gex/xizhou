@@ -29,7 +29,7 @@ pub fn channel_id_is_valid(channel_id: &str) -> bool {
     })
 }
 
-fn read_channel_secrets() -> Result<BTreeMap<String, String>, String> {
+pub(crate) fn read_channel_secrets() -> Result<BTreeMap<String, String>, String> {
     match entry(CHANNEL_SECRETS_ACCOUNT)?.get_password() {
         Ok(value) => {
             serde_json::from_str(&value).map_err(|_| "渠道密钥存储格式无效".to_string())
@@ -64,6 +64,7 @@ pub fn read_channel_secret(channel_id: &str) -> Result<Option<String>, String> {
 pub fn save_channel_secret_with(
     channel_id: String,
     secret: Option<String>,
+    removed: Option<&str>,
     commit: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), String> {
     if !channel_id_is_valid(&channel_id) {
@@ -80,6 +81,10 @@ pub fn save_channel_secret_with(
         .map_err(|_| "渠道密钥存储锁不可用".to_string())?;
     let previous = read_channel_secrets()?;
     let mut values = previous.clone();
+    // An edited endpoint receives a new ID. Retire the old ID in the same reversible write.
+    if let Some(id) = removed {
+        values.remove(id);
+    }
     match secret {
         Some(secret) => {
             values.insert(channel_id, secret.trim().to_string());

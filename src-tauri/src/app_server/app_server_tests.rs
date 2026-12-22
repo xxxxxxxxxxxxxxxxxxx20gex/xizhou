@@ -57,6 +57,7 @@ fn installer_runs_only_after_child_exit() {
             ChannelConversationSettings::default(),
         ),
         _startup_dir: None,
+        routed: false,
         bridge: None,
     });
     state
@@ -85,14 +86,16 @@ fn channel(vendor: &str, base_url: &str, conversation: ChannelConversationSettin
 fn native_routes_do_not_require_a_bridge_and_mixed_routes_do_not_fall_back() {
     use crate::config::gateway::{ModelRoute, Protocol};
     let mut channel = channel(VENDOR_OPENAI, "https://example.invalid/v1", ChannelConversationSettings::default());
-    let launch = |channel: &Channel| super::bridge::Bridge::launch(Path::new("missing-bridge.invalid"), channel, "fixture");
+    let launch = |channel: &Channel| super::bridge::Bridge::launch(
+        Path::new("missing-bridge.invalid"), std::slice::from_ref(channel), false,
+        &std::collections::BTreeMap::from([(channel.id.clone(), "fixture".to_owned())]));
     assert!(launch(&channel).unwrap().is_none());
-    let native = ModelRoute {id:"a".into(), protocol:Protocol::Responses};
+    let native = ModelRoute::new("a".into(), Protocol::Responses);
     channel.catalog = ChannelCatalog::Gateway {models:vec![native.clone()]};
     assert!(launch(&channel).unwrap().is_none());
-    channel.catalog = ChannelCatalog::Gateway {models:vec![native, ModelRoute{id:"b".into(), protocol:Protocol::Chat}]};
+    channel.catalog = ChannelCatalog::Gateway {models:vec![native, ModelRoute::new("b".into(), Protocol::Chat)]};
     assert!(launch(&channel).is_err());
-    let args = app_server_arguments(&channel, None, None, Some("http://127.0.0.1:12345/v1")).unwrap().join(" ");
+    let args = app_server_arguments(&channel, None, None, Some("http://127.0.0.1:12345/v1"), false).unwrap().join(" ");
     assert!(!args.contains("example.invalid"));
     assert!(args.contains("request_max_retries=0") && args.contains("stream_max_retries=0"));
 }
@@ -107,14 +110,14 @@ fn selected_gateway_models_skip_remote_discovery_on_resume() {
         ChannelConversationSettings::default(),
     );
     channel.catalog = ChannelCatalog::Gateway {
-        models: vec![ModelRoute { id: "gpt-test".into(), protocol: Protocol::Responses }],
+        models: vec![ModelRoute::new("gpt-test".into(), Protocol::Responses)],
     };
-    let args = app_server_arguments(&channel, None, None, None).unwrap();
+    let args = app_server_arguments(&channel, None, None, None, false).unwrap();
     assert!(args.windows(2).any(|pair| pair == ["-c", "features.api_key_model_discovery=false"]));
     assert!(!args.iter().any(|arg| arg.starts_with("model_catalog_json=")));
 
     channel.catalog = ChannelCatalog::VendorDefault;
-    let args = app_server_arguments(&channel, None, None, None).unwrap();
+    let args = app_server_arguments(&channel, None, None, None, false).unwrap();
     assert!(!args.iter().any(|arg| arg.contains("api_key_model_discovery")));
 }
 
@@ -129,7 +132,7 @@ fn builds_environment_authenticated_gateway_provider() {
         },
     );
 
-    let arguments = app_server_arguments(&channel, None, Some("\"model-id\""), None)
+    let arguments = app_server_arguments(&channel, None, Some("\"model-id\""), None, false)
         .expect("gateway arguments should be encoded");
 
     assert_eq!(
@@ -174,7 +177,7 @@ fn omits_the_model_override_when_the_channel_has_no_default_model() {
     );
 
     let arguments =
-        app_server_arguments(&channel, None, None, None).expect("arguments should be encoded");
+        app_server_arguments(&channel, None, None, None, false).expect("arguments should be encoded");
 
     assert!(!arguments.iter().any(|argument| argument.starts_with("model=")));
     assert_eq!(
@@ -204,6 +207,7 @@ fn injects_the_deepseek_catalog_and_disables_web_search() {
         Some(Path::new("C:/data/deepseek-models.json")),
         Some("\"deepseek-flash\""),
         None,
+        false,
     )
     .expect("deepseek arguments should be encoded");
 
@@ -222,6 +226,16 @@ fn injects_the_deepseek_catalog_and_disables_web_search() {
 }
 
 #[test]
+fn keeps_single_site_deepseek_search_policy_when_translating_protocols() {
+    let channel = channel(VENDOR_DEEPSEEK, "https://api.deepseek.com", ChannelConversationSettings::default());
+    let local = Some("http://127.0.0.1:12345/v1");
+    let args = app_server_arguments(&channel, None, None, local, false).unwrap();
+    assert!(args.iter().any(|arg| arg == "web_search=\"disabled\""));
+    let routed = app_server_arguments(&channel, None, None, local, true).unwrap();
+    assert!(!routed.iter().any(|arg| arg.starts_with("web_search=")));
+}
+
+#[test]
 fn keeps_openai_on_the_core_catalog_and_web_search() {
     let channel = channel(
         VENDOR_OPENAI,
@@ -230,7 +244,7 @@ fn keeps_openai_on_the_core_catalog_and_web_search() {
     );
 
     let arguments =
-        app_server_arguments(&channel, None, None, None).expect("arguments should be encoded");
+        app_server_arguments(&channel, None, None, None, false).expect("arguments should be encoded");
 
     assert!(!arguments.iter().any(|argument| argument.starts_with("web_search=")));
     assert!(!arguments.iter().any(|argument| argument.starts_with("model_catalog_json=")));
@@ -250,7 +264,7 @@ fn includes_explicit_model_parameters() {
         },
     );
 
-    let arguments = app_server_arguments(&channel, None, Some("\"model-id\""), None)
+    let arguments = app_server_arguments(&channel, None, Some("\"model-id\""), None, false)
         .expect("model arguments should be encoded");
 
     assert!(arguments.ends_with(&[

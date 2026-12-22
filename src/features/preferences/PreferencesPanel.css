@@ -90,7 +90,7 @@
   .preferences-content { padding: 18px; }
 }
 
-.channels-heading, .channel-preset, .channel-row-title, .channel-connection, .channel-editor-actions, .channel-manual {
+.channels-heading, .channel-preset, .channel-row-title, .channel-connection, .channel-editor-actions {
   display: flex; align-items: center; gap: var(--space-2);
 }
 .channels-heading { justify-content: space-between; min-height: var(--control-height); margin-bottom: var(--space-4); }
@@ -107,12 +107,11 @@
   padding: var(--space-3) var(--space-4);
 }
 .channel-row + .channel-row { border-top: 1px solid var(--border-subtle); }
-.channel-row.active { background: var(--surface-selected); }
 .channel-row-main { min-width: 0; }
 .channel-row-main strong { display: block; overflow: hidden; color: var(--text-primary); font-size: var(--text-ui); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .channel-row-main small { display: block; overflow: hidden; margin-top: 3px; color: var(--text-muted); font-size: var(--text-label); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .channel-row-actions { display: flex; align-items: center; gap: var(--space-1); }
-.channel-row-actions > :first-child { width: 5em; margin-right: var(--space-1); font-size: var(--text-label); }
+.channel-row-actions .channel-active-flag { color: var(--text-muted); margin-right: var(--space-1); font-size: var(--text-label); }
 .channel-row-actions .danger:is(:hover:enabled, :focus-visible) { color: var(--accent-danger); }
 .channel-active-flag { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); color: var(--text-primary); }
 .channel-confirm { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
@@ -129,10 +128,8 @@
 .channel-editor input:not([type=checkbox]) { width: 100%; }
 .preferences-providers select { height: var(--control-height-compact); font-size: var(--text-label); cursor: pointer; }
 .preferences-providers :is(input, select, summary, button):focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
-.channel-connection { justify-content: space-between; padding-left: calc(5.5rem + var(--space-3)); }
+.channel-connection select { flex: 1; min-width: 0; height: var(--control-height); font-size: var(--text-ui); }
 .channel-connection button { flex: none; min-width: 7em; }
-.channel-manual { align-self: start; border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }
-.channel-manual .preferences-field { flex: 1; min-width: 0; }
 .channel-editor-actions { justify-content: flex-end; padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
 .channel-editor-actions button { min-width: 6em; flex: none; }
 .channel-editor-actions > span {

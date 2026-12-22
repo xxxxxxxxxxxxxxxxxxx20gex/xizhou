@@ -35,6 +35,7 @@ export function useAgentCommands(
   projectCwd: string | null,
   markThreadRunning: (threadId: string, turnId: string | null, kind: RunningTurnKind) => void,
   markThreadStopped: (threadId: string) => void,
+  ensureModelThread = ensureActiveThread,
 ) {
   const listSkills = useCallback(async (forceReload = false): Promise<SkillMetadata[]> => {
     const client = await ensureConnected();
@@ -89,7 +90,7 @@ export function useAgentCommands(
   }, [clientForThread, currentThreadId]);
 
   const compactThread = useCallback(async () => {
-    const { client, threadId } = await ensureActiveThread();
+    const { client, threadId } = await ensureModelThread();
     markThreadRunning(threadId, null, "compact");
     try {
       await client.compactThread({ threadId });
@@ -97,7 +98,7 @@ export function useAgentCommands(
       markThreadStopped(threadId);
       throw error;
     }
-  }, [ensureActiveThread, markThreadRunning, markThreadStopped]);
+  }, [ensureModelThread, markThreadRunning, markThreadStopped]);
 
   const getThreadGoal = useCallback(async (): Promise<ThreadGoal | null> => {
     const threadId = currentThreadId();

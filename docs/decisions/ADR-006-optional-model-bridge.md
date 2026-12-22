@@ -1,6 +1,6 @@
 # ADR-006：只为需要转换的渠道启动模型协议兼容组件
 
-- 状态：accepted
+- 状态：superseded，已由 [ADR-009](ADR-009-conversation-model-routing.md) 替代
 - 记录日期：2026-12-20
 - 影响范围：补充 [ADR-004](ADR-004-model-provider-channels.md) 的模型目录与进程边界，不改变单激活渠道、凭据归属或 Core 职责。
 

@@ -21,44 +21,70 @@ import (
 )
 
 type route struct {
-	ID       string
-	Protocol string
+	ID         string
+	Protocol   string
+	GoogleAuth bool
 }
+type channel struct {
+	Prefix        string
+	BaseURL       string
+	Key           string
+	Models        []route
+	Verbosity     string
+	DisableSearch bool
+}
+
 type config struct {
-	BaseURL string
-	Key     string
-	Models  []route
+	Channels []channel
 }
+
+type destination struct {
+	*channel
+	route
+}
+
 type bridge struct {
-	root   string
 	token  string
-	key    string
-	routes map[string]string
+	routes map[string]destination
 	client *http.Client
 	slots  chan struct{}
 }
 
 func newBridge(cfg config) (*bridge, error) {
-	u, err := url.Parse(strings.TrimRight(cfg.BaseURL, "/"))
-	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery || cfg.Key == "" || len(cfg.Models) == 0 || len(cfg.Models) > 1000 {
-		return nil, errors.New("invalid gateway")
+	if len(cfg.Channels) == 0 {
+		return nil, errors.New("no channels")
 	}
-	local := u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1"
-	if u.Scheme != "https" && !(u.Scheme == "http" && local) {
-		return nil, errors.New("invalid transport")
+	routes := make(map[string]destination)
+	prefixes := make(map[string]bool)
+	for i := range cfg.Channels {
+		ch := &cfg.Channels[i]
+		u, err := url.Parse(strings.TrimRight(ch.BaseURL, "/"))
+		if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery || ch.Key == "" || len(ch.Models) == 0 || len(ch.Models) > 1000 {
+			return nil, errors.New("invalid gateway")
+		}
+		local := u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1"
+		if u.Scheme != "https" && !(u.Scheme == "http" && local) {
+			return nil, errors.New("invalid transport")
+		}
+		if prefixes[ch.Prefix] || (ch.Prefix == "" && len(cfg.Channels) > 1) ||
+			(ch.Prefix != "" && (!strings.HasSuffix(ch.Prefix, "/") || strings.Count(ch.Prefix, "/") != 1)) {
+			return nil, errors.New("invalid route prefix")
+		}
+		prefixes[ch.Prefix] = true
+		ch.BaseURL = u.String()
+		for _, m := range ch.Models {
+			alias := ch.Prefix + m.ID
+			if !validModel(m.ID, m.Protocol) || routes[alias].channel != nil || !validProtocol(m.Protocol) {
+				return nil, errors.New("invalid model")
+			}
+			routes[alias] = destination{ch, m}
+		}
 	}
 	token := make([]byte, 32)
-	if _, err = rand.Read(token); err != nil {
+	if _, err := rand.Read(token); err != nil {
 		return nil, err
 	}
-	routes := make(map[string]string, len(cfg.Models))
-	for _, m := range cfg.Models {
-		if !validModel(m.ID, m.Protocol) || routes[m.ID] != "" || !validProtocol(m.Protocol) {
-			return nil, errors.New("invalid model")
-		}
-		routes[m.ID] = m.Protocol
-	}
-	return &bridge{root: u.String(), token: hex.EncodeToString(token), key: cfg.Key, routes: routes,
+	return &bridge{token: hex.EncodeToString(token), routes: routes,
 		slots: make(chan struct{}, 8),
 		client: &http.Client{
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -80,7 +106,7 @@ func validModel(id, protocol string) bool {
 
 func main() {
 	// A dedicated pipe carries the upstream key once. Never log SDK payloads.
-	input := bufio.NewReader(io.LimitReader(os.Stdin, 1024*1024))
+	input := bufio.NewReader(io.LimitReader(os.Stdin, 8*1024*1024))
 	line, err := input.ReadBytes('\n')
 	if err != nil {
 		os.Exit(1)
@@ -137,9 +163,21 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Model  string
 		Stream bool
 	}
-	if json.Unmarshal(raw, &req) != nil || b.routes[req.Model] == "" {
-		reject(w, 400, "该模型尚未在当前渠道启用，请在渠道设置中选择模型。")
+	if json.Unmarshal(raw, &req) != nil {
+		reject(w, 400, "模型请求格式无效。")
 		return
 	}
-	b.forward(w, r, raw, req.Model, b.routes[req.Model], req.Stream)
+	target, ok := b.routes[req.Model]
+	if !ok {
+		reject(w, 400, "模型或渠道不可用，请重新选择模型或检查渠道密钥。")
+		return
+	}
+	if target.Prefix != "" {
+		raw, err = target.upstreamBody(raw)
+		if err != nil {
+			reject(w, 400, err.Error())
+			return
+		}
+	}
+	b.forward(w, r, raw, target, req.Stream)
 }

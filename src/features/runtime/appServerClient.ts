@@ -59,8 +59,6 @@ import type { ThreadTurnsListParams } from "../../generated/app-server/v2/Thread
 import type { ThreadTurnsListResponse } from "../../generated/app-server/v2/ThreadTurnsListResponse";
 import type { ThreadSettingsUpdateParams } from "../../generated/app-server/v2/ThreadSettingsUpdateParams";
 import type { ThreadSettingsUpdateResponse } from "../../generated/app-server/v2/ThreadSettingsUpdateResponse";
-import type { TurnSettingsUpdateParams } from "../../generated/app-server/v2/TurnSettingsUpdateParams";
-import type { TurnSettingsUpdateResponse } from "../../generated/app-server/v2/TurnSettingsUpdateResponse";
 import type { ThreadQueueUpdateParams, ThreadQueueUpdateResponse, ThreadQueueReorderParams, ThreadQueueReorderResponse } from "../../generated/app-server/v2";
 import type { ThreadQueueAddParams } from "../../generated/app-server/v2/ThreadQueueAddParams";
 import type { ThreadQueueAddResponse } from "../../generated/app-server/v2/ThreadQueueAddResponse";
@@ -312,10 +310,6 @@ export class AppServerClient {
 
   updateThreadSettings(params: ThreadSettingsUpdateParams) {
     return this.request<ThreadSettingsUpdateResponse>("thread/settings/update", params);
-  }
-
-  updateTurnSettings(params: TurnSettingsUpdateParams) {
-    return this.request<TurnSettingsUpdateResponse>("turn/settings/update", params);
   }
 
   async addQueuedSubmission(params: ThreadQueueAddParams) {

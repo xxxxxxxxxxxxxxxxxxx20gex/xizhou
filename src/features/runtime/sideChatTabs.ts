@@ -13,6 +13,7 @@ export interface SideChatEntry {
   draft: string;
   draftVersion: number;
   completedTurnId: string | null;
+  historyChannelId?: string;
   modelOverride: ModelSettings | null;
   forkPoint: string | null;
   retryingMessage: string | null;

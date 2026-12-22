@@ -20,32 +20,37 @@ var formats = map[string]tr.Format{
 
 func validProtocol(protocol string) bool { return formats[protocol] != "" }
 
-func (b *bridge) endpoint(format tr.Format, model string, stream bool) string {
+func (d destination) endpoint(format tr.Format, stream bool) string {
+	root, model := d.BaseURL, d.ID
 	switch format {
 	case tr.FormatOpenAI:
-		return b.root + "/chat/completions"
+		return root + "/chat/completions"
 	case tr.FormatClaude:
-		return b.root + "/messages"
+		if u, _ := url.Parse(root); u.Path == "" {
+			root += "/v1"
+		}
+		return root + "/messages"
 	case tr.FormatGemini:
 		method := ":generateContent"
 		if stream {
 			method = ":streamGenerateContent?alt=sse"
 		}
-		root := strings.TrimSuffix(b.root, "/v1")
+		root = strings.TrimSuffix(root, "/v1")
 		if !strings.HasSuffix(root, "/v1beta") {
 			root += "/v1beta"
 		}
 		return root + "/models/" + url.PathEscape(strings.TrimPrefix(model, "models/")) + method
 	default:
-		return b.root + "/responses"
+		return root + "/responses"
 	}
 }
 
 const maxReply = 32 << 20
 
-func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, model, protocol string, stream bool) {
-	format := formats[protocol]
-	address := b.endpoint(format, model, stream)
+func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, target destination, stream bool) {
+	model := target.ID
+	format := formats[target.Protocol]
+	address := target.endpoint(format, stream)
 	if strings.HasSuffix(r.URL.Path, "/compact") {
 		if format != responses {
 			reject(w, 400, "当前协议无法远程压缩，请保留此会话并切回原模型或新建对话。")
@@ -79,13 +84,18 @@ func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, mod
 		req.Header.Set("Accept", "text/event-stream")
 	}
 	if format == tr.FormatClaude {
-		req.Header.Set("X-Api-Key", b.key)
+		req.Header.Set("X-Api-Key", target.Key)
 		req.Header.Set("Anthropic-Version", "2023-06-01")
+	} else if format == tr.FormatGemini && target.GoogleAuth {
+		req.Header.Set("X-Goog-Api-Key", target.Key)
 	} else {
-		req.Header.Set("Authorization", "Bearer "+b.key)
+		req.Header.Set("Authorization", "Bearer "+target.Key)
 	}
 	if format == responses {
 		for _, key := range []string{"User-Agent", "OpenAI-Beta", "session_id", "originator", "x-codex-turn-state", "x-codex-turn-metadata", "x-client-request-id"} {
+			if target.Prefix != "" && (key == "x-codex-turn-state" || key == "session_id" || key == "x-codex-turn-metadata") {
+				continue
+			}
 			if v := r.Header.Get(key); v != "" {
 				req.Header.Set(key, v)
 			}
@@ -119,15 +129,18 @@ func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, mod
 	}
 	if format == responses {
 		for _, key := range []string{"Content-Type", "x-request-id", "x-codex-turn-state", "x-models-etag", "openai-model"} {
+			if target.Prefix != "" && (key == "x-codex-turn-state" || key == "openai-model") {
+				continue
+			}
 			if v := res.Header.Get(key); v != "" {
 				w.Header().Set(key, v)
 			}
 		}
 		w.WriteHeader(res.StatusCode)
 		if stream {
-			_, _ = io.Copy(flushingWriter{w}, io.LimitReader(res.Body, maxReply))
+			target.relayResponses(flushingWriter{w}, res.Body)
 		} else {
-			_, _ = w.Write(data)
+			_, _ = w.Write(target.scopeOutput(data))
 		}
 		return
 	}

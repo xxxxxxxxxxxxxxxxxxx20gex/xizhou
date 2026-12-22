@@ -26,6 +26,8 @@ interface Props {
   ensureConnected: () => Promise<AppServerClient>;
   ensureActiveThread: () => Promise<{ client: AppServerClient; threadId: string }>;
   settings: ModelSettings;
+  modelError?: string;
+  onModelAccepted?: (threadId: string, model: ModelSettings) => void;
   personalization?: PersonalizationSettings;
   permissionMode: PermissionMode;
   approvalReviewer: ApprovalReviewerMode;
@@ -89,6 +91,7 @@ export function useTurnExecution(props: Props) {
     props.setSubmitting(true);
     props.setError("");
     try {
+      if (props.modelError) throw new Error(props.modelError);
       if (!activeThreadId && !props.projectCwd) throw new Error("工作目录未就绪，请检查运行环境中的普通对话工作目录，或选择项目。");
       const input = validatedUserInput(message, mentions, skills, images);
       const submittedAt = Date.now() / 1_000;
@@ -121,7 +124,7 @@ export function useTurnExecution(props: Props) {
         props.threadIdRef.current = threadId;
         subscriptions.add(threadId);
         const preview = message || mentions[0]?.name || images[0]?.name || "附件";
-        const optimisticThread = { ...response.thread, preview: response.thread.preview || preview };
+        const optimisticThread = { ...response.thread, model: props.settings.modelId || response.model, preview: response.thread.preview || preview };
         props.onThreadCreated?.(threadId);
         props.dispatch({
           type: "loadThread", thread: optimisticThread, permissions: threadPermissions(response),
@@ -152,6 +155,7 @@ export function useTurnExecution(props: Props) {
       if (objective) {
         try {
           const result = await client.activateGoal({ threadId, input, ...turnModelParams(props.settings) }, objective);
+          if (isCurrent()) props.onModelAccepted?.(threadId, props.settings);
           if (isCurrent()) props.dispatch({ type: "threadGoalUpdated", notification: { threadId, goal: result.goal } });
           return isCurrent();
         } catch (error) {
@@ -172,6 +176,7 @@ export function useTurnExecution(props: Props) {
         if (error instanceof RpcResponseError || error instanceof RpcNotSentError) throw error;
         throw new Error("发送结果待核对，草稿已保留。请重新打开会话查看最近回复。 " + errorMessage(error));
       });
+      if (isCurrent()) props.onModelAccepted?.(threadId, props.settings);
       if (isCurrent() && firstModel) props.titles?.started(threadId, response.turn.id);
       if (!isCurrent() || props.threadIdRef.current !== threadId) return true;
       if (props.completedTurnIdRef.current !== response.turn.id && response.turn.status === "inProgress") {
