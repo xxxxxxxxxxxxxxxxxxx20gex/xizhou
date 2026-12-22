@@ -46,14 +46,14 @@ fn attention_icon(count: u32, tray: bool) -> Image<'static> {
             pixels[start..start + row.len()].copy_from_slice(row);
         }
     }
-    let (start_degrees, orbit) = if tray { (-45.0, 20.0) } else { (-150.0, 17.5) };
+    let orbit = if tray { 20.0 } else { 17.5 };
     let slots = count.min(SLOTS);
     for i in 0..slots {
-        let angle = (start_degrees + 360.0 * i as f32 / SLOTS as f32).to_radians();
-        let cx = SIZE as f32 / 2.0 + orbit * angle.cos();
-        let cy = SIZE as f32 / 2.0 + orbit * angle.sin();
+        let angle = std::f32::consts::TAU * i as f32 / SLOTS as f32;
+        let cx = SIZE as f32 / 2.0 + orbit * angle.sin();
+        let cy = SIZE as f32 / 2.0 - orbit * angle.cos();
         let radius = match (tray, slots, i + 1 == slots) {
-            (false, 1, _) => 6.8,
+            (false, 1, _) => 6.5,
             (false, _, true) => 3.9,
             (true, _, false) => 2.7,
             _ => 3.3,
@@ -99,21 +99,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn taskbar_arc_grows_clockwise_and_stops_at_one_ring() {
-        for count in 1..=SLOTS {
-            let icon = attention_icon(count, false);
-            let red = |x: usize, y: usize| icon.rgba()[(y * SIZE + x) * 4 + 3] > 200;
-            assert!(red(8, 15));
-            assert_eq!(red(24, 6), count >= 3);
-            assert_eq!(red(41, 24), count >= 6);
-            assert_eq!(red(24, 41), count >= 9);
-            assert_eq!(red(6, 24), count >= 12);
-            assert!(!red(24, 24));
+    fn dots_start_at_twelve_oclock_and_grow_clockwise_on_both_icons() {
+        for (tray, edge) in [(false, 6), (true, 4)] {
+            for count in 0..=SLOTS {
+                let icon = attention_icon(count, tray);
+                let red = |x: usize, y: usize| {
+                    let pixel = &icon.rgba()[(y * SIZE + x) * 4..];
+                    pixel[..3] == [248, 63, 70] && pixel[3] > 200
+                };
+                assert_eq!(red(24, edge), count >= 1);
+                assert_eq!(red(33, edge + 3), count >= 2);
+                assert_eq!(red(SIZE - edge - 1, 24), count >= 4);
+                assert_eq!(red(24, SIZE - edge - 1), count >= 7);
+                assert_eq!(red(edge, 24), count >= 10);
+                assert_eq!(red(14, edge + 3), count == 12);
+                assert!(!red(24, 24));
+            }
+            assert_eq!(
+                attention_icon(SLOTS, tray).rgba(),
+                attention_icon(u32::MAX, tray).rgba()
+            );
         }
-        assert_eq!(
-            attention_icon(SLOTS, false).rgba(),
-            attention_icon(u32::MAX, false).rgba()
-        );
     }
 
     #[test]

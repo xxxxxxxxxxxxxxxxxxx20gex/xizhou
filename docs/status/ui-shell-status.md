@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：任务栏与托盘按未读或待处理的主会话数显示红点。收起后重新显示主窗会恢复角标，系统通知关闭时仍可显示红点。
+- 最近变更：查看已读的完成或已停止会话不会点亮状态点。任务栏角标和托盘的首颗红点都从各自圆环的正上方开始。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-22
 
@@ -41,9 +41,9 @@
 
 ![主会话状态、图标红点、Windows 通知与返回原窗口的条件](../diagrams/task-return.svg)
 
-- [主会话事件](../../src/features/runtime/useAgentSession.ts)保留应用内待办和内核未读回执。审批、待回答优先于排队与运行。按会话暂存最近 128 个状态结果，未加载的旧会话不据空闲状态推算成功。
+- [主会话事件](../../src/features/runtime/useAgentSession.ts)保留应用内待办和内核未读回执。审批、待回答优先于排队与运行。只暂存最近 128 个失败或待答状态。完成与停止清除这些状态，正常历史只根据未读回执显示蓝色圆环。系统完成通知独立判断。
 - 主标题和活跃历史共用[会话圆点](../../src/features/threads/ThreadIndicator.tsx)，悬停显示状态及待发数，未读使用蓝色圆环。[图标红点](../../src/features/window/useTaskbarBadge.ts)复用这份状态，按已加载的活跃主会话和当前打开的会话去重，排除隐藏项目。未读、待审批、待回答均计入，单纯排队或执行不计入。无额外历史扫描，关闭偏好、断开或归零立即清除。
-- [主窗命令](../../src-tauri/src/window_icon.rs) `set_taskbar_badge` 只接收数量。Windows 为固定快捷方式定位任务栏角标，托盘则在完整标志外围绘制。顺时针最多 12 颗，悬停托盘显示准确计数。[恢复主窗](../../src-tauri/src/window_tray.rs)时发送 `taskbar-restore`，界面延迟 300 毫秒合并正数更新，等任务栏按钮重建和前台已读回执。
+- [主窗命令](../../src-tauri/src/window_icon.rs) `set_taskbar_badge` 只接收数量。Windows 为固定快捷方式定位任务栏角标，托盘则在完整标志外围绘制。均从 12 点方向顺时针增加，最多 12 颗，悬停托盘显示准确计数。[恢复主窗](../../src-tauri/src/window_tray.rs)时发送 `taskbar-restore`，界面延迟 300 毫秒合并正数更新，等任务栏按钮重建和前台已读回执。
 - [提醒调度](../../src/features/runtime/taskReminders.ts)仅在主窗后台、偏好开启时提交事件分类和随机标识。最终结果延迟 1.2 秒合并，工具进度、重试、停止和自动续答不逐步通知。最多暂存 64 个待确认结果和 512 个去重键。
 - [Windows 通知](../../src-tauri/src/task_notifications.rs)检查主窗口与系统权限，使用应用现有标识，静音且无正文、路径、命令或凭据。系统拒绝时仍可从应用内处理。个性化中的 `taskNotifications` 缺省开启，系统未允许时提供「打开系统设置」。
 - 免安装运行可能缺少[开始菜单快捷方式](../../src-tauri/installer/brand-migration.nsh)。Windows 允许发送且应用标识未注册时，在当前用户的 `Software\Classes\AppUserModelId` 下用同一标识临时登记显示名，注册表配置单元卸载时清除。已有注册和通知权限保持原样。登记失败仍尝试通过原标识投递。

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ServerInteractionPayload } from "../interactions/serverInteractionStore";
 import { buildQuestionReply } from "./asyncQuestionReply";
-import { turnOutcome } from "./liveTurns";
+import { turnAttention } from "./liveTurns";
 import { TaskReminders } from "./taskReminders";
 import { fakeTurn } from "./sideChatTestFixtures";
 
@@ -101,9 +101,9 @@ it("clears the question dot only after a matching answer has been confirmed", ()
   const text = buildQuestionReply("item", questions, ["确认"]);
   turn.items.push({ type: "agentMessage", id:"item", questions, text:"", phase:null, moderation:null, memoryCitation:null, delivery:null },
     { type:"userMessage", id:"local-user:1", clientId:null, content:[{type:"text", text, text_elements:[]}] });
-  expect(turnOutcome(turn)).toBe("question");
+  expect(turnAttention(turn)).toBe("question");
   turn.items[1].id = "confirmed";
-  expect(turnOutcome(turn)).toBe("completed");
+  expect(turnAttention(turn)).toBeUndefined();
   reminders.completed("a", turn);
   vi.advanceTimersByTime(2000);
   expect(deliver.mock.calls.map(([kind]) => kind)).toEqual(["completed"]);

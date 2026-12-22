@@ -103,7 +103,7 @@ it("counts visible main conversations once across unread, approval and question 
   act(() => store.dismiss(2));
   wait();
   expect(badges().pop()).toEqual({ count: 1 });
-  act(() => result.current.liveTurns.mark("thread-b", "completed"));
+  act(() => result.current.liveTurns.finish("thread-b", turn("done", "completed")));
   expect(badges().pop()).toEqual({ count: 0 });
   expect(client.listThreads).toHaveBeenCalledTimes(2);
   expect(client.startTurn).not.toHaveBeenCalled();
@@ -211,7 +211,30 @@ it("returns from the first search hit in B to a pending request in A and keeps B
   expect(client.startTurn).not.toHaveBeenCalled();
 });
 
-it("reflects the latest outcome and prioritizes pending answers over ordinary progress", async () => {
+it("does not turn a completed history item into a new notification on open", async () => {
+  const { result, client } = harness();
+  const row = thread("thread-a");
+  const resume = client.resumeThread.getMockImplementation()!;
+  client.resumeThread.mockImplementation(async params => {
+    const response = await resume(params);
+    response.initialTurnsPage.data = [turn("saved", "completed")];
+    return response;
+  });
+  const status = () => result.current.indicator(row);
+  await act(async () => { await result.current.openThread(row.id); });
+  expect(status()).toBeUndefined();
+  act(() => result.current.onReadStateChanged({ threadId: row.id,
+    readState: { revision: "r1", firstUnread: { type: "turn", turnId: "saved" } } }));
+  expect(status()).toMatchObject({ kind: "unread", unread: true });
+  act(() => result.current.onReadStateChanged({ threadId: row.id,
+    readState: { revision: "r2", firstUnread: null } }));
+  expect(status()).toBeUndefined();
+  await act(async () => { await result.current.openThread("thread-b"); });
+  expect(status()).toBeUndefined();
+  expect(client.startTurn).not.toHaveBeenCalled();
+});
+
+it("shows pending answers and failures but leaves completed and stopped threads quiet", async () => {
   const { result, store } = harness();
   const a = thread("thread-a");
   await act(async () => { await result.current.openThread(a.id); });
@@ -223,9 +246,9 @@ it("reflects the latest outcome and prioritizes pending answers over ordinary pr
   act(() => store.dismiss("ask"));
   for (const [id, value] of [["1", "completed"], ["2", "failed"], ["3", "interrupted"]] as const) {
     await act(async () => result.current.onTurnCompleted({threadId:a.id, turn: turn(id, value)}));
-    expect(status()).toBe(value === "interrupted" ? "stopped" : value);
+    expect(status()).toBe(value === "failed" ? "failed" : undefined);
     act(() => result.current.onThreadClosed(a.id));
-    expect(status()).toBe(value === "interrupted" ? "stopped" : value);
+    expect(status()).toBe(value === "failed" ? "failed" : undefined);
   }
 });
 

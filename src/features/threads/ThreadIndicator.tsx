@@ -1,11 +1,11 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { Thread } from "../../generated/app-server/v2";
 import type { AgentSession } from "../runtime/useAgentSession";
-import { turnOutcome } from "../runtime/liveTurns";
+import { turnAttention } from "../runtime/liveTurns";
 
 const labels = {
-  running: "运行中", completed: "已完成", queued: "待发送", question: "待回答", approval: "待审批",
-  failed: "执行失败", stopped: "已停止", unsent: "待发消息未确认", unread: "未读",
+  running: "运行中", queued: "待发送", question: "待回答", approval: "待审批",
+  failed: "执行失败", unsent: "待发消息未确认", unread: "未读",
 };
 
 export type Indicator = { kind: keyof typeof labels; queued?: number; unread?: boolean; running?: boolean };
@@ -16,7 +16,7 @@ export function useThreadIndicator(session: AgentSession) {
   const outcomes = useSyncExternalStore(liveTurns.subscribe, liveTurns.getOutcomes);
   const currentId = session.thread?.id;
   const last = session.turns[session.turns.length - 1];
-  const currentOutcome = last && turnOutcome(last);
+  const currentOutcome = last && turnAttention(last);
   return useCallback((thread: Thread): Indicator | undefined => {
     const id = thread.id;
     const request = requests.find(value => value.params.threadId === id);
@@ -35,7 +35,6 @@ export function useThreadIndicator(session: AgentSession) {
     if (thread.status.type === "systemError" || (outcome === "failed" && !executing)) return status("failed");
     if (queued) return status("queued");
     if (executing) return status("running");
-    if (outcome) return status(outcome);
     if (unread) return status("unread");
   }, [activeGoalIds, currentId, currentOutcome, historyReadStates, outcomes, queuedTurnsByThread, requests, runningTurns, submitting]);
 }

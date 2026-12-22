@@ -4,13 +4,12 @@ import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction,
 import { unansweredQuestion } from "./asyncQuestionReply";
 import { mergeCompletedTurn, mergeSubmittedTurn } from "./turnReconciliation";
 
-export type TurnOutcome = "completed" | "failed" | "stopped" | "question";
+type TurnAttention = "failed" | "question";
 
-export function turnOutcome(turn: Turn): TurnOutcome | undefined {
+export function turnAttention(turn: Turn): TurnAttention | undefined {
+  if (turn.status === "interrupted") return;
   if (turn.status === "failed" || turn.error) return "failed";
-  if (turn.status === "interrupted") return "stopped";
   if (unansweredQuestion(turn)) return "question";
-  if (turn.status === "completed") return "completed";
 }
 
 // Resume snapshots can predate deltas or a completion received while opening a thread.
@@ -18,17 +17,17 @@ export function turnOutcome(turn: Turn): TurnOutcome | undefined {
 export class LiveTurns {
   private readonly latest = new Map<string, AgentSessionState>();
   private readonly completed = new Set<string>();
-  private outcomes = new Map<string, TurnOutcome>();
+  private outcomes = new Map<string, TurnAttention>();
   private readonly listeners = new Set<() => void>();
 
   // A question in a background thread can arrive without a foreground reducer action.
-  getOutcomes = (): ReadonlyMap<string, TurnOutcome> => this.outcomes;
+  getOutcomes = (): ReadonlyMap<string, TurnAttention> => this.outcomes;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
   };
 
-  mark(id: string, outcome?: TurnOutcome) {
+  mark(id: string, outcome?: TurnAttention) {
     if (this.outcomes.get(id) === outcome) return;
     this.outcomes = new Map(this.outcomes);
     this.outcomes.delete(id);
@@ -58,7 +57,7 @@ export class LiveTurns {
     const next = agentSessionReducer(live, action);
     this.latest.set(id, next);
     if (action.type === "itemCompleted" && action.notification.item.type === "userMessage" && this.outcomes.get(id) === "question") {
-      this.mark(id, turnOutcome(next.turns[0]));
+      this.mark(id, turnAttention(next.turns[0]));
     }
   }
 
@@ -69,7 +68,7 @@ export class LiveTurns {
     if (previous?.turns[0]?.status === "inProgress" && previous.turns[0].id !== turn.id) return;
     const turns = mergeCompletedTurn(previous?.turns[0]?.id === turn.id ? previous.turns : [], turn, Date.now() / 1000);
     this.store(id, { ...initialAgentSessionState, turns });
-    this.mark(id, turnOutcome(turns[0]));
+    this.mark(id, turnAttention(turns[0]));
   }
 
   restore(thread: Thread, running: boolean) {

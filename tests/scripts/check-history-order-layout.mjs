@@ -22,7 +22,7 @@ try {
     const h=React.createElement, noop=()=>{};
     window.opened=[];
     const threads=Array.from({length:32},(_,i)=>({id:'t'+i,name:i===1?'用于验证历史会话长标题省略以及中英文混排的 Session 名称':'历史会话 '+i,preview:'',path:null,cwd:i<30?'C:/fixture':'D:/other',updatedAt:1786334400-i,section:i===0?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));
-    ReactDOM.createRoot(document.getElementById('root')).render(h('aside',{className:'sidebar panel',style:{width:248,height:'100vh'}},h(ThreadHistoryList,{threads,orderScope:'probe',archived:false,activeThreadId:'t1',loading:false,error:'',disabled:false,actionThreadId:null,runningThreadIds:new Set(['t2']),indicator:t=>({t4:{kind:'question'},t5:{kind:'completed'},t6:{kind:'queued',queued:2},t7:{kind:'approval'},t8:{kind:'failed'}}[t.id]),hasMore:false,onOpen:id=>window.opened.push(id),onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onShowArchived:noop,onLoadMore:noop})));
+    ReactDOM.createRoot(document.getElementById('root')).render(h('aside',{className:'sidebar panel',style:{width:248,height:'100vh'}},h(ThreadHistoryList,{threads,orderScope:'probe',archived:false,activeThreadId:'t1',loading:false,error:'',disabled:false,actionThreadId:null,runningThreadIds:new Set(['t2']),indicator:t=>({t4:{kind:'question'},t5:{kind:'unread'},t6:{kind:'queued',queued:2},t7:{kind:'approval'},t8:{kind:'failed'}}[t.id]),hasMore:false,onOpen:id=>window.opened.push(id),onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onShowArchived:noop,onLoadMore:noop})));
   </script></body></html>` }));
   const order = () => page.locator('[data-history-thread]').evaluateAll(rows => rows.map(row => row.dataset.historyThread));
   const button = id => page.locator(`[data-history-thread="${id}"] .thread-main`);
@@ -48,7 +48,7 @@ try {
     for (const theme of ["light","dark"]) {
       await page.evaluate(mode => { document.documentElement.dataset.theme = mode; }, theme);
       const colors = new Set();
-      for (const [id, hint] of [['t2','运行中'],['t4','待回答'],['t5','已完成'],['t6','2 条待发送'],['t7','待审批'],['t8','执行失败']]) {
+      for (const [id, hint] of [['t2','运行中'],['t4','待回答'],['t5','未读'],['t6','2 条待发送'],['t7','待审批'],['t8','执行失败']]) {
         const dot = button(id).getByRole("img", {name:hint});
         const before = await dot.boundingBox();
         await dot.hover();
