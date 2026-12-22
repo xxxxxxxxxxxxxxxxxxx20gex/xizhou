@@ -21,7 +21,7 @@ interface Props {
   completedTurnIdRef: MutableRefObject<string | null>;
   clientRef: MutableRefObject<AppServerClient | null>;
   threadIdRef: MutableRefObject<string | null>;
-  threadOperationRef: MutableRefObject<boolean>;
+  threadOperationRef: MutableRefObject<symbol | null>;
   subscribedThreadIdsRef: MutableRefObject<Set<string>>;
   ensureConnected: () => Promise<AppServerClient>;
   ensureActiveThread: () => Promise<{ client: AppServerClient; threadId: string }>;
@@ -83,8 +83,9 @@ export function useTurnExecution(props: Props) {
     const clientId = crypto.randomUUID();
     let firstModel: string | undefined;
     const subscriptions = props.subscribedThreadIdsRef.current;
-    const isCurrent = () => props.subscribedThreadIdsRef.current === subscriptions;
-    props.threadOperationRef.current = true;
+    const token = Symbol();
+    props.threadOperationRef.current = token;
+    const isCurrent = () => props.threadOperationRef.current === token;
     props.setSubmitting(true);
     props.setError("");
     try {
@@ -155,7 +156,7 @@ export function useTurnExecution(props: Props) {
           return isCurrent();
         } catch (error) {
           if (error instanceof RpcNotSentError || error instanceof RpcResponseError) throw error;
-          unconfirmed.current.add(threadId);
+          if (isCurrent()) unconfirmed.current.add(threadId);
           throw new Error("目标提交待核对，请重新打开会话确认目标和进度后再决定是否重试。");
         }
       }
@@ -186,7 +187,7 @@ export function useTurnExecution(props: Props) {
       return false;
     } finally {
       if (isCurrent()) {
-        props.threadOperationRef.current = false;
+        props.threadOperationRef.current = null;
         props.setSubmitting(false);
       }
     }
@@ -203,13 +204,15 @@ export function useTurnExecution(props: Props) {
     const runningTurn = threadId ? props.getRunningTurn(threadId) : undefined;
     if ((!message && mentions.length === 0 && images.length === 0) || !threadId || !canSteerRunningTurn(runningTurn)
       || props.threadOperationRef.current) return false;
-    props.threadOperationRef.current = true;
+    const token = Symbol();
+    props.threadOperationRef.current = token;
     props.setError("");
     const clientId = crypto.randomUUID();
     try {
       const input = validatedUserInput(message, mentions, skills, images, "补充指令和附件路径");
       props.dispatch({ type: "optimisticSteer", threadId, turnId: runningTurn.turnId, clientId, userInput: input });
       const { client } = await props.ensureActiveThread();
+      if (props.threadOperationRef.current !== token) return false;
       await client.steerTurn({
         threadId,
         clientUserMessageId: clientId,
@@ -218,11 +221,12 @@ export function useTurnExecution(props: Props) {
       });
       return true;
     } catch (steerError) {
+      if (props.threadOperationRef.current !== token) return false;
       props.dispatch({ type: "steerFailed", threadId, clientId });
       props.setError(errorMessage(steerError));
       return false;
     } finally {
-      props.threadOperationRef.current = false;
+      if (props.threadOperationRef.current === token) props.threadOperationRef.current = null;
     }
   }, [props]);
 

@@ -21,8 +21,12 @@ await isolated(async ctx => {
     assert.equal(queuedSubmission.clientUserMessageId, b.clientUserMessageId);
     await rpc("thread/queue/reorder", { threadId, queuedSubmissionIds: [c.id, a.id, b.id] });
     await assert.rejects(rpc("thread/queue/reorder", { threadId, queuedSubmissionIds: [b.id] }));
-    const { data } = await rpc("thread/queue/list", { threadId });
-    assert.deepEqual(data.map(i => i.input[0].text), ["test-C","test-A","test-B2"]);
+    const first = await rpc("thread/queue/list", { threadId, limit: 2 });
+    assert.equal(first.data.length, 2);
+    assert.ok(first.nextCursor);
+    const last = await rpc("thread/queue/list", { threadId, cursor: first.nextCursor });
+    assert.equal(last.nextCursor, null);
+    assert.deepEqual([...first.data, ...last.data].map(i => i.input[0].text), ["test-C", "test-A", "test-B2"]);
   } finally { held.release(); }
   await finish(turn.id);
   for (let i = 0; i < 50 && ctx.requests.length < 4; i++) await delay(75);

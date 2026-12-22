@@ -38,6 +38,7 @@ type EnsureConnected = () => Promise<AppServerClient>;
 interface Props {
   titles?: import("./firstTurnTitles").FirstTurnTitles;
   codexHome?: string;
+  onRuntimeLog: (line: string) => void;
   onThreadCreated?: (threadId: string) => void;
   onThreadDeleted?: (threadId: string) => void;
   onNewTask?: () => void;
@@ -67,7 +68,7 @@ function activeTurn(thread: Thread) {
 export function useThreadController(props: Props) {
   const {
     approvalReviewer,
-    onThreadCreated, onThreadDeleted, onNewTask,
+    onRuntimeLog, onThreadCreated, onThreadDeleted, onNewTask,
     clientRef,
     dispatch,
     ensureConnected,
@@ -88,15 +89,21 @@ export function useThreadController(props: Props) {
   const [liveTurns] = useState(() => new LiveTurns());
   const threadIdRef = useRef<string | null>(null);
   const completedTurnIdRef = useRef<string | null>(null);
-  const threadOperationRef = useRef(false);
-  const queueRemovalRef = useRef<symbol | null>(null);
+  // Only the operation that acquired the slot can release it after an async boundary.
+  const threadOperationRef = useRef<symbol | null>(null);
   const subscribedThreadIdsRef = useRef(new Set<string>());
   const openingRef = useRef<string | null>(null);
   const detaching = useRef(new Map<string, Promise<void>>());
   const [openingThreadId, setOpeningThreadId] = useState<string | null>(null);
-  const { modify, unsupported, queuedTurns: queuedTurnsByThread, get: getQueued, clearThread: clearQueuedThread, clear: clearQueued, add: addQueued, remove: removeNativeQueued, start: startQueued, refresh: refreshNativeQueue } = useNativeQueue({
-    codexHome: props.codexHome, ensureConnected, setError,
-  });
+  const reportQueueError = useCallback((threadId: string, message: string) => {
+    if (threadIdRef.current === threadId) setError(message);
+    else onRuntimeLog("后台会话队列操作失败，请返回对应会话核对队列。");
+  }, [onRuntimeLog, setError]);
+  const {
+    modify, unsupported, queuedTurns: queuedTurnsByThread, get: getQueued,
+    clearThread: clearQueuedThread, clear: clearQueued, add: addQueued,
+    remove: removeNativeQueued, start: startQueued, sync: syncQueue,
+  } = useNativeQueue({ codexHome: props.codexHome, ensureConnected, reportError: reportQueueError });
 
   // Event handlers need the latest membership immediately. React consumes
   // the same immutable snapshot even when only a background goal changes.
@@ -154,15 +161,15 @@ export function useThreadController(props: Props) {
     if (!threadId || hasActiveGoal(threadId) || isThreadRunning(threadId) || !subscriptions.delete(threadId)) return;
     const pending = ensureConnected().then(async client => {
       if (subscriptions === subscribedThreadIdsRef.current) await client.unsubscribeThread({ threadId });
-    }).catch(reason => {
+    }).catch(() => {
       if (subscriptions !== subscribedThreadIdsRef.current) return;
       subscriptions.add(threadId);
-      setError(errorMessage(reason));
+      onRuntimeLog("后台会话退订失败，已保留订阅记录。");
     });
     detaching.current.set(threadId, pending);
     try { await pending; }
     finally { if (detaching.current.get(threadId) === pending) detaching.current.delete(threadId); }
-  }, [ensureConnected, hasActiveGoal, isThreadRunning, setError]);
+  }, [ensureConnected, hasActiveGoal, isThreadRunning, onRuntimeLog]);
 
   const trackGoal = useCallback((id: string, active: boolean) => {
     if (active) {
@@ -271,7 +278,6 @@ export function useThreadController(props: Props) {
   const {
     threadActionId,
     changePermissions,
-    isActionInProgress,
     invalidateActions,
     renameThread,
     toggleThreadPin,
@@ -299,12 +305,13 @@ export function useThreadController(props: Props) {
   });
 
   const openThread = useCallback(async (threadId: string, focus?: HistoryAnchor, target?: { allow: (thread: Thread) => boolean; onReady: () => void }) => {
-    if (threadOperationRef.current || isActionInProgress()) return false;
+    if (threadOperationRef.current) return false;
     if (!target && threadId === threadIdRef.current) {
       if (focus) dispatch({ type: "focusHistory", focus });
       return true;
     }
-    threadOperationRef.current = true;
+    const token = Symbol();
+    threadOperationRef.current = token;
     invalidateRevert();
     openingRef.current = threadId;
     setOpeningThreadId(threadId);
@@ -341,9 +348,7 @@ export function useThreadController(props: Props) {
       if (activeTurn(openedThread) && !isThreadRunning(threadId)) setError("仅恢复了历史，任务状态待核对。请检查最近回复后再操作。");
       setSubmitting(false);
       dispatch({ type: "loadThread", thread: openedThread, permissions, live, history: focus ? { older: history?.older ?? null, focus } : history });
-      void refreshNativeQueue(openedThread.id).catch(error => {
-        if (isCurrent() && threadIdRef.current === openedThread.id) setError(`队列状态同步失败：${errorMessage(error)}`);
-      });
+      syncQueue(openedThread.id);
       void unsubscribeIfIdle(previousThreadId);
       return isCurrent();
     } catch (readError) {
@@ -353,8 +358,8 @@ export function useThreadController(props: Props) {
       }
       return false;
     } finally {
-      if (isCurrent()) {
-        threadOperationRef.current = false;
+      if (threadOperationRef.current === token) {
+        threadOperationRef.current = null;
         openingRef.current = null;
         setOpeningThreadId(null);
       }
@@ -366,17 +371,16 @@ export function useThreadController(props: Props) {
     ensureConnected,
     setError,
     setSubmitting,
-    isActionInProgress,
     invalidateRevert,
-    refreshNativeQueue,
+    syncQueue,
     isThreadRunning, liveTurns,
     unsubscribeIfIdle,
   ]);
 
   const startNewTask = useCallback(() => {
-    if (threadOperationRef.current || isActionInProgress()) return;
+    if (threadOperationRef.current) return;
     clearActiveThread();
-  }, [clearActiveThread, isActionInProgress]);
+  }, [clearActiveThread]);
 
   const startReview = useThreadReview({
     threadIdRef,
@@ -425,8 +429,8 @@ export function useThreadController(props: Props) {
   }, [dispatch, getRunningTurn, liveTurns, markThreadStopped, setError, setSubmitting, getQueued, refreshHistory, unsubscribeIfIdle]);
 
   const onThreadQueueChanged = useCallback((notification: ThreadQueueChangedNotification) => {
-    void refreshNativeQueue(notification.threadId).catch((error) => setError(`队列状态同步失败：${errorMessage(error)}`));
-  }, [refreshNativeQueue, setError]);
+    syncQueue(notification.threadId);
+  }, [syncQueue]);
 
   const onThreadName = useCallback((notification: ThreadNameUpdatedNotification) => {
     renameInHistory(notification.threadId, notification.threadName ?? null);
@@ -496,8 +500,7 @@ export function useThreadController(props: Props) {
     openingRef.current = null;
     setOpeningThreadId(null);
     resetRevert();
-    queueRemovalRef.current = null;
-    threadOperationRef.current = false;
+    threadOperationRef.current = null;
     clearQueued(true);
     setSubmitting(false);
     dispatch({ type: "clear" });
@@ -506,15 +509,13 @@ export function useThreadController(props: Props) {
   const removeQueued = useCallback(async (queuedTurnId: string) => {
     const threadId = threadIdRef.current;
     if (!threadId || threadOperationRef.current) throw new Error("会话正在处理其他操作，请稍后重试。");
-    const token = Symbol(queuedTurnId);
-    queueRemovalRef.current = token;
-    threadOperationRef.current = true;
+    const token = Symbol();
+    threadOperationRef.current = token;
     setSubmitting(true);
     try { await removeNativeQueued(threadId, queuedTurnId); }
     finally {
-      if (queueRemovalRef.current === token) {
-        queueRemovalRef.current = null;
-        threadOperationRef.current = false;
+      if (threadOperationRef.current === token) {
+        threadOperationRef.current = null;
         setSubmitting(false);
       }
     }

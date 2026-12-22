@@ -18,7 +18,7 @@ function setup() {
     readThreadWithHistory: vi.fn(async () => ({ thread })),
   };
   const props = {
-    threadIdRef: { current: "t" as string | null }, threadOperationRef: { current: false },
+    threadIdRef: { current: "t" as string | null }, threadOperationRef: { current: null as symbol | null },
     ensureActiveThread: async () => ({ client: client as unknown as AppServerClient, threadId: "t" }),
     ensureConnected: async () => client as unknown as AppServerClient,
     isThreadRunning: () => false, dispatch: vi.fn(), setSubmitting: vi.fn(), setError: vi.fn(), refreshHistory: vi.fn(async () => {}),
@@ -34,7 +34,7 @@ it("keeps the original turn if its replacement refers to a removed plugin", asyn
   });
   expect(client.revertThread).not.toHaveBeenCalled();
   expect(props.dispatch).not.toHaveBeenCalled();
-  expect(props.threadOperationRef.current).toBe(false);
+  expect(props.threadOperationRef.current).toBeNull();
 });
 
 it("checks the replacement against current rules and lets a new turn select a previously excluded package", async () => {
@@ -62,7 +62,7 @@ it("uses the revert cursor once and consumes the local notification without anot
   expect(client.readThreadWithHistory).not.toHaveBeenCalled();
 });
 
-it("rejects late hydration after reset even when the same thread is selected again", async () => {
+it.each([false, true])("rejects late hydration after reset on the same thread (new operation=%s)", async busy => {
   const { client, props, result } = setup();
   let finish!: (value: { thread: Thread }) => void;
   client.hydrateThreadHistory.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
@@ -70,10 +70,25 @@ it("rejects late hydration after reset even when the same thread is selected aga
   act(() => { pending = result.current.revertLastMessage("t", "last", []); });
   await waitFor(() => expect(finish).toBeDefined());
   act(() => result.current.reset());
+  const next = Symbol();
+  if (busy) props.threadOperationRef.current = next;
   props.dispatch.mockClear(); props.setSubmitting.mockClear();
   await act(async () => { finish({ thread }); await expect(pending).rejects.toThrow("会话状态已变化"); });
   expect(props.dispatch).not.toHaveBeenCalled();
   expect(props.setSubmitting).not.toHaveBeenCalled();
+  expect(props.threadOperationRef.current).toBe(busy ? next : null);
+});
+
+it("releases submission when a new turn invalidates the history read", async () => {
+  const { client, props, result } = setup();
+  let finish!: () => void;
+  client.hydrateThreadHistory.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve({ thread }); }));
+  let pending!: Promise<void>;
+  await act(async () => { pending = result.current.revertLastMessage("t", "last", []); });
+  act(() => result.current.invalidate());
+  await act(async () => { finish(); await expect(pending).rejects.toThrow("会话状态已变化"); });
+  expect(props.setSubmitting).toHaveBeenLastCalledWith(false);
+  expect(props.threadOperationRef.current).toBeNull();
 });
 
 it("discards notification hydration after a newer turn invalidates it", async () => {
@@ -92,5 +107,5 @@ it("distinguishes committed revert from hydration failure so a retry cannot dele
   client.hydrateThreadHistory.mockRejectedValueOnce(new Error("offline"));
   await act(async () => { await expect(result.current.revertLastMessage("t", "last", [])).rejects.toBeInstanceOf(ThreadRevertHistoryError); });
   expect(props.dispatch).toHaveBeenCalledWith({ type: "loadThread", thread });
-  expect(props.threadOperationRef.current).toBe(false);
+  expect(props.threadOperationRef.current).toBeNull();
 });

@@ -13,7 +13,7 @@ function setup() {
   let finishAdd!: () => void;
   let data: ThreadQueueListResponse["data"] = [];
   const client = {
-    listQueuedSubmissions: vi.fn(async () => ({ data, nextCursor: null })),
+    listQueuedSubmissions: vi.fn(async (): Promise<ThreadQueueListResponse> => ({ data, nextCursor: null })),
     addQueuedSubmission: vi.fn((params: { clientUserMessageId: string }) => new Promise((resolve) => {
       finishAdd = () => {
         const item = { id: "native", responsesapiClientMetadata: null, clientUserMessageId: params.clientUserMessageId, input: [{ type: "text" as const, text: input.text, text_elements: [] }] };
@@ -24,9 +24,38 @@ function setup() {
     startQueuedSubmission: vi.fn(async () => ({})),
   };
   const setError = vi.fn();
-  const hook = renderHook((codexHome: string) => useNativeQueue({ codexHome, ensureConnected: async () => client as unknown as AppServerClient, setError }), { initialProps: "home-a" });
+  const hook = renderHook((codexHome: string) => useNativeQueue({ codexHome, ensureConnected: async () => client as unknown as AppServerClient, reportError: setError }), { initialProps: "home-a" });
   return { ...hook, client, setError, finishAdd: () => finishAdd() };
 }
+
+it("reads the complete queue before replacing the snapshot and rejects a stuck cursor", async () => {
+  const { result, client } = setup();
+  const row = (id: string) => ({ id, clientUserMessageId: id, responsesapiClientMetadata: null, input: [] });
+  client.listQueuedSubmissions
+    .mockResolvedValueOnce({ data: [row("a")], nextCursor: "next" })
+    .mockResolvedValueOnce({ data: [row("b")], nextCursor: null });
+  await act(async () => result.current.refresh("t"));
+  expect(result.current.get("t").map(item => item.id)).toEqual(["a", "b"]);
+  expect(client.listQueuedSubmissions).toHaveBeenLastCalledWith({ threadId: "t", cursor: "next" });
+  client.listQueuedSubmissions
+    .mockResolvedValueOnce({ data: [row("c")], nextCursor: "stuck" })
+    .mockResolvedValueOnce({ data: [row("d")], nextCursor: "stuck" });
+  await act(async () => { await expect(result.current.refresh("t")).rejects.toThrow("队列分页"); });
+  expect(result.current.get("t").map(item => item.id)).toEqual(["a", "b"]);
+  expect(client.listQueuedSubmissions).toHaveBeenCalledTimes(4);
+});
+
+it("stops reading more queue pages on reset", async () => {
+  const { result, client } = setup();
+  let finish!: () => void;
+  client.listQueuedSubmissions.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ data: [], nextCursor: "unused" });
+  }));
+  let pending!: Promise<void>;
+  await act(async () => { pending = result.current.refresh("t"); });
+  await act(async () => { result.current.clear(); finish(); await pending; });
+  expect(client.listQueuedSubmissions).toHaveBeenCalledOnce();
+});
 
 it("reconciles an edited body by server content even with an unchanged client id", async () => {
   const { result, client, finishAdd } = setup();
@@ -60,12 +89,12 @@ it("marks a plugin rejected before queue submission as recoverable without claim
   const request = vi.spyOn(client, "request");
   vi.spyOn(client, "listQueuedSubmissions").mockResolvedValue({ data: [], nextCursor: null });
   const setError = vi.fn();
-  const { result } = renderHook(() => useNativeQueue({ ensureConnected: async () => client, setError }));
+  const { result } = renderHook(() => useNativeQueue({ ensureConnected: async () => client, reportError: setError }));
   const message = { ...input, skills: [{ type: "mention" as const, name: "removed", path: "plugin://removed@xizhou-local" }] };
   await act(async () => { result.current.add("t", message); });
   expect(request).not.toHaveBeenCalled();
   expect(result.current.get("t")[0]).toMatchObject({ ...message, addFailure: "rejected" });
-  expect(setError).toHaveBeenCalledWith(expect.stringContaining("入队失败，可恢复编辑"));
+  expect(setError).toHaveBeenCalledWith("t", expect.stringContaining("入队失败，可恢复编辑"));
 });
 
 it("retains an unconfirmed add across snapshots without resending, then reconciles by client id", async () => {
@@ -152,7 +181,7 @@ it("keeps a failed native start visible and prevents duplicate start requests", 
   await waitFor(() => expect(client.startQueuedSubmission).toHaveBeenCalledOnce());
   await act(async () => { expect(await result.current.start("t")).toBe(false); fail(new Error("busy")); expect(await first).toBe(false); });
   expect(result.current.get("t")).toHaveLength(1);
-  expect(setError).toHaveBeenCalledWith(expect.stringContaining("busy"));
+  expect(setError).toHaveBeenCalledWith("t", expect.stringContaining("busy"));
 });
 it("allows local recovery after rejection without deleting anything on the server", async () => {
   const { result, client } = setup();

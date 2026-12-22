@@ -10,7 +10,7 @@ import { reportActivity } from "../../plugins/workspaceActivity";
 interface Props {
   codexHome?: string;
   ensureConnected: () => Promise<AppServerClient>;
-  setError: (message: string) => void;
+  reportError: (threadId: string, message: string) => void;
 }
 
 interface QueueActivity {
@@ -20,6 +20,23 @@ interface QueueActivity {
   dirty: boolean;
   mutating: boolean;
   starting: boolean;
+}
+
+async function readQueue(client: AppServerClient, threadId: string, current: () => boolean) {
+  const data: ThreadQueueListResponse["data"] = [];
+  const cursors = new Set<string>();
+  let page = await client.listQueuedSubmissions({ threadId });
+  while (current()) {
+    data.push(...page.data);
+    const cursor = page.nextCursor;
+    if (cursor === null) return data;
+    // Bound even empty pages. A single local queue can fit in ten one-item pages.
+    if (cursors.has(cursor) || cursors.size >= MAX_QUEUED_TURNS_PER_THREAD - 1) {
+      throw new Error("队列分页异常，请重新打开会话核对。");
+    }
+    cursors.add(cursor);
+    page = await client.listQueuedSubmissions({ threadId, cursor });
+  }
 }
 
 function reconcileQueue(data: ThreadQueueListResponse["data"], existing: QueuedTurnInput[], pending: QueueActivity) {
@@ -46,7 +63,7 @@ function reconcileQueue(data: ThreadQueueListResponse["data"], existing: QueuedT
   return next;
 }
 
-export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) {
+export function useNativeQueue({ ensureConnected, reportError, codexHome }: Props) {
   const { queuedTurns, get, enqueue, setServerId, remove: removeItem, replaceThread, clear: clearStored } = useQueuedTurns();
   const [unsupported, setUnsupported] = useState({ edit: false, reorder: false });
   const active = useRef(new Map<string, QueueActivity>());
@@ -82,10 +99,10 @@ export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) 
         const client = await ensureConnected();
         while (active.current.get(threadId) === entry) {
           entry.dirty = false;
-          const response = await client.listQueuedSubmissions({ threadId });
+          const data = await readQueue(client, threadId, () => active.current.get(threadId) === entry && !entry.dirty);
           if (active.current.get(threadId) !== entry) return;
-          if (entry.dirty) continue;
-          replaceThread(threadId, reconcileQueue(response.data, get(threadId), entry));
+          if (!data || entry.dirty) continue;
+          replaceThread(threadId, reconcileQueue(data, get(threadId), entry));
           return;
         }
       } catch (error) {
@@ -98,15 +115,17 @@ export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) 
     return entry.refreshing;
   }, [activity, ensureConnected, get, release, replaceThread]);
 
+  const sync = useCallback((threadId: string) => {
+    void refresh(threadId).catch(error => reportError(threadId, `队列状态同步失败：${errorMessage(error)}`));
+  }, [refresh, reportError]);
+
   const afterMutation = useCallback((threadId: string, entry: QueueActivity) => {
-    if (active.current.get(threadId) === entry) {
-      void refresh(threadId).catch(error => setError(errorMessage(error)));
-    }
-  }, [refresh, setError]);
+    if (active.current.get(threadId) === entry) sync(threadId);
+  }, [sync]);
 
   const add = useCallback((threadId: string, input: Omit<QueuedTurnInput, "id">) => {
     const id = `queued-turn-${crypto.randomUUID()}`;
-    if (!enqueue(threadId, input, id)) { setError(`当前 Session 最多排队 ${MAX_QUEUED_TURNS_PER_THREAD} 条消息`); return false; }
+    if (!enqueue(threadId, input, id)) { reportError(threadId, `当前 Session 最多排队 ${MAX_QUEUED_TURNS_PER_THREAD} 条消息`); return false; }
     const entry = activity(threadId);
     let attempted = false;
     const promise = ensureConnected().then(async (client) => {
@@ -125,13 +144,13 @@ export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) 
       const rejected = !attempted || error instanceof RpcNotSentError || error instanceof RpcResponseError;
       replaceThread(threadId, current.map(item => item.id === id
         ? { ...item, addFailure: rejected ? "rejected" : "unknown" } : item));
-      setError(`${rejected ? "入队失败，可恢复编辑" : "入队未确认，请先核对会话，避免重复发送"}：${errorMessage(error)}`);
+      reportError(threadId, `${rejected ? "入队失败，可恢复编辑" : "入队未确认，请先核对会话，避免重复发送"}：${errorMessage(error)}`);
     }).finally(() => {
       entry.adds.delete(id);
       afterMutation(threadId, entry);
     });
     return true;
-  }, [activity, afterMutation, enqueue, ensureConnected, get, replaceThread, setError, setServerId]);
+  }, [activity, afterMutation, enqueue, ensureConnected, get, replaceThread, reportError, setServerId]);
 
   const remove = useCallback((threadId: string, id: string): Promise<void> => {
     const previous = active.current.get(threadId)?.deletes.get(id);
@@ -228,13 +247,13 @@ export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) 
       await refresh(threadId);
       return current();
     } catch (error) {
-      if (current()) setError(`无法恢复队列消息：${errorMessage(error)}`);
+      if (current()) reportError(threadId, `无法恢复队列消息：${errorMessage(error)}`);
       return false;
     } finally {
       entry.starting = false;
       release(threadId, entry);
     }
-  }, [activity, ensureConnected, get, refresh, release, setError]);
+  }, [activity, ensureConnected, get, refresh, release, reportError]);
 
   const clear = useCallback((retainLocal = false) => {
     active.current = new Map();
@@ -247,5 +266,5 @@ export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) 
     if (lastHome.current && lastHome.current !== codexHome) clear();
     lastHome.current = codexHome;
   }, [codexHome, clear]);
-  return { queuedTurns, get, modify, unsupported, clearThread: invalidateThread, clear, add, remove, start, refresh };
+  return { queuedTurns, get, modify, unsupported, clearThread: invalidateThread, clear, add, remove, start, refresh, sync };
 }

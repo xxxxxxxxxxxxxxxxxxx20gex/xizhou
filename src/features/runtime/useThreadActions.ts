@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { ThreadSettingsUpdateParams } from "../../generated/app-server/v2/ThreadSettingsUpdateParams";
 import { errorMessage } from "../../shared/errors";
@@ -10,7 +10,7 @@ import { isThreadPinned, PINNED_THREAD_SECTION_ID } from "./threadSection";
 interface Props {
   onThreadDeleted?: (threadId: string) => void;
   threadIdRef: MutableRefObject<string | null>;
-  threadOperationRef: MutableRefObject<boolean>;
+  threadOperationRef: MutableRefObject<symbol | null>;
   subscribedThreadIdsRef: MutableRefObject<Set<string>>;
   ensureConnected: () => Promise<AppServerClient>;
   ensureActiveThread: () => Promise<{ client: AppServerClient; threadId: string }>;
@@ -44,34 +44,25 @@ export function useThreadActions({
   showActiveWith,
   unsubscribeIfIdle,
 }: Props) {
-  const actionRef = useRef<{ threadId: string; token: symbol } | null>(null);
   const [threadActionId, setThreadActionId] = useState<string | null>(null);
 
   const beginAction = useCallback((threadId: string) => {
-    if (threadOperationRef.current || actionRef.current) return null;
-    const token = Symbol(threadId);
-    threadOperationRef.current = true;
-    actionRef.current = { threadId, token };
+    if (threadOperationRef.current) return null;
+    const token = Symbol();
+    threadOperationRef.current = token;
     setThreadActionId(threadId);
     return token;
   }, [threadOperationRef]);
 
-  const isCurrent = useCallback((token: symbol) => actionRef.current?.token === token, []);
+  const isCurrent = useCallback((token: symbol) => threadOperationRef.current === token, [threadOperationRef]);
 
   const finishAction = useCallback((token: symbol) => {
-    if (actionRef.current?.token !== token) return;
-    actionRef.current = null;
-    threadOperationRef.current = false;
+    if (threadOperationRef.current !== token) return;
+    threadOperationRef.current = null;
     setThreadActionId(null);
   }, [threadOperationRef]);
 
-  const isActionInProgress = useCallback(() => actionRef.current !== null, []);
-
-  const invalidateActions = useCallback(() => {
-    if (actionRef.current) threadOperationRef.current = false;
-    actionRef.current = null;
-    setThreadActionId(null);
-  }, [threadOperationRef]);
+  const invalidateActions = useCallback(() => setThreadActionId(null), []);
 
   const changePermissions = useCallback(async (params: Pick<ThreadSettingsUpdateParams, "permissions" | "approvalPolicy" | "approvalsReviewer">) => {
     const threadId = threadIdRef.current;
@@ -137,6 +128,7 @@ export function useThreadActions({
   const removeThreadFromServer = useCallback(async (
     threadId: string,
     remove: (client: AppServerClient, threadId: string) => Promise<unknown>,
+    onRemoved?: (id: string) => void,
   ) => {
     if (isThreadRunning(threadId)) return false;
     const token = beginAction(threadId);
@@ -147,6 +139,7 @@ export function useThreadActions({
       if (!isCurrent(token)) return false;
       await remove(client, threadId);
       if (!isCurrent(token)) return false;
+      onRemoved?.(threadId);
       clearQueuedThread(threadId);
       if (threadId === threadIdRef.current) clearActiveThread();
       removeFromHistory(threadId);
@@ -184,10 +177,7 @@ export function useThreadActions({
   }, [beginAction, ensureConnected, finishAction, isCurrent, removeFromHistory, setError]);
 
   const deleteThread = useCallback(
-    (threadId: string) => removeThreadFromServer(threadId, async (client, id) => {
-      await client.deleteThread({ threadId: id });
-      onThreadDeleted?.(id);
-    }),
+    (threadId: string) => removeThreadFromServer(threadId, (client, id) => client.deleteThread({ threadId: id }), onThreadDeleted),
     [onThreadDeleted, removeThreadFromServer],
   );
 
@@ -222,7 +212,6 @@ export function useThreadActions({
   return {
     threadActionId,
     changePermissions,
-    isActionInProgress,
     invalidateActions,
     renameThread,
     toggleThreadPin,

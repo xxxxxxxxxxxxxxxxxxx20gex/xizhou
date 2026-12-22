@@ -6,6 +6,7 @@
 
 - `pnpm test:commit`：用 Git 的 `hook run` 对临时消息验证[提交格式](../../AGENTS.md#提交与复查)和 Git 自动生成的标题。无需启用钩子，不创建提交，不修改本地配置；独立于 `pnpm test:quality`。
 - `pnpm test:quality`：依次运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:amap`、`pnpm build`、`pnpm quality:knip`、兼容组件构建和 Go test/vet、`pnpm bridge:probe`、Rust 检查及 `git diff --check`。需 Bun、Go 和已暂存的 Core。[四协议探针](probe-model-bridge.mjs)从 `src-tauri/binaries` 启动 Core，[完整检查](run-quality-gates.ps1)不会暂存 Core 或构建桌面程序。验证候选版本前先按[升级步骤](../../README.md#升级内核)暂存。
+- 大并发下组件测试偶发超时时，先用 `pnpm test McpStatusPanel` 等命令单独复现。对照运行可在独立 PowerShell 窗口设 `$env:VITEST_MAX_WORKERS=4` 后执行 `pnpm test:quality`。记录两次结果，不放宽断言。
 - `pnpm bridge:stage` 后运行 `pnpm bridge:probe`：使用本机回环模拟四种协议，在临时工作区仅批准读取测试文件，验证同线程切换、工具回传、冷恢复和断管退出。设置 `XIZHOU_BRIDGE_METRICS=1` 另采样 Windows 进程工作集及短时空闲 CPU。
 - 仅在用户明确授权时运行忽略项 `cargo test --manifest-path src-tauri/Cargo.toml --lib probe_named_gateway -- --ignored --nocapture`。只设置 `XIZHOU_PROBE_CHANNEL` 为已激活的 HTTPS 渠道名时只读目录；另指定 `XIZHOU_PROBE_MODEL`（目录中的 ID）和 `XIZHOU_PROBE_PROTOCOL`（responses/chat/claude/gemini）会额外发起一次**可能计费**的短回复测试。不设置密钥环境变量、不触碰真实会话，不包含在日常检查内。
 - `pnpm rust:check`：加载 Windows C++ 编译环境，在仓库根目录的 `.codex-shell-cargo-check/` 执行 Cargo check、库测试与严格 Clippy。该目录与桌面构建隔离，不随系统临时目录变化。首次准备见[源码运行](../../README.md#从源码运行)。
@@ -21,7 +22,7 @@
 | `pnpm runtime:probe-plugins [编号]` | [本地样例包](probe-plugins.mjs)：V01 双技能包安装、单项启停、冷重启保留与卸载、V02 单包与多包引用的能力说明和技能正文边界、V03 跨会话与冷恢复、V04 stdio 生命周期、V05 动态变更与历史、V06 纯技能包 0/10/100 对照、G01 会话配置与回合过滤、I02 [客户端与 Core 联测](plugin-probe/assistant.mjs)（模型与宿主回执模拟）：提案、确认装卸、含服务的更新重新授权、回退、按需发送、无会话按包声明匹配唯一服务、按完整 ID 引用混合包及核对服务目录与请求正文、随包办公插件的原生安装和调用；MCP 纯服务预览、调用、卸载和旧线程；I03 排队与引导。省略编号串行跑全部；固定样例进程只在临时目录记事件。时间和进程快照是观察值，不作性能阈值。 |
 | `pnpm runtime:probe-mcp [可执行文件绝对路径]` | [隔离探针](probe-mcp-transports.mjs)默认用暂存内核。临时用户目录、合成变量、STDIO 子进程和回环流式 HTTP 验证配置读写、参数与工作目录、请求头及工具列表。对照默认和实验配置下的新旧样例，核对发现、握手回退和版本。候选内核结果不代替完整兼容门禁。 |
 | `pnpm runtime:probe-history` | 默认 240 轮隔离历史，校验同文回复与中英文搜索，传 `8` 可先跑小样。冷、热数据读取量与内核工作集不含前端绘制。 |
-| `pnpm runtime:probe-queue` | 本机隔离网关验证队列编辑、顺序、重连和执行。 |
+| `pnpm runtime:probe-queue` | 编辑后分两页按游标读完整队列，核对顺序、实际执行和同目录重启恢复。 |
 | `pnpm runtime:probe-goal` | 用隔离内核与本机模拟网关验证新旧会话目标启动次数、暂停和重启回读。 |
 | `pnpm runtime:probe-async-question [Runtime exe]` | 提问、答案封装、冷恢复与运行中引导。 |
 | `pnpm runtime:probe-upgrade [候选 exe] [旧版 exe]` | 权限、恢复、模型目录、审查、已读、分组、分叉、队列与侧聊等。提供旧版时生成隔离旧历史并验证 CLI 和后台迁移。 |

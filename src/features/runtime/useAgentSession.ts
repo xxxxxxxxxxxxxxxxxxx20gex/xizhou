@@ -174,6 +174,7 @@ export function useAgentSession(
   const closeDeletedSideChat = useCallback((id: string) => { void closeSideChatForParent(id); }, [closeSideChatForParent]);
   const threads = useThreadController({
     titles,
+    onRuntimeLog: runtimeLogStore.enqueue,
     codexHome,
     onThreadCreated: id => { sideChat.adoptDraft(id); onCreated?.(id); },
     onThreadDeleted: closeDeletedSideChat,

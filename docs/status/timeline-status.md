@@ -1,20 +1,26 @@
 # 任务时间线状态
 
 - 模块职责：将主会话和侧聊的消息、计划、工具、命令与错误组织为多轮时间线。
-- 当前状态：[时间线](../../src/features/threads/ConversationTimeline.tsx)保留回合 ID 与像素偏移，最多记忆 64 个阅读位置。上翻翻页时保持可见锚点，浏览旧页时可以返回最新。
-- 最近变更：分页存储的会话先取 16 轮摘要。旧格式仍支持游标，首屏和翻页每次取 16 轮完整记录，避免一次加载 200 轮。恢复结果中的存储格式优先于列表提示。
+- 当前状态：[时间线](../../src/features/threads/ConversationTimeline.tsx)按需加载历史、回复与命令输出，浏览旧页时可返回最新。
+- 最近变更：同一份草稿的重复提交只产生一次发送或失败回填。编辑历史时，新回合可以使旧读取失效，原编辑仍能释放提交状态。
+- 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
+- 最后更新：2026-12-22
+
+## 历史读取与定位
+
+![从历史搜索到原文定位、回合明细与命令输出的读取路径](../diagrams/conversation-history.svg)
+
+- [恢复会话](../../src/features/runtime/threadHistoryClient.ts)首屏和翻页每次取 16 轮。分页格式先读摘要，`legacy` 直接读完整回合。格式以恢复结果为准。没有格式信息的旧接口保留[兼容读取](../../src/features/runtime/appServerClient.ts)，不能假定都支持单项查询。
+- [历史窗口](../../src/features/runtime/useHistoryWindow.ts)最多保留 4 页，实时回合另有 200 轮上限。视口附近最多并发读取 3 项明细。支持延迟输出时，成功命令的非空输出在展开后读取，失败可在该项重试。
+- 搜索先按 `turnCursor` 取页，再核对回合与消息 ID。定位失败不按相同文本猜测。按连接与会话最多记忆 64 个搜索或分页位置，恢复时先重读游标，再按回合和像素偏移对齐。与实时页重叠时保留最新顺序。
+- 仅最新窗口允许末轮编辑和自动已读。正在定位或定位失败时暂停自动已读，回到最新后清除旧位置。未读到后续页的历史问题只读。[回答确认](../../src/features/runtime/asyncQuestionReply.ts)由时间线、状态圆点与系统提醒共用。
+
+## 增量与按需渲染
+
 - [折叠的执行过程](../../src/features/threads/ActivityDetails.tsx)、命令列表和记录正文首次展开才创建。再次展开保留嵌套状态和已读输出。搜索命中的回合可直接定位到过程中的消息。
 - 草稿编辑不刷新整条时间线。[用户消息导航](../../src/features/threads/TimelineNavigation.tsx)按用户消息和可见位置更新。[摘要观察](../../src/features/threads/useSummaryFrame.ts)逐项解除，翻页后丢弃离开窗口的明细，迟到响应不清除新页或继续读取旧页。
 - [回复与计划增量](../../src/features/runtime/turnReconciliation.ts)共用回合、条目定位。测试覆盖增量先于回合到达，同 ID 异类消息不拼接，保留回复阶段及其他回合的引用。
 - 主会话和侧聊的[流式 Markdown](../../src/features/threads/ConversationTurn.tsx)按 40 ms 窗口合并追加内容。刷新和下一段文字同时到达时继续安排刷新，替换正文或结束回合立即显示完整结果。
-- [历史窗口](../../src/features/runtime/useHistoryWindow.ts)单次读 16 轮，分页最多保留 4 页，实时回合另受 reducer 的 200 轮上限约束。摘要进入可视区附近后并发最多 3 项补齐明细。支持延迟输出时，成功命令的非空输出展开时读取，失败就在该项重试。只对最新窗口开放末轮编辑和自动已读。
-- 从搜索打开时由 `turnCursor` 定位，校验首个回合和消息 ID 后高亮。按连接与会话保留最近 64 个搜索或分页位置，回到最新时清除。定位错误不按相同文本猜测其他消息。
-- 搜索定位与上下翻页共用游标方向和去重规则。[问答确认](../../src/features/runtime/asyncQuestionReply.ts)由时间线、状态圆点与系统提醒复用，只承认内核已确认的对应回答。
-- 复查后在定位首帧与定位失败时均停用自动已读。恢复已翻过的旧页时先重读原游标，再按回合和偏移恢复。与实时页重叠时保留最新顺序。后续页未读到时历史问题只读，回答状态合并已知的最近回合。
-- 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
-- 最后更新：2026-12-22
-
-![从历史搜索到原文定位、回合明细与命令输出的读取路径](../diagrams/conversation-history.svg)
 
 ## 输入确认与历史编辑
 
@@ -24,7 +30,7 @@
 - 主会话和侧聊共用[回合合并逻辑](../../src/features/runtime/turnReconciliation.ts)。新输入以 `clientUserMessageId` 对应 Core `userMessage.clientId`，不按文本去重。创建会话只继承匹配本次 ID 的占位，确认后按 ID 原位替换，避免排到先到的工具活动之后。旧历史可没有 ID。权限不符时不发送，失败只撤回未确认占位，按[草稿归属](workspace-thread-status.md#目录与历史)回填。
 - 引导在等待连接或 `turn/steer` 时即显示“等待处理”，按实际接收顺序确认。其他用户事件不清除占位；回合结束仍未确认时标为“尚未确认接收”。失败只移除该本地占位，保留重试入口，重新加载以 Core 历史为准。排队撤回见[项目与线程](workspace-thread-status.md#排队引导与临时侧聊)。
 - 用户消息单列插件引用，复制正文不带插件地址。末回合结束且只有一条用户输入时可编辑。提交前校验正文及附件路径的字节数。[回退前](../../src/features/runtime/useThreadRevert.ts)按新回合规则复核所选插件和技能，允许重新选择上一轮按需排除的包。
-- `thread/revert` 用返回的元数据和游标刷新历史，与 `thread/reverted` 合并处理。切换、重置或新回合使旧响应失效。回退失败保留编辑草稿。回退成功后刷新或重发失败会清除旧编辑目标并保留草稿，此时原回合已移除。回退不撤销文件修改。
+- `thread/revert` 用返回的元数据和游标刷新历史，与 `thread/reverted` 合并处理。切换、重置或新回合使旧响应失效。操作标识决定谁能释放提交状态，读取版本只决定能否应用历史。回退失败保留编辑草稿。回退成功后刷新或重发失败会清除旧编辑目标并保留草稿，此时原回合已移除。回退不撤销文件修改。
 - `AsyncQuestionCard` 允许选项或自由输入，提交时锁定，失败保留答案。经 send／steer 发送 `send_user_message_question_reply`，`questionItemId` 包含工具名、消息 ID 和问题索引。只用已确认的历史消息按 ID 恢复已答状态，不从乐观占位或旧纯文本推断。气泡展示答案而非协议封装。
 
 ## 回复、资源与布局
@@ -43,4 +49,4 @@
 
 - 已知问题：MCP／动态工具结果以截断 JSON 显示；单个超长命令日志尚未虚拟化。
 - 下一步：验证长活动性能、WebView2 剪贴板与真实模型下的编辑重发链路。
-- 验证证据：[分页、命令输出和定位专项](testing-release-status.md#对话能力隔离核对)记录 240 轮对照与真实桌面验收范围。2026-12-19，时间线测试覆盖增量合并、延迟增高与手动滚动、历史回调、附件释放、时间缺失、生成中、完成态、隐藏与阻止。2026-12-14，会话状态测试覆盖首条输入迟到确认、有无客户端 ID 的轮前压缩和引导顺序。消息操作、历史回退、问答与附件专项见[测试与发布](testing-release-status.md#专项覆盖与边界)。
+- 验证证据：2026-12-22，[回退测试](../../src/features/runtime/useThreadRevert.test.tsx)覆盖新回合使读取失效、重置与同会话重开。[分页、命令输出和定位专项](testing-release-status.md#对话能力隔离核对)记录 240 轮对照与真实桌面验收范围。2026-12-19，时间线测试覆盖增量合并、延迟增高与手动滚动、历史回调、附件释放、时间缺失、生成中、完成态、隐藏与阻止。2026-12-14，会话状态测试覆盖首条输入迟到确认、有无客户端 ID 的轮前压缩和引导顺序。消息操作、历史回退、问答与附件专项见[测试与发布](testing-release-status.md#专项覆盖与边界)。

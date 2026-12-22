@@ -9,7 +9,7 @@ import type { RunningTurnKind } from "./useRunningTurns";
 interface Props {
   threadIdRef: MutableRefObject<string | null>;
   completedTurnIdRef: MutableRefObject<string | null>;
-  threadOperationRef: MutableRefObject<boolean>;
+  threadOperationRef: MutableRefObject<symbol | null>;
   ensureActiveThread: () => Promise<{ client: AppServerClient; threadId: string }>;
   dispatch: Dispatch<AgentSessionAction>;
   markThreadRunning: (threadId: string, turnId: string | null, kind: RunningTurnKind) => void;
@@ -27,7 +27,8 @@ export function useThreadReview({
 }: Props) {
   return useCallback(async (target: ReviewTarget) => {
     if (threadOperationRef.current) return false;
-    threadOperationRef.current = true;
+    const token = Symbol();
+    threadOperationRef.current = token;
     setError("");
     try {
       if (target.type === "custom") assertModelVisibleInput(target.instructions, "自定义审查要求");
@@ -37,18 +38,19 @@ export function useThreadReview({
         if (target.title) assertModelVisibleInput(target.title, "Commit 标题");
       }
       const { client, threadId } = await ensureActiveThread();
+      if (threadOperationRef.current !== token) return false;
       const startedAt = Date.now() / 1_000;
       const response = await client.startReview({ threadId, target });
-      if (threadIdRef.current !== threadId) return false;
+      if (threadOperationRef.current !== token || threadIdRef.current !== threadId) return false;
       if (completedTurnIdRef.current === response.turn.id) return true;
       if (response.turn.status === "inProgress") markThreadRunning(threadId, response.turn.id, "review");
       dispatch({ type: "turnStarted", turn: response.turn, startedAt });
       return true;
     } catch (reviewError) {
-      setError(errorMessage(reviewError));
+      if (threadOperationRef.current === token) setError(errorMessage(reviewError));
       return false;
     } finally {
-      threadOperationRef.current = false;
+      if (threadOperationRef.current === token) threadOperationRef.current = null;
     }
   }, [
     threadIdRef,

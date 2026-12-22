@@ -6,7 +6,7 @@ import { errorMessage } from "../../shared/errors";
 
 interface Props {
   threadIdRef: MutableRefObject<string | null>;
-  threadOperationRef: MutableRefObject<boolean>;
+  threadOperationRef: MutableRefObject<symbol | null>;
   ensureActiveThread: () => Promise<{ client: AppServerClient; threadId: string }>;
   ensureConnected: () => Promise<AppServerClient>;
   isThreadRunning: (threadId: string) => boolean;
@@ -29,7 +29,7 @@ export function useThreadRevert(props: Props) {
   const invalidate = useCallback(() => { revision.current += 1; }, []);
   const reset = useCallback(() => {
     revision.current += 1;
-    expectedNotifications.current.clear();
+    expectedNotifications.current = new Set();
   }, []);
 
   useEffect(() => reset, [reset]);
@@ -55,7 +55,9 @@ export function useThreadRevert(props: Props) {
     const assertCurrent = () => {
       if (revision.current !== token || threadIdRef.current !== threadId) throw new Error("会话状态已变化，请重新选择要编辑的消息。");
     };
-    threadOperationRef.current = true;
+    const expected = expectedNotifications.current;
+    const operation = Symbol();
+    threadOperationRef.current = operation;
     setSubmitting(true);
     try {
       const { client } = await ensureActiveThread();
@@ -68,10 +70,10 @@ export function useThreadRevert(props: Props) {
       if (replacement.some(item => item.type === "skill" || item.type === "mention")) {
         client.extensions.filterTurn({ threadId, input: replacement }, client.serverInfo?.codexHome);
       }
-      expectedNotifications.current.add(threadId);
+      expected.add(threadId);
       let response;
       try { response = await client.revertThread({ threadId, beforeTurnId: turnId }); }
-      catch (error) { expectedNotifications.current.delete(threadId); throw error; }
+      catch (error) { expected.delete(threadId); throw error; }
       assertCurrent();
       // Apply the committed boundary before fetching display history. A read
       // failure must not leave an already-deleted turn editable in the UI.
@@ -83,9 +85,10 @@ export function useThreadRevert(props: Props) {
       assertCurrent();
       dispatch({ type: "loadThread", thread, history });
     } finally {
-      if (revision.current === token) {
-        threadOperationRef.current = false;
-        setSubmitting(false);
+      // A newer turn invalidates the history read, but the edit still owns submission.
+      if (threadOperationRef.current === operation) {
+        threadOperationRef.current = null;
+        if (expectedNotifications.current === expected) setSubmitting(false);
       }
     }
   }, [dispatch, ensureActiveThread, isThreadRunning, setSubmitting, threadIdRef, threadOperationRef]);

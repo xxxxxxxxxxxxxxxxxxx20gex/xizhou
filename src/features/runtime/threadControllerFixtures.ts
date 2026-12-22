@@ -169,6 +169,7 @@ export function setup() {
     submitting: false,
     setSubmitting: vi.fn(),
     setError: vi.fn(),
+    onRuntimeLog: vi.fn(),
     markThreadRunning,
     markThreadStopped,
     markThreadStatus: vi.fn(),
