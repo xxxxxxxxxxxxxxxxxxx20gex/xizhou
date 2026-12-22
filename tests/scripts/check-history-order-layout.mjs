@@ -61,6 +61,16 @@ try {
       await page.mouse.move(500, 2);
       await page.waitForFunction(() => getComputedStyle(document.querySelector('.thread-actions')).opacity === "0");
       await screenshot(page.locator('aside'), 'statuses-'+theme+'-'+width+'.png');
+      const cursors = await button("t1").evaluate(el => {
+        const before = getComputedStyle(el).cursor;
+        el.disabled = true;
+        el.parentElement.setAttribute("aria-busy", "true");
+        const opening = getComputedStyle(el).cursor;
+        el.parentElement.removeAttribute("aria-busy");
+        el.disabled = false;
+        return [before, opening];
+      });
+      assert.deepEqual(cursors, ["pointer", "pointer"], "opening must keep the history cursor steady");
       const animated = await page.locator('.thread-action-button:enabled').evaluateAll(buttons => {
         if (!buttons.length) throw new Error('no enabled actions in history fixture');
         for (const button of buttons) button.disabled = true;

@@ -372,7 +372,7 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .thread-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-row:not([aria-busy]):is(:hover, :focus-within, .action-open) .thread-main { padding-right: 60px; }
 .thread-list .thread-main small { display: block; flex: 0 1 auto; max-width: 55%; min-width: 0; overflow: hidden; color: var(--text-muted); font: var(--text-meta)/16px var(--font-ui); text-overflow: ellipsis; white-space: nowrap; }
-.thread-row[aria-busy="true"] .thread-main { background: color-mix(in srgb, var(--accent-info) 9%, transparent); cursor: progress; }
+.thread-row[aria-busy="true"] .thread-main { background: color-mix(in srgb, var(--accent-info) 9%, transparent); cursor: pointer; }
 .thread-list .thread-main small.thread-opening { flex: none; color: var(--text-secondary); font-family: var(--font-ui); }
 .thread-row[aria-busy="true"] .thread-actions { display: none; }
 .thread-list .thread-main small.thread-feedback { color: var(--accent-success); font-family: var(--font-ui); }
