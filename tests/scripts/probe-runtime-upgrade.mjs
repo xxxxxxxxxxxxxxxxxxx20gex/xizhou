@@ -326,6 +326,19 @@ try {
     "-c", "features.api_key_model_discovery=false",
     "-c", `model_providers.upgrade_probe.model_catalog_url="http://127.0.0.1:${gateway.address().port}/v1/models"`,
   ]);
+  const readsBeforeOpening = requests.length;
+  const dormant = await client.rpc("thread/read", { threadId: thread.id, includeTurns: false });
+  assert.equal(dormant.thread.status.type, "notLoaded");
+  const localPage = await client.rpc("thread/turns/list", { threadId: thread.id, limit: 16, sortDirection: "desc", itemsView: "summary" });
+  assert(localPage.data.some(turn => turn.id === first));
+  const details = await client.rpc("thread/items/list", { threadId: thread.id, turnId: first, limit: 10 });
+  assert(details.data.length > 0);
+  await client.rpc("thread/goal/get", { threadId: thread.id });
+  await client.rpc("thread/queue/list", { threadId: thread.id });
+  assert(!(await client.rpc("thread/loaded/list", {})).data.includes(thread.id));
+  assert.equal(requests.length, readsBeforeOpening);
+  assert.equal(catalogReads, readsBeforeResume);
+  console.log("PASS local history, item, goal and queue reads without loading the agent or contacting the gateway");
   const gatewayResume = await client.rpc("thread/resume", {
     threadId: thread.id, excludeTurns: true,
     initialTurnsPage: { limit: 16, sortDirection: "desc", itemsView: "summary" },

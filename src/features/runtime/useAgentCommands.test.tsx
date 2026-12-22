@@ -10,16 +10,19 @@ describe("useAgentCommands", () => {
     let thread: string | null = null;
     const listMcpServers = vi.fn().mockResolvedValue({ data: [], nextCursor: null });
     const connect = vi.fn(async () => ({ listMcpServers } as unknown as AppServerClient));
-    const { result } = renderHook(() => useAgentCommands(connect, vi.fn(), () => thread, null, vi.fn(), vi.fn()));
+    const activate = vi.fn(async () => ({ client: await connect(), threadId: "a" }));
+    const { result } = renderHook(() => useAgentCommands(connect, activate, () => thread, null, vi.fn(), vi.fn()));
     await expect(result.current.listMcpServers()).resolves.toBeNull();
     expect(connect).not.toHaveBeenCalled();
     await result.current.listMcpServers({ name: "docs" });
     await result.current.listMcpServers("discover");
     await result.current.listMcpServers({ name: "docs", environmentId: "local" });
+    expect(activate).not.toHaveBeenCalled();
     thread = "a";
     listMcpServers.mockResolvedValueOnce({ data: [], nextCursor: "next" });
     await result.current.listMcpServers();
     await result.current.listMcpServers({ name: "docs", environmentId: "dev" });
+    expect(activate).toHaveBeenCalledTimes(2);
     const page = { cursor: null, limit: 100 };
     expect(listMcpServers.mock.calls).toEqual([
       [{ ...page, threadId: null, detail: "full", serverName: "docs" }],
@@ -29,6 +32,20 @@ describe("useAgentCommands", () => {
       [{ ...page, threadId: "a", detail: "toolsAndAuthOnly", cursor: "next" }],
       [{ ...page, threadId: "a", detail: "full", serverName: "docs", environmentId: "dev" }],
     ]);
+  });
+
+  it("reads a saved goal without activating the thread, and loads permissions on demand", async () => {
+    const client = {
+      getThreadGoal: vi.fn(async () => ({ goal: null })),
+      listPermissionProfiles: vi.fn(async () => ({ data: [], nextCursor: null })),
+    } as unknown as AppServerClient;
+    const activate = vi.fn(async () => ({ client, threadId: "saved" }));
+    const { result } = renderHook(() => useAgentCommands(async () => client, activate, () => "saved", null, vi.fn(), vi.fn()));
+    await expect(result.current.getThreadGoal()).resolves.toBeNull();
+    expect(client.getThreadGoal).toHaveBeenCalledWith({ threadId: "saved" });
+    expect(activate).not.toHaveBeenCalled();
+    await result.current.listPermissionProfiles();
+    expect(activate).toHaveBeenCalledOnce();
   });
 
   it("resolves profiles in the project and preserves denied entries across pages", async () => {

@@ -10,6 +10,7 @@ import { reportActivity } from "../../plugins/workspaceActivity";
 interface Props {
   codexHome?: string;
   ensureConnected: () => Promise<AppServerClient>;
+  ensureActiveThread: () => Promise<{ client: AppServerClient; threadId: string }>;
   reportError: (threadId: string, message: string) => void;
 }
 
@@ -63,7 +64,7 @@ function reconcileQueue(data: ThreadQueueListResponse["data"], existing: QueuedT
   return next;
 }
 
-export function useNativeQueue({ ensureConnected, reportError, codexHome }: Props) {
+export function useNativeQueue({ ensureConnected, ensureActiveThread, reportError, codexHome }: Props) {
   const { queuedTurns, get, enqueue, setServerId, remove: removeItem, replaceThread, clear: clearStored } = useQueuedTurns();
   const [unsupported, setUnsupported] = useState({ edit: false, reorder: false });
   const active = useRef(new Map<string, QueueActivity>());
@@ -238,10 +239,10 @@ export function useNativeQueue({ ensureConnected, reportError, codexHome }: Prop
     entry.starting = true;
     const current = () => active.current.get(threadId) === entry;
     try {
-      const serverId = next.serverId ?? await entry.adds.get(next.id);
-      if (!serverId || !current()) return false;
-      const client = await ensureConnected();
-      if (!current()) return false;
+      const [serverId, { client, threadId: activeId }] = await Promise.all([
+        next.serverId ?? entry.adds.get(next.id), ensureActiveThread(),
+      ]);
+      if (!serverId || !current() || threadId !== activeId) return false;
       await client.startQueuedSubmission({ threadId, queuedSubmissionId: serverId });
       if (!current()) return false;
       await refresh(threadId);
@@ -253,7 +254,7 @@ export function useNativeQueue({ ensureConnected, reportError, codexHome }: Prop
       entry.starting = false;
       release(threadId, entry);
     }
-  }, [activity, ensureConnected, get, refresh, release, reportError]);
+  }, [activity, ensureActiveThread, get, refresh, release, reportError]);
 
   const clear = useCallback((retainLocal = false) => {
     active.current = new Map();

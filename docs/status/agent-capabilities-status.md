@@ -47,7 +47,7 @@
 
 - 「插件 → MCP」与 `/mcp` 浮窗共用服务器状态和配置表单。MCP 启动状态、OAuth 结果及本地 MCP 配置写入只更新 `mcpRevision`。进入 MCP 标签时读取服务器，按名称过滤。切换标签保留编辑草稿及原始版本，隐藏期间暂停自动刷新状态。取消编辑时释放原始配置快照。退出管理页或切换会话不保留未提交的表单。
 - [连接表单](../../src/features/commands/McpConnectionFields.tsx)使用[配置草稿](../../src/features/extensions/mcpDraft.ts)。STDIO 编辑命令、逐项参数、固定和传递环境变量、工作目录。流式 HTTP 编辑地址、Bearer 来源、固定和引用变量的请求头。切换连接方式保留普通草稿，保存仅提交选定方式的连接字段和原有通用策略。协议版本由[内核协商](protocol-status.md)，独立配置不放宽个人插件的服务限制。
-- [状态读取](../../src/features/runtime/useAgentCommands.ts)在无会话时跳过自动探测，仅显示有效配置层中的名称、用户配置和可读取的托管包服务声明。此列表可能缺少只在运行时注册的服务。手动刷新会重新加载配置并主动发现服务。有会话时用 `mcpServerStatus/list` 的 `toolsAndAuthOnly` 列表，展开时才按名称和当前环境请求 `full`，不为查看列表新建会话。
+- [状态读取](../../src/features/runtime/useAgentCommands.ts)在无会话时跳过自动探测，仅显示有效配置层中的名称、用户配置和可读取的托管包服务声明。此列表可能缺少只在运行时注册的服务。手动刷新会重新加载配置并主动发现服务。已有会话在打开面板时[按需恢复订阅](workspace-thread-status.md#目录与历史)，再用 `mcpServerStatus/list` 的 `toolsAndAuthOnly` 列表，展开时才按名称和当前环境请求 `full`，不为查看列表新建会话。
 - 无会话时，[服务行](../../src/features/commands/McpServerRow.tsx)展开只按名称查询。托管包声明没有环境，按服务名和完整插件 ID [匹配唯一注册](../../src/features/extensions/mcpConfig.ts)。列表已指定环境时必须同时匹配该环境。未匹配或结果含糊时提示刷新。OAuth 与资源读取沿用匹配到的 `environmentId`。
 - 只以 `runtimeStatus` 判断连接。未探测的声明显示配置状态，探测无运行状态显示「状态未知」。搜索可匹配服务名和所属插件名。
 - 管理页默认打开「个人」。[配置读取](../../src/features/extensions/mcpConfig.ts)复用 `config/read` 已返回的层，只为分组提取名称。「系统内置」显示 `@openai-primary-runtime` 插件注册，以及仅由有效的随包、系统或管理层声明的共享服务。项目、用户、外部插件、其他环境和来源不明确的注册在「个人」。同名时插件与环境注册独立展示，编辑操作仅绑定用户配置记录。

@@ -456,7 +456,7 @@ function App() {
                     onError={setUiError}
                     disabled={Boolean(session.openingThreadId || session.threadActionId || session.submitting)}
                     canReview={session.threadSettings ? session.threadSettings.approvalPolicy !== "never" : permissionMode !== "full"}
-                    value={permissionMode}
+                    value={session.thread && !session.threadSettings ? null : permissionMode}
                     reviewer={approvalReviewer}
                     onChange={changePermissionMode}
                     onReviewerChange={changeApprovalReviewer}

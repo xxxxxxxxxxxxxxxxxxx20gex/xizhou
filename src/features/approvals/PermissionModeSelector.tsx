@@ -21,7 +21,7 @@ import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import { moveMenuFocus } from "../../shared/menuNavigation";
 
 interface Props {
-  value: PermissionMode | "custom";
+  value: PermissionMode | "custom" | null;
   reviewer: ApprovalsReviewer;
   loadProfiles: () => Promise<PermissionProfileSummary[]>;
   onError: (message: string) => void;
@@ -32,7 +32,7 @@ interface Props {
 }
 
 function PermissionIcon({ mode }: { mode: Props["value"] }) {
-  if (mode === "custom") return <Shield aria-hidden="true" />;
+  if (mode === null || mode === "custom") return <Shield aria-hidden="true" />;
   if (mode === "workspace") return <FolderPen aria-hidden="true" />;
   if (mode === "read") return <ShieldCheck aria-hidden="true" />;
   return <ShieldAlert aria-hidden="true" />;
@@ -44,7 +44,7 @@ export function PermissionModeSelector({ value, reviewer, disabled, onChange, on
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const rootRef = useDismissiblePopover<HTMLDivElement>({ open, onClose: () => setOpen(false) });
-  const label = value === "custom" ? "自定义权限" : getPermissionMode(value).label;
+  const label = value === null ? "会话权限" : value === "custom" ? "自定义权限" : getPermissionMode(value).label;
 
   useEffect(() => {
     if (!open) return;
@@ -83,7 +83,7 @@ export function PermissionModeSelector({ value, reviewer, disabled, onChange, on
         onClick={() => { setProfiles(null); setOpen(!open); }}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={`权限模式：${label}`}
+        title={value === null ? "查看此会话的执行权限" : `权限模式：${label}`}
       >
         <span className="permission-icon"><PermissionIcon mode={value} /></span>
         <strong>{label}</strong>
@@ -107,7 +107,7 @@ export function PermissionModeSelector({ value, reviewer, disabled, onChange, on
             return (
               <button
                 key={mode.id}
-                disabled={disabled || !allowed}
+                disabled={disabled || value === null || !allowed}
                 className={`${mode.id === value ? "active" : ""} ${mode.id === "full" ? "danger" : ""}`}
                 onClick={() => select(mode.id)}
                 role="menuitemradio"
@@ -119,7 +119,7 @@ export function PermissionModeSelector({ value, reviewer, disabled, onChange, on
               </button>
             );
           })}
-          {canReview && <button
+          {value !== null && canReview && <button
             type="button"
             disabled={disabled || !profiles}
             className="permission-reviewer-toggle"

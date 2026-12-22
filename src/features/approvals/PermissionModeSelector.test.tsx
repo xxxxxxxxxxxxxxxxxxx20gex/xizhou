@@ -24,6 +24,18 @@ async function renderSelector(value: "read" | "workspace" | "full" = "workspace"
 }
 
 describe("PermissionModeSelector", () => {
+  it("does not apply draft permissions before the saved thread reports its own settings", async () => {
+    const onChange = vi.fn();
+    render(<PermissionModeSelector value={null} reviewer="user" onError={vi.fn()} onChange={onChange} onReviewerChange={vi.fn()}
+      loadProfiles={async () => [{ id: ":danger-full-access", allowed: true, description: null }]} />);
+    const trigger = screen.getByRole("button", { name: "会话权限" });
+    expect(screen.queryByText("完全访问")).toBeNull();
+    await act(async () => { fireEvent.click(trigger); });
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /完全访问/ }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
+  });
+
   it("shows the three native sandbox access levels", async () => {
     await renderSelector();
 

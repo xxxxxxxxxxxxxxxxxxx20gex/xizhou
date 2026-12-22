@@ -2,7 +2,7 @@
 
 - 模块职责：将主会话和侧聊的消息、计划、工具、命令与错误组织为多轮时间线。
 - 当前状态：[时间线](../../src/features/threads/ConversationTimeline.tsx)按需加载历史、回复与命令输出，浏览旧页时可返回最新。
-- 最近变更：主对话和侧聊的消息时间与操作按单条消息悬停显示，键盘和触屏保留操作入口。
+- 最近变更：未加载会话可直接分页阅读，执行前恢复权限时保留已显示的历史和新消息占位。
 - 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
 - 最后更新：2026-12-22
 
@@ -10,7 +10,7 @@
 
 ![从历史搜索到原文定位、回合明细与命令输出的读取路径](../diagrams/conversation-history.svg)
 
-- [恢复会话](../../src/features/runtime/threadHistoryClient.ts)首屏和翻页每次取 16 轮。分页格式先读摘要，`legacy` 直接读完整回合。格式以恢复结果为准。没有格式信息的旧接口保留[兼容读取](../../src/features/runtime/appServerClient.ts)，不能假定都支持单项查询。
+- [打开会话](workspace-thread-status.md#目录与历史)首屏和翻页每次取 16 轮。未加载会话按 `thread/read` 的格式调用 `thread/turns/list`，已加载会话取[恢复回执](../../src/features/runtime/threadHistoryClient.ts)的首页。分页格式先读摘要，`legacy` 直接读完整回合。没有格式信息的旧接口保留[兼容读取](../../src/features/runtime/appServerClient.ts)。
 - [历史窗口](../../src/features/runtime/useHistoryWindow.ts)最多保留 4 页，实时回合另有 200 轮上限。视口附近最多并发读取 3 项明细。支持延迟输出时，成功命令的非空输出在展开后读取，失败可在该项重试。
 - 搜索先按 `turnCursor` 取页，再核对回合与消息 ID。定位失败不按相同文本猜测。按连接与会话最多记忆 64 个搜索或分页位置，恢复时先重读游标，再按回合和像素偏移对齐。与实时页重叠时保留最新顺序。
 - 仅最新窗口允许末轮编辑和自动已读。正在定位或定位失败时暂停自动已读，回到最新后清除旧位置。未读到后续页的历史问题只读。[回答确认](../../src/features/runtime/asyncQuestionReply.ts)由时间线、状态圆点与系统提醒共用。

@@ -25,7 +25,7 @@
 | `pnpm runtime:probe-queue` | 编辑后分两页按游标读完整队列，核对顺序、实际执行和同目录重启恢复。 |
 | `pnpm runtime:probe-goal` | 用隔离内核与本机模拟网关验证新旧会话目标启动次数、暂停和重启回读。 |
 | `pnpm runtime:probe-async-question [Runtime exe]` | 提问、答案封装、冷恢复与运行中引导。 |
-| `pnpm runtime:probe-upgrade [候选 exe] [旧版 exe]` | 权限、恢复、模型目录、网关冷恢复不发起目录请求、审查、已读、分组、分叉、队列、侧聊快照与重新读取主对话等。提供旧版时生成隔离旧历史并验证 CLI 和后台迁移。 |
+| `pnpm runtime:probe-upgrade [候选 exe] [旧版 exe]` | 权限、本地读取历史不加载智能体或请求网关、恢复时不请求网关模型目录、审查、已读、分组、分叉、队列、侧聊快照与重新读取主对话等。提供旧版时生成隔离旧历史并验证 CLI 和后台迁移。 |
 | `pnpm runtime:probe-tools [程序目录]` | 默认使用已构建的 Debug 目录，隔离 PATH 后检查随包 `rg`。 |
 
 跨盘迁移专项：先运行 `pnpm rust:check`，将当前进程的 `XIZHOU_STORAGE_TEST_BIN` 指向本次 `Running unittests src\lib.rs` 打印的可信测试程序，再运行 `pnpm runtime:probe-upgrade`。测试从系统临时目录复制到仓库内独立临时子目录，只有两者在不同磁盘时才覆盖跨盘。检查历史恢复、附件副本和原会话未被追加；两个临时目录在结束时清理。

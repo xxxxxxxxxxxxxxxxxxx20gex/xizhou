@@ -7,7 +7,7 @@
 - 插件引用：主对话通过 `plugin/list` 查询本地目录，限定 `marketplaceKinds: ["local"]`，[输入序列化](../../src/features/runtime/sessionInput.ts)将栖舟办公作为一条 v2 `UserInput.mention` 提交，路径为 `plugin://xizhou-office@xizhou-builtin`，不传草稿位置和显示名。`mcpServerStatus/list` 区分[列表与单项查询](agent-capabilities-status.md#mcp-配置与运行状态)。
 - 当前接口：[扩展客户端](../../src/features/runtime/extensionClient.ts)复用 `plugin/read`、`plugin/install`、`plugin/uninstall` 与 `turn/start.disabledPluginIds`。用 `config/read` 核对服务包注册，不主动探活。`plugin/read` 返回的来源版本不能证明已安装版本。
 - 仅[临时插件对话](app-server-client-status.md#连接和消息归属)使用实验字段 `thread/start.dynamicTools` 和反向请求 `item/tool/call`。动态工具列表不能限制内核的全部工具。
-- 权限与历史：通过 `permissionProfile/list`、`permissions`、`activePermissionProfile` 和 `thread/resume.initialTurnsPage` 同步。命名权限不能和 `sandbox` / `sandboxPolicy` 混传。见[审批](approvals-status.md)和[项目与线程](workspace-thread-status.md)。
+- 权限与历史：未加载会话用 `thread/read` 和 `thread/turns/list` 读取，`thread/resume` 按需恢复 `activePermissionProfile`，已加载会话切回时同时取 `initialTurnsPage`。`permissionProfile/list` 提供项目可用档位。命名权限不能和 `sandbox` / `sandboxPolicy` 混传。见[审批](approvals-status.md)和[项目与线程](workspace-thread-status.md)。
 - [升级流程](../../README.md#升级内核)：`protocol:generate` 在临时目录生成类型再同步到源码。`runtime:stage` 必须核对源码实际调用、订阅和已有生成文件，通过后才替换暂存文件组。完整门禁中的[四协议探针](../../tests/scripts/probe-model-bridge.mjs)使用已暂存的内核。新增类型仍需接入和验证。
 - 读取范围：[会话恢复](../../src/features/runtime/threadHistoryClient.ts)和翻页依据 `historyMode` 选择 `itemsView`。`paginated` 用 `summary` 加可见区 `thread/items/list`，`legacy` 用 `full`。若收到旧格式摘要，再读一页完整回合。隔离验证见[对话能力](testing-release-status.md#对话能力隔离核对)。
 - 历史语义：`turn/start` 返回时首轮可能尚未持久化。验证运行中历史前应等待模拟网关收到请求。此时短暂出现 `list_turns is not supported yet` 不足以判定分页能力。仅明确的未持久化或历史不可读错误允许尝试原生读取或恢复，网络错误按原路径上报。

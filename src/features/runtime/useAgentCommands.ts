@@ -54,25 +54,28 @@ export function useAgentCommands(
   const installOffice = useCallback(async (home: string) =>
     installOfficePlugin(await ensureConnected(), home), [ensureConnected]);
 
+  const clientForThread = useCallback(async (threadId: string | null) =>
+    threadId ? (await ensureActiveThread()).client : ensureConnected(), [ensureActiveThread, ensureConnected]);
+
   const listMcpServers = useCallback(async (query?: McpQuery): Promise<McpServerStatus[] | null> => {
     const threadId = currentThreadId();
     // Even toolsAndAuthOnly probes every enabled server when no thread exists.
     if (!threadId && !query) return null;
     const target = query && query !== "discover" ? query : null;
-    const client = await ensureConnected();
+    const client = await clientForThread(threadId);
     return readCatalog("MCP 状态", page => client.listMcpServers({
       threadId, detail: target ? "full" : "toolsAndAuthOnly",
       // A threadless lookup only accepts the name. The row still verifies the returned registration.
       ...(target && { serverName: target.name }),
       ...(target && threadId && { environmentId: target.environmentId }), ...page,
     }));
-  }, [currentThreadId, ensureConnected]);
+  }, [clientForThread, currentThreadId]);
 
   const loginMcpServer = useCallback(async (name: string, environmentId?: string | null) => {
     const threadId = currentThreadId();
-    const client = await ensureConnected();
+    const client = await clientForThread(threadId);
     return (await client.loginMcpServer({ name, threadId, environmentId })).authorizationUrl;
-  }, [currentThreadId, ensureConnected]);
+  }, [clientForThread, currentThreadId]);
 
   const reloadMcpServers = useCallback(async () => {
     const client = await ensureConnected();
@@ -81,9 +84,9 @@ export function useAgentCommands(
 
   const readMcpResource = useCallback(async (server: string, uri: string, environmentId?: string | null): Promise<ResourceContent[]> => {
     const threadId = currentThreadId();
-    const client = await ensureConnected();
+    const client = await clientForThread(threadId);
     return (await client.readMcpResource({ server, uri, threadId, environmentId })).contents;
-  }, [currentThreadId, ensureConnected]);
+  }, [clientForThread, currentThreadId]);
 
   const compactThread = useCallback(async () => {
     const { client, threadId } = await ensureActiveThread();
@@ -97,9 +100,11 @@ export function useAgentCommands(
   }, [ensureActiveThread, markThreadRunning, markThreadStopped]);
 
   const getThreadGoal = useCallback(async (): Promise<ThreadGoal | null> => {
-    const { client, threadId } = await ensureActiveThread();
+    const threadId = currentThreadId();
+    if (!threadId) return null;
+    const client = await ensureConnected();
     return (await client.getThreadGoal({ threadId })).goal;
-  }, [ensureActiveThread]);
+  }, [currentThreadId, ensureConnected]);
 
   const setThreadGoal = useCallback(async (change: Omit<ThreadGoalSetParams, "origin">, settings: ModelSettings): Promise<ThreadGoal> => {
     if (change.objective != null) assertModelVisibleInput(change.objective, "长期目标");
@@ -126,9 +131,9 @@ export function useAgentCommands(
   }, [ensureConnected]);
 
   const listPermissionProfiles = useCallback(async () => {
-    const client = await ensureConnected();
+    const client = await clientForThread(currentThreadId());
     return readCatalog("权限配置", page => client.listPermissionProfiles({ cwd: projectCwd, ...page }));
-  }, [ensureConnected, projectCwd]);
+  }, [clientForThread, currentThreadId, projectCwd]);
 
   return {
     listSkills,

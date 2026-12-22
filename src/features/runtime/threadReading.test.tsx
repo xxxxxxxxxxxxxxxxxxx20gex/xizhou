@@ -1,0 +1,132 @@
+// @vitest-environment happy-dom
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, expect, it } from "vitest";
+import { setup, thread, turn } from "./threadControllerFixtures";
+import { useThreadController } from "./useThreadController";
+
+afterEach(cleanup);
+
+function dormant() {
+  const context = setup();
+  const { client, props } = context;
+  const saved = thread("thread-a", { status: { type: "notLoaded" }, historyMode: "paginated" });
+  client.readThread.mockResolvedValue({ thread: saved });
+  client.hydrateThreadHistory.mockImplementation(async row => ({
+    thread: { ...row, turns: [turn("saved", "completed")] }, history: { older: "page" },
+  }));
+  const { result } = renderHook(() => useThreadController(props));
+  return { ...context, result, saved };
+}
+
+it("reads persisted turns without subscribing and activates once on the first send", async () => {
+  const { result, dispatch, client, saved } = dormant();
+  await act(async () => { expect(await result.current.openThread(saved.id)).toBe(true); });
+  expect(client.readThread).toHaveBeenCalledWith({ threadId: saved.id, includeTurns: false });
+  expect(client.resumeThread).not.toHaveBeenCalled();
+  expect(result.current.hasMainThread(saved.id)).toBe(false);
+  expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+    type: "loadThread", thread: expect.objectContaining({ turns: [turn("saved", "completed")] }),
+    history: { older: "page" },
+  }));
+  dispatch.mockClear();
+  await act(async () => { expect(await result.current.send("continue")).toBe(true); });
+  expect(client.resumeThread).toHaveBeenCalledExactlyOnceWith({ threadId: saved.id, excludeTurns: true });
+  expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+    type: "updateThread", permissions: expect.objectContaining({ approvalPolicy: "on-request" }),
+  }));
+  expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "loadThread" }));
+  expect(result.current.hasMainThread(saved.id)).toBe(true);
+  expect(client.startTurn).toHaveBeenCalledOnce();
+});
+
+it("does not subscribe or detach while reading or leaving a cold conversation", async () => {
+  const { result, client, saved } = dormant();
+  await act(async () => {
+    await result.current.openThread(saved.id);
+    result.current.startNewTask();
+  });
+  expect(client.resumeThread).not.toHaveBeenCalled();
+  expect(client.unsubscribeThread).not.toHaveBeenCalled();
+});
+
+it("keeps the current history on read failure without trying to launch the agent", async () => {
+  const { result, client, saved, props } = dormant();
+  await act(async () => { await result.current.openThread(saved.id); });
+  client.readThread.mockResolvedValueOnce({ thread: { ...saved, id: "thread-b" } });
+  client.hydrateThreadHistory.mockRejectedValueOnce(new Error("history unavailable"));
+  await act(async () => { expect(await result.current.openThread("thread-b")).toBe(false); });
+  expect(result.current.currentThreadId()).toBe(saved.id);
+  expect(props.setError).toHaveBeenCalledWith("history unavailable");
+  expect(client.resumeThread).not.toHaveBeenCalled();
+});
+
+it("keeps history after failed activation and refuses a different thread before retrying", async () => {
+  const { result, client, dispatch, saved } = dormant();
+  await act(async () => { await result.current.openThread(saved.id); });
+  dispatch.mockClear();
+  client.resumeThread.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => { expect(await result.current.send("try")).toBe(false); });
+  const original = client.resumeThread.getMockImplementation()!;
+  client.resumeThread.mockImplementationOnce(() => original({ threadId: "thread-b" }));
+  await act(async () => { expect(await result.current.send("try")).toBe(false); });
+  expect(result.current.currentThreadId()).toBe(saved.id);
+  expect(client.startTurn).not.toHaveBeenCalled();
+  expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "loadThread" }));
+  await act(async () => { expect(await result.current.send("retry")).toBe(true); });
+  expect(client.startTurn).toHaveBeenCalledOnce();
+});
+
+it("rejects another conversation or a side chat before fetching any messages", async () => {
+  const { result, client, saved } = dormant();
+  client.readThread.mockResolvedValueOnce({ thread: { ...saved, id: "thread-b" } })
+    .mockResolvedValueOnce({ thread: { ...saved, threadSource: "xizhou-side-chat" } });
+  await act(async () => {
+    expect(await result.current.openThread(saved.id)).toBe(false);
+    expect(await result.current.openThread(saved.id)).toBe(false);
+  });
+  expect(client.hydrateThreadHistory).not.toHaveBeenCalled();
+  expect(client.resumeThread).not.toHaveBeenCalled();
+  expect(client.unsubscribeThread).not.toHaveBeenCalled();
+});
+
+it("does not launch an agent until resuming a saved queue, and retains it on failure", async () => {
+  const { result, props, client, saved } = dormant();
+  client.listQueuedSubmissions.mockResolvedValue({ data: [{
+    id: "server-1", clientUserMessageId: "queued-1", responsesapiClientMetadata: null,
+    input: [{ type: "text", text: "queued", text_elements: [] }],
+  }], nextCursor: null });
+  await act(async () => { await result.current.openThread(saved.id); });
+  await waitFor(() => expect(result.current.queuedTurns).toHaveLength(1));
+  expect(client.resumeThread).not.toHaveBeenCalled();
+  client.resumeThread.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => { expect(await result.current.resumeQueued()).toBe(false); });
+  expect(props.setError).toHaveBeenCalledWith(expect.stringContaining("offline"));
+  expect(result.current.queuedTurns).toHaveLength(1);
+  expect(client.startQueuedSubmission).not.toHaveBeenCalled();
+  await act(async () => { expect(await result.current.resumeQueued()).toBe(true); });
+  expect(client.startQueuedSubmission).toHaveBeenCalledExactlyOnceWith({ threadId: saved.id, queuedSubmissionId: "server-1" });
+});
+
+it.each(["leave", "reset"])("shares activation and ignores a late result after %s", async action => {
+  const { result, client, saved } = dormant();
+  await act(async () => { await result.current.openThread(saved.id); });
+  const original = client.resumeThread.getMockImplementation()!;
+  let release!: () => void;
+  client.resumeThread.mockImplementationOnce(params => new Promise(resolve => {
+    release = () => resolve(original(params));
+  }));
+  let pending!: Promise<unknown>;
+  await act(async () => {
+    pending = Promise.allSettled([result.current.ensureActiveThread(), result.current.ensureActiveThread()]);
+  });
+  expect(client.resumeThread).toHaveBeenCalledOnce();
+  act(() => action === "reset" ? result.current.reset() : result.current.startNewTask());
+  await act(async () => {
+    release();
+    expect(await pending).toEqual([expect.objectContaining({ status: "rejected" }), expect.objectContaining({ status: "rejected" })]);
+  });
+  if (action === "reset") expect(client.unsubscribeThread).not.toHaveBeenCalled();
+  else expect(client.unsubscribeThread).toHaveBeenCalledExactlyOnceWith({ threadId: saved.id });
+  expect(result.current.hasMainThread(saved.id)).toBe(false);
+  expect(result.current.currentThreadId()).toBeNull();
+});

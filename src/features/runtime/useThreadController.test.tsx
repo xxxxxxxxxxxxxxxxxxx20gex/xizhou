@@ -152,7 +152,7 @@ describe("useThreadController", () => {
     client.resumeThread.mockRejectedValueOnce(new Error("connection lost"));
     const { result } = renderHook(() => useThreadController(props));
     await act(async () => { expect(await result.current.openThread("thread-a")).toBe(false); });
-    expect(client.readThread).not.toHaveBeenCalled();
+    expect(client.readThread).toHaveBeenCalledExactlyOnceWith({ threadId: "thread-a", includeTurns: false });
     expect(client.resumeThread).toHaveBeenCalledTimes(1);
     expect(props.setError).toHaveBeenCalledWith("connection lost");
   });
@@ -256,7 +256,7 @@ describe("useThreadController", () => {
       expect(await result.current.send("continue")).toBe(true);
     });
     expect(client.resumeThread).toHaveBeenCalledExactlyOnceWith({ threadId: "thread-a", excludeTurns: true,
-      initialTurnsPage: { sortDirection: "desc", itemsView: "summary", limit: 16 } });
+      initialTurnsPage: { sortDirection: "desc", itemsView: "full", limit: 16 } });
     expect(client.listThreadTurns).not.toHaveBeenCalled();
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "loadThread",
       permissions: expect.objectContaining({ activePermissionProfile: { id: ":read-only", extends: null } }) }));
@@ -610,7 +610,7 @@ describe("useThreadController", () => {
   it("falls back to resume when a paginated rollout cannot be read with turns", async () => {
     const { client, props, dispatch } = setup();
     client.resumeThread.mockRejectedValueOnce(new Error("list_turns is not supported yet"));
-    client.readThread.mockRejectedValueOnce(new Error(
+    client.readThread.mockResolvedValueOnce({ thread: thread("thread-a") }).mockRejectedValueOnce(new Error(
       "paginated threads do not support thread/read(includeTurns=true)",
     ));
     const { result } = renderHook(() => useThreadController(props));

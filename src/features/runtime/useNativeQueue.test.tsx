@@ -24,7 +24,10 @@ function setup() {
     startQueuedSubmission: vi.fn(async () => ({})),
   };
   const setError = vi.fn();
-  const hook = renderHook((codexHome: string) => useNativeQueue({ codexHome, ensureConnected: async () => client as unknown as AppServerClient, reportError: setError }), { initialProps: "home-a" });
+  const ensureConnected = async () => client as unknown as AppServerClient;
+  const hook = renderHook((codexHome: string) => useNativeQueue({
+    codexHome, ensureConnected, ensureActiveThread: async () => ({ client: await ensureConnected(), threadId: "t" }), reportError: setError,
+  }), { initialProps: "home-a" });
   return { ...hook, client, setError, finishAdd: () => finishAdd() };
 }
 
@@ -89,7 +92,7 @@ it("marks a plugin rejected before queue submission as recoverable without claim
   const request = vi.spyOn(client, "request");
   vi.spyOn(client, "listQueuedSubmissions").mockResolvedValue({ data: [], nextCursor: null });
   const setError = vi.fn();
-  const { result } = renderHook(() => useNativeQueue({ ensureConnected: async () => client, reportError: setError }));
+  const { result } = renderHook(() => useNativeQueue({ ensureConnected: async () => client, ensureActiveThread: vi.fn(), reportError: setError }));
   const message = { ...input, skills: [{ type: "mention" as const, name: "removed", path: "plugin://removed@xizhou-local" }] };
   await act(async () => { result.current.add("t", message); });
   expect(request).not.toHaveBeenCalled();
