@@ -1,0 +1,420 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "栖舟 · 首条消息何时显示，失败后如何恢复",
+    "locale": "zh-CN",
+    "output": "first-send.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
+      "revision": "7d5de1556ee16afd7a3b0537b30cf8785da9d440"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "draft",
+      "type": "frontend",
+      "label": "主输入框",
+      "sublabel": "普通消息或计划",
+      "sources": [
+        {
+          "path": "src/features/composer/useComposerSubmission.ts",
+          "line": 46,
+          "end_line": 57
+        },
+        {
+          "path": "src/features/composer/useComposerDraft.ts",
+          "line": 65,
+          "end_line": 73
+        }
+      ],
+      "detail": "提交后仅清除这次发出的草稿内容和附件。等待期间仍可继续输入。",
+      "icon": "frontend",
+      "pos": [
+        56,
+        48
+      ],
+      "size": [
+        184,
+        70
+      ]
+    },
+    {
+      "id": "accept",
+      "type": "frontend",
+      "label": "发送检查",
+      "sublabel": "校验输入并分配标识",
+      "sources": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 80,
+          "end_line": 99
+        }
+      ],
+      "detail": "先核对当前是否允许发送，再构造输入。目标模式和运行中追加走独立流程。",
+      "icon": "filter",
+      "pos": [
+        351,
+        48
+      ],
+      "size": [
+        184,
+        70
+      ]
+    },
+    {
+      "id": "local",
+      "type": "frontend",
+      "label": "时间线",
+      "sublabel": "立即显示本轮消息",
+      "sources": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 80,
+          "end_line": 99
+        },
+        {
+          "path": "src/features/runtime/sessionState.ts",
+          "line": 271,
+          "end_line": 272
+        },
+        {
+          "path": "src/features/runtime/turnReconciliation.ts",
+          "line": 55,
+          "end_line": 58
+        }
+      ],
+      "detail": "客户端在等待连接前写入本地消息，以本次提交标识区分同文消息。",
+      "icon": "frontend",
+      "pos": [
+        646,
+        48
+      ],
+      "size": [
+        184,
+        70
+      ]
+    },
+    {
+      "id": "core",
+      "type": "external",
+      "label": "Codex 会话",
+      "sublabel": "返回会话与权限",
+      "sources": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 101,
+          "end_line": 115
+        }
+      ],
+      "detail": "客户端通过 thread/start 创建会话。原版内核返回权限配置和审批策略。",
+      "icon": "server",
+      "pos": [
+        646,
+        190
+      ],
+      "size": [
+        184,
+        70
+      ]
+    },
+    {
+      "id": "verify",
+      "type": "frontend",
+      "label": "权限核对",
+      "sublabel": "检查权限与审批策略",
+      "sources": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 101,
+          "end_line": 115
+        },
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 116,
+          "end_line": 130
+        },
+        {
+          "path": "src/features/runtime/sessionState.ts",
+          "line": 219,
+          "end_line": 235
+        }
+      ],
+      "detail": "核对通过后，仅继承本次提交的本地占位。权限不符时退订并停止发送。",
+      "icon": "filter",
+      "pos": [
+        351,
+        190
+      ],
+      "size": [
+        184,
+        70
+      ]
+    },
+    {
+      "id": "turn",
+      "type": "external",
+      "label": "Codex 回合",
+      "sublabel": "受理消息并确认",
+      "sources": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 58,
+          "end_line": 67
+        },
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 163,
+          "end_line": 180
+        }
+      ],
+      "detail": "以同一提交标识启动回合。收到的回合事件可能早于启动响应。",
+      "icon": "server",
+      "pos": [
+        351,
+        332
+      ],
+      "size": [
+        184,
+        70
+      ]
+    },
+    {
+      "id": "confirmed",
+      "type": "frontend",
+      "label": "正式消息",
+      "sublabel": "按提交标识合并",
+      "sources": [
+        {
+          "path": "src/features/runtime/turnReconciliation.ts",
+          "line": 60,
+          "end_line": 78
+        },
+        {
+          "path": "src/features/runtime/sessionState.ts",
+          "line": 269,
+          "end_line": 270
+        }
+      ],
+      "detail": "移除本次本地占位，保留已经到达的内容。受理成功后不等待模型输出。",
+      "icon": "frontend",
+      "pos": [
+        351,
+        474
+      ],
+      "size": [
+        184,
+        70
+      ]
+    },
+    {
+      "id": "recovery",
+      "type": "frontend",
+      "label": "恢复草稿",
+      "sublabel": "保留后续输入和附件",
+      "sources": [
+        {
+          "path": "src/features/runtime/sessionState.ts",
+          "line": 273,
+          "end_line": 274
+        },
+        {
+          "path": "src/features/composer/useComposerSubmission.ts",
+          "line": 46,
+          "end_line": 57
+        },
+        {
+          "path": "src/features/composer/useComposerDraft.ts",
+          "line": 75,
+          "end_line": 87
+        }
+      ],
+      "detail": "未确认时移除本次占位，把原文和附件还给所属草稿。已输入的新文字保留在前。",
+      "icon": "frontend",
+      "pos": [
+        56,
+        332
+      ],
+      "size": [
+        184,
+        70
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "draft-accept",
+      "from": "draft",
+      "to": "accept",
+      "label": "发送",
+      "citations": [
+        {
+          "path": "src/features/composer/useComposerSubmission.ts",
+          "line": 46,
+          "end_line": 57
+        },
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 80,
+          "end_line": 99
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "accept-local",
+      "from": "accept",
+      "to": "local",
+      "label": "校验通过",
+      "citations": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 80,
+          "end_line": 99
+        },
+        {
+          "path": "src/features/runtime/sessionState.ts",
+          "line": 271,
+          "end_line": 272
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "local-core",
+      "from": "local",
+      "to": "core",
+      "label": "写入后建会话",
+      "citations": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 80,
+          "end_line": 99
+        },
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 101,
+          "end_line": 115
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "core-verify",
+      "from": "core",
+      "to": "verify",
+      "label": "返回配置",
+      "citations": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 101,
+          "end_line": 115
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "verify-turn",
+      "from": "verify",
+      "to": "turn",
+      "label": "一致才提交",
+      "citations": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 116,
+          "end_line": 130
+        },
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 58,
+          "end_line": 67
+        },
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 163,
+          "end_line": 180
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "turn-confirmed",
+      "from": "turn",
+      "to": "confirmed",
+      "label": "确认受理",
+      "citations": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 163,
+          "end_line": 180
+        },
+        {
+          "path": "src/features/runtime/turnReconciliation.ts",
+          "line": 60,
+          "end_line": 78
+        }
+      ],
+      "variant": "emphasis"
+    },
+    {
+      "id": "verify-recovery",
+      "from": "verify",
+      "to": "recovery",
+      "label": "权限不符",
+      "citations": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 101,
+          "end_line": 115
+        },
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 181,
+          "end_line": 190
+        },
+        {
+          "path": "src/features/composer/useComposerSubmission.ts",
+          "line": 46,
+          "end_line": 57
+        }
+      ]
+    },
+    {
+      "id": "turn-recovery",
+      "from": "turn",
+      "to": "recovery",
+      "label": "拒绝或未确认",
+      "citations": [
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 163,
+          "end_line": 180
+        },
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 181,
+          "end_line": 190
+        },
+        {
+          "path": "src/features/composer/useComposerSubmission.ts",
+          "line": 46,
+          "end_line": 57
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "提交结果不明",
+      "items": [
+        "先核对历史，再决定是否重发。",
+        "客户端不会自动重试本次提交。"
+      ]
+    }
+  ]
+}

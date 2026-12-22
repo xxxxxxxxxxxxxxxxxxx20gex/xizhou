@@ -18,6 +18,8 @@
 
 ## 输入确认与历史编辑
 
+![首条消息的本地显示、内核确认与失败恢复](../diagrams/first-send.svg)
+
 - [普通消息与计划](../../src/features/runtime/useTurnExecution.ts)通过输入校验后，时间线和底部输入框同时出现。内核连接、建会话及权限核对期间仅显示本地消息和提交状态，目标激活仍走独立路径。
 - 主会话和侧聊共用[回合合并逻辑](../../src/features/runtime/turnReconciliation.ts)。新输入以 `clientUserMessageId` 对应 Core `userMessage.clientId`，不按文本去重。创建会话只继承匹配本次 ID 的占位，确认后按 ID 原位替换，避免排到先到的工具活动之后。旧历史可没有 ID。权限不符时不发送，失败只撤回未确认占位，按[草稿归属](workspace-thread-status.md#目录与历史)回填。
 - 引导在等待连接或 `turn/steer` 时即显示“等待处理”，按实际接收顺序确认。其他用户事件不清除占位；回合结束仍未确认时标为“尚未确认接收”。失败只移除该本地占位，保留重试入口，重新加载以 Core 历史为准。排队撤回见[项目与线程](workspace-thread-status.md#排队引导与临时侧聊)。

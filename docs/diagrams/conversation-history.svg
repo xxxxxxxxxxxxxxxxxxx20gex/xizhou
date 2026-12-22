@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 941 695" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="10" data-reader-primary-text="14" style="--flow-cycle: 10.618s; width: 941px; height: 695px; min-width: 0px;" width="941" height="695" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
+<svg viewBox="0 0 941 776" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="10" data-reader-primary-text="14" style="--flow-cycle: 10.618s; width: 941px; height: 776px; min-width: 0px;" width="941" height="776" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
 These fixed bytes are shared by the viewer and its SVG/raster exports.
@@ -721,7 +721,7 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
 svg[data-node-ui] [data-legend] text { font-size: 10px; }
 svg[data-node-ui] [data-legend] &gt; text { font-size: 12px; }
 :root, svg { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --text-heading: color-mix(in srgb, #5b6474 70%, #111827); --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --arrow-security: #b43b57; --arrow-dashed: #6d4fc2; --edge-label: #5b6474; --mask: #ffffff; --sigil-fill-mix: 11%; --sigil-stroke-mix: 88%; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --frontend-card-fill: color-mix(in srgb, #0891b2 6%, #ffffff); --backend-card-fill: color-mix(in srgb, #059669 6%, #ffffff); --database-card-fill: color-mix(in srgb, #7c3aed 5%, #ffffff); --cloud-card-fill: color-mix(in srgb, #d97706 5%, #ffffff); --security-card-fill: color-mix(in srgb, #e11d48 5%, #ffffff); --messagebus-card-fill: color-mix(in srgb, #ea580c 6%, #ffffff); --external-card-fill: color-mix(in srgb, #64748b 6%, #ffffff); --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --reader-accent: #077f9c; --sketch-region-fill: ; --sketch-region-stroke: ; --sketch-sg-fill: ; --sketch-sg-stroke: ; --sketch-hachure-opacity: ; --sketch-hachure-fill-opacity: ; --sketch-hachure-extra-display: ; --sketch-hachure-extra-fill-opacity: ; --sketch-edge-width: ; --sketch-soft-shadow-color: ; --sketch-soft-shadow-opacity: ; --sketch-shadow: ; --sketch-ink: ; --archify-active-label-clip: ; --archify-read-pill: ; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
-</style><rect x="0" y="0" width="941" height="695" fill="#f4f5f7"/><metadata id="archify-software-notices">NOTICE
+</style><rect x="0" y="0" width="941" height="776" fill="#f4f5f7"/><metadata id="archify-software-notices">NOTICE
 Archify
 Copyright (c) 2026 tt-a1i (Archify)
 Copyright (c) 2025 Cocoon AI
@@ -1099,11 +1099,14 @@ The Atlas 3D view includes the unmodified minified build of
 License. It is embedded in the analysis page and runs only when Atlas 3D is
 opened. The complete license is preserved in
 `modules/code-analysis/overlay/vendor/THREE-LICENSE.txt` in the packaged Skill.</metadata>
-        <title id="archify-diagram-title">栖舟 · 如何定位原文和按需加载历史</title>
+        <title id="archify-diagram-title">栖舟 · 会话打开、原文定位与按需读取</title>
         <desc id="archify-diagram-description">由 Archify 生成的架构图。
 preview · 原文预览 — 按回合与消息标识核对原文。归档会话停留在预览，不改变归档状态。
-window · 分页与定位 — 命中游标和消息不一致时提示重新搜索。回到最新时清除旧页位置。
-detail · 可见回合明细 — 页面只为可见区附近的摘要补齐明细，单条读取失败可重试。
+open · 打开会话 — 点选后先显示打开中。换到新会话后在后台退订前一空闲会话，切回时只等目标自己的退订。恢复失败不切换。
+resume · Codex 会话恢复 — 分页格式取摘要，旧格式取完整页。若后台迁移导致格式变化，以恢复回执为准。
+fallback · 无法分页 — 未持久化或临时会话没有可读历史时，保留恢复的会话与权限。
+window · 分页与定位 — 每页 16 轮，最多保留 4 页。完整页直接展示，摘要在可见区补齐明细。按游标、回合和消息定位，失败可回到最新。
+detail · 摘要补全 — 仅为可见区附近的摘要补齐过程。完整记录无需逐项补读。离开页面后不再继续请求该页明细。
 output · Codex 命令输出 — 内核不支持单项读取时，退回到读取该回合的完整明细。</desc>
         <!-- Definitions -->
         <defs>
@@ -1171,7 +1174,7 @@ output · Codex 命令输出 — 内核不支持单项读取时，退回到读�
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
           <path data-graph-role="automatic-crossover-underlay" d="M 571 90.95 L 725 90.95" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="preview" data-edge-to="open" data-edge-label="未归档且确认" data-edge-key="1" data-edge-id="edge2" data-composition-points="571,90.95;725,90.95" data-composition-crossover="halo" data-composition-independent="true" d="M 571 90.95 L 725 90.95" class="a-emphasis" data-animate="edge" style="--step: 1;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-edge-from="preview" data-edge-to="open" data-edge-label="确认打开" data-edge-key="1" data-edge-id="edge2" data-composition-points="571,90.95;725,90.95" data-composition-crossover="halo" data-composition-independent="true" d="M 571 90.95 L 725 90.95" class="a-emphasis" data-animate="edge" style="--step: 1;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
           <path data-graph-role="automatic-crossover-underlay" d="M 813 133 L 813 250" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -1179,11 +1182,11 @@ output · Codex 命令输出 — 内核不支持单项读取时，退回到读�
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
           <path data-graph-role="automatic-crossover-underlay" d="M 813 318 L 813 435" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="resume" data-edge-to="legacy" data-edge-label="旧记录等" data-edge-key="3" data-edge-id="edge4" data-composition-points="813,318;813,435" data-composition-crossover="halo" data-composition-independent="true" d="M 813 318 L 813 435" class="a-default" data-animate="edge" style="--step: 3;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-edge-from="resume" data-edge-to="fallback" data-edge-label="不支持分页" data-edge-key="3" data-edge-id="edge4" data-composition-points="813,318;813,435" data-composition-crossover="halo" data-composition-independent="true" d="M 813 318 L 813 435" class="a-default" data-animate="edge" style="--step: 3;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
           <path data-graph-role="automatic-crossover-underlay" d="M 725 292.05 L 571 292.05" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="resume" data-edge-to="window" data-edge-label="摘要与游标" data-edge-key="4" data-edge-id="edge5" data-composition-points="725,292.05;571,292.05" data-composition-crossover="halo" data-composition-independent="true" d="M 725 292.05 L 571 292.05" class="a-emphasis" data-animate="edge" style="--step: 4;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-edge-from="resume" data-edge-to="window" data-edge-label="摘要或完整页" data-edge-key="4" data-edge-id="edge5" data-composition-points="725,292.05;571,292.05" data-composition-crossover="halo" data-composition-independent="true" d="M 725 292.05 L 571 292.05" class="a-emphasis" data-animate="edge" style="--step: 4;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
           <path data-graph-role="automatic-crossover-underlay" d="M 725 106 L 607 106 Q 595 106 595 118 L 595 271 Q 595 277 589 277 L 571 277" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -1191,7 +1194,7 @@ output · Codex 命令输出 — 内核不支持单项读取时，退回到读�
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
           <path data-graph-role="automatic-crossover-underlay" d="M 395 284 L 241 284" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="window" data-edge-to="detail" data-edge-label="接近可见区" data-edge-key="6" data-edge-id="edge7" data-composition-points="395,284;241,284" data-composition-crossover="halo" data-composition-independent="true" d="M 395 284 L 241 284" class="a-emphasis" data-animate="edge" style="--step: 6;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-edge-from="window" data-edge-to="detail" data-edge-label="仅摘要页" data-edge-key="6" data-edge-id="edge7" data-composition-points="395,284;241,284" data-composition-crossover="halo" data-composition-independent="true" d="M 395 284 L 241 284" class="a-emphasis" data-animate="edge" style="--step: 6;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:7">
           <path data-graph-role="automatic-crossover-underlay" d="M 153 318 L 153 435" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -1221,7 +1224,7 @@ output · Codex 命令输出 — 内核不支持单项读取时，退回到读�
           <text x="424" y="111" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">只读命中回合的摘要</text>
         </g>
 
-        <g id="node-open" data-node-id="open" data-node-label="打开会话" tabindex="0" role="button" aria-label="聚焦打开会话，列表与搜索共用入口, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="列表与搜索共用入口" data-node-context="架构组件" data-node-card="">
+        <g id="node-open" data-node-id="open" data-node-detail="点选后先显示打开中。换到新会话后在后台退订前一空闲会话，切回时只等目标自己的退订。恢复失败不切换。" data-node-label="打开会话" tabindex="0" role="button" aria-label="聚焦打开会话，列表与搜索共用入口, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="列表与搜索共用入口" data-node-context="架构组件" data-node-card="" aria-description="点选后先显示打开中。换到新会话后在后台退订前一空闲会话，切回时只等目标自己的退订。恢复失败不切换。">
           <title>打开会话 · 列表与搜索共用入口 · 架构组件</title>
           <rect x="725" y="65" width="176" height="68" rx="8" class="c-mask"/>
           <rect x="725" y="65" width="176" height="68" rx="8" class="c-frontend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
@@ -1235,29 +1238,29 @@ output · Codex 命令输出 — 内核不支持单项读取时，退回到读�
           <text x="754" y="111" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">列表与搜索共用入口</text>
         </g>
 
-        <g id="node-resume" data-node-id="resume" data-node-label="Codex 会话恢复" tabindex="0" role="button" aria-label="聚焦Codex 会话恢复，返回权限与首批记录, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="返回权限与首批记录" data-node-context="架构组件" data-node-card="">
-          <title>Codex 会话恢复 · 返回权限与首批记录 · 架构组件</title>
+        <g id="node-resume" data-node-id="resume" data-node-detail="分页格式取摘要，旧格式取完整页。若后台迁移导致格式变化，以恢复回执为准。" data-node-label="Codex 会话恢复" tabindex="0" role="button" aria-label="聚焦Codex 会话恢复，权限与最近 16 轮, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="权限与最近 16 轮" data-node-context="架构组件" data-node-card="" aria-description="分页格式取摘要，旧格式取完整页。若后台迁移导致格式变化，以恢复回执为准。">
+          <title>Codex 会话恢复 · 权限与最近 16 轮 · 架构组件</title>
           <rect x="725" y="250" width="176" height="68" rx="8" class="c-mask"/>
           <rect x="725" y="250" width="176" height="68" rx="8" class="c-external" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="server" class="semantic-sigil s-external" transform="translate(734 278) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="1.5" y="2" width="13" height="5" rx="1.5"/><rect x="1.5" y="9" width="13" height="5" rx="1.5"/><path d="M4.3 4.5h.6m-.6 7h.6"/>
           </g>
           <text data-node-label="" x="754" y="279.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="141">Codex 会话恢复</text>
-          <text x="754" y="296" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">返回权限与首批记录</text>
+          <text x="754" y="296" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">权限与最近 16 轮</text>
         </g>
 
-        <g id="node-legacy" data-node-id="legacy" data-node-label="完整读取" tabindex="0" role="button" aria-label="聚焦完整读取，沿用旧记录的读取路径, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="沿用旧记录的读取路径" data-node-context="架构组件" data-node-card="">
-          <title>完整读取 · 沿用旧记录的读取路径 · 架构组件</title>
+        <g id="node-fallback" data-node-id="fallback" data-node-detail="未持久化或临时会话没有可读历史时，保留恢复的会话与权限。" data-node-label="无法分页" tabindex="0" role="button" aria-label="聚焦无法分页，尝试读取可用历史, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="尝试读取可用历史" data-node-context="架构组件" data-node-card="" aria-description="未持久化或临时会话没有可读历史时，保留恢复的会话与权限。">
+          <title>无法分页 · 尝试读取可用历史 · 架构组件</title>
           <rect x="725" y="435" width="176" height="68" rx="8" class="c-mask"/>
           <rect x="725" y="435" width="176" height="68" rx="8" class="c-frontend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-5;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="filter" class="semantic-sigil s-frontend" transform="translate(734 463) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M1.5 2.5h13l-5 6v4l-3 1.5V8.5Z"/>
           </g>
-          <text data-node-label="" x="754" y="464.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="141">完整读取</text>
-          <text x="754" y="481" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">沿用旧记录的读取路径</text>
+          <text data-node-label="" x="754" y="464.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="141">无法分页</text>
+          <text x="754" y="481" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">尝试读取可用历史</text>
         </g>
 
-        <g id="node-window" data-node-id="window" data-node-detail="命中游标和消息不一致时提示重新搜索。回到最新时清除旧页位置。" data-node-label="分页与定位" tabindex="0" role="button" aria-label="聚焦分页与定位，每页 16 轮，最多 4 页, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="每页 16 轮，最多 4 页" data-node-context="架构组件" data-node-card="" aria-description="命中游标和消息不一致时提示重新搜索。回到最新时清除旧页位置。">
+        <g id="node-window" data-node-id="window" data-node-detail="每页 16 轮，最多保留 4 页。完整页直接展示，摘要在可见区补齐明细。按游标、回合和消息定位，失败可回到最新。" data-node-label="分页与定位" tabindex="0" role="button" aria-label="聚焦分页与定位，每页 16 轮，最多 4 页, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="每页 16 轮，最多 4 页" data-node-context="架构组件" data-node-card="" aria-description="每页 16 轮，最多保留 4 页。完整页直接展示，摘要在可见区补齐明细。按游标、回合和消息定位，失败可回到最新。">
           <title>分页与定位 · 每页 16 轮，最多 4 页 · 架构组件</title>
           <rect x="395" y="250" width="176" height="68" rx="8" class="c-mask"/>
           <rect x="395" y="250" width="176" height="68" rx="8" class="c-frontend" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
@@ -1271,15 +1274,15 @@ output · Codex 命令输出 — 内核不支持单项读取时，退回到读�
           <text x="424" y="296" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">每页 16 轮，最多 4 页</text>
         </g>
 
-        <g id="node-detail" data-node-id="detail" data-node-detail="页面只为可见区附近的摘要补齐明细，单条读取失败可重试。" data-node-label="可见回合明细" tabindex="0" role="button" aria-label="聚焦可见回合明细，最多同时读取 3 轮, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="最多同时读取 3 轮" data-node-context="架构组件" data-node-card="" aria-description="页面只为可见区附近的摘要补齐明细，单条读取失败可重试。">
-          <title>可见回合明细 · 最多同时读取 3 轮 · 架构组件</title>
+        <g id="node-detail" data-node-id="detail" data-node-detail="仅为可见区附近的摘要补齐过程。完整记录无需逐项补读。离开页面后不再继续请求该页明细。" data-node-label="摘要补全" tabindex="0" role="button" aria-label="聚焦摘要补全，可见区附近最多并发 3 轮, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="可见区附近最多并发 3 轮" data-node-context="架构组件" data-node-card="" aria-description="仅为可见区附近的摘要补齐过程。完整记录无需逐项补读。离开页面后不再继续请求该页明细。">
+          <title>摘要补全 · 可见区附近最多并发 3 轮 · 架构组件</title>
           <rect x="65" y="250" width="176" height="68" rx="8" class="c-mask"/>
           <rect x="65" y="250" width="176" height="68" rx="8" class="c-frontend" data-animate="node" style="--step: 7; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="filter" class="semantic-sigil s-frontend" transform="translate(74 278) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M1.5 2.5h13l-5 6v4l-3 1.5V8.5Z"/>
           </g>
-          <text data-node-label="" x="94" y="279.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="141">可见回合明细</text>
-          <text x="94" y="296" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">最多同时读取 3 轮</text>
+          <text data-node-label="" x="94" y="279.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="141">摘要补全</text>
+          <text x="94" y="296" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">可见区附近最多并发 3 轮</text>
         </g>
 
         <g id="node-output" data-node-id="output" data-node-detail="内核不支持单项读取时，退回到读取该回合的完整明细。" data-node-label="Codex 命令输出" tabindex="0" role="button" aria-label="聚焦Codex 命令输出，按命令标识读取, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="按命令标识读取" data-node-context="架构组件" data-node-card="" aria-description="内核不支持单项读取时，退回到读取该回合的完整明细。">
@@ -1298,29 +1301,29 @@ output · Codex 命令输出 — 内核不支持单项读取时，退回到读�
           <rect x="293.8" y="79" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
           <text x="318" y="89" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">选择结果</text>
         </g>
-        <g data-edge-from="preview" data-edge-to="open" data-edge-label="未归档且确认" data-edge-key="1" data-edge-id="edge2">
-          <rect x="614.2" y="70.95" width="67.6" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="648" y="80.95" class="t-edge-emphasis" font-size="9.6" font-weight="500" text-anchor="middle">未归档且确认</text>
+        <g data-edge-from="preview" data-edge-to="open" data-edge-label="确认打开" data-edge-key="1" data-edge-id="edge2">
+          <rect x="623.8" y="70.95" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="648" y="80.95" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">确认打开</text>
         </g>
         <g data-edge-from="open" data-edge-to="resume" data-edge-label="切换会话" data-edge-key="2" data-edge-id="edge3">
           <rect x="758.5999999999999" y="184.5" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
           <text x="782.8" y="194.5" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">切换会话</text>
         </g>
-        <g data-edge-from="resume" data-edge-to="legacy" data-edge-label="旧记录等" data-edge-key="3" data-edge-id="edge4">
-          <rect x="758.5999999999999" y="369.5" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="782.8" y="379.5" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">旧记录等</text>
+        <g data-edge-from="resume" data-edge-to="fallback" data-edge-label="不支持分页" data-edge-key="3" data-edge-id="edge4">
+          <rect x="749" y="369.5" width="58" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
+          <text x="778" y="379.5" class="t-edge-default" font-size="9.8" font-weight="500" text-anchor="middle">不支持分页</text>
         </g>
-        <g data-edge-from="resume" data-edge-to="window" data-edge-label="摘要与游标" data-edge-key="4" data-edge-id="edge5">
-          <rect x="619" y="272.05" width="58" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="648" y="282.05" class="t-edge-emphasis" font-size="9.8" font-weight="500" text-anchor="middle">摘要与游标</text>
+        <g data-edge-from="resume" data-edge-to="window" data-edge-label="摘要或完整页" data-edge-key="4" data-edge-id="edge5">
+          <rect x="614.2" y="272.05" width="67.6" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="648" y="282.05" class="t-edge-emphasis" font-size="9.6" font-weight="500" text-anchor="middle">摘要或完整页</text>
         </g>
         <g data-edge-from="open" data-edge-to="window" data-edge-label="当前会话内定位" data-edge-key="5" data-edge-id="edge6">
           <rect x="556.4" y="171.5" width="77.2" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
           <text x="595" y="181.5" class="t-edge-default" font-size="9.5" font-weight="500" text-anchor="middle">当前会话内定位</text>
         </g>
-        <g data-edge-from="window" data-edge-to="detail" data-edge-label="接近可见区" data-edge-key="6" data-edge-id="edge7">
-          <rect x="289" y="264" width="58" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="318" y="274" class="t-edge-emphasis" font-size="9.8" font-weight="500" text-anchor="middle">接近可见区</text>
+        <g data-edge-from="window" data-edge-to="detail" data-edge-label="仅摘要页" data-edge-key="6" data-edge-id="edge7">
+          <rect x="293.8" y="264" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="318" y="274" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">仅摘要页</text>
         </g>
         <g data-edge-from="detail" data-edge-to="output" data-edge-label="展开延迟输出" data-edge-key="7" data-edge-id="edge8">
           <rect x="79.4" y="369.5" width="67.6" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
@@ -1342,4 +1345,4 @@ output · Codex 命令输出 — 内核不支持单项读取时，退回到读�
             <text x="152" y="555" class="t-muted" font-size="10" font-weight="500">外部系统</text>
           </g>
         </g>
-      <text x="16" y="598" style="white-space: pre; font-size: 13px; fill: var(--text);">1. preview — 原文预览 — 按回合与消息标识核对原文。归档会话停留在预览，不改变归档状态。</text><text x="16" y="625" style="white-space: pre; font-size: 13px; fill: var(--text);">2. window — 分页与定位 — 命中游标和消息不一致时提示重新搜索。回到最新时清除旧页位置。</text><text x="16" y="652" style="white-space: pre; font-size: 13px; fill: var(--text);">3. detail — 可见回合明细 — 页面只为可见区附近的摘要补齐明细，单条读取失败可重试。</text><text x="16" y="679" style="white-space: pre; font-size: 13px; fill: var(--text);">4. output — Codex 命令输出 — 内核不支持单项读取时，退回到读取该回合的完整明细。</text></svg>
+      <text x="16" y="598" style="white-space: pre; font-size: 13px; fill: var(--text);">1. preview — 原文预览 — 按回合与消息标识核对原文。归档会话停留在预览，不改变归档状态。</text><text x="16" y="625" style="white-space: pre; font-size: 13px; fill: var(--text);">2. open — 打开会话 — 点选后先显示打开中。换到新会话后在后台退订前一空闲会话，切回时只等目标自己的退订。恢复失败不切换。</text><text x="16" y="652" style="white-space: pre; font-size: 13px; fill: var(--text);">3. resume — Codex 会话恢复 — 分页格式取摘要，旧格式取完整页。若后台迁移导致格式变化，以恢复回执为准。</text><text x="16" y="679" style="white-space: pre; font-size: 13px; fill: var(--text);">4. fallback — 无法分页 — 未持久化或临时会话没有可读历史时，保留恢复的会话与权限。</text><text x="16" y="706" style="white-space: pre; font-size: 13px; fill: var(--text);">5. window — 分页与定位 — 每页 16 轮，最多保留 4 页。完整页直接展示，摘要在可见区补齐明细。按游标、回合和消息定位，失败可回到最新。</text><text x="16" y="733" style="white-space: pre; font-size: 13px; fill: var(--text);">6. detail — 摘要补全 — 仅为可见区附近的摘要补齐过程。完整记录无需逐项补读。离开页面后不再继续请求该页明细。</text><text x="16" y="760" style="white-space: pre; font-size: 13px; fill: var(--text);">7. output — Codex 命令输出 — 内核不支持单项读取时，退回到读取该回合的完整明细。</text></svg>
