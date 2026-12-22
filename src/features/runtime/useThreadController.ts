@@ -97,7 +97,19 @@ export function useThreadController(props: Props) {
     codexHome: props.codexHome, ensureConnected, setError,
   });
 
-  const activeGoals = useRef(new Set<string>());
+  // Event handlers need the latest membership immediately. React consumes
+  // the same immutable snapshot even when only a background goal changes.
+  const [activeGoalIds, setActiveGoalIds] = useState<ReadonlySet<string>>(() => new Set());
+  const activeGoals = useRef(activeGoalIds);
+  const updateActiveGoal = useCallback((id: string, active: boolean) => {
+    if (activeGoals.current.has(id) === active) return false;
+    const next = new Set(activeGoals.current);
+    if (active) next.add(id);
+    else next.delete(id);
+    activeGoals.current = next;
+    setActiveGoalIds(next);
+    return true;
+  }, []);
   const hasActiveGoal = useCallback((id: string) => activeGoals.current.has(id), []);
   const hasMainThread = useCallback((id: string) => subscribedThreadIdsRef.current.has(id), []);
   const hasFollowUp = useCallback((id: string) =>
@@ -151,11 +163,11 @@ export function useThreadController(props: Props) {
 
   const trackGoal = useCallback((id: string, active: boolean) => {
     if (active) {
-      if (hasMainThread(id)) activeGoals.current.add(id);
-    } else if (activeGoals.current.delete(id) && threadIdRef.current !== id && openingRef.current !== id && !hasFollowUp(id)) {
+      if (hasMainThread(id)) updateActiveGoal(id, true);
+    } else if (updateActiveGoal(id, false) && threadIdRef.current !== id && openingRef.current !== id && !hasFollowUp(id)) {
       void unsubscribeIfIdle(id);
     }
-  }, [hasFollowUp, hasMainThread, unsubscribeIfIdle]);
+  }, [hasFollowUp, hasMainThread, unsubscribeIfIdle, updateActiveGoal]);
 
   const ensureActiveThread = useCallback(async () => {
     const threadId = threadIdRef.current;
@@ -436,12 +448,12 @@ export function useThreadController(props: Props) {
   const removeThread = useCallback((threadId: string) => {
     liveTurns.forget(threadId);
     subscribedThreadIdsRef.current.delete(threadId);
-    activeGoals.current.delete(threadId);
+    updateActiveGoal(threadId, false);
     markThreadStopped(threadId);
     clearQueuedThread(threadId);
     removeFromHistory(threadId);
     if (threadId === threadIdRef.current) startNewTask();
-  }, [liveTurns, markThreadStopped, clearQueuedThread, removeFromHistory, startNewTask]);
+  }, [liveTurns, markThreadStopped, clearQueuedThread, removeFromHistory, startNewTask, updateActiveGoal]);
 
   const onThreadUnarchived = useCallback((threadId: string) => {
     if (historyArchived) removeFromHistory(threadId);
@@ -450,17 +462,20 @@ export function useThreadController(props: Props) {
   const onThreadClosed = useCallback((threadId: string) => {
     liveTurns.close(threadId);
     subscribedThreadIdsRef.current.delete(threadId);
-    activeGoals.current.delete(threadId);
+    updateActiveGoal(threadId, false);
     markThreadStopped(threadId);
     clearQueuedThread(threadId, true);
     const status = { type: "notLoaded" } as const;
     updateHistoryStatus(threadId, status);
     dispatch({ type: "threadStatusChanged", threadId, status });
-  }, [liveTurns, dispatch, markThreadStopped, clearQueuedThread, updateHistoryStatus]);
+  }, [liveTurns, dispatch, markThreadStopped, clearQueuedThread, updateHistoryStatus, updateActiveGoal]);
 
   const reset = useCallback(() => {
     liveTurns.reset();
-    activeGoals.current.clear();
+    if (activeGoals.current.size) {
+      activeGoals.current = new Set();
+      setActiveGoalIds(activeGoals.current);
+    }
     completedTurnIdRef.current = null;
     clearReceipts();
     invalidateActions();
@@ -502,7 +517,7 @@ export function useThreadController(props: Props) {
 
   return {
     liveTurns,
-    hasMainThread, hasFollowUp, hasActiveGoal, trackGoal,
+    hasMainThread, hasFollowUp, hasActiveGoal, activeGoalIds, trackGoal,
     currentThreadId,
     revertLastMessage,
     onThreadReverted,

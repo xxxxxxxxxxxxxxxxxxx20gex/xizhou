@@ -615,7 +615,11 @@ export function useAgentSession(
   const activityLabel = submitting && !currentRunningTurn
     ? "正在提交"
     : runningTurnLabel(currentRunningTurn);
-  const runningThreadIds = new Set(runningTurns.keys());
+  const rename = threads.renameThread;
+  const renameThread = useCallback((threadId: string, name: string) => {
+    titles.cancel(threadId);
+    return rename(threadId, name);
+  }, [rename, titles]);
 
   return {
     askPluginAgent: async (request: Parameters<PluginAgent>[0], model: ModelSettings) => {
@@ -638,8 +642,8 @@ export function useAgentSession(
     canRestore: !sessionState.thread && !!restartThreadRef.current,
     activityLabel,
     submitting,
-    runningTurns, runningThreadIds,
-    runningThreadCount: runningThreadIds.size,
+    runningTurns,
+    runningThreadCount: runningTurns.size,
     thread: sessionState.thread,
     turns: sessionState.turns,
     historyWindow,
@@ -664,10 +668,7 @@ export function useAgentSession(
     pathExists,
     watchWorkspacePath,
     ...threads,
-    renameThread: (threadId: string, name: string) => {
-      titles.cancel(threadId);
-      return threads.renameThread(threadId, name);
-    },
+    renameThread,
     ...agentCommands,
     extensions,
     getThreadGoal,

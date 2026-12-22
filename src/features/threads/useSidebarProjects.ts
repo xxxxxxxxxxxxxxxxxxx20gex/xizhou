@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { historyProjectKey } from "./historyGroups";
 
@@ -41,69 +41,75 @@ export function useSidebarProjects(home: string) {
   }, []);
   if (state.scope !== scope) setState({ scope, ...readProjects(scope) });
 
-  function save(path: string, remove: boolean) {
-    const project = historyProjectKey(path);
-    // Read latest persisted membership so an outstanding picker cannot restore stale state.
-    const previous = readProjects(scope);
-    if (previous.error) { setState(last => ({ ...last, error: previous.error })); return false; }
-    const removed = previous.removed.filter(item => item !== project);
-    const added = previous.added.filter(item => item !== project);
-    (remove ? removed : added).push(project);
-    return persist({ ...previous, removed, added }, previous);
-  }
-
-  function persist(next: Projects, previous: Projects) {
-    if (next.removed.length > LIMIT || next.added.length > LIMIT || next.order.length > LIMIT || next.pinned.length > LIMIT) {
-      setState({ scope, ...previous, error: "项目列表已达上限，无法保存此次更改。" });
-      return false;
+  return useMemo(() => {
+    function save(path: string, remove: boolean) {
+      const project = historyProjectKey(path);
+      // Read latest persisted membership so an outstanding picker cannot restore stale state.
+      const previous = readProjects(scope);
+      if (previous.error) { setState(last => ({ ...last, error: previous.error })); return false; }
+      const removed = previous.removed.filter(item => item !== project);
+      const added = previous.added.filter(item => item !== project);
+      (remove ? removed : added).push(project);
+      return persist({ ...previous, removed, added }, previous);
     }
-    try {
-      const { removed, added, order, pinned } = next;
-      localStorage.setItem(`codex-shell.sidebar-projects:${scope}`, JSON.stringify({ removed, added, order, pinned }));
-      setState({ scope, ...next, error: "" });
-      return true;
-    } catch {
-      setState({ scope, ...previous, error: "无法保存项目列表，请检查本地存储空间或权限。" });
-      return false;
+
+    function persist(next: Projects, previous: Projects) {
+      if (next.removed.length > LIMIT || next.added.length > LIMIT || next.order.length > LIMIT || next.pinned.length > LIMIT) {
+        setState({ scope, ...previous, error: "项目列表已达上限，无法保存此次更改。" });
+        return false;
+      }
+      try {
+        const { removed, added, order, pinned } = next;
+        localStorage.setItem(`codex-shell.sidebar-projects:${scope}`, JSON.stringify({ removed, added, order, pinned }));
+        setState({ scope, ...next, error: "" });
+        return true;
+      } catch {
+        setState({ scope, ...previous, error: "无法保存项目列表，请检查本地存储空间或权限。" });
+        return false;
+      }
     }
-  }
 
-  function move(source: string, target: string, after: boolean, visible: string[]) {
-    const sourceKey = historyProjectKey(source), targetKey = historyProjectKey(target);
-    const previous = readProjects(scope);
-    if (previous.error) { setState(last => ({ ...last, error: previous.error })); return; }
-    const members = visible.map(historyProjectKey).filter(path => !previous.removed.includes(path));
-    if (sourceKey === targetKey || !members.includes(sourceKey) || !members.includes(targetKey)) return;
-    if (previous.pinned.includes(sourceKey) !== previous.pinned.includes(targetKey)) return;
-    // Retain missing/removed projects so pagination and re-enrollment keep their order.
-    const order = [...new Set([...previous.order, ...members])].filter(path => path !== sourceKey);
-    order.splice(order.indexOf(targetKey) + Number(after), 0, sourceKey);
-    persist({ ...previous, order }, previous);
-  }
-
-  function togglePin(path: string) {
-    const project = historyProjectKey(path);
-    const previous = readProjects(scope);
-    if (previous.error) { setState(last => ({ ...last, error: previous.error })); return; }
-    const pinned = previous.pinned.includes(project) ? previous.pinned.filter(item => item !== project) : [...previous.pinned, project];
-    persist({ ...previous, pinned }, previous);
-  }
-
-  async function add() {
-    if (current.current.busy) return;
-    current.current.busy = true;
-    const generation = current.current.generation;
-    setChoosing(true);
-    try {
-      const selected = await open({ directory: true, multiple: false, title: "添加项目" });
-      if (current.current.alive && current.current.generation === generation && typeof selected === "string" && selected.trim()) save(selected, false);
-    } catch {
-      if (current.current.alive && current.current.generation === generation) setState(previous => ({ ...previous, error: "无法打开文件夹选择器，请重试。" }));
-    } finally {
-      current.current.busy = false;
-      if (current.current.alive) setChoosing(false);
+    function move(source: string, target: string, after: boolean, visible: string[]) {
+      const sourceKey = historyProjectKey(source), targetKey = historyProjectKey(target);
+      const previous = readProjects(scope);
+      if (previous.error) { setState(last => ({ ...last, error: previous.error })); return; }
+      const members = visible.map(historyProjectKey).filter(path => !previous.removed.includes(path));
+      if (sourceKey === targetKey || !members.includes(sourceKey) || !members.includes(targetKey)) return;
+      if (previous.pinned.includes(sourceKey) !== previous.pinned.includes(targetKey)) return;
+      // Retain missing/removed projects so pagination and re-enrollment keep their order.
+      const order = [...new Set([...previous.order, ...members])].filter(path => path !== sourceKey);
+      order.splice(order.indexOf(targetKey) + Number(after), 0, sourceKey);
+      persist({ ...previous, order }, previous);
     }
-  }
 
-  return { removed: state.scope === scope ? state.removed : [], added: state.scope === scope ? state.added : [], order: state.scope === scope ? state.order : [], pinned: state.scope === scope ? state.pinned : [], error: state.scope === scope ? state.error : "", choosing, add, move, togglePin, enroll: (path: string) => save(path, false), remove: (path: string) => save(path, true) };
+    function togglePin(path: string) {
+      const project = historyProjectKey(path);
+      const previous = readProjects(scope);
+      if (previous.error) { setState(last => ({ ...last, error: previous.error })); return; }
+      const pinned = previous.pinned.includes(project) ? previous.pinned.filter(item => item !== project) : [...previous.pinned, project];
+      persist({ ...previous, pinned }, previous);
+    }
+
+    async function add() {
+      if (current.current.busy) return;
+      current.current.busy = true;
+      const generation = current.current.generation;
+      setChoosing(true);
+      try {
+        const selected = await open({ directory: true, multiple: false, title: "添加项目" });
+        if (current.current.alive && current.current.generation === generation && typeof selected === "string" && selected.trim()) save(selected, false);
+      } catch {
+        if (current.current.alive && current.current.generation === generation) setState(previous => ({ ...previous, error: "无法打开文件夹选择器，请重试。" }));
+      } finally {
+        current.current.busy = false;
+        if (current.current.alive) setChoosing(false);
+      }
+    }
+
+    return {
+      removed: state.removed, added: state.added, order: state.order, pinned: state.pinned,
+      error: state.error, choosing, add, move, togglePin,
+      enroll: (path: string) => save(path, false), remove: (path: string) => save(path, true),
+    };
+  }, [choosing, scope, state]);
 }

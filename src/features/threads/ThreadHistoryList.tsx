@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -50,7 +50,7 @@ interface Props {
   error: string;
   disabled: boolean;
   actionThreadId: string | null;
-  runningThreadIds: ReadonlySet<string>;
+  runningThreadIds: Pick<ReadonlySet<string>, "has">;
   indicator?: (thread: Thread) => Indicator | undefined;
   hasMore: boolean;
   onOpen: (threadId: string) => void;
@@ -78,7 +78,7 @@ interface ThreadMenuState {
   anchor: HTMLElement;
 }
 
-export function ThreadHistoryList(props: Props) {
+export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
   const projects = props.projects;
   const viewToggle = useRef<HTMLButtonElement>(null);
   const hiddenPaths = new Set(projects.removed);
@@ -316,4 +316,4 @@ export function ThreadHistoryList(props: Props) {
       )}
     </>
   );
-}
+});

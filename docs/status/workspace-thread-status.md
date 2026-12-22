@@ -2,7 +2,7 @@
 
 - 模块职责：管理项目目录、历史列表、主会话与侧聊的生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
-- 最近变更：主会话发送普通消息或计划时，输入框立即让出给下一条草稿。会话创建期间可继续输入，获得会话 ID 后才允许排队。
+- 最近变更：[侧栏历史](../../src/features/app/WorkspaceHistory.tsx)只在列表、操作和任务状态等相关输入变化时刷新。后台目标单独变化会刷新会话状态，重复通知不触发重绘。
 - 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
 - 最后更新：2026-12-22
 
@@ -15,6 +15,7 @@
 - 历史按活跃时间每页 30 条。标题优先 Core 名称，否则取首条预览的 Markdown 纯文本，再回退到“未命名会话”。显示上限 60 个字素，不截断写回。列表加载期间合并改名、分组、运行和已读通知，排除已删除行。
 - [历史列表](../../src/features/runtime/useThreadHistory.ts)在查看归档时保留活跃行及其已读回执，归档不参与[图标计数](ui-shell-status.md#后台任务提醒)。刷新活跃首页仍有下一页时，除当前会话和分叉祖先外，最多保留 128 个已加载的页外未读或活动会话。归档、删除或切换数据目录时清理对应状态。
 - [智能命名](../../src/features/runtime/firstTurnTitles.ts)：仅在创建主会话且有首条文本时登记，首轮成功后最多触发一次[轻量请求](model-config-status.md#目录与参数)，不追加对话回合。写入前用 `thread/read` 复核名称，复用 `thread/name/set` 和 `thread/name/updated`。失败、中断、编辑重发或恢复不补跑。手动改名、回退、归档、删除及内核停止会使待处理结果失效。
+- 主会话发送普通消息或计划时，输入框立即让出给下一条草稿。会话创建期间可继续输入，获得会话 ID 后才允许排队。
 - 草稿、模式和附件按数据目录与会话隔离。切换目录或退出后不恢复。新建会话接手原草稿所属的输入框。[提交](../../src/features/composer/useComposerSubmission.ts)失败时撤销[本地占位](timeline-status.md#输入确认与历史编辑)，原文和附件回填到对应草稿。若已继续输入，原文追加在新内容之后。提交结果不明时先核对历史，客户端不会自动重发。
 - 活动目标在回合之间保留订阅，结束后再释放后台空闲会话。会话恢复期间若先收到完成事件，不抢先退订正在打开的会话。队列保存回执只关闭原修改稿，键盘调序后保持手柄焦点。
 - [实时回合](../../src/features/runtime/liveTurns.ts)为最近 12 个主会话各保留一轮增量，恢复时与回执按 ID 合并。进程重置后清空，不据磁盘未完成标记开放停止或引导。断线时保留草稿并提示重新连接核对。审批只处理[当前展示的请求](approvals-status.md)。

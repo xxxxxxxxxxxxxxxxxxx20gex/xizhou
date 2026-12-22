@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from "react";
-import { ArrowDown, ArrowDownToLine, ArrowUp } from "lucide-react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from "react";
+import { TimelineNavigation } from "./TimelineNavigation";
 import type { McpToolCallProgressNotification } from "../../generated/app-server/v2/McpToolCallProgressNotification";
 import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { ThreadReadState } from "../../generated/app-server/v2/ThreadReadState";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { TurnPlanUpdatedNotification } from "../../generated/app-server/v2/TurnPlanUpdatedNotification";
 import type { HistoryWindow } from "../runtime/useHistoryWindow";
-import { userMessageText, type ThreadProcessEvent } from "../runtime/sessionState";
+import type { ThreadProcessEvent } from "../runtime/sessionState";
 import { ConversationTurn } from "./ConversationTurn";
+import { useSummaryFrame } from "./useSummaryFrame";
 import { confirmedAnswers } from "../runtime/asyncQuestionReply";
 import "./ConversationTimeline.css";
 
@@ -34,11 +35,6 @@ interface Props {
   onOpenPath?: (path: string) => void | Promise<void>;
   onOpenInExplorer?: (path: string) => void | Promise<void>;
   onOpenError?: (message: string) => void;
-}
-
-interface UserTurnLink {
-  index: number;
-  label: string;
 }
 
 const AT_BOTTOM_THRESHOLD = 8;
@@ -71,25 +67,27 @@ function sharePending<T>(read?: (path: string) => Promise<T>) {
   };
 }
 
-function userTurnLinks(turns: Turn[]): UserTurnLink[] {
-  return turns.flatMap((turn, index) => {
-    const message = turn.items.find((item) => item.type === "userMessage");
-    if (!message || message.type !== "userMessage") return [];
-    const text = userMessageText(message).replace(/\s+/g, " ").trim();
-    return [{ index, label: text || `第 ${index + 1} 条用户消息` }];
-  });
-}
-
 function isAtBottom(scroller: HTMLElement): boolean {
   return scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= AT_BOTTOM_THRESHOLD;
 }
 
-export function ConversationTimeline({
+export function ConversationTimeline(props: Props) {
+  const edit = useTimelineAction(props.onEditMessage, undefined);
+  const answer = useTimelineAction(props.onAnswerQuestions, false);
+  const fork = useTimelineAction(props.onFork, undefined);
+  const open = useTimelineAction(props.onOpenPath, undefined);
+  const reveal = useTimelineAction(props.onOpenInExplorer, undefined);
+  const openError = useTimelineAction(props.onOpenError, undefined);
+  return <Timeline {...props} onEditMessage={edit} onAnswerQuestions={answer} onFork={fork}
+    onOpenPath={open} onOpenInExplorer={reveal} onOpenError={openError} />;
+}
+
+const Timeline = memo(function Timeline({
   turns,
   positions, storageScope, historyWindow,
   running,
-  onEditMessage,
-  onAnswerQuestions,
+  onEditMessage: edit,
+  onAnswerQuestions: answer,
   retryingMessage = null,
   threadId = null,
   readState,
@@ -102,15 +100,16 @@ export function ConversationTimeline({
   processEventsByTurnId = EMPTY_PROCESS_EVENTS,
   readFile,
   pathExists,
-  onOpenPath,
-  onOpenInExplorer,
-  onOpenError,
+  onOpenPath: open,
+  onOpenInExplorer: reveal,
+  onOpenError: openError,
 }: Props) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const followLatestRef = useRef(true);
   const atBottomRef = useRef(true);
   const initializedRef = useRef(false);
   const programmaticScrollRef = useRef(false);
+  const scrollFrame = useRef<number | null>(null);
   const manualScrollLockRef = useRef(false);
   const manualScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const anchorRef = useRef<{ id: string; offset: number } | null>(null);
@@ -127,33 +126,11 @@ export function ConversationTimeline({
     if (positions.size > 64) positions.delete(positions.keys().next().value!);
   }, [positions, positionKey, threadId]);
   const previousThreadIdRef = useRef(threadId);
-  const reportFrame = historyWindow?.reveal;
-  const frameKeys = JSON.stringify(turns.filter(turn => turn.itemsView === "summary").map(turn => turn.id));
-  useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller || !reportFrame || frameKeys === "[]") return;
-    const ids = new Set<string>(JSON.parse(frameKeys));
-    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(events => {
-      for (const entry of events) reportFrame((entry.target as HTMLElement).dataset.turnId!, entry.isIntersecting);
-    }, { root: scroller, rootMargin: "180px" });
-    for (const frame of scroller.children) {
-      const id = (frame as HTMLElement).dataset.turnId;
-      if (id && ids.has(id)) {
-        if (observer) observer.observe(frame);
-        else reportFrame(id, true);
-      }
-    }
-    return () => { observer?.disconnect(); for (const id of ids) reportFrame(id, false); };
-  }, [reportFrame, frameKeys]);
+  const summaryFrame = useSummaryFrame(historyWindow?.reveal);
   const [atBottom, setAtBottom] = useState(true);
   const attemptedReceipt = useRef<string | null>(null);
   const latest = turns[turns.length - 1];
-  const fork = useTimelineAction(threadId && onFork ? (turnId: string) => onFork(threadId, turnId) : undefined, undefined);
-  const answer = useTimelineAction(onAnswerQuestions, false);
-  const edit = useTimelineAction(onEditMessage, undefined);
-  const open = useTimelineAction(onOpenPath, undefined);
-  const reveal = useTimelineAction(onOpenInExplorer, undefined);
-  const openError = useTimelineAction(onOpenError, undefined);
+  const fork = useCallback((turnId: string) => { if (threadId) onFork?.(threadId, turnId); }, [onFork, threadId]);
   const readAttachment = useMemo(() => sharePending(readFile), [readFile]);
   const checkAttachment = useMemo(() => sharePending(pathExists), [pathExists]);
   useEffect(() => {
@@ -177,18 +154,21 @@ export function ConversationTimeline({
   const [hasNewActivity, setHasNewActivity] = useState(false);
   const [visibleStartIndex, setVisibleStartIndex] = useState(Math.max(0, turns.length - 1));
   const previousActivityRef = useRef({ running, turns, processEventsByTurnId });
-  const links = useMemo(() => userTurnLinks(turns), [turns]);
+  const messages = useMemo(() => turns.map(turn => turn.items.find(item => item.type === "userMessage")), [turns]);
   const latestTurns = historyWindow?.latestTurns;
-  const questionReplies = useMemo(() => confirmedAnswers(
-    latestTurns && latestTurns !== turns ? [...turns, ...latestTurns] : turns,
-  ), [latestTurns, turns]);
+  const questionReplies = useMemo(() => {
+    if (!turns.some(turn => turn.items.some(item => item.type === "agentMessage" && item.questions?.length))) return;
+    return confirmedAnswers(latestTurns && latestTurns !== turns ? [...turns, ...latestTurns] : turns);
+  }, [latestTurns, turns]);
 
   const setProgrammaticScroll = useCallback((callback: () => void) => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
     programmaticScrollRef.current = true;
     callback();
-    requestAnimationFrame(() => {
+    if (scrollFrame.current !== null) return;
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = null;
       programmaticScrollRef.current = false;
     });
   }, []);
@@ -270,15 +250,16 @@ export function ConversationTimeline({
     setVisibleStartIndex(index);
   }, [scrollToTop, updateBottomState]);
 
+  const returnToLatest = historyWindow?.newer || historyWindow?.restoring || historyWindow?.focus ? historyWindow.goLatest : undefined;
   const scrollToLatest = useCallback(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
     followLatestRef.current = true;
-    if (historyWindow?.newer || historyWindow?.restoring || historyWindow?.focus) historyWindow.goLatest();
+    returnToLatest?.();
     setHasNewActivity(false);
     scrollToTop(Math.max(0, scroller.scrollHeight - scroller.clientHeight));
     updateBottomState(true);
-  }, [historyWindow, scrollToTop, updateBottomState]);
+  }, [returnToLatest, scrollToTop, updateBottomState]);
 
   const jump = historyWindow?.jump;
   useLayoutEffect(() => {
@@ -289,15 +270,6 @@ export function ConversationTimeline({
     updateBottomState(true);
     setHasNewActivity(false);
   }, [jump, scrollToTop, updateBottomState]);
-
-  const activeLinkIndex = useMemo(() => {
-    if (atBottom) return Math.max(0, links.length - 1);
-    let activeIndex = 0;
-    links.forEach((link, index) => {
-      if (link.index <= visibleStartIndex) activeIndex = index;
-    });
-    return activeIndex;
-  }, [atBottom, links, visibleStartIndex]);
 
   const focus = historyWindow?.focus;
   useLayoutEffect(() => {
@@ -316,11 +288,6 @@ export function ConversationTimeline({
     return () => message.classList.remove("history-match");
   }, [focus, scrollToTop, updateBottomState, updateVisibleStart]);
 
-  const scrollToRelativeUserTurn = useCallback((offset: -1 | 1) => {
-    const nextLink = links[activeLinkIndex + offset];
-    if (nextLink) scrollToTurn(nextLink.index);
-  }, [activeLinkIndex, links, scrollToTurn]);
-
   useEffect(() => {
     const previous = previousActivityRef.current;
     previousActivityRef.current = { running, turns, processEventsByTurnId };
@@ -331,8 +298,11 @@ export function ConversationTimeline({
     )) setHasNewActivity(true);
   }, [atBottom, processEventsByTurnId, running, turns]);
 
-  useEffect(() => () => {
+  useLayoutEffect(() => () => {
     if (manualScrollTimerRef.current !== null) clearTimeout(manualScrollTimerRef.current);
+    if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = null;
+    programmaticScrollRef.current = false;
   }, []);
 
   useLayoutEffect(() => {
@@ -384,9 +354,7 @@ export function ConversationTimeline({
       const nextOffset = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
       const delta = nextOffset - anchor.offset;
       if (Math.abs(delta) > 0.5) {
-        programmaticScrollRef.current = true;
-        scroller.scrollTop += delta;
-        requestAnimationFrame(() => { programmaticScrollRef.current = false; });
+        setProgrammaticScroll(() => { scroller.scrollTop += delta; });
         anchor.offset = nextOffset - delta;
       }
     });
@@ -400,7 +368,7 @@ export function ConversationTimeline({
     });
     mutations?.observe(scroller, { childList: true });
     return () => { mutations?.disconnect(); observer.disconnect(); };
-  }, [scrollToTop]);
+  }, [scrollToTop, setProgrammaticScroll]);
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
@@ -464,6 +432,7 @@ export function ConversationTimeline({
         {turns.map((turn, turnIndex) => (
           <div
             className={`conversation-turn-frame ${turnIndex === 0 ? "first" : "separated"} ${turnIndex === turns.length - 1 ? "last" : ""}`}
+            ref={turn.itemsView === "summary" ? summaryFrame : undefined}
             data-turn-index={turnIndex}
             data-turn-id={turn.id}
             key={turn.id}
@@ -502,48 +471,10 @@ export function ConversationTimeline({
           </div>
         ))}
       </div>
-      {links.length > 1 && (
-        <nav className="user-message-navigation" aria-label="用户消息导航">
-          {links.map((link, index) => (
-            <button
-              key={`${link.index}:${link.label}`}
-              type="button"
-              className={index === activeLinkIndex ? "active" : undefined}
-              onClick={() => scrollToTurn(link.index)}
-              aria-label={`跳到消息：${link.label}`}
-              title={link.label}
-            ><span aria-hidden="true" /></button>
-          ))}
-        </nav>
-      )}
       {historyWindow?.error && <div className="history-page-error" role="alert">{historyWindow.error}</div>}
-      {(!atBottom || historyWindow?.restoring || historyWindow?.newer || focus) && (
-        <nav className="timeline-scroll-controls" aria-label="消息滚动控制">
-          <button
-            className="timeline-scroll-button"
-            type="button"
-            onClick={() => scrollToRelativeUserTurn(-1)}
-            disabled={links.length === 0 || activeLinkIndex <= 0}
-            aria-label="跳转到上一个用户消息"
-            title="上一个用户消息"
-          ><ArrowUp aria-hidden="true" /></button>
-          <button
-            className="timeline-scroll-button"
-            type="button"
-            onClick={() => scrollToRelativeUserTurn(1)}
-            disabled={links.length === 0 || activeLinkIndex >= links.length - 1}
-            aria-label="跳转到下一个用户消息"
-            title="下一个用户消息"
-          ><ArrowDown aria-hidden="true" /></button>
-          <button
-            className="timeline-scroll-button timeline-latest-button"
-            type="button"
-            onClick={scrollToLatest}
-            aria-label="返回最新"
-            title={hasNewActivity ? "有新内容 · 返回最新" : "返回最新"}
-          ><ArrowDownToLine aria-hidden="true" /></button>
-        </nav>
-      )}
+      <TimelineNavigation messages={messages} visibleIndex={atBottom ? turns.length - 1 : visibleStartIndex}
+        showControls={!atBottom || !!returnToLatest} hasNewActivity={hasNewActivity}
+        onTurn={scrollToTurn} onLatest={scrollToLatest} />
     </div>
   );
-}
+});

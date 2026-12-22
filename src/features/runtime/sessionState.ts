@@ -21,7 +21,6 @@ import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { TurnCompletedNotification } from "../../generated/app-server/v2/TurnCompletedNotification";
 import type { TurnPlanUpdatedNotification } from "../../generated/app-server/v2/TurnPlanUpdatedNotification";
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
-import { userMessagePresentation } from "./userMessagePresentation";
 import {
   appendIndexedText, applyAgentDelta, applyPlanDelta, ensureTurnStartedAt, mergeCompletedTurn,
   mergeSubmittedTurn, optimisticTurn, updateExistingItem, updateTurnItem, type TurnSubmission,
@@ -444,8 +443,4 @@ export function agentSessionReducer(
       );
     }
   }
-}
-
-export function userMessageText(item: ThreadItem) {
-  return userMessagePresentation(item).text;
 }

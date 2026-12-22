@@ -91,6 +91,33 @@ describe("ConversationTimeline native scroll controller", () => {
     expect(first).not.toHaveBeenCalled();
   });
 
+  it("observes each summary once and ignores callbacks after its frame leaves", () => {
+    let notify!: (entries: { target: Element; isIntersecting: boolean }[]) => void;
+    const observe = vi.fn(), unobserve = vi.fn(), disconnect = vi.fn();
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(cb: typeof notify) { notify = cb; }
+      observe = observe;
+      unobserve = unobserve;
+      disconnect = disconnect;
+    });
+    const reveal = vi.fn();
+    const turns = ["1", "2"].map(id => ({ ...turn(id, "test"), itemsView: "summary" as const }));
+    const history = { reveal, issue: () => "", latestTurns: turns } as unknown as import("../runtime/useHistoryWindow").HistoryWindow;
+    const view = render(<ConversationTimeline historyWindow={history} turns={turns} running={false} />);
+    expect(observe).toHaveBeenCalledTimes(2);
+    const first = observe.mock.calls[0][0];
+    act(() => notify([{ target: first, isIntersecting: true }]));
+    expect(reveal).toHaveBeenCalledWith("1", true);
+    view.rerender(<ConversationTimeline historyWindow={history} turns={[turn("1", "full"), turns[1]]} running={false} />);
+    expect(observe).toHaveBeenCalledTimes(2);
+    expect(unobserve).toHaveBeenCalledExactlyOnceWith(first);
+    expect(reveal).toHaveBeenLastCalledWith("1", false);
+    act(() => notify([{ target: first, isIntersecting: true }]));
+    expect(reveal).toHaveBeenCalledTimes(2);
+    view.unmount();
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
   it("shares only pending attachment requests and releases offscreen previews", async () => {
     const observe: Array<(visible: boolean) => void> = [];
     const disconnect = vi.fn();

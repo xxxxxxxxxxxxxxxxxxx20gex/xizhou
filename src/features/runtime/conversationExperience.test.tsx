@@ -44,6 +44,23 @@ function harness() {
   return { ...hooks, client, store, positions, report };
 }
 
+it("refreshes the sidebar when only a background goal changes", async () => {
+  const { result } = harness();
+  await waitFor(() => expect(result.current.history).toHaveLength(3));
+  await act(async () => { await result.current.openThread("thread-a"); });
+  const row = thread("thread-a", { status: { type: "idle" } });
+  act(() => result.current.trackGoal(row.id, true));
+  await act(async () => { await result.current.openThread("thread-b"); });
+  const active = result.current.indicator;
+  expect(active(row)?.kind).toBe("running");
+  act(() => result.current.trackGoal(row.id, true));
+  expect(result.current.indicator).toBe(active);
+  act(() => result.current.trackGoal(row.id, false));
+  expect(result.current.indicator).not.toBe(active);
+  expect(result.current.indicator(row)?.running).not.toBe(true);
+  expect(active(row)?.kind).toBe("running");
+});
+
 it("counts visible main conversations once across unread, approval and question changes even in the archive", async () => {
   const { result, store, client, rerender } = harness();
   await waitFor(() => expect(result.current.history).toHaveLength(3));

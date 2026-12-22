@@ -129,10 +129,26 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
     }
     return [...unique.values()];
   }, [latest, newer, pages]);
-  const turns = useMemo(() => visible.map(turn => {
-    const detail = details.get(turn);
-    return detail && typeof detail !== "string" ? detail : turn;
-  }), [visible, details]);
+  const turns = useMemo(() => {
+    if (!details.size) return visible;
+    return visible.map(turn => {
+      const detail = details.get(turn);
+      return detail && typeof detail !== "string" ? detail : turn;
+    });
+  }, [visible, details]);
+
+  // Only the committed page window owns detail data. A late response must not
+  // evict a newer page or continue reading a turn that left the window.
+  const retained = useRef<ReadonlySet<Turn> | null>(null);
+  useLayoutEffect(() => {
+    if (!seed) return;
+    const currentTurns = new Set(visible);
+    retained.current = currentTurns;
+    if (details.size && Array.from(details.keys()).some(turn => !currentTurns.has(turn))) {
+      setDetails(records => new Map([...records].filter(([turn]) => currentTurns.has(turn))));
+    }
+    return () => { retained.current = null; };
+  }, [seed, visible, details]);
 
   // Only visible summaries need tool records. Keep requests bounded during fast scrolling.
   const pending = useRef(new Set<Turn>());
@@ -146,20 +162,16 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
   }, []);
   useLayoutEffect(() => {
     if (!id || !seed || restoring) return;
-    const current = () => scope.current === view && generation === client.generation;
     for (const turn of visible) {
       if (pending.current.size >= 3) break;
       if (!visibleFrames.current.has(turn.id) || turn.itemsView !== "summary" || turn.status === "inProgress"
         || details.has(turn) || pending.current.has(turn)) continue;
       pending.current.add(turn);
+      const current = () => scope.current === view && generation === client.generation && retained.current?.has(turn) === true;
       const finish = (value: Turn | string) => {
         pending.current.delete(turn);
-        if (current()) setDetails(previous => {
-          const next = new Map(previous);
-          for (const key of next.keys()) if (!visible.includes(key)) next.delete(key);
-          return next.set(turn, value);
-        });
-        else refresh(n => n + 1);
+        if (current()) setDetails(previous => new Map(previous).set(turn, value));
+        else if (retained.current) refresh(n => n + 1);
       };
       void savedItems(client, id, turn.id, true, current).then(items => {
         if (!items.length && turn.items.length) throw Error("历史明细为空");
@@ -168,7 +180,7 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
     }
   }, [client, details, generation, id, restoring, revision, seed, view, visible]);
 
-  async function load(side: Side) {
+  const load = useCallback(async (side: Side) => {
     const cursor = side === "older" ? older : newer;
     if (!id || !cursor || active.current || restoring) return;
     const token = Symbol();
@@ -187,7 +199,7 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
     } finally {
       if (token === active.current) { active.current = null; setBusy(false); }
     }
-  }
+  }, [client, generation, id, latest, newer, older, pages, restoring, visible]);
   const savePage = useCallback((turnId: string) => {
     if (focus || restoring) return;
     const request = pages.find(page => page.turns.some(turn => turn.id === turnId))?.request;
@@ -201,15 +213,15 @@ export function useHistoryWindow(client: AppServerClient, state: AgentSessionSta
     setRestoring(false);
     setFocus(undefined); active.current = null; setPages([]); setBusy(false); setError("");
   }, [key]);
-  return {
-    jump, restoring, savePage,
-    hasPosition: (threadId: string) => remembered.current.has(generation + "/" + threadId),
+  const hasPosition = useCallback((threadId: string) => remembered.current.has(generation + "/" + threadId), [generation]);
+  return useMemo(() => ({
+    jump, restoring, savePage, hasPosition,
     forget: (threadId: string) => remembered.current.delete(generation + "/" + threadId),
     latestTurns: latest.turns,
     turns, older, newer, load, goLatest, busy, error, reveal, focus,
     issue: (turn: Turn) => { const value = details.get(turn); return typeof value === "string" ? value : ""; },
     retry: (turn: Turn) => setDetails(map => { const next = new Map(map); next.delete(turn); return next; }),
-  };
+  }), [jump, restoring, savePage, hasPosition, generation, latest, turns, older, newer, load, goLatest, busy, error, reveal, focus, details]);
 }
 
 export type HistoryWindow = ReturnType<typeof useHistoryWindow>;

@@ -99,6 +99,48 @@ it("keeps the selected occurrence across threads and releases it on return to la
   expect(result.current.turns[15].id).toBe("239");
 });
 
+it("preserves newer page details when an earlier request resolves late", async () => {
+  const state = initial();
+  let finish!: () => void;
+  const client = {
+    listThreadTurns: vi.fn(async () => ({ data: [turn(223)], nextCursor: null, backwardsCursor: "224" })),
+    listThreadItems: vi.fn(async ({ turnId }: { turnId: string }) => {
+      if (turnId === "239") await new Promise<void>(resolve => { finish = resolve; });
+      return { data: [{ turnId, item: { type: "plan", id: "item-" + turnId, text: "detail" } }], nextCursor: null };
+    }),
+  };
+  const { result } = renderHook(() => useHistoryWindow(client as unknown as AppServerClient, state));
+  act(() => result.current.reveal("239", true));
+  await act(() => result.current.load("older"));
+  act(() => result.current.reveal("223", true));
+  await waitFor(() => expect(result.current.turns[0].itemsView).toBe("full"));
+  act(() => result.current.reveal("223", false));
+  await act(async () => { finish(); });
+  expect(result.current.turns[0].itemsView).toBe("full");
+  expect(result.current.turns[result.current.turns.length - 1].itemsView).toBe("full");
+  act(() => result.current.reveal("223", true));
+  expect(client.listThreadItems).toHaveBeenCalledTimes(2);
+});
+
+it("stops paging an evicted detail request and releases its slot", async () => {
+  const state = initial();
+  let finish!: () => void;
+  const client = {
+    listThreadTurns: vi.fn(async () => ({ data: [turn(223)], nextCursor: null, backwardsCursor: "224" })),
+    listThreadItems: vi.fn(async ({ turnId, cursor }: { turnId: string; cursor: string | null }) => {
+      if (!cursor) await new Promise<void>(resolve => { finish = resolve; });
+      return { data: [{ turnId, item: { type: "plan", id: "one", text: "detail" } }], nextCursor: cursor ? null : "more" };
+    }),
+  };
+  const { result } = renderHook(() => useHistoryWindow(client as unknown as AppServerClient, state));
+  await act(() => result.current.load("older"));
+  act(() => result.current.reveal("223", true));
+  act(() => result.current.goLatest());
+  await act(async () => { finish(); });
+  expect(client.listThreadItems).toHaveBeenCalledOnce();
+  expect(result.current.turns).toBe(state.turns);
+});
+
 it("hydrates only visible items and requests the omitted output on demand", async () => {
   const state = initial();
   const item = { type: "commandExecution", id: "command", status: "completed", aggregatedOutput: null };

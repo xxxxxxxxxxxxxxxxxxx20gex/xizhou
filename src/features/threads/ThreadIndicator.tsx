@@ -11,7 +11,7 @@ const labels = {
 export type Indicator = { kind: keyof typeof labels; queued?: number; unread?: boolean; running?: boolean };
 
 export function useThreadIndicator(session: AgentSession) {
-  const { interactionStore, runningTurns, queuedTurnsByThread, liveTurns, historyReadStates, hasActiveGoal, submitting } = session;
+  const { interactionStore, runningTurns, queuedTurnsByThread, liveTurns, historyReadStates, activeGoalIds, submitting } = session;
   const requests = useSyncExternalStore(interactionStore.subscribe, interactionStore.getSnapshot);
   const outcomes = useSyncExternalStore(liveTurns.subscribe, liveTurns.getOutcomes);
   const currentId = session.thread?.id;
@@ -26,7 +26,7 @@ export function useThreadIndicator(session: AgentSession) {
     const queued = queue?.filter(item => !item.addFailure).length;
     const outcome = outcomes.get(id) ?? (id === currentId ? currentOutcome : undefined);
     const unread = !!historyReadStates.get(id)?.firstUnread;
-    const executing = !!running || thread.status.type === "active" || hasActiveGoal(id) || (id === currentId && submitting);
+    const executing = !!running || thread.status.type === "active" || activeGoalIds.has(id) || (id === currentId && submitting);
     const status = (kind: Indicator["kind"]) => ({ kind, queued, unread, running: executing });
     if (request) return status(request.kind === "userInput" || request.kind === "mcpElicitation" ? "question" : "approval");
     if (flags.includes("waitingOnApproval")) return status("approval");
@@ -37,7 +37,7 @@ export function useThreadIndicator(session: AgentSession) {
     if (executing) return status("running");
     if (outcome) return status(outcome);
     if (unread) return status("unread");
-  }, [currentId, currentOutcome, hasActiveGoal, historyReadStates, outcomes, queuedTurnsByThread, requests, runningTurns, submitting]);
+  }, [activeGoalIds, currentId, currentOutcome, historyReadStates, outcomes, queuedTurnsByThread, requests, runningTurns, submitting]);
 }
 
 export function ThreadIndicator({ state }: { state?: Indicator }) {

@@ -42,7 +42,7 @@ import { ServerInteractionDialog } from "./features/interactions/ServerInteracti
 import { ConversationTimeline } from "./features/threads/ConversationTimeline";
 import { ContextUsageControl } from "./features/threads/ContextUsageControl";
 import { ThreadIndicator, useThreadIndicator } from "./features/threads/ThreadIndicator";
-import { ThreadHistoryList } from "./features/threads/ThreadHistoryList";
+import { WorkspaceHistory } from "./features/app/WorkspaceHistory";
 import { threadTitle, threadFullTitle } from "./features/threads/threadPresentation";
 import { ComposerMentionMenu, type MentionKeyHandler } from "./features/composer/ComposerMentionMenu";
 import { WorkspaceExplorer } from "./features/workspaces/WorkspaceExplorer";
@@ -304,43 +304,9 @@ function App() {
               <Icon /><span>{label}</span>
             </button>)}
           </nav>
-          <ThreadHistoryList
-            projects={sidebarProjects}
-            key={session.codexHome}
-            orderScope={session.codexHome}
-            defaultProjectRoots={defaultProjectDirectory?.rootPaths}
-            threads={session.history}
-            search={session.historySearch}
-            onSearchOpen={async (id, hit) => {
-              if (!await session.openThread(id, hit)) return false;
-              setMainView("conversation");
-              return true;
-            }}
-            readStates={session.historyReadStates}
-            onMarkRead={session.markThreadRead}
-            archived={session.historyArchived}
-            activeThreadId={session.thread?.id ?? null}
-            loading={session.historyLoading}
-            error={session.historyError}
-            disabled={session.submitting || session.openingThreadId !== null || session.threadActionId !== null}
-            actionThreadId={session.threadActionId}
-            runningThreadIds={session.runningThreadIds}
-            indicator={indicator}
-            hasMore={session.historyHasMore}
-            onOpen={async (threadId) => {
-              setMainView("conversation");
-              const receipt = session.historyReadStates.get(threadId);
-              if (await session.openThread(threadId) && receipt?.firstUnread && !session.historyWindow.hasPosition(threadId)
-                && !positions.has(JSON.stringify([session.codexHome, threadId]))) void session.markThreadRead(threadId, receipt, true);
-            }}
-            onRename={(threadId, name) => void session.renameThread(threadId, name)}
-            onTogglePin={(thread) => void session.toggleThreadPin(thread)}
-            onArchive={(threadId) => void session.archiveThread(threadId)}
-            onUnarchive={(threadId) => void session.unarchiveThread(threadId)}
-            onDelete={(threadId) => void session.deleteThread(threadId)}
-            onShowArchived={session.showArchivedHistory}
-            onLoadMore={() => void session.loadMoreHistory()}
-          />
+          <WorkspaceHistory key={session.codexHome} session={session} projects={sidebarProjects}
+            defaultProjectRoots={defaultProjectDirectory?.rootPaths} indicator={indicator}
+            positions={positions} setMainView={setMainView} />
           <button className="sidebar-footer" onClick={() => openPreferences(updateNotice.badge ? "about" : "personalization")} aria-label={updateNotice.phase === "ready" ? "打开设置，更新已就绪" : updateNotice.version ? "打开设置，有新版本" : "打开设置"} title="设置">
             <Settings aria-hidden="true" />
             <span><strong>{activeChannel(settings)?.name ?? "未配置渠道"}</strong></span>
