@@ -1,11 +1,22 @@
+import { invoke } from "@tauri-apps/api/core";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { ThreadTurnsListParams } from "../../generated/app-server/v2/ThreadTurnsListParams";
 import type { ThreadTurnsListResponse } from "../../generated/app-server/v2/ThreadTurnsListResponse";
 import type { AppServerClient } from "./appServerClient";
 import { errorMessage } from "../../shared/errors";
-import { threadPermissions } from "../approvals/permissionModes";
+import { threadPermissions, type PermissionDisplayMode } from "../approvals/permissionModes";
 
 type ListTurns = (params: ThreadTurnsListParams) => Promise<ThreadTurnsListResponse>;
+
+// thread/read omits permissions for unloaded threads. Never resume just to paint the badge.
+export async function readSavedPermission(threadId: string, log: (message: string) => void) {
+  try {
+    return await invoke<PermissionDisplayMode | null>("read_saved_thread_permission", { threadId });
+  } catch {
+    log("未能读取已保存的会话权限，打开权限菜单时将向内核核对。");
+    return null;
+  }
+}
 
 // Adapt fresh RPC responses only. Never rewrite saved turns or project references.
 export function relocatePastedImages(turns: Array<Pick<Thread["turns"][number], "items">>, origins: string[], home: string) {

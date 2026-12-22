@@ -49,6 +49,7 @@ fn installer_runs_only_after_child_exit() {
     let handle = child.as_handle().try_clone_to_owned().unwrap();
     *state.session.lock().unwrap() = Some(super::AppServerSession {
         stdin: child.stdin.take().unwrap(),
+        codex_home: Default::default(),
         child,
         channel: channel(
             VENDOR_OPENAI,

@@ -28,12 +28,31 @@ describe("PermissionModeSelector", () => {
     const onChange = vi.fn();
     render(<PermissionModeSelector value={null} reviewer="user" onError={vi.fn()} onChange={onChange} onReviewerChange={vi.fn()}
       loadProfiles={async () => [{ id: ":danger-full-access", allowed: true, description: null }]} />);
-    const trigger = screen.getByRole("button", { name: "会话权限" });
+    const trigger = screen.getByRole("button", { name: "权限待确认" });
     expect(screen.queryByText("完全访问")).toBeNull();
     await act(async () => { fireEvent.click(trigger); });
     fireEvent.click(screen.getByRole("menuitemradio", { name: /完全访问/ }));
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
+  });
+
+  it("shows the saved scope on the trigger only until Core confirms the active profile", async () => {
+    const props = {
+      reviewer: "user" as const, onError: vi.fn(), onChange: vi.fn(), onReviewerChange: vi.fn(),
+      loadProfiles: async () => [":read-only", ":danger-full-access"].map(id => ({ id, allowed: true, description: null })),
+    };
+    const view = render(<PermissionModeSelector {...props} value={null} savedMode="full" />);
+    const trigger = screen.getByRole("button", { name: "完全访问" });
+    expect(trigger.classList.contains("danger")).toBe(true);
+    expect(trigger.title).toContain("上次保存");
+    await act(async () => { fireEvent.click(trigger); });
+    expect(screen.queryByRole("menuitemradio", { checked: true })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /完全访问/ }));
+    expect(props.onChange).not.toHaveBeenCalled();
+    view.rerender(<PermissionModeSelector {...props} value="read" savedMode="full" />);
+    expect(trigger.textContent).toBe("只读");
+    expect(trigger.classList.contains("danger")).toBe(false);
+    expect(screen.getByRole("menuitemradio", { checked: true }).textContent).toContain("只读");
   });
 
   it("shows the three native sandbox access levels", async () => {

@@ -15,6 +15,7 @@ import {
   getPermissionMode,
   PERMISSION_MODES,
   type ApprovalReviewerMode,
+  type PermissionDisplayMode,
   type PermissionMode,
 } from "./permissionModes";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
@@ -22,7 +23,8 @@ import { threadButtonState } from "../../shared/threadButtonState";
 import { moveMenuFocus } from "../../shared/menuNavigation";
 
 interface Props {
-  value: PermissionMode | "custom" | null;
+  value: PermissionDisplayMode | null;
+  savedMode?: PermissionDisplayMode;
   reviewer: ApprovalsReviewer;
   loadProfiles: () => Promise<PermissionProfileSummary[]>;
   onError: (message: string) => void;
@@ -40,13 +42,17 @@ function PermissionIcon({ mode }: { mode: Props["value"] }) {
   return <ShieldAlert aria-hidden="true" />;
 }
 
-export function PermissionModeSelector({ value, reviewer, disabled, switching, onChange, onReviewerChange, loadProfiles, onError, canReview = value !== "full" }: Props) {
+export function PermissionModeSelector({ value, savedMode, reviewer, disabled, switching, onChange, onReviewerChange, loadProfiles, onError, canReview = value !== "full" }: Props) {
   const [open, setOpen] = useState(false);
   const [profiles, setProfiles] = useState<PermissionProfileSummary[] | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const rootRef = useDismissiblePopover<HTMLDivElement>({ open, onClose: () => setOpen(false) });
-  const label = value === null ? "会话权限" : value === "custom" ? "自定义权限" : getPermissionMode(value).label;
+  // The saved scope is a display hint only. Menu state always comes from Core.
+  const display = value ?? savedMode ?? null;
+  const label = display === null ? "权限待确认" : display === "custom" ? "自定义权限" : getPermissionMode(display).label;
+  const title = value !== null ? `权限模式：${label}`
+    : savedMode ? `上次保存的权限：${label}，点击核对当前权限` : "点击查看此会话的执行权限";
 
   useEffect(() => {
     if (!open) return;
@@ -67,7 +73,7 @@ export function PermissionModeSelector({ value, reviewer, disabled, switching, o
     if (!open || !menu) return;
     const selected = menu.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]:not(:disabled)');
     (selected ?? menu.querySelector<HTMLButtonElement>("button:not(:disabled)") ?? menu).focus();
-  }, [open, profiles]);
+  }, [open, profiles, value]);
 
   function select(mode: PermissionMode) {
     onChange(mode);
@@ -79,15 +85,15 @@ export function PermissionModeSelector({ value, reviewer, disabled, switching, o
     <div ref={rootRef} className="permission-selector">
       <button
         ref={triggerRef}
-        className={`permission-trigger ${value === "full" ? "danger" : ""}`}
+        className={`permission-trigger ${display === "full" ? "danger" : ""}`}
         type="button"
         {...threadButtonState(switching, disabled)}
         onClick={() => { setProfiles(null); setOpen(!open); }}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={value === null ? "查看此会话的执行权限" : `权限模式：${label}`}
+        title={title}
       >
-        <span className="permission-icon"><PermissionIcon mode={value} /></span>
+        <span className="permission-icon"><PermissionIcon mode={display} /></span>
         <strong>{label}</strong>
         <ChevronDown className="chevron-icon" aria-hidden="true" />
       </button>
@@ -97,7 +103,7 @@ export function PermissionModeSelector({ value, reviewer, disabled, switching, o
           className="permission-menu"
           role="menu"
           tabIndex={-1}
-          aria-busy={!profiles}
+          aria-busy={!profiles || value === null}
           aria-label="权限模式"
           onKeyDown={(event) => {
             if (event.key === "Tab") setOpen(false);

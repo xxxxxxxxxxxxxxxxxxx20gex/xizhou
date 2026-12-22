@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { invoke } from "@tauri-apps/api/core";
 import { setup, thread, turn } from "./threadControllerFixtures";
 import { useThreadController } from "./useThreadController";
 
-afterEach(cleanup);
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 function dormant() {
   const context = setup();
@@ -20,7 +22,10 @@ function dormant() {
 
 it("reads persisted turns without subscribing and activates once on the first send", async () => {
   const { result, dispatch, client, saved } = dormant();
+  vi.mocked(invoke).mockResolvedValueOnce("full");
   await act(async () => { expect(await result.current.openThread(saved.id)).toBe(true); });
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("read_saved_thread_permission", { threadId: saved.id });
+  expect(dispatch).toHaveBeenCalledWith({ type: "savedPermission", threadId: saved.id, mode: "full" });
   expect(client.readThread).toHaveBeenCalledWith({ threadId: saved.id, includeTurns: false });
   expect(client.resumeThread).not.toHaveBeenCalled();
   expect(result.current.hasMainThread(saved.id)).toBe(false);
@@ -37,6 +42,25 @@ it("reads persisted turns without subscribing and activates once on the first se
   expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "loadThread" }));
   expect(result.current.hasMainThread(saved.id)).toBe(true);
   expect(client.startTurn).toHaveBeenCalledOnce();
+});
+
+it("opens history independently of a stalled local permission read and ignores it after reset", async () => {
+  const { result, dispatch, saved } = dormant();
+  let finish!: (value: string) => void;
+  vi.mocked(invoke).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  await act(async () => { expect(await result.current.openThread(saved.id)).toBe(true); });
+  expect(result.current.currentThreadId()).toBe(saved.id);
+  act(() => result.current.reset());
+  await act(async () => { finish("full"); });
+  expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "savedPermission" }));
+});
+
+it("keeps local reading available when the permission index is unavailable", async () => {
+  const { result, client, saved, props } = dormant();
+  vi.mocked(invoke).mockRejectedValueOnce(new Error("index busy"));
+  await act(async () => { expect(await result.current.openThread(saved.id)).toBe(true); });
+  expect(client.resumeThread).not.toHaveBeenCalled();
+  expect(props.onRuntimeLog).toHaveBeenCalledWith(expect.stringContaining("权限"));
 });
 
 it("does not subscribe or detach while reading or leaving a cold conversation", async () => {

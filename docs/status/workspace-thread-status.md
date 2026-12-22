@@ -3,7 +3,7 @@
 - 模块职责：管理项目目录、历史列表、主会话与侧聊的生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
 - 最近变更：[历史行](../../src/features/threads/ThreadHistoryList.tsx)立即标记 `aria-busy`，切换期间拦截重复打开和排序，保留手形指针与键盘焦点。超过 200 ms 才在原操作区显示「打开中」，完成或失败时取消提示。
-- 打开未加载的历史只读取本地消息。查看权限、访问会话 MCP 或继续执行时才[恢复订阅](../../src/features/runtime/useThreadSubscriptions.ts)。正在运行或已订阅的会话保持实时同步。
+- 打开未加载的历史时并行读取本地消息与[上次保存的权限标识](approvals-status.md)，正文不等待标识。打开权限菜单、访问会话 MCP 或继续执行时才[恢复订阅](../../src/features/runtime/useThreadSubscriptions.ts)。正在运行或已订阅的会话保持实时同步。
 - 打开时核对目标 ID、主会话来源和通知跳转的可见范围，失败保留原会话和草稿。切换成功后在后台退订上一空闲会话，切回时只等待目标自己的退订。退订和队列同步失败单独记录。
 - [侧栏历史](../../src/features/app/WorkspaceHistory.tsx)只在列表、操作和任务状态等相关输入变化时刷新。后台目标单独变化会刷新会话状态，重复通知不触发重绘。项目区收起时，跳过隐藏分组的行构建。切换时保持悬停行的标题宽度，置顶和归档按钮锁定时不触发逐行变色。
 - 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useSideChat`、`useWorkspaceFiles`、`WorkspaceExplorer`。
@@ -65,6 +65,6 @@
 - 已知问题：断线后不能自动恢复任务；大型目录监听、源端分段读取和真实桌面文件定位仍缺完整验收。
 - 下一步：用真实长会话和允许通知的 Windows 环境复查后台切回，另验证大项目文件浏览。
 - [会话控制](../../src/features/runtime/useThreadController.ts)、[订阅管理](../../src/features/runtime/useThreadSubscriptions.ts)和[待发队列](../../src/features/runtime/useNativeQueue.ts)分支较多。调整订阅与状态切换时，一起复测[断线、迟到响应和编辑期间出队](testing-release-status.md#对话能力隔离核对)。
-- 验证证据：2026-12-22，[历史阅读测试](../../src/features/runtime/threadReading.test.tsx)覆盖未加载会话、首次发送与恢复队列、并发激活、失败重试、切走和重置。[侧聊保留测试](../../src/features/runtime/useSideChatRetention.test.tsx)与[上下文测试](../../src/features/runtime/sideChatContext.test.tsx)覆盖标签间草稿、模型、后台消息与分叉点隔离，以及容量、跨页读取、新建失败、关闭竞态和整组释放。[生命周期测试](../../src/features/runtime/threadLifecycle.test.tsx)覆盖恢复来源与 ID 不匹配、重置后引导与审查回执、删除、跨会话退订和队列错误。2026-12-19，Hook 测试覆盖后台增量不刷新前台、回切恢复及预览大小边界；文本解码单测覆盖中文和四字节字符跨截断点。2026-12-15，Hook、组件与模拟传输覆盖离线切库、分页回执、权限、分叉、排队撤回、退订及迟到响应。2026-11-03，真实 Core 加本机模拟网关验证父会话退订后两个临时侧聊独立续聊。
+- 验证证据：2026-12-22，[历史阅读测试](../../src/features/runtime/threadReading.test.tsx)覆盖未加载会话、权限索引延迟或不可用、首次发送与恢复队列、并发激活、失败重试、切走和重置。[侧聊保留测试](../../src/features/runtime/useSideChatRetention.test.tsx)与[上下文测试](../../src/features/runtime/sideChatContext.test.tsx)覆盖标签间草稿、模型、后台消息与分叉点隔离，以及容量、跨页读取、新建失败、关闭竞态和整组释放。[生命周期测试](../../src/features/runtime/threadLifecycle.test.tsx)覆盖恢复来源与 ID 不匹配、重置后引导与审查回执、删除、跨会话退订和队列错误。2026-12-19，Hook 测试覆盖后台增量不刷新前台、回切恢复及预览大小边界；文本解码单测覆盖中文和四字节字符跨截断点。2026-12-15，Hook、组件与模拟传输覆盖离线切库、分页回执、权限、分叉、排队撤回、退订及迟到响应。2026-11-03，真实 Core 加本机模拟网关验证父会话退订后两个临时侧聊独立续聊。
 - [命名、侧聊换模与 PDF 预览](testing-release-status.md#对话与输入)和[普通对话目录、迁移与排序](testing-release-status.md#工作台与插件)的验证环境、日期与限制由测试与发布状态维护。
 - 相关决策：[运行数据隔离](../decisions/ADR-002-isolated-runtime-data.md)。

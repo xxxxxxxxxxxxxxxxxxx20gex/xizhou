@@ -17,7 +17,7 @@ import type { ThreadSettingsUpdateParams } from "../../generated/app-server/v2/T
 import type { TurnSettingsUpdateParams } from "../../generated/app-server/v2/TurnSettingsUpdateParams";
 import { errorMessage } from "../../shared/errors";
 import type { ApprovalReviewerMode, PermissionMode } from "../approvals/permissionModes";
-import { resumeWithHistory } from "./threadHistoryClient";
+import { readSavedPermission, resumeWithHistory } from "./threadHistoryClient";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { AppServerClient } from "./appServerClient";
 import type { AgentSessionAction, HistoryAnchor } from "./sessionState";
@@ -312,6 +312,7 @@ export function useThreadController(props: Props) {
         mode = activeHistory.find(row => row.id === threadId)?.historyMode;
       }
       // Reading a dormant thread must not launch an agent or its MCP servers.
+      const savedPermission = local && readSavedPermission(threadId, onRuntimeLog);
       const { thread: openedThread, permissions, history } = local
         ? { ...await client.hydrateThreadHistory(local, undefined), permissions: undefined }
         : await resumeWithHistory(client, threadId, mode);
@@ -333,6 +334,9 @@ export function useThreadController(props: Props) {
       if (activeTurn(openedThread) && !isThreadRunning(threadId)) setError("仅恢复了历史，任务状态待核对。请检查最近回复后再操作。");
       setSubmitting(false);
       dispatch({ type: "loadThread", thread: openedThread, permissions, live, history: focus ? { older: history?.older ?? null, focus } : history });
+      void savedPermission?.then(mode => {
+        if (mode && isCurrent()) dispatch({ type: "savedPermission", threadId, mode });
+      });
       syncQueue(openedThread.id);
       void unsubscribeIfIdle(previousThreadId);
       return isCurrent();
@@ -353,6 +357,7 @@ export function useThreadController(props: Props) {
     activeHistory,
     applyThreadRuntimeState,
     detaching,
+    onRuntimeLog,
     subscribedThreadIdsRef,
     dispatch,
     ensureConnected,

@@ -618,6 +618,22 @@ describe("agentSessionReducer", () => {
     expect(active.thread?.status).toEqual({ type: "active", activeFlags: [] });
   });
 
+  it("keeps saved access separate from active permissions and ignores late hints", () => {
+    const loaded = agentSessionReducer(initialAgentSessionState, { type: "loadThread", thread: thread() });
+    const saved = { type: "savedPermission", threadId: "thread-1", mode: "full" } as const;
+    const preview = agentSessionReducer(loaded, saved);
+    expect(preview.savedPermission).toBe("full");
+    expect(preview.threadSettings).toBeNull();
+    const activated = agentSessionReducer(preview, { type: "updateThread", thread: thread(), permissions: {
+      sandboxPolicy: { type: "readOnly", networkAccess: false }, activePermissionProfile: null,
+      approvalPolicy: "on-request", approvalsReviewer: "user",
+    } });
+    expect(agentSessionReducer(activated, saved)).toBe(activated);
+    const next = agentSessionReducer(preview, { type: "loadThread", thread: createThread("other") });
+    expect(next.savedPermission).toBeUndefined();
+    expect(agentSessionReducer(next, saved)).toBe(next);
+  });
+
   it("updates authoritative settings and goals only for the loaded thread", () => {
     const loaded = agentSessionReducer(initialAgentSessionState, {
       type: "loadThread",

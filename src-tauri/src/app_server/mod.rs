@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Emitter, State};
 
 pub mod thread_title;
+pub mod saved_permission;
 pub(crate) mod bridge;
 
 #[cfg(windows)]
@@ -21,6 +22,7 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 struct AppServerSession {
     child: Child,
+    codex_home: std::path::PathBuf,
     stdin: ChildStdin,
     channel: Channel,
     bridge: Option<bridge::Bridge>,
@@ -217,6 +219,7 @@ pub fn app_server_start(
     let mixed = bridge.is_some();
     *session = Some(AppServerSession {
         child,
+        codex_home,
         stdin,
         channel,
         bridge,

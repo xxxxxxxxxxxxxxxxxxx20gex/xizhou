@@ -3,6 +3,7 @@ import type { ThreadSettings } from "../../generated/app-server/v2/ThreadSetting
 import type { ThreadStartResponse } from "../../generated/app-server/v2/ThreadStartResponse";
 
 export type PermissionMode = typeof PERMISSION_MODES[number]["id"];
+export type PermissionDisplayMode = PermissionMode | "custom";
 export type ApprovalReviewerMode = Extract<ApprovalsReviewer, "user" | "auto_review">;
 
 export const DEFAULT_PERMISSION_MODE: PermissionMode = "full";

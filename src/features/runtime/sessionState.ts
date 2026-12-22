@@ -25,7 +25,7 @@ import {
   appendIndexedText, applyTextDelta, ensureTurnStartedAt, mergeCompletedTurn,
   mergeSubmittedTurn, optimisticTurn, updateExistingItem, updateTurnItem, type TurnSubmission,
 } from "./turnReconciliation";
-import type { ThreadPermissions } from "../approvals/permissionModes";
+import type { PermissionDisplayMode, ThreadPermissions } from "../approvals/permissionModes";
 
 const MAX_VISIBLE_TURNS = 200;
 
@@ -40,6 +40,7 @@ export interface AgentSessionState {
   mcpProgressByItemId: Record<string, McpToolCallProgressNotification>;
   tokenUsage: ThreadTokenUsage | null;
   threadSettings: ThreadSettings | ThreadPermissions | null;
+  savedPermission?: PermissionDisplayMode;
   threadGoal: ThreadGoal | null;
   processEventsByTurnId: Record<string, ThreadProcessEvent[]>;
 }
@@ -70,6 +71,7 @@ export type AgentSessionAction =
   | { type: "clearLiveProgress" }
   | { type: "loadThread"; thread: Thread; pendingClientId?: string; live?: AgentSessionState; history?: AgentSessionState["history"]; permissions?: ThreadPermissions }
   | { type: "updateThread"; thread: Thread; permissions?: ThreadPermissions }
+  | { type: "savedPermission"; threadId: string; mode: PermissionDisplayMode }
   | { type: "threadSectionChanged"; threadId: string; section: Thread["section"]; sectionEnteredAt: Thread["sectionEnteredAt"] }
   | { type: "renameThread"; threadId: string; name: string | null }
   | { type: "threadStatusChanged"; threadId: string; status: ThreadStatus }
@@ -235,6 +237,10 @@ export function agentSessionReducer(
         processEventsByTurnId: action.live?.processEventsByTurnId ?? {},
       };
     }
+    case "savedPermission":
+      return state.thread?.id === action.threadId && !state.threadSettings
+        ? { ...state, savedPermission: action.mode }
+        : state;
     case "updateThread":
       return state.thread?.id === action.thread.id
         ? { ...state, thread: { ...action.thread, turns: [] }, threadSettings: action.permissions ?? state.threadSettings }

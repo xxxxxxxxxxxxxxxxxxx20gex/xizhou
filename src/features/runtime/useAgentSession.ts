@@ -654,6 +654,7 @@ export function useAgentSession(
     mcpProgressByItemId: sessionState.mcpProgressByItemId,
     tokenUsage: sessionState.tokenUsage,
     threadSettings: sessionState.threadSettings,
+    savedPermission: sessionState.savedPermission,
     threadGoal: sessionState.threadGoal,
     processEventsByTurnId: sessionState.processEventsByTurnId,
     error,

@@ -461,6 +461,7 @@ function App() {
                     disabled={threadBusy} switching={switchingThread}
                     canReview={session.threadSettings ? session.threadSettings.approvalPolicy !== "never" : permissionMode !== "full"}
                     value={session.thread && !session.threadSettings ? null : permissionMode}
+                    savedMode={session.savedPermission}
                     reviewer={approvalReviewer}
                     onChange={changePermissionMode}
                     onReviewerChange={changeApprovalReviewer}
