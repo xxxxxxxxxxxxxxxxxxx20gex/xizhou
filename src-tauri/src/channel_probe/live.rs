@@ -21,15 +21,22 @@ fn probe_named_gateway() -> Result<(), String> {
     }
     let key =
         crate::credentials::read_channel_secret(&channel.id)?.ok_or("No channel credential")?;
-    let report = tauri::async_runtime::block_on(fetch_directory(endpoint, &key, Protocol::Responses))
+    let report = tauri::async_runtime::block_on(discover(&channel.base_url, &key))
         .map_err(|_| "Directory request failed")?;
     println!("status={} models={:?}", report.status, report.model_count);
+    println!(
+        "public_only={} tools={}",
+        report.models.iter().filter(|m| m.public_only).count(),
+        report.models.iter().filter(|m| m.tool_only).count()
+    );
     report.model_count.ok_or("Invalid model response")?;
     if let Ok(id) = std::env::var("XIZHOU_PROBE_MODEL") {
         use crate::config::gateway::{ModelRoute, Protocol};
-        if !report.models.iter().any(|m| m.id == id && !m.tool_only) {
-            return Err("Model not listed".into());
-        }
+        let item = report
+            .models
+            .iter()
+            .find(|m| m.id == id && !m.tool_only)
+            .ok_or("Model not listed")?;
         let mut probe = channel.clone();
         let protocol = match std::env::var("XIZHOU_PROBE_PROTOCOL").as_deref() {
             Ok("responses") => Protocol::Responses,
@@ -38,16 +45,26 @@ fn probe_named_gateway() -> Result<(), String> {
             Ok("gemini") => Protocol::Gemini,
             _ => return Err("Choose a probe protocol".into()),
         };
+        if !item.protocols.is_empty() && !item.protocols.contains(&protocol) {
+            return Err("Protocol not advertised".into());
+        }
+        let mut route = ModelRoute::new(id.clone(), protocol);
+        route.google_auth = item.google_auth;
         probe.catalog = crate::config::ChannelCatalog::Gateway {
             models: vec![
-                ModelRoute::new(id.clone(), protocol),
+                route,
                 ModelRoute::new("probe-unused".into(), Protocol::Chat),
             ],
         };
         let executable = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("binaries/xizhou-bridge-x86_64-pc-windows-msvc.exe");
-        let local = crate::app_server::bridge::Bridge::launch(&executable, std::slice::from_ref(&probe), false, &std::collections::BTreeMap::from([(probe.id.clone(), key)]))?
-            .ok_or("No bridge")?;
+        let local = crate::app_server::bridge::Bridge::launch(
+            &executable,
+            std::slice::from_ref(&probe),
+            false,
+            &std::collections::BTreeMap::from([(probe.id.clone(), key)]),
+        )?
+        .ok_or("No bridge")?;
         tauri::async_runtime::block_on(async {
             let client = reqwest::Client::builder()
                 .no_proxy()

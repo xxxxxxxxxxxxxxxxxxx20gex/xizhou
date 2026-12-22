@@ -30,6 +30,12 @@ pub struct ModelRoute {
         skip_serializing_if = "std::ops::Not::not"
     )]
     pub google_auth: bool,
+    #[serde(
+        default,
+        rename = "publicOnly",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub public_only: bool,
 }
 
 impl ModelRoute {
@@ -39,6 +45,7 @@ impl ModelRoute {
             protocol,
             source: None,
             google_auth: false,
+            public_only: false,
         }
     }
 }

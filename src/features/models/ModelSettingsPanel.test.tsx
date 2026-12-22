@@ -86,7 +86,9 @@ describe("ModelSettingsPanel", () => {
     const { onSave } = renderPanel({ settings: directory.defaultModel, loadModels: async () => directory.choices(await loadModels()), switchDisabled: true });
     expect(screen.queryByLabelText("渠道选择")).toBeNull();
     fireEvent.click(screen.getByText(/custom-model ·/));
-    fireEvent.click(await screen.findByRole("button", { name: /deepseek-flash DeepSeek 官方/ }));
+    fireEvent.change(await screen.findByLabelText("筛选渠道"), { target: { value: deepSeekChannel.id } });
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "deepseek-flash" }));
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
     expect(onSave).toHaveBeenCalledWith({ conversation: deepSeekChannel.conversation, channelId: deepSeekChannel.id, requiresRestart: false });
   });

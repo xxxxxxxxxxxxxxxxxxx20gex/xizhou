@@ -4,7 +4,7 @@
 - 当前状态：开发版暂存版本和四个文件的 SHA-256 以 [Runtime 清单](../../bundled/runtime-manifest.json) 为准。二进制不进入 Git；公开包版本见[最近发布](testing-release-status.md#最近发布)。
 - 最近变更：同一原版 Core 进程可并发使用不同渠道的已添加模型。普通换模无需重启，路由配置变化在空闲时重载。
 - 退出与更新：主窗口独占更新下载，可取消；验签后暂存在匿名临时文件，安装前核对摘要，不把路径或安装包交给前端。主窗口收起不停止执行核心。主动退出与[更新安装](../../src-tauri/src/application_update.rs)在工作线程先终止并等待子进程退出，`RunEvent::Exit` 仅兜底。启动核心、修改数据目录、清理和退出互斥；退出遇忙时提示重试，不等待迁移完成。安装器启动失败会尝试恢复主窗并允许重新连接。
-- 最后更新：2026-12-22
+- 最后更新：2026-12-23
 
 ## 内核来源
 
@@ -23,7 +23,7 @@
 
 - 当前接口：[进程入口](../../src-tauri/src/app_server/mod.rs)的 `app_server_start` / `app_server_stop` 按代际管理唯一 Core 和可选兼容组件。`app_server_arguments` 保持 `codex_shell_gateway` 和 Responses。无可用渠道时不启动。普通单站纯 Responses 直接连接，Core 使用渠道密钥。启用组件时只给 Core 临时令牌。保存与失败恢复见[模型配置](model-config-status.md)。
 - [兼容组件](../../src-tauri/src/app_server/bridge.rs)用于多渠道来源区分或非 Responses 协议。仅从应用同目录启动，5 秒内通过管道接收有密钥的渠道和路由表，在 IPv4 回环随机端口握手。停机、重启、启动失败和对应代际的 Core 输出关闭时回收。宿主退出后 stdin 断开自退。失败不切换渠道。
-- [转发](../../bridge/forward.go)按精确 ID 查找目标，Responses 走 `/responses`，Chat 和 Claude 分别使用 `/chat/completions` 和 `/messages`，Gemini 走 `/v1beta/models/{模型}:streamGenerateContent` 或 `:generateContent`。Claude 使用 `x-api-key`，新增 Gemini 路由使用 `x-goog-api-key`，旧 Gemini 和其他路线沿用 Bearer。最多并发 8 个请求，单请求和响应各限 32 MiB，单个转换事件限 4 MiB。非 Responses 不支持远程压缩。
+- [转发](../../bridge/forward.go)按精确 ID 查找目标，Responses 走 `/responses`，Chat 和 Claude 分别使用 `/chat/completions` 和 `/messages`，Gemini 走 `/v1beta/models/{模型}:streamGenerateContent` 或 `:generateContent`。Claude 使用 `x-api-key`，Gemini 按每个模型的 `googleAuth` 决定鉴权。Google 原生目录通常使用 `x-goog-api-key`，中转站兼容目录默认使用 Bearer。401、403 和 404 提示检查渠道权限或模型地址，不回显上游错误正文。最多并发 8 个请求，单请求和响应各限 32 MiB，单个转换事件限 4 MiB。非 Responses 不支持远程压缩。
 - 显式模型清单或回环组件会关闭 Core 的 `api_key_model_discovery`，避免恢复历史等待第三方目录。回环模式还关闭请求和流重试。多渠道请求由[路由处理](../../bridge/routing.go)还原原始 ID，剥离上游会话状态，仅向原渠道还原可复用的加密内容。遇到无法转移的压缩历史、仅靠上游状态续接的请求时停止发送。见[路由决策](../decisions/ADR-009-conversation-model-routing.md)。
 - [目录准备](../../src-tauri/src/catalog.rs)在只有 DeepSeek 时使用随包目录。与其他厂商共用内核时，以 `debug models --bundled` 读取 Core 本机目录，合并 DeepSeek 元数据再注入 `model_catalog_json`。单站 DeepSeek 在启动参数中禁用 `web_search`，多渠道仅对 DeepSeek 路由过滤该工具。
 - Windows 启动参数 `-c features.prefer_mxc=true` 仅表达偏好，实际选择和回退由 Core 决定，不改写 `windows.sandbox` 或会话权限。每次连接检查 `windowsSandbox/readiness`，忽略切库前的迟到结果。仅在未配置或需要更新时提供 `elevated` 配置入口；MXC 不是配置 RPC 的模式。

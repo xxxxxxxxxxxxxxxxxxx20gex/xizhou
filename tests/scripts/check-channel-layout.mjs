@@ -185,6 +185,7 @@ try {
           await page.keyboard.press("Enter");
           assert.equal(await page.evaluate(() => window.__managed), managed + 1);
           await dialog.locator(".channel-models summary").click();
+          await dialog.getByLabel("筛选渠道").selectOption("");
           const choice = page.getByRole("button", { name: /DeepSeek 官方直连备用路由/ });
           assert.equal((await choice.boundingBox()).height, 32);
           await choice.locator("small").evaluate(el => { el.textContent = "长渠道名称".repeat(30); });
@@ -245,9 +246,9 @@ try {
             window.__TAURI_INTERNALS__ = { invoke: async (method) => {
               if (method !== "test_channel_connection") throw Error("unexpected IPC " + method);
               const models = [
-                {id:"approved-chat",protocols:["chat"],toolOnly:false},
+                {id:"approved-chat",protocols:["chat"],toolOnly:false,owner:"Example"},
                 {id:"gateway/"+"long-alias".repeat(12),protocols:["responses"],toolOnly:false},
-                {id:"unknown",protocols:[],toolOnly:false},
+                {id:"unknown",protocols:[],toolOnly:false,publicOnly:true},
                 {id:"picture",protocols:[],toolOnly:true},
               ];
               return { status:200,modelCount:models.length,models,message:"已读取模型目录" };
@@ -255,16 +256,16 @@ try {
           });
           await page.getByLabel("API Key").fill("fixture-only");
           const fetchModels = page.getByRole("button",{name:"获取模型"});
-          const saveChannel = page.getByRole("button",{name:/保存渠道|添加并保存/});
+          const saveChannel = page.getByRole("button",{name:"保存渠道",exact:true});
           const saveBounds = await saveChannel.boundingBox();
           await fetchModels.click();
-          await page.getByRole("button", {name:"获取结果 3"}).waitFor();
+          await page.getByText("已选 0 / 4").waitFor();
           assert.equal(await page.locator(".gateway-row input:checked").count(),0);
           await page.getByLabel("approved-chat", {exact:true}).check();
           await page.getByLabel("unknown", {exact:true}).check();
-          assert.equal(await saveChannel.innerText(),"添加并保存");
+          assert.equal(await saveChannel.innerText(),"保存渠道");
           await screenshot(page, `models-${theme}-${width}.png`);
-          await page.getByRole("button",{name:"添加所选 (2)"}).click();
+          await page.getByLabel("只看已选").check();
           await page.getByRole("button",{name:"unknown 设为默认"}).click();
           await page.getByRole("button",{name:"approved-chat 修改接入方式"}).click();
           await page.getByLabel("approved-chat 接入方式").selectOption("claude");
@@ -279,7 +280,7 @@ try {
             };
           });
           await page.getByRole("button",{name:"刷新模型"}).click();
-          await page.getByRole("button", {name:"获取结果 1000"}).waitFor();
+          await page.getByText("已选 2 / 1001").waitFor();
           assert(await page.locator(".gateway-row").count() <= 50);
           assert.deepEqual(await saveChannel.boundingBox(),saveBounds);
           assert(await page.locator(".gateway-list").evaluate(el=>{
@@ -404,6 +405,12 @@ try {
         await page.evaluate(value => window.show(value), scope);
         if (scope !== "quick") await page.locator(".model-button").click();
         const filter = page.getByLabel("搜索模型");
+        const channel = page.getByLabel("筛选渠道");
+        assert.equal(await channel.inputValue(), "openai-1");
+        await channel.selectOption("relay-two");
+        assert.equal(await page.locator(".model-choice-name").count(),2);
+        assert.equal(await page.evaluate(()=>window.chosen),null);
+        await channel.selectOption("");
         await filter.fill("备用中转");
         assert.equal(await page.locator(".model-choice-name").count(),2);
         await filter.fill("Relay-0");

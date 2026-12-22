@@ -6,6 +6,7 @@ import type { Channel, ModelRoute, ModelSettings, ProviderSettings, RouteIdentit
 export interface ModelChoice extends Model {
   defaults?: ModelSettings;
   needsKey?: boolean;
+  publicOnly?: boolean;
 }
 
 export function modelLabel(settings: ModelSettings) {
@@ -86,10 +87,11 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
       if (needsKey && channel.catalog.kind !== "gateway") return [];
       const models = native ? (channel.vendor === "openai" ? appendOpenAiBuiltinModels(core) : core)
         : gatewayModels(routes.get(channel.id)!, core);
-      return models.map(model => {
+      return models.map((model, index) => {
         const value = selectModel(channel.conversation, model.model, model);
         const defaults = bind(channel, reconcileConversation(value, [model]) ?? value);
-        return { ...model, id: defaults.modelId, model: defaults.modelId, defaults, needsKey };
+        const publicOnly = !native && routes.get(channel.id)![index].publicOnly;
+        return { ...model, id: defaults.modelId, model: defaults.modelId, defaults, needsKey, publicOnly };
       });
     });
   }

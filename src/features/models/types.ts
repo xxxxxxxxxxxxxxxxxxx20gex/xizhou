@@ -28,8 +28,16 @@ export interface ModelRoute {
   protocol: ModelProtocol;
   source?: "directory" | "connection" | "manual";
   googleAuth?: boolean;
+  publicOnly?: boolean;
 }
-export interface DiscoveredModel { id: string; protocols: ModelProtocol[]; toolOnly: boolean }
+export interface DiscoveredModel {
+  id: string;
+  protocols: ModelProtocol[];
+  toolOnly: boolean;
+  owner?: string | null;
+  publicOnly?: boolean;
+  googleAuth?: boolean;
+}
 type ChannelCatalog = { kind: "vendorDefault" } | { kind: "file"; path: string } | { kind: "gateway"; models: ModelRoute[] };
 
 /** 渠道 = 路由 + 模型目录 + 该渠道的对话参数。密钥不在这里，只以 `id` 索引系统凭据。 */

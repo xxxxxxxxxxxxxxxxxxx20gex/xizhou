@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProviderChannelsPanel } from "./ProviderChannelsPanel";
-import type { Channel, ProviderSettings } from "./types";
+import type { Channel, DiscoveredModel, ProviderSettings } from "./types";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
 
@@ -53,13 +53,13 @@ afterEach(() => {
 
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const input = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
-const directory = [
+const directory: DiscoveredModel[] = [
   { id: "org/Shared", protocols: ["chat", "responses"], toolOnly: false },
   { id: "plain-ID", protocols: [], toolOnly: false },
   { id: "Claude", protocols: ["claude"], toolOnly: false },
   { id: "image", protocols: [], toolOnly: true },
 ];
-function report(models = directory) {
+function report(models: DiscoveredModel[] = directory) {
   vi.mocked(invoke).mockResolvedValueOnce({ status: 200, models, modelCount: models.length, message: "读取完成" });
 }
 function panel(settings = providerSettings, busy = false, keys = ["openai-1"]) {
@@ -86,40 +86,64 @@ describe("ProviderChannelsPanel", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
-  it("fetches with the selected protocol, persists only checked IDs and keeps choices across refresh", async () => {
+  it("fetches without asking for a protocol, persists only checked IDs and keeps choices across refresh", async () => {
     const onSave = panel();
     addChannel();
-    input("接入方式", "chat");
+    expect(screen.queryByLabelText("接入方式")).toBeNull();
     report();
     click("获取模型");
     await screen.findByText("读取完成");
     expect(invoke).toHaveBeenCalledWith("test_channel_connection", {
-      baseUrl: "https://example.test/v1", channelId: null, protocol: "chat", secret: "test-only-key",
+      baseUrl: "https://example.test/v1", channelId: null, secret: "test-only-key",
     });
-    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
-    expect(screen.queryByText("image")).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "批量设置协议" })).toBeNull();
-    expect(screen.getByRole("button", { name: "添加所选" }).hasAttribute("disabled")).toBe(true);
-    fireEvent.click(screen.getByLabelText("org/Shared"));
-    click("添加所选 (1)");
-    expect(screen.getByText("默认 · org/Shared")).toBeTruthy();
-    input("接入方式", "responses");
+    expect(screen.getAllByRole("checkbox")).toHaveLength(5);
+    expect(screen.getByLabelText("image").hasAttribute("disabled")).toBe(true);
+    input("搜索或添加模型", "shared");
+    click("全选匹配");
+    expect((screen.getByLabelText("org/Shared") as HTMLInputElement).checked).toBe(true);
     report([directory[1], { ...directory[0], protocols: ["responses"] }]);
-    click("获取模型");
-    await screen.findByText(/已添加 · 目录为 Responses/);
+    click("刷新模型");
+    await screen.findByText("读取完成");
     fireEvent.click(screen.getByLabelText("plain-ID"));
-    click("添加所选 (1)");
     click("保存渠道");
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
     const saved = savedSettings(onSave);
     expect(saved.activeChannelId).toBe("openai-1");
     expect(saved.channels[2].catalog).toEqual({ kind: "gateway", models: [
-      { id: "org/Shared", protocol: "chat", source: "directory" },
-      { id: "plain-ID", protocol: "responses", source: "connection" },
+      { id: "org/Shared", protocol: "responses", source: "directory" },
+      { id: "plain-ID", protocol: "chat", source: "connection" },
     ] });
     expect(saved.channels[2].conversation.modelId).toBe("org/Shared");
     expect(JSON.stringify(saved)).not.toContain("test-only-key");
     expect(onSave).toHaveBeenCalledWith(saved, true, { channelId: saved.channels[2].id, secret: "test-only-key" });
+  });
+
+  it("selects the advertised native protocols once per ID and keeps public entries distinct", async () => {
+    const save = panel();
+    addChannel();
+    report([
+      { id: "relay/GPT-x", protocols: ["chat", "responses", "claude"], toolOnly: false },
+      { id: "Claude-x", protocols: ["chat", "claude"], toolOnly: false, publicOnly: true, owner: "Anthropic" },
+      { id: "gemini-x", protocols: ["chat", "gemini"], toolOnly: false, publicOnly: true },
+      { id: "deepseek-flash", protocols: ["chat","responses"], toolOnly: false },
+      directory[3],
+    ]);
+    click("获取模型");
+    await screen.findByText("已选 0 / 5");
+    click("全选");
+    expect(screen.getAllByText("权限待确认")).toHaveLength(2);
+    input("搜索或添加模型", "Anthropic");
+    click("取消匹配");
+    expect(screen.getByText("已选 3 / 5")).toBeTruthy();
+    click("全选匹配");
+    click("保存渠道");
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(savedSettings(save).channels[2].catalog).toEqual({ kind: "gateway", models: [
+      { id: "relay/GPT-x", protocol: "responses", source: "directory" },
+      { id: "gemini-x", protocol: "gemini", source: "directory", publicOnly: true },
+      { id: "deepseek-flash", protocol: "chat", source: "directory" },
+      { id: "Claude-x", protocol: "claude", source: "directory", publicOnly: true },
+    ] });
   });
 
   it("commits only checked rows when saving straight from search results", async () => {
@@ -128,10 +152,10 @@ describe("ProviderChannelsPanel", () => {
     report();
     click("获取模型");
     fireEvent.click(await screen.findByLabelText("plain-ID"));
-    click("添加并保存");
+    click("保存渠道");
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     const next = savedSettings(save).channels[2];
-    expect(next.catalog).toEqual({ kind: "gateway", models: [{ id: "plain-ID", source: "connection", protocol: "responses" }] });
+    expect(next.catalog).toEqual({ kind: "gateway", models: [{ id: "plain-ID", source: "connection", protocol: "chat" }] });
     expect(next.conversation.modelId).toBe("plain-ID");
   });
 
@@ -144,7 +168,7 @@ describe("ProviderChannelsPanel", () => {
     report([{ id: "relay-8", protocols: ["responses"], toolOnly: false }]);
     click("获取模型");
     await screen.findByText("读取完成");
-    click("已添加 11");
+    fireEvent.click(screen.getByLabelText("只看已选"));
     click("relay-8 修改接入方式");
     input("relay-8 接入方式", "responses");
     click("保存渠道");
@@ -156,9 +180,8 @@ describe("ProviderChannelsPanel", () => {
   it("supports manual addition, channel default changes and Gemini IDs with no directory call", async () => {
     const onSave = panel({ ...providerSettings, channels: [openAiChannel] }, false, []);
     addChannel();
-    input("接入方式", "gemini");
-    input("搜索或添加模型", "nested/bad");
-    expect(screen.getByRole("button", { name: /Gemini 需要/ }).hasAttribute("disabled")).toBe(true);
+    input("Base URL", "https://example.test/v1beta");
+    input("API Key", "test-only-key");
     for (const id of ["models/Flash", "Pro"]) {
       input("搜索或添加模型", id);
       fireEvent.keyDown(screen.getByLabelText("搜索或添加模型"), { key: "Enter" });
@@ -170,8 +193,8 @@ describe("ProviderChannelsPanel", () => {
     expect(saved.activeChannelId).toBe(saved.channels[1].id);
     expect(saved.channels[1].conversation.modelId).toBe("Pro");
     expect(saved.channels[1].catalog).toMatchObject({ models: [
-      { id: "models/Flash", protocol: "gemini", source: "manual", googleAuth: true },
-      { id: "Pro", protocol: "gemini", source: "manual", googleAuth: true },
+      { id: "models/Flash", protocol: "gemini", source: "connection", googleAuth: true },
+      { id: "Pro", protocol: "gemini", source: "connection", googleAuth: true },
     ] });
     expect(invoke).not.toHaveBeenCalled();
   });
@@ -182,7 +205,7 @@ describe("ProviderChannelsPanel", () => {
     report([{ id: "models/Flash", protocols: ["gemini"], toolOnly: false }]);
     click("获取模型");
     fireEvent.click(await screen.findByLabelText("models/Flash"));
-    click("添加并保存");
+    click("保存渠道");
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     const saved = savedSettings(save);
     expect(saved.activeChannelId).toBe("openai-1");
@@ -191,13 +214,13 @@ describe("ProviderChannelsPanel", () => {
     ] });
   });
 
-  it("drops late results after changing the connection protocol and the editor", async () => {
+  it("drops late results after changing the credential and the editor", async () => {
     panel();
     addChannel();
     let finish!: (value: unknown) => void;
     vi.mocked(invoke).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     click("获取模型");
-    input("接入方式", "claude");
+    input("API Key", "new-fixture");
     await act(async () => finish({ status: 200, models: directory, modelCount: directory.length, message: "late" }));
     expect(screen.queryByText("late")).toBeNull();
     expect(screen.queryByText("plain-ID")).toBeNull();

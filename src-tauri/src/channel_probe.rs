@@ -4,6 +4,8 @@ use std::time::Duration;
 use crate::config::{gateway::Protocol, key_for_destination};
 use directory::Directory;
 mod directory;
+#[cfg(test)]
+mod discovery_tests;
 #[cfg(all(test, windows))]
 mod live;
 
@@ -96,31 +98,109 @@ pub async fn test_channel_connection(
     base_url: String,
     channel_id: Option<String>,
     secret: Option<String>,
-    protocol: Protocol,
 ) -> Result<ChannelProbeReport, String> {
-    let endpoint = models_endpoint(&base_url, protocol)?;
     let api_key = resolve_secret(secret, || {
         let id = channel_id.as_deref().ok_or("请先填写 API Key")?;
         key_for_destination(&app, id, &base_url)
     })?;
-    fetch_directory(endpoint, &api_key, protocol).await
+    discover(&base_url, &api_key).await
 }
 
-async fn fetch_directory(
-    endpoint: String,
-    api_key: &str,
-    protocol: Protocol,
-) -> Result<ChannelProbeReport, String> {
+async fn discover(base: &str, key: &str) -> Result<ChannelProbeReport, String> {
+    let base = base.trim().trim_end_matches('/');
+    let started = std::time::Instant::now();
+    let native = if base.ends_with("/v1beta")
+        || base.starts_with("https://generativelanguage.googleapis.com/")
+        || base == "https://generativelanguage.googleapis.com"
+    {
+        Protocol::Gemini
+    } else if base.starts_with("https://api.anthropic.com/") || base == "https://api.anthropic.com"
+    {
+        Protocol::Claude
+    } else {
+        Protocol::Responses
+    };
+    let client = client()?;
+    let first = fetch_directory(
+        &client,
+        models_endpoint(base, native)?,
+        key,
+        native,
+        started,
+    )
+    .await?;
+    if native == Protocol::Responses
+        && first.model_count.is_none()
+        && matches!(first.status, 200 | 400 | 401 | 403 | 404 | 405)
+    {
+        for protocol in [Protocol::Claude, Protocol::Gemini] {
+            let endpoint = models_endpoint(base, protocol)?;
+            let report = fetch_directory(&client, endpoint, key, protocol, started).await?;
+            if report.model_count.is_some()
+                || !matches!(report.status, 200 | 400 | 401 | 403 | 404 | 405)
+            {
+                return Ok(report);
+            }
+        }
+    }
+    Ok(first)
+}
+
+fn client() -> Result<reqwest::Client, String> {
     install_crypto_provider();
-    let client = reqwest::Client::builder()
+    reqwest::Client::builder()
         .timeout(PROBE_TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())
         .retry(reqwest::retry::never())
         .user_agent(USER_AGENT)
         .build()
-        .map_err(|error| format!("无法初始化网络客户端：{error}"))?;
+        .map_err(|error| format!("无法初始化网络客户端：{error}"))
+}
+
+async fn read_body(mut response: reqwest::Response, total: &mut usize) -> Result<Vec<u8>, String> {
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| "读取模型列表失败，请重试")?
+    {
+        *total += chunk.len();
+        if *total > 4 * 1024 * 1024 {
+            return Err("模型目录超过 4 MiB，请手动输入模型 ID。".into());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
+// Same installation prefix, fixed path, no credentials or gateway-provided URLs.
+async fn public_catalog(endpoint: &str, remaining: Duration, total: &mut usize) -> Option<Vec<u8>> {
+    let base = endpoint.strip_suffix("/models")?;
+    let root = base
+        .strip_suffix("/v1")
+        .or_else(|| base.strip_suffix("/v1beta"))
+        .unwrap_or(base);
+    let response = client()
+        .ok()?
+        .get(format!("{root}/api/pricing"))
+        .timeout(remaining.min(Duration::from_secs(4)))
+        .send()
+        .await
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    read_body(response, total).await.ok()
+}
+
+async fn fetch_directory(
+    client: &reqwest::Client,
+    endpoint: String,
+    api_key: &str,
+    protocol: Protocol,
+    started: std::time::Instant,
+) -> Result<ChannelProbeReport, String> {
     let mut directory = Directory::default();
-    let started = std::time::Instant::now();
     let mut total = 0;
     let mut cursor: Option<String> = None;
     let mut pages = 0;
@@ -145,25 +225,14 @@ async fn fetch_directory(
             Protocol::Gemini => request.header("x-goog-api-key", api_key),
             Protocol::Chat | Protocol::Responses => request.bearer_auth(api_key),
         };
-        let mut response = request
+        let response = request
             .send()
             .await
             .map_err(|err| format!("无法连接 {endpoint}：{}", err.without_url()))?;
         let status = response.status().as_u16();
         let mut next = None;
         let valid = if response.status().is_success() {
-            let mut body = Vec::new();
-            while let Some(chunk) = response
-                .chunk()
-                .await
-                .map_err(|_| "读取模型列表失败，请重试")?
-            {
-                total += chunk.len();
-                if total > 4 * 1024 * 1024 {
-                    return Err("模型目录超过 4 MiB，请手动输入模型 ID。".into());
-                }
-                body.extend_from_slice(&chunk);
-            }
+            let body = read_body(response, &mut total).await?;
             if let Some(token) = directory.append(&body) {
                 next = token;
                 true
@@ -181,7 +250,33 @@ async fn fetch_directory(
             cursor = next;
             continue;
         }
-        if !valid || directory.models.iter().any(|m| m.id.contains(api_key)) {
+        let mut partial = false;
+        if valid && matches!(protocol, Protocol::Claude | Protocol::Gemini) {
+            for item in &mut directory.models {
+                if item.protocols.is_empty() {
+                    item.protocols.push(protocol);
+                }
+                if protocol == Protocol::Gemini {
+                    item.google_auth = true;
+                }
+            }
+        }
+        if valid && directory.has_endpoint_hints {
+            let remaining = PROBE_TIMEOUT.saturating_sub(started.elapsed());
+            partial = remaining.is_zero()
+                || public_catalog(&endpoint, remaining, &mut total)
+                    .await
+                    .and_then(|body| directory.supplement(&body))
+                    .is_none();
+        }
+        if !valid
+            || directory.models.iter().any(|m| {
+                m.id.contains(api_key)
+                    || m.owner
+                        .as_ref()
+                        .is_some_and(|owner| owner.contains(api_key))
+            })
+        {
             return Ok(ChannelProbeReport {
                 endpoint,
                 status,
@@ -196,7 +291,11 @@ async fn fetch_directory(
             status,
             models: directory.models,
             model_count,
-            message: describe_probe(status, model_count),
+            message: if partial {
+                "已获取密钥目录，未能完整补充公开目录。".into()
+            } else {
+                describe_probe(status, model_count)
+            },
         });
     }
 }
@@ -287,9 +386,14 @@ mod tests {
                     .unwrap();
                 }
             });
-            let report =
-                tauri::async_runtime::block_on(super::fetch_directory(url, "fixture", protocol))
-                    .unwrap();
+            let report = tauri::async_runtime::block_on(super::fetch_directory(
+                &super::client().unwrap(),
+                url,
+                "fixture",
+                protocol,
+                std::time::Instant::now(),
+            ))
+            .unwrap();
             assert_eq!(report.models.len(), 2);
             worker.join().unwrap();
         }

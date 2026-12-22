@@ -1,0 +1,76 @@
+use super::*;
+use std::io::{BufRead, BufReader, Write};
+
+fn probe(replies: &[(u16, &str)]) -> (ChannelProbeReport, Vec<String>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}/relay/v1/", listener.local_addr().unwrap());
+    std::thread::scope(|scope| {
+        let worker = scope.spawn(move || {
+            let mut requests = vec![];
+            for (status, body) in replies {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream.set_read_timeout(Some(PROBE_TIMEOUT)).unwrap();
+                let request = BufReader::new(&stream)
+                    .lines()
+                    .map_while(Result::ok)
+                    .take_while(|line| !line.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                requests.push(request.to_ascii_lowercase());
+                write!(
+                    stream,
+                    "HTTP/1.1 {status} Test\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",
+                    body.len(),
+                    body
+                )
+                .unwrap();
+            }
+            requests
+        });
+        let report = tauri::async_runtime::block_on(discover(&base, "fixture-key")).unwrap();
+        (report, worker.join().unwrap())
+    })
+}
+
+#[test]
+fn supplement_is_anonymous_local_and_optional() {
+    let private = r#"{"data":[{"id":"gpt-a","supported_endpoint_types":["OpenAI-Response"]}]}"#;
+    for (status, body, count) in [
+        (
+            200,
+            r#"{"success":true,"data":[{"model_name":"Claude","supported_endpoint_types":["Anthropic"]}]}"#,
+            2,
+        ),
+        (404, "", 1),
+        (200, "<html>no directory</html>", 1),
+    ] {
+        let (report, requests) = probe(&[(200, private), (status, body)]);
+        assert!(requests[0].starts_with("get /relay/v1/models "));
+        assert!(requests[0].contains("authorization: bearer fixture-key"));
+        assert!(requests[1].starts_with("get /relay/api/pricing "));
+        assert!(!requests[1].contains("fixture-key") && !requests[1].contains("authorization"));
+        assert_eq!(report.model_count, Some(count));
+        assert_eq!(report.models[0].protocols, [Protocol::Responses]);
+        if count == 2 {
+            assert!(report.models[1].public_only);
+            assert_eq!(report.models[1].protocols, [Protocol::Claude]);
+        }
+    }
+}
+
+#[test]
+fn native_fallback_preserves_alias_and_stops_on_success_or_rate_limit() {
+    let (report, requests) = probe(&[(401, ""), (200, r#"{"data":[{"id":"custom"}]}"#)]);
+    assert_eq!(report.models[0].protocols, [Protocol::Claude]);
+    assert!(requests[1].contains("x-api-key: fixture-key"));
+    let (report, requests) = probe(&[
+        (404, ""),
+        (404, ""),
+        (200, r#"{"models":[{"name":"models/Flash"}]}"#),
+    ]);
+    assert!(requests[2].starts_with("get /relay/v1beta/models "));
+    assert!(requests[2].contains("x-goog-api-key: fixture-key"));
+    assert!(report.models[0].google_auth);
+    let (report, _) = probe(&[(429, "")]);
+    assert_eq!(report.status, 429);
+}

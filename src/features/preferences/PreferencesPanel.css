@@ -64,7 +64,7 @@
 .storage-dialog .codex-home-actions { margin-top: var(--space-5); }
 .preferences-diagnostics .runtime-log-empty { margin-top: var(--space-3); border: 0; padding: var(--space-4); border-radius: var(--radius-control); background: var(--surface-input); }
 .preferences-field { display: flex; flex-direction: column; gap: 7px; }
-.preferences-field > span { color: var(--text-secondary); font-size: var(--text-ui); font-weight: 500; }
+.preferences-field > span, .channel-editor .preferences-field > label { color: var(--text-secondary); font-size: var(--text-ui); font-weight: 500; }
 .preferences-field textarea::placeholder, .channel-editor input::placeholder { color: var(--text-muted); }
 .preferences-field textarea { width: 100%; min-height: clamp(12rem, 33vh, 18rem); resize: vertical; padding: var(--space-3); border: 1px solid var(--border-input); border-radius: var(--radius-control); outline: 0; color: var(--text-primary); background: var(--surface-input); font: var(--text-ui)/20px var(--font-ui); }
 .preferences-field textarea:focus { border-color: var(--accent-info); outline: 2px solid color-mix(in srgb, var(--accent-info) 45%, transparent); outline-offset: 1px; }
@@ -94,7 +94,7 @@
   display: flex; align-items: center; gap: var(--space-2);
 }
 .channels-heading { justify-content: space-between; min-height: var(--control-height); margin-bottom: var(--space-4); }
-.channels-heading h3, .channel-connection .preferences-hint { margin: 0; }
+.channels-heading h3 { margin: 0; }
 .channel-preset, .channel-row-title span { color: var(--text-muted); font-size: var(--text-label); white-space: nowrap; }
 .channel-list { overflow: hidden; }
 .preferences-providers svg { flex: none; width: var(--icon-size-inline); height: var(--icon-size-inline); stroke-width: 1.75; }
@@ -128,7 +128,7 @@
 .channel-editor input:not([type=checkbox]) { width: 100%; }
 .preferences-providers select { height: var(--control-height-compact); font-size: var(--text-label); cursor: pointer; }
 .preferences-providers :is(input, select, summary, button):focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
-.channel-connection select { flex: 1; min-width: 0; height: var(--control-height); font-size: var(--text-ui); }
+.channel-connection { min-width: 0; }
 .channel-connection button { flex: none; min-width: 7em; }
 .channel-editor-actions { justify-content: flex-end; padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
 .channel-editor-actions button { min-width: 6em; flex: none; }

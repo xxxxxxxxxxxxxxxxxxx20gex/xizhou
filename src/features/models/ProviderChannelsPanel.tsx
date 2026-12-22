@@ -4,9 +4,9 @@ import { AlertTriangle, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import { VENDORS, activeChannel, createChannel, generateChannelId, vendorDescriptor } from "./channels";
-import { addSelected, channelFromDraft, editChannel, type ChannelDraft } from "./channelDraft";
-import type { Channel, ChannelSecretChange, DiscoveredModel, ModelProtocol, ProviderSettings, VendorId } from "./types";
-import { GatewayDirectory, protocols } from "./GatewayDirectory";
+import { channelFromDraft, editChannel, refreshDirectory, type ChannelDraft } from "./channelDraft";
+import type { Channel, ChannelSecretChange, DiscoveredModel, ProviderSettings, VendorId } from "./types";
+import { GatewayDirectory } from "./GatewayDirectory";
 import { runtimeChange } from "./gatewayModels";
 import { SettingsSyncError } from "./useProviderSettingsSave";
 
@@ -62,8 +62,6 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   const existing = settings.channels.find(channel => channel.id === draft?.id) ?? null;
   const changedAddress = existing && draft && destination(existing.baseUrl) !== destination(draft.baseUrl);
   const needsKey = !!changedAddress && keyedChannels.includes(existing.id) && !apiKey.trim();
-  const overLimit = !!draft && draft.models.length + draft.pending.length > 1000;
-
   function resetProbe() {
     probeRequest.current++;
     setProbing(false);
@@ -101,21 +99,17 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     setProbe(null);
     try {
       const report = await invoke<ChannelProbeReport>("test_channel_connection", {
-        baseUrl, protocol: draft.protocol,
+        baseUrl,
         channelId: draft.isNew ? null : draft.id,
         secret: apiKey.trim() ? apiKey : null,
       });
       if (request !== probeRequest.current) return;
       const ok = report.status >= 200 && report.status < 300 && report.modelCount != null;
       const models = report.models;
-      if (ok && models && !models.some(model => !model.toolOnly)) {
-        setProbe({ ok: false, message: "未找到对话模型，原配置已保留。" });
-        return;
-      }
-      setProbe({ ok, message: report.message });
+      const noChat = ok && models && !models.some(item => !item.toolOnly);
+      setProbe(noChat ? { ok: false, message: "未找到对话模型，原配置已保留。" } : { ok, message: report.message });
       if (ok && models) {
-        const available = new Set(models.filter(model => !model.toolOnly).map(model => model.id));
-        setDraft(current => current && { ...current, directory: models, pending: current.pending.filter(item => available.has(item.id)) });
+        setDraft(current => current && refreshDirectory(current, models));
         setRevision(value => value + 1);
       }
     } catch (error) {
@@ -152,7 +146,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     }
     const channel = channelFromDraft(draft, existing);
     if (!channel.name) channel.name = hostOf(channel.baseUrl);
-    if (!draft.models.length && !draft.pending.length) {
+    if (!draft.models.length) {
       setStatus("请先添加模型，再保存渠道。");
       return;
     }
@@ -261,30 +255,24 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
               const restored = existing && destination(baseUrl) === destination(existing.baseUrl);
               const models = changed && restored ? editChannel(existing).models : [];
               setDraft({ ...draft, baseUrl, ...(changed && {
-                directory: undefined, models, pending: [], modelId: restored ? existing.conversation.modelId : "",
+                directory: undefined, models, modelId: restored ? existing.conversation.modelId : "",
               }) });
             }} /></label>
-            <label className="preferences-field"><span>API Key</span><input type="password" value={apiKey} onChange={event => {
-              resetProbe();
-              setApiKey(event.target.value);
-              if (draft.directory) setDraft({ ...draft, directory: undefined, pending: [] });
-            }} placeholder={changedAddress || draft.isNew ? "填写此地址的 API Key" : "保留为空则继续使用已保存的密钥"} autoComplete="off" /></label>
             <div className="preferences-field">
-              <span>接入方式</span>
+              <label htmlFor="channel-key">API Key</label>
               <div className="channel-connection">
-                <select aria-label="接入方式" value={draft.protocol} onChange={event => {
+                <input id="channel-key" type="password" value={apiKey} onChange={event => {
                   resetProbe();
-                  setDraft({ ...addSelected(draft), protocol: event.target.value as ModelProtocol, directory: undefined });
-                }}>
-                  {Object.entries(protocols).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-                </select>
+                  setApiKey(event.target.value);
+                  if (draft.directory) setDraft({ ...draft, directory: undefined });
+                }} placeholder={changedAddress || draft.isNew ? "填写此地址的 API Key" : "保留为空则继续使用已保存的密钥"} autoComplete="off" />
                 <button type="button" className="secondary-button" disabled={probing || needsKey} onClick={() => void testConnection()}>
                   {probing ? "正在获取…" : draft.directory ? "刷新模型" : "获取模型"}
                 </button>
               </div>
             </div>
           </div>
-          <GatewayDirectory key={`${draft.id}/${draft.protocol}/${revision}/${!!draft.directory}`} draft={draft} onChange={next => {
+          <GatewayDirectory key={`${draft.id}/${draft.baseUrl}/${revision}/${!!draft.directory}`} draft={draft} onChange={next => {
             setStatus("");
             setProbe(null);
             setDraft(next);
@@ -296,8 +284,8 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
                 {probe.ok ? <Check aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}{probe.message}</span>
               : <span>密钥保存在 Windows 凭据管理器中</span>}
             <button type="button" className="secondary-button" disabled={busy} onClick={() => openDraft(null)}>取消</button>
-            <button type="button" className="primary-button" disabled={busy || probing || needsKey || overLimit} onClick={() => void saveDraft()}>
-              {busy ? "正在保存" : draft.pending.length ? "添加并保存" : "保存渠道"}</button>
+            <button type="button" className="primary-button" disabled={busy || probing || needsKey} onClick={() => void saveDraft()}>
+              {busy ? "正在保存" : "保存渠道"}</button>
           </div>
         </section>
       )}

@@ -11,6 +11,26 @@ import (
 	"testing"
 )
 
+func TestPermissionResponseIsActionableAndDoesNotRetry(t *testing.T) {
+	for status, hint := range map[int]string{403: "模型权限", 404: "密钥分组"} {
+		var calls atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			http.Error(w, "private upstream detail", status)
+		}))
+		t.Cleanup(server.Close)
+		b, err := newBridge(config{Channels: []channel{{BaseURL: server.URL, Key: "test", Models: []route{{ID: "demo", Protocol: "responses"}}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		b.ServeHTTP(w, submit(b, "/v1/responses", `{"model":"demo","input":[]}`))
+		if w.Code != status || calls.Load() != 1 || !strings.Contains(w.Body.String(), hint) || strings.Contains(w.Body.String(), "private upstream detail") {
+			t.Errorf("unexpected handling of status %d", status)
+		}
+	}
+}
+
 func TestRoutedRequestIsolation(t *testing.T) {
 	var calls atomic.Int32
 	const model = "org/Mixed"

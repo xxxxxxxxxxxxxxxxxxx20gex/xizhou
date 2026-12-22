@@ -112,7 +112,14 @@ func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, tar
 		if status < 400 {
 			status = 400
 		}
-		reject(w, status, "上游拒绝请求，请检查模型权限和协议。")
+		message := "上游拒绝请求，请检查模型权限和协议。"
+		switch status {
+		case 401, 403:
+			message = "当前渠道拒绝访问，请检查 API Key 和模型权限。"
+		case 404:
+			message = "当前渠道未找到模型或接口，请检查密钥分组、模型 ID 和服务地址。"
+		}
+		reject(w, status, message)
 		return
 	}
 	if res.ContentLength > maxReply {

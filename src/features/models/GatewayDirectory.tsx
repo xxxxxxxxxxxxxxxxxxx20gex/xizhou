@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Plus, Search, Star, X } from "lucide-react";
+import { Plus, Search, Star } from "lucide-react";
 import { CompactIconButton } from "../../shared/CompactIconButton";
-import { addSelected, routeFor, supportsGeminiId, type ChannelDraft } from "./channelDraft";
-import type { ModelProtocol, ModelRoute } from "./types";
+import { routeFor, supportsGeminiId, usesGoogleKey, type ChannelDraft } from "./channelDraft";
+import type { DiscoveredModel, ModelProtocol, ModelRoute } from "./types";
 import { useModelSearch } from "./useModelSearch";
 import "./GatewayDirectory.css";
 
-export const protocols: Record<ModelProtocol, string> = {
+const protocols: Record<ModelProtocol, string> = {
   responses: "Responses", chat: "Chat Completions", claude: "Claude Messages", gemini: "Gemini",
 };
 
@@ -16,68 +16,68 @@ interface Props {
 }
 
 export function GatewayDirectory({ draft, onChange }: Props) {
-  const { directory, models, protocol, modelId } = draft;
-  const [browse, setBrowse] = useState(!!directory);
-  const checked = new Map(draft.pending.map(item => [item.id, item]));
+  const { directory, models, modelId } = draft;
+  const [onlySelected, setOnlySelected] = useState(false);
   const [editing, setEditing] = useState("");
-  const available = directory?.filter(item => !item.toolOnly) ?? [];
-  const added = new Map(models.map(model => [model.id, model]));
-  const candidates = new Map(available.map(item => [item.id, item]));
-  const rows = browse ? available : models;
-  const { query, search, visible, matches, more, onScroll } = useModelSearch<{ id: string }>(rows, row => row.id);
+  // Keep local entries available for re-selection until this editor or directory is replaced.
+  const [local, setLocal] = useState(() => new Map(models.map(model => [model.id, model])));
+  const checked = new Map(models.map(model => [model.id, model]));
+  const rows = new Map(directory?.map(item => [item.id, item]));
+  for (const id of local.keys()) {
+    if (!rows.has(id)) rows.set(id, { id, protocols: [], toolOnly: false });
+  }
+  const choices = Array.from(rows.values(), item => {
+    const route = checked.get(item.id) ?? local.get(item.id) ?? routeFor(item, draft);
+    const unavailable = item.toolOnly ? "非对话" : route.protocol === "gemini" && !supportsGeminiId(item.id) ? "ID 不兼容" : "";
+    return { ...item, route, unavailable };
+  });
+  const filtered = onlySelected ? choices.filter(item => checked.has(item.id)) : choices;
+  const { query, search, visible, matches, more, onScroll } = useModelSearch(filtered, item => item.id + " " + (item.owner ?? ""));
   const needle = query.trim();
-  const manual = needle && !added.has(needle) && !checked.has(needle) && !directory?.some(item => item.id === needle);
-  const invalid = protocol === "gemini" && !supportsGeminiId(needle);
-  const capacity = 1000 - models.length;
-  const canAdd = checked.size > 0 && checked.size <= capacity;
+  const manual = needle && !onlySelected && !rows.has(needle) && (!matches.length || !directory);
+  const canSelect = matches.filter(item => !item.unavailable && !checked.has(item.id));
+  const canClear = matches.some(item => checked.has(item.id));
+  const atLimit = models.length >= 1000;
 
-  function applySelection() {
-    onChange(addSelected(draft));
-    search("");
-    setBrowse(false);
-  }
-
-  function addManual() {
-    if (!manual || invalid || checked.size >= capacity) return;
-    const route: ModelRoute = { id: needle, protocol, source: "manual", ...(protocol === "gemini" && { googleAuth: true }) };
-    onChange(addSelected({ ...draft, pending: [...draft.pending, route] }));
-    search("");
-    setBrowse(false);
-  }
-
-  function toggle(id: string) {
-    const pending = checked.has(id)
-      ? draft.pending.filter(route => route.id !== id)
-      : [...draft.pending, routeFor(candidates.get(id)!, protocol)];
-    onChange({ ...draft, pending });
-  }
-
-  function remove(id: string) {
-    const next = models.filter(item => item.id !== id);
-    onChange({ ...draft, models: next, modelId: id === modelId ? next[0]?.id ?? "" : modelId });
+  function update(next: Map<string, ModelRoute>) {
+    onChange({ ...draft, models: Array.from(next.values()), modelId: next.has(modelId) ? modelId : next.keys().next().value ?? "" });
     setEditing("");
   }
 
+  function toggle(item: typeof choices[number]) {
+    const next = new Map(checked);
+    if (!next.delete(item.id)) {
+      if (item.unavailable || atLimit) return;
+      next.set(item.id, item.route);
+    }
+    update(next);
+  }
+
+  function selectMatches(select: boolean) {
+    const next = new Map(checked);
+    if (select) {
+      for (const item of canSelect.slice(0, 1000 - next.size)) next.set(item.id, item.route);
+    } else {
+      for (const item of matches) next.delete(item.id);
+    }
+    update(next);
+  }
+
+  function addManual() {
+    if (!manual || atLimit) return;
+    const item: DiscoveredModel = { id: needle, protocols: [], toolOnly: false };
+    const route = routeFor(item, draft);
+    if (route.protocol === "gemini" && !supportsGeminiId(needle)) route.protocol = "chat";
+    setLocal(new Map(local).set(needle, route));
+    update(new Map(checked).set(needle, route));
+    search("");
+  }
+
   return <section className="gateway-directory" aria-label="渠道模型">
-    <header>
-      <div className="gateway-views" role="group" aria-label="模型列表">
-        <button type="button" aria-pressed={!browse} onClick={() => { setBrowse(false); search(""); }}>
-          已添加 <span>{models.length}</span>
-        </button>
-        {directory && <button type="button" aria-pressed={browse} onClick={() => { setBrowse(true); search(""); }}>
-          获取结果 <span>{available.length}</span>
-        </button>}
-      </div>
-      {browse && <button type="button" className="secondary-button" disabled={!canAdd}
-        onClick={applySelection}>
-        <Plus aria-hidden="true" />添加所选{checked.size > 0 && ` (${checked.size})`}
-      </button>}
-      {!browse && modelId && <span className="gateway-selected" title={modelId}>默认 · {modelId}</span>}
-    </header>
     <div className="gateway-search">
       <Search aria-hidden="true" />
       <input type="search" maxLength={256} value={query} onChange={event => search(event.target.value)}
-        aria-label="搜索或添加模型" placeholder="搜索模型，或输入完整 ID 手动添加" onKeyDown={event => {
+        aria-label="搜索或添加模型" placeholder="搜索模型、厂商，或输入模型 ID" onKeyDown={event => {
           if (event.nativeEvent.isComposing) return;
           if (event.key === "ArrowDown") {
             event.preventDefault();
@@ -85,53 +85,52 @@ export function GatewayDirectory({ draft, onChange }: Props) {
           }
           if (event.key === "Enter") {
             event.preventDefault();
-            if (browse && matches.length === 1) {
-              const row = candidates.get(matches[0].id)!;
-              if (checked.has(row.id) || (!added.has(row.id) && checked.size < capacity && (routeFor(row, protocol).protocol !== "gemini" || supportsGeminiId(row.id)))) toggle(row.id);
-            } else if (!matches.length) addManual();
+            if (matches.length === 1) toggle(matches[0]);
+            else if (!matches.length && manual) addManual();
           }
         }} />
     </div>
-    <div className="gateway-list" key={query + browse} onScroll={onScroll}>
-      {checked.size > capacity && <span className="gateway-note" role="alert">此渠道还可添加 {capacity} 个模型</span>}
-      {manual && <button type="button" className="gateway-manual" onClick={addManual} disabled={invalid || checked.size >= capacity}>
-        <Plus aria-hidden="true" /><span>{invalid ? "Gemini 需要单个模型名称" : checked.size >= capacity ? "已达到 1000 个模型上限" : `手动添加 ${needle}`}</span><small>{protocols[protocol]}</small>
+    <header>
+      <div className="gateway-views">
+        <button type="button" disabled={!canSelect.length || atLimit} onClick={() => selectMatches(true)}>{needle ? "全选匹配" : "全选"}</button>
+        <button type="button" disabled={!canClear} onClick={() => selectMatches(false)}>{needle ? "取消匹配" : "全不选"}</button>
+        <span>已选 {models.length} / {rows.size}</span>
+      </div>
+      <label><input type="checkbox" checked={onlySelected} onChange={event => setOnlySelected(event.target.checked)} />只看已选</label>
+    </header>
+    <div className="gateway-list" key={query + onlySelected} onScroll={onScroll}>
+      {manual && <button type="button" className="gateway-manual" onClick={addManual} disabled={atLimit}>
+        <Plus aria-hidden="true" /><span>{atLimit ? "已达到 1000 个模型上限" : `手动添加 ${needle}`}</span>
       </button>}
-      {!matches.length && !manual && <span className="gateway-note">{!query && !models.length ? "获取模型后勾选添加，也可以手动输入模型 ID。" :
-        directory?.some(item => item.id === needle && item.toolOnly) ? "该模型仅支持工具调用" :
-        !browse && candidates.has(needle) ? "请在获取结果中勾选此模型" : "没有匹配的模型"}</span>}
-      {visible.map(({ id }) => {
-        const saved = added.get(id);
-        const item = candidates.get(id);
-        const conflict = saved && saved.source !== "manual" && !!item?.protocols.length && !item.protocols.includes(saved.protocol);
-        if (browse && item) {
-          const route = checked.get(id) ?? routeFor(item, protocol);
-          const incompatible = route.protocol === "gemini" && !supportsGeminiId(id);
-          return <label key={id} className="gateway-row" data-added={!!saved}>
-            <input type="checkbox" aria-label={id} checked={!!saved || checked.has(id)} disabled={!!saved || (!checked.has(id) && (incompatible || checked.size >= capacity))}
-              onChange={() => toggle(id)} />
-            <span title={id}>{id}</span>
-            <small data-conflict={!!conflict || incompatible}>{incompatible ? "ID 不支持 Gemini" : conflict ? `已添加 · 目录为 ${protocols[route.protocol]}`
-              : saved ? "已添加" : route.protocol !== protocol ? `目录 · ${protocols[route.protocol]}` : protocols[route.protocol]}</small>
-          </label>;
-        }
-        if (!saved) return null;
+      {!matches.length && !manual && <span className="gateway-note">{onlySelected && !models.length ? "暂无已选模型"
+        : rows.size ? "没有匹配的模型" : "获取模型后勾选，或输入完整模型 ID"}</span>}
+      {visible.map(item => {
+        const { id, owner, route, unavailable } = item;
+        const selected = checked.has(id);
         const isDefault = id === modelId;
-        return <div key={id} className="gateway-row" data-default={isDefault}>
-          <CompactIconButton icon={<Star aria-hidden="true" />} label={id + (isDefault ? " 默认模型" : " 设为默认")}
-            disabled={isDefault} title={isDefault ? "渠道默认模型" : "设为渠道默认模型"} onClick={() => onChange({ ...draft, modelId: id })} />
-          <span title={id}>{id}</span>
-          {editing === id ? <select aria-label={id + " 接入方式"} value={saved.protocol} autoFocus
-            onBlur={() => setEditing("")} onChange={event => {
-              const next = event.target.value as ModelProtocol;
-              const updated: ModelRoute = { id, protocol: next, source: "manual", ...(next === "gemini" && { googleAuth: true }) };
-              onChange({ ...draft, models: models.map(model => model.id === id ? updated : model) });
-              setEditing("");
-            }}>
-            {Object.entries(protocols).map(([key, label]) => <option key={key} value={key} disabled={key === "gemini" && !supportsGeminiId(id)}>{label}</option>)}
-          </select> : <button type="button" className="gateway-protocol" data-conflict={!!conflict} aria-label={id + " 修改接入方式"}
-            onClick={() => setEditing(id)}>{conflict && <span>目录不符 · </span>}{protocols[saved.protocol]}</button>}
-          <CompactIconButton label={id + " 移除"} title="移除模型" icon={<X aria-hidden="true" />} onClick={() => remove(id)} />
+        return <div key={id} className="gateway-row" data-default={isDefault} data-unavailable={!!unavailable}>
+          <label>
+            <input type="checkbox" aria-label={id} checked={selected} disabled={!selected && (!!unavailable || atLimit)}
+              onChange={() => toggle(item)} />
+            <span title={id}>{id}</span>
+            {unavailable ? <small>{unavailable}</small> : route.publicOnly && <small className="gateway-public">权限待确认</small>}
+            {owner && !onlySelected && <small title={owner}>{owner}</small>}
+          </label>
+          {selected && (onlySelected || !directory) && (editing === id
+            ? <select aria-label={id + " 接入方式"} value={route.protocol} autoFocus
+              onBlur={() => setEditing("")} onChange={event => {
+                const protocol = event.target.value as ModelProtocol;
+                const updated: ModelRoute = { id, protocol, source: "manual", publicOnly: route.publicOnly,
+                  ...(protocol === "gemini" && usesGoogleKey(item, draft) && { googleAuth: true }) };
+                setLocal(new Map(local).set(id, updated));
+                update(new Map(checked).set(id, updated));
+              }}>
+              {Object.entries(protocols).map(([key, label]) => <option key={key} value={key} disabled={key === "gemini" && !supportsGeminiId(id)}>{label}</option>)}
+            </select>
+            : <button type="button" className="gateway-protocol" aria-label={id + " 修改接入方式"}
+              onClick={() => setEditing(id)}>{protocols[route.protocol]}</button>)}
+          {selected && <CompactIconButton icon={<Star aria-hidden="true" />} label={id + (isDefault ? " 默认模型" : " 设为默认")}
+            disabled={isDefault} title={isDefault ? "渠道默认模型" : "设为渠道默认模型"} onClick={() => onChange({ ...draft, modelId: id })} />}
         </div>;
       })}
       {more && <button type="button" className="secondary-button" onClick={more}>显示更多模型</button>}

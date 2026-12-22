@@ -9,24 +9,75 @@ pub struct DiscoveredModel {
     pub id: String,
     pub protocols: Vec<Protocol>,
     pub tool_only: bool,
+    pub owner: Option<String>,
+    pub public_only: bool,
+    pub google_auth: bool,
 }
 
 #[derive(Default)]
 pub(super) struct Directory {
     pub models: Vec<DiscoveredModel>,
+    pub has_endpoint_hints: bool,
     indexes: HashMap<String, usize>,
 }
 
 fn endpoint(hint: &str) -> Option<Protocol> {
-    match hint {
+    match hint.trim().to_ascii_lowercase().as_str() {
         "openai-response" | "openai-responses" | "responses" | "/v1/responses" => {
             Some(Protocol::Responses)
         }
         "openai" | "chat" | "chat-completions" | "/v1/chat/completions" => Some(Protocol::Chat),
         "anthropic" | "claude" | "messages" | "/v1/messages" => Some(Protocol::Claude),
-        "gemini" | "generateContent" | "streamGenerateContent" => Some(Protocol::Gemini),
+        "gemini" | "generatecontent" | "streamgeneratecontent" => Some(Protocol::Gemini),
         _ => None,
     }
+}
+
+fn is_specialized(item: &Value, id: &str) -> bool {
+    let lower = id.to_ascii_lowercase();
+    let name = lower.rsplit('/').next().unwrap_or(&lower);
+    let tags = item["tags"].as_str().unwrap_or_default();
+    matches!(
+        item["type"].as_str(),
+        Some("image" | "video" | "audio" | "embedding" | "rerank")
+    ) || tags.split([',', '，']).any(|tag| {
+        matches!(
+            tag.trim(),
+            "生图"
+                | "视频生成"
+                | "文本向量"
+                | "语音合成"
+                | "语音识别"
+                | "音色定制"
+                | "网络搜索"
+                | "网页提取"
+        )
+    }) || [
+        "gpt-image-",
+        "text-embedding-",
+        "dall-e-",
+        "whisper-",
+        "tts-",
+        "topaz-",
+        "happywan",
+        "kling-",
+        "magi-2",
+        "doubao-seedance-",
+        "doubao-seed-audio-",
+        "gemini-nano-banana-",
+    ]
+    .iter()
+    .any(|prefix| name.starts_with(prefix))
+        || (name.starts_with("gemini-") && name.contains("-image"))
+        || (name.starts_with("wan") && name.contains("-video"))
+}
+
+fn owner_label(value: &Value) -> Option<String> {
+    value
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.len() <= 80 && !s.chars().any(char::is_control))
+        .map(String::from)
 }
 
 // Never import remote descriptions, instructions, permissions or tool schemas.
@@ -36,23 +87,69 @@ impl Directory {
         if !root["error"].is_null() || root["success"] == false {
             return None;
         }
+        self.parse(&root, false)
+    }
+
+    pub fn supplement(&mut self, body: &[u8]) -> Option<()> {
+        let root: Value = serde_json::from_slice(body).ok()?;
+        if root["success"] != true || !root["error"].is_null() {
+            return None;
+        }
+        let mut public = Self::default();
+        public.parse(&root, true)?;
+        for item in public.models {
+            if let Some(index) = self.indexes.get(&item.id) {
+                let existing = &mut self.models[*index];
+                if existing.protocols.is_empty() {
+                    existing.protocols = item.protocols;
+                }
+                existing.tool_only |= item.tool_only;
+                if existing.owner.is_none() {
+                    existing.owner = item.owner;
+                }
+            } else if self.models.len() < 1000 {
+                self.indexes.insert(item.id.clone(), self.models.len());
+                self.models.push(item);
+            } else {
+                return None;
+            }
+        }
+        Some(())
+    }
+
+    fn parse(&mut self, root: &Value, public: bool) -> Option<Option<String>> {
+        let vendors: HashMap<_, _> = root["vendors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| Some((v["id"].as_u64()?, owner_label(&v["name"])?)))
+            .collect();
         let data = root.get("data");
         let items = data.or_else(|| root.get("models"))?.as_array()?;
         if items.len() > 1000 {
             return None;
         }
+        let mut valid = items.is_empty();
         for item in items {
-            let field = if data.is_some() {
+            let field = if public {
+                "model_name"
+            } else if data.is_some() {
                 "id"
             } else if item["slug"].is_string() {
                 "slug"
             } else {
                 "name"
             };
-            let id = item[field].as_str()?;
-            if !valid_id(id) {
-                return None;
-            }
+            let Some(id) = item[field].as_str().filter(|id| valid_id(id)) else {
+                continue;
+            };
+            valid = true;
+            self.has_endpoint_hints |= item["supported_endpoint_types"].is_array();
+            let owner = item["vendor_id"]
+                .as_u64()
+                .and_then(|v| vendors.get(&v).cloned())
+                .or_else(|| owner_label(&item["owned_by"]))
+                .or_else(|| owner_label(&item["owner_by"]));
             let mut protocols = Vec::new();
             if field == "slug" {
                 protocols.push(Protocol::Responses)
@@ -92,19 +189,7 @@ impl Directory {
                     media = true
                 }
             }
-            let tool_only = matches!(
-                item["type"].as_str(),
-                Some("image" | "video" | "audio" | "embedding" | "rerank")
-            ) || (media && protocols.is_empty())
-                || [
-                    "gpt-image-",
-                    "text-embedding-",
-                    "dall-e-",
-                    "whisper-",
-                    "tts-",
-                ]
-                .iter()
-                .any(|prefix| id.starts_with(prefix));
+            let tool_only = is_specialized(item, id) || (media && protocols.is_empty());
             if let Some(index) = self.indexes.get(id) {
                 let known = &mut self.models[*index];
                 known.tool_only &= tool_only;
@@ -122,8 +207,14 @@ impl Directory {
                     id: id.into(),
                     protocols,
                     tool_only,
+                    owner,
+                    public_only: public,
+                    google_auth: field == "name",
                 });
             }
+        }
+        if !valid {
+            return None;
         }
         let next = if root["has_more"] == true {
             Some(
@@ -155,6 +246,28 @@ mod tests {
         assert!(list.models[2].tool_only);
         assert!(list.append(br#"{"data":[{"id":" "}]}"#).is_none());
     }
+    #[test]
+    fn public_catalog_enriches_but_cannot_override_key_protocols() {
+        let mut list = Directory::default();
+        list.append(br#"{"data":[{"id":"a","supported_endpoint_types":["responses"]}]}"#)
+            .unwrap();
+        list.supplement(
+            br#"{"success":true,"vendors":[{"id":1,"name":"Vendor"}],"data":[
+            {"model_name":"a","vendor_id":1,"supported_endpoint_types":["openai"]},
+            {"model_name":"A","supported_endpoint_types":["anthropic","openai"]},
+            {"model_name":"gemini-3-pro-image","supported_endpoint_types":["gemini","openai"]},{}
+        ]}"#,
+        )
+        .unwrap();
+        assert_eq!(list.models.len(), 3);
+        assert!(!list.models[0].public_only);
+        assert_eq!(list.models[0].protocols, [Protocol::Responses]);
+        assert_eq!(list.models[0].owner.as_deref(), Some("Vendor"));
+        assert!(list.models[1].public_only && list.models[2].tool_only);
+        assert_eq!(list.models[1].protocols, [Protocol::Claude, Protocol::Chat]);
+        assert!(list.supplement(br#"{"success":false,"data":[]}"#).is_none());
+    }
+
     #[test]
     fn reads_codex_and_gemini_catalogs() {
         let mut list = Directory::default();
