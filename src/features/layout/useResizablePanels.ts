@@ -38,7 +38,7 @@ export function useResizablePanels() {
     const bounds = resizeBoundsRef.current ?? workspaceGridRef.current?.getBoundingClientRect();
     if (!bounds) return;
     if (panel === "sidebar") {
-      const width = resizedPanelWidth(panel, clientX, bounds, inspectorOpen ? inspectorWidth : 0);
+      const width = resizedPanelWidth(panel, clientX, bounds, inspectorOpen ? inspectorWidth : 0, sidebarWidth);
       sidebarWidthRef.current = width;
       workspaceGridRef.current?.style.setProperty("--sidebar-width", `${width}px`);
       return;

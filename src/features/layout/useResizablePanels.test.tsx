@@ -26,6 +26,28 @@ describe("useResizablePanels", () => {
     expect(result.current.inspectorWidth).toBe(496);
   });
 
+  it("moves the left divider from its current position after the chat has been clamped", () => {
+    const { result } = renderHook(useResizablePanels);
+    const grid = document.createElement("section");
+    const handle = document.createElement("div");
+    grid.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 900);
+    result.current.workspaceGridRef.current = grid;
+    function step(key: string, x: number) {
+      handle.getBoundingClientRect = () => new DOMRect(x - 7, 0, 14, 900);
+      act(() => result.current.resizePanelByKey({
+        currentTarget: handle, key, preventDefault() {},
+      } as React.KeyboardEvent<HTMLDivElement>, "sidebar"));
+    }
+    step("ArrowRight", 404);
+    act(() => { result.current.setInspectorView("chat"); result.current.setInspectorOpen(true); });
+    grid.getBoundingClientRect = () => new DOMRect(0, 0, 1180, 900);
+    step("ArrowLeft", 420);
+    expect(result.current.sidebarWidth).toBe(404);
+    step("ArrowRight", 404);
+    expect(result.current.sidebarWidth).toBe(420);
+    expect(result.current.inspectorWidth).toBe(480);
+  });
+
   it("opens the session sidebar and collapses the inspector by default", () => {
     const { result } = renderHook(useResizablePanels);
 

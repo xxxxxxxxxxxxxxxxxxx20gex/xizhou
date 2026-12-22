@@ -29,15 +29,15 @@ export function resizedPanelWidth(
   pointerX: number,
   bounds: WorkspaceBounds,
   oppositePanelWidth: number,
+  currentSidebarWidth = 0,
 ) {
   const limits = PANEL_LIMITS[panel];
   const desiredWidth = panel === "sidebar" ? pointerX - bounds.left : bounds.right - pointerX;
-  const availableMaximum = Math.min(
-    limits.maximum,
-    bounds.width - (bounds.width >= THREE_PANEL_BREAKPOINT ? oppositePanelWidth : 0) - MIN_CONVERSATION_WIDTH,
-  );
-  return Math.min(
-    Math.max(desiredWidth, limits.minimum),
-    Math.max(limits.minimum, availableMaximum),
-  );
+  const available = bounds.width - MIN_CONVERSATION_WIDTH;
+  // Once the grid has compressed the inspector, let it follow the divider in both directions.
+  const compressed = panel === "sidebar" && currentSidebarWidth + oppositePanelWidth > available;
+  const opposite = bounds.width < THREE_PANEL_BREAKPOINT ? 0
+    : compressed ? PANEL_LIMITS.inspector.minimum : oppositePanelWidth;
+  const maximum = Math.min(limits.maximum, available - opposite);
+  return Math.max(limits.minimum, Math.min(desiredWidth, maximum));
 }
