@@ -95,9 +95,8 @@ interface Handlers {
     requestId: JsonRpcId,
     interaction: ServerInteractionPayload,
   ) => Promise<ReverseRequestResult>;
-  /** Retained side chats route events by thread identity, including hidden chats. */
+  /** The side-chat handlers look up the retained tab and ignore unrelated threads. */
   sideChat?: {
-    ownsThread: (threadId: string) => boolean;
     dispatch: (threadId: string, action: AgentSessionAction) => void;
     onTurnStarted: (notification: TurnStartedNotification) => void;
     onTurnCompleted: (notification: TurnCompletedNotification) => void;
@@ -122,8 +121,8 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
         if (kind === "reasoning" || kind === "webSearch") reportActivity("considering");
         if (kind === "agentMessage" || kind === "commandExecution" || kind === "fileChange") reportActivity("producing");
       }
-    } else if (handlers.sideChat?.ownsThread(notification.threadId)) {
-      handlers.sideChat.dispatch(notification.threadId, action);
+    } else {
+      handlers.sideChat?.dispatch(notification.threadId, action);
     }
   }
 
@@ -142,7 +141,7 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
     client.onNotification("turn/started", (params) => {
       const notification = params as TurnStartedNotification;
       handlers.onTurnStarted(notification);
-      if (handlers.sideChat?.ownsThread(notification.threadId)) handlers.sideChat.onTurnStarted(notification);
+      handlers.sideChat?.onTurnStarted(notification);
     }),
     client.onNotification("turn/completed", (params) => {
       const notification = params as TurnCompletedNotification;
@@ -153,12 +152,12 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
         else if (status === "failed" || error) reportActivity("turnFailed");
         else if (status === "completed") reportActivity("turnCompleted");
       }
-      if (handlers.sideChat?.ownsThread(notification.threadId)) handlers.sideChat.onTurnCompleted(notification);
+      handlers.sideChat?.onTurnCompleted(notification);
     }),
     client.onNotification("error", (params) => {
       const notification = params as ErrorNotification;
       handlers.onError(notification);
-      if (handlers.sideChat?.ownsThread(notification.threadId)) handlers.sideChat.onError(notification);
+      handlers.sideChat?.onError(notification);
     }),
     client.onNotification("thread/name/updated", (params) => handlers.onThreadName(params as ThreadNameUpdatedNotification)),
     client.onNotification("thread/readState/changed", (params) => handlers.onReadStateChanged(params as ThreadReadStateChangedNotification)),

@@ -80,7 +80,6 @@ export function useSideChat({
   // Entry identity fences off replies from closed/reset chats, while switches
   // keep the same entry alive for background events and pending RPCs.
   const isRetained = useCallback((entry: SideChatEntry) => tabs.all.has(entry), [tabs]);
-  const findThread = useCallback((threadId: string) => tabs.findThread(threadId), [tabs]);
   const apply = useCallback((entry: SideChatEntry, action: AgentSessionAction) => {
     entry.state = agentSessionReducer(entry.state, action);
     if (entry.parentId === visibleParentId.current && (tabs.active(entry.parentId) === entry
@@ -161,10 +160,10 @@ export function useSideChat({
     refresh();
     try {
       const client = await ensureConnected();
-      if (!isRetained(entry)) return false;
-      const lastTurnId = mainThread && !latestCompleted && olderCursor
-        ? await olderForkPoint(client, mainThread, olderCursor, () => isRetained(entry))
-        : latestCompleted;
+      let lastTurnId = latestCompleted;
+      if (mainThread && !lastTurnId && olderCursor) {
+        lastTurnId = await olderForkPoint(client, mainThread, olderCursor, () => isRetained(entry));
+      }
       if (!isRetained(entry)) return false;
       const model = entry.modelOverride ?? settings;
       const options = {
@@ -198,12 +197,10 @@ export function useSideChat({
       apply(entry, { type: "loadThread", thread: { ...response.thread, turns: [] } });
       return tabs.active(visibleParentId.current) === entry;
     } catch (error) {
-      if (isRetained(entry)) {
-        if (existing) entry.error = errorMessage(error);
-        else {
-          tabs.remove(entry, current);
-          setOpenError({ parentId: entry.parentId, message: errorMessage(error) });
-        }
+      if (existing) {
+        if (isRetained(entry)) entry.error = errorMessage(error);
+      } else if (tabs.remove(entry, current)) {
+        setOpenError({ parentId: entry.parentId, message: errorMessage(error) });
       }
       return false;
     } finally {
@@ -226,6 +223,7 @@ export function useSideChat({
     const threadId = entry?.state.thread?.id;
     const message = text.trim();
     if (!entry || !threadId || (!message && mentions.length === 0 && images.length === 0) || entry.submitting || entry.running) return false;
+    setOpenError(error => error?.parentId === parentId ? null : error);
     const clientId = crypto.randomUUID();
     const model = entry.modelOverride ?? settings;
     entry.submitting = true;
@@ -314,15 +312,15 @@ export function useSideChat({
   }, [isRetained, parentId, tabs]);
 
   const onTurnStarted = useCallback((notification: TurnStartedNotification) => {
-    const entry = findThread(notification.threadId);
+    const entry = tabs.findThread(notification.threadId);
     if (!entry) return;
     entry.running = true;
     markThreadRunning(notification.threadId, notification.turn.id, "regular");
     apply(entry, { type: "turnStarted", turn: notification.turn, startedAt: Date.now() / 1_000 });
-  }, [apply, findThread, markThreadRunning]);
+  }, [apply, markThreadRunning, tabs]);
 
   const onTurnCompleted = useCallback((notification: TurnCompletedNotification) => {
-    const entry = findThread(notification.threadId);
+    const entry = tabs.findThread(notification.threadId);
     if (!entry) return;
     entry.completedTurnId = notification.turn.id;
     entry.retryingMessage = null;
@@ -331,10 +329,10 @@ export function useSideChat({
     // A completed turn renders its own error in the timeline.
     if (notification.turn.error) entry.error = "";
     apply(entry, { type: "turnCompleted", notification, completedAt: Date.now() / 1_000 });
-  }, [apply, findThread, markThreadStopped]);
+  }, [apply, markThreadStopped, tabs]);
 
   const onError = useCallback((notification: ErrorNotification) => {
-    const entry = findThread(notification.threadId);
+    const entry = tabs.findThread(notification.threadId);
     if (!entry || entry.completedTurnId === notification.turnId) return;
     if (notification.willRetry) {
       entry.retryingMessage = notification.error.message;
@@ -346,20 +344,20 @@ export function useSideChat({
     markThreadStopped(notification.threadId);
     entry.error = notification.error.message;
     refresh();
-  }, [findThread, markThreadStopped]);
+  }, [markThreadStopped, tabs]);
 
   const resetRef = useRef(reset);
   resetRef.current = reset;
   useEffect(() => () => resetRef.current(), []);
 
   const subscriptionHandlers = useMemo(() => ({
-    ownsThread: (threadId: string) => Boolean(findThread(threadId)),
+    ownsThread: (threadId: string) => Boolean(tabs.findThread(threadId)),
     dispatch: (threadId: string, action: AgentSessionAction) => {
-      const entry = findThread(threadId);
+      const entry = tabs.findThread(threadId);
       if (entry) apply(entry, action);
     },
     onTurnStarted, onTurnCompleted, onError,
-  }), [apply, findThread, onError, onTurnCompleted, onTurnStarted]);
+  }), [apply, onError, onTurnCompleted, onTurnStarted, tabs]);
 
   const entry = tabs.active(parentId);
   const state = entry?.state ?? initialAgentSessionState;

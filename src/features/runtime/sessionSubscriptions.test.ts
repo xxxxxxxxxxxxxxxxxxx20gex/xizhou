@@ -335,7 +335,7 @@ describe("session subscriptions", () => {
     const transport = new FakeTransport();
     const client = new AppServerClient(transport);
     const mainActions: AgentSessionAction[] = [];
-    const sideActions: AgentSessionAction[] = [];
+    const sideDispatch = vi.fn();
     const globalStarted: string[] = [];
     const sideStarted: string[] = [];
     await client.start();
@@ -343,8 +343,7 @@ describe("session subscriptions", () => {
       dispatch: (action) => mainActions.push(action),
       onTurnStarted: (notification) => globalStarted.push(notification.threadId),
       sideChat: {
-        ownsThread: (threadId) => ["thread-side", "thread-hidden"].includes(threadId),
-        dispatch: (_threadId, action) => sideActions.push(action),
+        dispatch: sideDispatch,
         onTurnStarted: (notification) => sideStarted.push(notification.threadId),
         onTurnCompleted: () => undefined,
         onError: () => undefined,
@@ -380,22 +379,17 @@ describe("session subscriptions", () => {
       type: "agentDelta",
       notification: { threadId: "thread-active", turnId: "turn-main", itemId: "message-main", delta: "main" },
     }]);
-    expect(sideActions).toEqual([{
+    expect(sideDispatch).toHaveBeenCalledExactlyOnceWith("thread-side", {
       type: "agentDelta",
       notification: { threadId: "thread-side", turnId: "turn-side", itemId: "message-side", delta: "side" },
-    }]);
+    });
     transport.emit({
       method: "item/agentMessage/delta",
       params: { threadId: "thread-hidden", turnId: "hidden-turn", itemId: "hidden-message", delta: "background" },
     });
-    expect(sideActions[sideActions.length - 1]).toEqual({ type: "agentDelta", notification: {
+    expect(sideDispatch).toHaveBeenLastCalledWith("thread-hidden", { type: "agentDelta", notification: {
       threadId: "thread-hidden", turnId: "hidden-turn", itemId: "hidden-message", delta: "background",
     } });
-    const count = sideActions.length;
-    transport.emit({ method: "item/agentMessage/delta", params: {
-      threadId: "unowned", turnId: "other", itemId: "other", delta: "ignored",
-    } });
-    expect(sideActions).toHaveLength(count);
     expect(globalStarted).toEqual(["thread-side"]);
     expect(sideStarted).toEqual(["thread-side"]);
     dispose();

@@ -64,13 +64,15 @@ export class SideChatTabs {
     if (tab) this.selected.set(parentId, tab);
   }
 
+  /** Returns whether the selected tab was removed. */
   remove(entry: SideChatEntry, restore?: SideChatEntry) {
-    if (!this.all.delete(entry) || this.active(entry.parentId) !== entry) return;
+    if (!this.all.delete(entry) || this.active(entry.parentId) !== entry) return false;
     const siblings = this.forParent(entry.parentId);
     const next = restore && this.all.has(restore) ? restore
       : siblings.find(item => item.id > entry.id) ?? siblings[siblings.length - 1];
     if (next) this.selected.set(entry.parentId, next);
     else this.selected.delete(entry.parentId);
+    return true;
   }
 
   adoptDraft(parentId: string) {

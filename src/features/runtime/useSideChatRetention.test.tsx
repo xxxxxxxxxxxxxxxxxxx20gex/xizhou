@@ -83,6 +83,9 @@ it("restores each parent's messages and draft, including background deltas and c
   act(() => result.current.setDraft("draft B"));
   const foreground = result.current;
   act(() => {
+    result.current.subscriptionHandlers.dispatch("unowned", {
+      type: "agentDelta", notification: { threadId: "unowned", turnId: "turn-1", itemId: "reply", delta: "unrelated" },
+    });
     result.current.subscriptionHandlers.dispatch("side-1", {
       type: "agentDelta", notification: { threadId: "side-1", turnId: "turn-1", itemId: "reply", delta: "background reply" },
     });
@@ -94,6 +97,7 @@ it("restores each parent's messages and draft, including background deltas and c
   expect(result.current.draft).toBe("draft A");
   expect(result.current.running).toBe(true);
   expect(JSON.stringify(result.current.turns)).toContain("background reply");
+  expect(JSON.stringify(result.current.turns)).not.toContain("unrelated");
   const completed = { ...result.current.turns[0], status: "completed" as const };
   rerender({ parentId: "main-b" });
   act(() => result.current.subscriptionHandlers.onTurnCompleted({ threadId: "side-1", turn: completed }));
@@ -177,6 +181,37 @@ it("restores the previous tab if adding fails and drops a cancelled tab's late r
   expect(result.current.draft).toBe("keep");
   expect(result.current.tabs).toHaveLength(2);
   expect(client.unsubscribeThread).toHaveBeenCalledExactlyOnceWith({ threadId: "late" });
+});
+
+it("shows the latest error when sending and adding tabs fail in succession", async () => {
+  const { client, result } = setup();
+  await act(async () => { await result.current.openChat(); });
+  client.startThread.mockRejectedValueOnce(new Error("add failed"));
+  await act(async () => { await result.current.addChat(); });
+  expect(result.current.error).toBe("add failed");
+  client.startTurn.mockRejectedValueOnce(new Error("send failed"));
+  await act(async () => { await result.current.send("retry here"); });
+  expect(result.current.error).toBe("send failed");
+  client.startThread.mockRejectedValueOnce(new Error("new add failed"));
+  await act(async () => { await result.current.addChat(); });
+  expect(result.current.error).toBe("new add failed");
+  await act(async () => { await result.current.send("retry here"); });
+  expect(result.current.error).toBe("");
+});
+
+it("does not report a delayed creation failure on the tab the user switched to", async () => {
+  const { client, result } = setup();
+  await act(async () => { await result.current.openChat(); await result.current.addChat(); });
+  const first = result.current.tabs[0].id;
+  let reject!: (error: Error) => void;
+  client.startThread.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+  let pending!: Promise<boolean>;
+  await act(async () => { pending = result.current.addChat(); });
+  act(() => result.current.selectTab(first));
+  await act(async () => { reject(new Error("cannot add")); expect(await pending).toBe(false); });
+  expect(result.current.activeTabId).toBe(first);
+  expect(result.current.error).toBe("");
+  expect(result.current.tabs).toHaveLength(2);
 });
 
 it("counts all sibling tabs toward the global limit and releases them with their parent", async () => {
