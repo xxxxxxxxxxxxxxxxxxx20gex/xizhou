@@ -315,10 +315,12 @@ const Timeline = memo(function Timeline({
     // The main scroller spans the full conversation; reserve space for the
     // overlaid composer without moving its scrollbar or navigation controls.
     const update = () => {
+      const height = `${composer.getBoundingClientRect().height}px`;
+      if (scroller.style.paddingBottom === height) return;
       const wasAtBottom = isAtBottom(scroller);
-      const height = composer.getBoundingClientRect().height;
-      scroller.style.setProperty("--composer-clearance", `${height}px`);
-      scroller.style.scrollPaddingBottom = `${height}px`;
+      // Keep this local to the scroller. An inherited CSS variable invalidates every turn.
+      scroller.style.paddingBottom = height;
+      scroller.style.scrollPaddingBottom = height;
       if (wasAtBottom) {
         scrollToTop(Math.max(0, scroller.scrollHeight - scroller.clientHeight));
         updateBottomState(true);
@@ -326,10 +328,10 @@ const Timeline = memo(function Timeline({
     };
     update();
     const observer = new ResizeObserver(update);
-    observer.observe(composer);
+    observer.observe(composer, { box: "border-box" });
     return () => {
       observer.disconnect();
-      scroller.style.removeProperty("--composer-clearance");
+      scroller.style.removeProperty("padding-bottom");
       scroller.style.removeProperty("scroll-padding-bottom");
     };
   }, [scrollToTop, updateBottomState]);

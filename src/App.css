@@ -359,6 +359,7 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .thread-actions { position: absolute; top: 0; right: 0; bottom: 0; display: flex; width: 60px; align-items: center; justify-content: flex-end; gap: 2px; padding-right: 2px; opacity: 0; pointer-events: none; transition: opacity var(--motion-fast); }
 .thread-row:hover .thread-actions, .thread-row:focus-within .thread-actions, .thread-actions.menu-open { opacity: 1; pointer-events: auto; }
 .thread-list .thread-actions .thread-action-button { display: grid; width: var(--control-height-compact); height: var(--control-height-compact); min-height: 0; place-items: center; padding: 0; color: var(--text-muted); }
+.thread-row:not(:hover, :focus-within, .action-open) .thread-action-button { transition: none; }
 .thread-list .thread-action-button svg { width: var(--icon-size-inline); height: var(--icon-size-inline); }
 .thread-list .thread-actions .thread-action-button:hover, .thread-list .thread-actions .thread-action-button:focus-visible { color: var(--text-primary); background: var(--surface-selected); }
 .thread-list .thread-actions .thread-action-button:disabled { color: var(--text-disabled); }

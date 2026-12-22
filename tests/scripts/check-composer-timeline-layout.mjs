@@ -29,7 +29,13 @@ try {
     await page.setViewportSize({width,height});await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1436}/composer-timeline-check`);
     await page.locator('.user-message-navigation').waitFor();
     await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-(innerWidth>=1180?536:248))+'px');
-    await page.waitForFunction(()=>parseFloat(document.querySelector('.timeline').style.getPropertyValue('--composer-clearance'))>0);
+    await page.waitForFunction(() => {
+      const timeline = document.querySelector('.timeline');
+      const composer = document.querySelector('.composer-wrap');
+      const style = getComputedStyle(timeline);
+      return parseFloat(style.paddingBottom) === composer.getBoundingClientRect().height
+        && style.scrollPaddingBottom === style.paddingBottom;
+    }, undefined, { timeout: 3000 });
     for(const mode of ['wide','full','standard']) {
       const sizes=await page.locator('.conversation').evaluate((el,mode)=>{
         el.dataset.contentWidth=mode;
@@ -46,6 +52,14 @@ try {
     await page.locator('.timeline').evaluate(el=>{el.scrollTop=el.scrollHeight;el.dispatchEvent(new Event('scroll'));});
     await page.waitForTimeout(100);
     const before=await geometry();
+    const wrap=page.locator('.composer-wrap');
+    await wrap.evaluate(el => { el.style.paddingTop = "20px"; });
+    await page.waitForFunction(pad => parseFloat(document.querySelector('.timeline').style.paddingBottom) === pad + 20,
+      parseFloat(before.pad), { timeout: 3000 });
+    assert((await geometry()).last.bottom <= (await wrap.boundingBox()).y + 1);
+    await wrap.evaluate(el => { el.style.paddingTop = ""; });
+    await page.waitForFunction(pad => document.querySelector('.timeline').style.paddingBottom === pad,
+      before.pad, { timeout: 3000 });
     const handle=page.getByRole('button',{name:'调整输入框高度'});
     const box=await handle.boundingBox();
     await page.mouse.move(box.x+12,box.y+12);await page.mouse.down();await page.mouse.move(box.x+12,box.y-160,{steps:10});await page.mouse.up();
@@ -54,6 +68,8 @@ try {
     const after=await geometry();
     assert.equal(after.nav.top,before.nav.top,'left navigation stays fixed');
     assert.equal(after.scroll.height,before.scroll.height,'scrollbar track stays fixed');
+    assert.equal(parseFloat(after.pad) - parseFloat(before.pad), after.input.height - before.input.height,
+      'only the bottom clearance should follow input height');
     assert.equal(after.composer.bottom,before.composer.bottom,'composer bottom stays fixed');
     assert(after.composer.top<before.composer.top-150);
     assert(after.last.bottom<=after.composer.top+1,`last reply is above composer: ${JSON.stringify({before,after})}`);

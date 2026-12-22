@@ -4,7 +4,7 @@
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
 - 最近变更：关闭会话后再打开，旧队列请求不会阻止恢复发送或清掉新操作。同步相同内容时不刷新侧栏。
 - 打开会话时目标行立即显示「打开中」。内核恢复成功就能操作新会话，后台退订上一空闲会话。切回同一会话才等待它自己的退订结束。恢复失败保留原会话和草稿。
-- [侧栏历史](../../src/features/app/WorkspaceHistory.tsx)只在列表、操作和任务状态等相关输入变化时刷新。后台目标单独变化会刷新会话状态，重复通知不触发重绘。
+- [侧栏历史](../../src/features/app/WorkspaceHistory.tsx)只在列表、操作和任务状态等相关输入变化时刷新。后台目标单独变化会刷新会话状态，重复通知不触发重绘。打开会话时，隐藏的行操作按钮随状态禁用，跳过逐行过渡动画。悬停、聚焦和已展开菜单的反馈保留。
 - 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
 - 最后更新：2026-12-22
 

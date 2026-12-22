@@ -61,6 +61,14 @@ try {
       await page.mouse.move(500, 2);
       await page.waitForFunction(() => getComputedStyle(document.querySelector('.thread-actions')).opacity === "0");
       await screenshot(page.locator('aside'), 'statuses-'+theme+'-'+width+'.png');
+      const animated = await page.locator('.thread-action-button:enabled').evaluateAll(buttons => {
+        if (!buttons.length) throw new Error('no enabled actions in history fixture');
+        for (const button of buttons) button.disabled = true;
+        const count = buttons.filter(button => button.getAnimations().length > 0).length;
+        for (const button of buttons) button.disabled = false;
+        return count;
+      });
+      assert.equal(animated, 0, "opening a conversation should not animate hidden row actions");
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
     await page.mouse.move(500, 2);
