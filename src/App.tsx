@@ -54,6 +54,7 @@ import { PluginSlot } from "./plugins/host";
 import { AgentPluginPage } from "./features/app/AgentPluginPage";
 import { useComposerActivity } from "./plugins/workspaceActivity";
 import { CompactIconButton } from "./shared/CompactIconButton";
+import { threadButtonState } from "./shared/threadButtonState";
 import { TransientNotice } from "./shared/TransientNotice";
 import { QueuedMessageList } from "./features/composer/QueuedMessageList";
 import { ComposerInput } from "./features/composer/ComposerInput";
@@ -199,7 +200,8 @@ function App() {
   }
 
   const inspectorParentId = useRef(session.thread?.id);
-  useEffect(() => {
+  // Commit the matching panel before the new conversation is painted.
+  useLayoutEffect(() => {
     const switched = inspectorParentId.current !== session.thread?.id;
     inspectorParentId.current = session.thread?.id;
     if (switched) {
@@ -263,6 +265,8 @@ function App() {
     setModelPickerOpen(false);
   }
 
+  const switchingThread = session.openingThreadId !== null;
+  const threadBusy = session.submitting || session.threadActionId !== null;
   const mcp = {
     revision: session.mcpRevision, onChanged: session.mcpChanged,
     loadServers: session.listMcpServers, loginServer: session.loginMcpServer, reloadServers: session.reloadMcpServers,
@@ -295,7 +299,7 @@ function App() {
       >
         <aside className="sidebar panel">
           <nav className="sidebar-actions" aria-label="主要操作">
-            <button className="sidebar-action sidebar-action-new" onClick={() => { setMainView("conversation"); startNewTask(); }} disabled={session.submitting || session.openingThreadId !== null || session.threadActionId !== null}>
+            <button className="sidebar-action sidebar-action-new" onClick={() => { setMainView("conversation"); startNewTask(); }} {...threadButtonState(switchingThread, threadBusy)}>
               <MessageSquarePlus aria-hidden="true" />
               <span>新建对话</span>
             </button>
@@ -361,7 +365,7 @@ function App() {
               readState={!session.historyWindow.restoring && !session.historyWindow.newer && !session.historyWindow.busy && !session.historyWindow.focus && session.thread && !settingsOpen && !preferencesOpen && !sideChatMaximized && !session.historyArchived
                 ? session.historyReadStates.get(session.thread.id) : undefined}
               onMarkRead={session.markThreadRead}
-              forkDisabled={session.submitting || session.openingThreadId !== null || session.threadActionId !== null}
+              forkDisabled={threadBusy}
               onFork={(threadId, lastTurnId) => void session.forkThread(threadId, lastTurnId)}
               onEditMessage={session.historyWindow.newer || session.historyWindow.restoring ? undefined : editLastMessage}
               onAnswerQuestions={(text) => session.running ? session.steer(text) : session.send(text)}
@@ -390,7 +394,7 @@ function App() {
             <TransientNotice message={commandNotice} onDismiss={() => setCommandNotice("")} tone="success" />
             {!session.thread && !session.turns.length && <WorkspaceSelector
               path={pendingProjectPath}
-              disabled={session.submitting || session.openingThreadId !== null}
+              disabled={session.submitting} switching={switchingThread}
               onChange={changeProject}
               onError={setUiError}
             />}
@@ -454,7 +458,7 @@ function App() {
                     key={JSON.stringify([session.thread?.id, currentProjectPath, session.codexHome])}
                     loadProfiles={session.listPermissionProfiles}
                     onError={setUiError}
-                    disabled={Boolean(session.openingThreadId || session.threadActionId || session.submitting)}
+                    disabled={threadBusy} switching={switchingThread}
                     canReview={session.threadSettings ? session.threadSettings.approvalPolicy !== "never" : permissionMode !== "full"}
                     value={session.thread && !session.threadSettings ? null : permissionMode}
                     reviewer={approvalReviewer}
@@ -526,7 +530,7 @@ function App() {
                 <span><strong>项目文件</strong></span>
                 <ChevronRight aria-hidden="true" />
               </button>
-              <button type="button" className="inspector-feature-entry" onClick={openSideChat} disabled={session.openingThreadId !== null || (session.sideChat.submitting && !session.sideChat.thread) || (!currentProjectPath && !session.sideChat.thread)}>
+              <button type="button" className="inspector-feature-entry" onClick={openSideChat} {...threadButtonState(switchingThread, !session.sideChat.thread && (session.sideChat.submitting || !currentProjectPath))}>
                 <span className="inspector-feature-icon"><MessageCircle aria-hidden="true" /></span>
                 <span><strong>侧边聊天</strong></span><kbd>Ctrl Alt S</kbd>
                 <ChevronRight aria-hidden="true" />
@@ -548,7 +552,7 @@ function App() {
             onToggleMaximize={toggleInspectorMaximized}
             onHide={() => { setSideChatMaximized(false); setInspectorOpen(false); }}
             onBack={() => { setSideChatMaximized(false); setInspectorView("home"); }}
-            onClose={session.sideChat.close} addingDisabled={session.openingThreadId !== null}
+            onClose={session.sideChat.close} addingDisabled={switchingThread}
           />}
         </aside>
       </section>

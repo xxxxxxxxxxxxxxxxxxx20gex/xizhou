@@ -41,14 +41,20 @@ try {
    {type:'userMessage',id:'question',content:[{type:'text',text:'请优化工作台的 UI 设计',text_elements:[]}]},
    {type:'agentMessage',id:'answer',text:content,phase:'final_answer'}
  ]};
- const history=h(ThreadHistoryList,{threads,archived:false,activeThreadId:'thread-0',loading:false,error:'',disabled:false,actionThreadId:null,runningThreadIds:new Set(['thread-2']),hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onShowArchived:noop,onLoadMore:noop});
+ const {threadButtonState}=await import('/src/shared/threadButtonState.ts');
+ function Workbench(){
+ const [switching,setSwitching]=React.useState(false);
+ window.setSwitching=setSwitching;
+ const history=h(ThreadHistoryList,{threads,archived:false,openingThreadId:switching?'thread-1':null,activeThreadId:'thread-0',loading:false,error:'',disabled:false,actionThreadId:null,runningThreadIds:new Set(['thread-2']),hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onShowArchived:noop,onLoadMore:noop});
  const iconButton=(label,Icon,cls)=>h(CompactIconButton,{className:cls,label,icon:h(Icon)});
- ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'app-shell'},h('div',{style:{padding:'4px 12px',fontSize:13}},'栖舟'),h('div',{className:'workspace-grid'+(innerWidth<1180?' inspector-hidden':''),style:{'--sidebar-width':'248px','--inspector-width':'288px'}},
- h('aside',{className:'sidebar panel'},h('div',{className:'sidebar-actions'},h('button',{className:'sidebar-action sidebar-action-new'},h(Plus),'新建对话')),history,h('div',{className:'sidebar-footer'},h('button',{className:'sidebar-settings'},h(Settings),h('strong',null,'设置')))),
+ return h('div',{className:'app-shell'},h('div',{style:{padding:'4px 12px',fontSize:13}},'栖舟'),h('div',{className:'workspace-grid'+(innerWidth<1180?' inspector-hidden':''),style:{'--sidebar-width':'248px','--inspector-width':'288px'}},
+ h('aside',{className:'sidebar panel'},h('div',{className:'sidebar-actions'},h('button',{className:'sidebar-action sidebar-action-new',...threadButtonState(switching)},h(Plus),'新建对话')),history,h('div',{className:'sidebar-footer'},h('button',{className:'sidebar-settings'},h(Settings),h('strong',null,'设置')))),
  h('section',{className:'conversation panel'},h('header',{className:'conversation-header'},iconButton('显示左侧',PanelLeft,'drawer-toggle'),h('strong',null,'工作台 UI 优化'),iconButton('显示右侧',PanelRight,'drawer-toggle drawer-toggle-right')),
  h('div',{className:'timeline-shell'},h('div',{className:'timeline'},h('div',{className:'conversation-turn-frame first'},h(ConversationTurn,{turn,active:false,canFork:true,onEditMessage:noop,onFork:noop,activeItemTurnIds:{},mcpProgressByItemId:{}})))),
- h('div',{className:'composer-wrap'},h(ComposerGoalStatus,{goal:{objective:'统一交互与视觉层级',status:'active',tokensUsed:0,tokenBudget:null,timeUsedSeconds:80},onClear:noop}),h('div',{className:'composer'},h('textarea',{placeholder:'交给 Codex 一个任务…'}),h('div',{className:'composer-toolbar'},h('div',{className:'composer-tools'},h(ComposerAddMenu,{hasThread:true,running:false,onSelectPaths:noop,onCommand:noop,onError:noop,onOpen:noop})),h('div',{className:'composer-actions'},h(PermissionModeSelector,{loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:'read',reviewer:'user',onChange:noop,onReviewerChange:noop}),h('button',{className:'model-button'},'GPT-6')))))),
- h('aside',{className:'inspector panel'},h('header',{className:'inspector-heading'},h('strong',null,'工作区')),h('div',{className:'inspector-home'},h('button',{className:'inspector-feature-entry'},h('span',{className:'inspector-feature-icon'},h(Folder)),h('span',null,h('strong',null,'项目文件'),h('small',null,'浏览项目目录'))))))));
+ h('div',{className:'composer-wrap'},h(ComposerGoalStatus,{goal:{objective:'统一交互与视觉层级',status:'active',tokensUsed:0,tokenBudget:null,timeUsedSeconds:80},onClear:noop}),h('div',{className:'composer'},h('textarea',{placeholder:'交给 Codex 一个任务…'}),h('div',{className:'composer-toolbar'},h('div',{className:'composer-tools'},h(ComposerAddMenu,{hasThread:true,running:false,onSelectPaths:noop,onCommand:noop,onError:noop,onOpen:noop})),h('div',{className:'composer-actions'},h(PermissionModeSelector,{switching,loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:'read',reviewer:'user',onChange:noop,onReviewerChange:noop}),h('button',{className:'model-button'},'GPT-6')))))),
+ h('aside',{className:'inspector panel'},h('header',{className:'inspector-heading'},h('strong',null,'工作区')),h('div',{className:'inspector-home'},h('button',{className:'inspector-feature-entry'},h('span',{className:'inspector-feature-icon'},h(Folder)),h('span',null,h('strong',null,'项目文件'),h('small',null,'浏览项目目录')))))));
+ }
+ ReactDOM.createRoot(document.getElementById('root')).render(h(Workbench));
  </script></body></html>`}));
  for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
   await page.setViewportSize({width,height});
@@ -56,6 +62,20 @@ try {
   const title=page.locator('.thread-title').first(); await title.waitFor();
   for (const theme of ['light','dark']) {
     await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+    const controls = page.locator('.sidebar-action-new, .permission-trigger');
+    const colors = () => controls.evaluateAll(buttons => buttons.map(button => {
+      const style = getComputedStyle(button);
+      return [style.color, style.backgroundColor, getComputedStyle(button.querySelector('svg')).color];
+    }));
+    await controls.evaluateAll(buttons => Promise.all(buttons.flatMap(b => b.getAnimations().map(a => a.finished))));
+    const idle = await colors();
+    await page.evaluate(() => window.setSwitching(true));
+    await page.locator('.permission-trigger:disabled').waitFor();
+    assert.equal(await controls.evaluateAll(buttons => buttons.filter(button => button.disabled).length), 2);
+    await controls.evaluateAll(buttons => Promise.all(buttons.flatMap(b => b.getAnimations().map(a => a.finished))));
+    assert.deepEqual(await colors(), idle, 'new conversation and permission controls must not dim while switching');
+    await page.evaluate(() => window.setSwitching(false));
+    await page.locator('.permission-trigger:enabled').waitFor();
     const rows=page.locator('.message-meta');
     const answer=page.locator('.agent-response');
     assert.equal((await answer.boundingBox()).x,(await page.locator('.composer').boundingBox()).x);

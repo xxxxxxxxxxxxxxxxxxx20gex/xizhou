@@ -18,7 +18,12 @@ try {
  const {ThreadHistoryList:HistoryList}=await import('/src/features/threads/ThreadHistoryList.tsx');
  const {useSidebarProjects}=await import('/src/features/threads/useSidebarProjects.ts');
  const readStates=new Map([['t3',{firstUnread:{type:'turn',turnId:'one'},revision:'r1'}],['t2',{firstUnread:null,revision:'r2'}]]);
- function ThreadHistoryList(props){const projects=useSidebarProjects(props.orderScope??'default');return React.createElement(HistoryList,{...props,projects,readStates,onMarkRead:async(id,state,read)=>{window.mark=[id,state.revision,read]}});}
+ function ThreadHistoryList(props) {
+   const projects=useSidebarProjects(props.orderScope??'default');
+   const [openingThreadId,setOpening]=React.useState(null);
+   window.setOpening=setOpening;
+   return React.createElement(HistoryList,{...props,projects,readStates,openingThreadId,onMarkRead:async(id,state,read)=>{window.mark=[id,state.revision,read]}});
+ }
     const h=React.createElement, noop=()=>{};
     window.opened=[];
     const threads=Array.from({length:32},(_,i)=>({id:'t'+i,name:i===1?'用于验证历史会话长标题省略以及中英文混排的 Session 名称':'历史会话 '+i,preview:'',path:null,cwd:i<30?'C:/fixture':'D:/other',updatedAt:1786334400-i,section:i===0?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));
@@ -61,24 +66,29 @@ try {
       await page.mouse.move(500, 2);
       await page.waitForFunction(() => getComputedStyle(document.querySelector('.thread-actions')).opacity === "0");
       await screenshot(page.locator('aside'), 'statuses-'+theme+'-'+width+'.png');
-      const cursors = await button("t1").evaluate(el => {
-        const before = getComputedStyle(el).cursor;
-        el.disabled = true;
-        el.parentElement.setAttribute("aria-busy", "true");
-        const opening = getComputedStyle(el).cursor;
-        el.parentElement.removeAttribute("aria-busy");
-        el.disabled = false;
-        return [before, opening];
+      const target = button("t1");
+      const snapshot = () => target.evaluate(el => {
+        const actions = el.nextElementSibling;
+        return [getComputedStyle(el).cursor, el.querySelector('.thread-title').clientWidth,
+          getComputedStyle(actions).display, getComputedStyle(actions).opacity];
       });
-      assert.deepEqual(cursors, ["pointer", "pointer"], "opening must keep the history cursor steady");
-      const animated = await page.locator('.thread-action-button:enabled').evaluateAll(buttons => {
-        if (!buttons.length) throw new Error('no enabled actions in history fixture');
-        for (const button of buttons) button.disabled = true;
-        const count = buttons.filter(button => button.getAnimations().length > 0).length;
-        for (const button of buttons) button.disabled = false;
-        return count;
+      await target.hover({ position: { x: 24, y: 14 } });
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-history-thread="t1"] .thread-actions')).opacity === "1");
+      const before = await snapshot();
+      assert.equal(before[0], "pointer");
+      await page.evaluate(() => window.setOpening("t1"));
+      await page.locator('[data-history-thread="t1"][aria-busy="true"]').waitFor();
+      assert.deepEqual(await snapshot(), before, "opening must keep the cursor, title and action slot steady");
+      const animated = await page.locator('.thread-action-button[data-switch-lock]').evaluateAll(buttons => {
+        if (!buttons.length || buttons.some(button => !button.disabled)) throw new Error("row actions must be locked");
+        return buttons.filter(button => button.getAnimations().length > 0).length;
       });
-      assert.equal(animated, 0, "opening a conversation should not animate hidden row actions");
+      assert.equal(animated, 0, "opening a conversation should not animate row actions");
+      await page.locator('.thread-opening').waitFor();
+      assert.deepEqual(await snapshot(), before, "slow feedback must fit in the action slot");
+      await page.evaluate(() => window.setOpening(null));
+      await page.locator('.thread-opening').waitFor({ state: "detached" });
+      assert.deepEqual(await snapshot(), before);
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
     await page.mouse.move(500, 2);

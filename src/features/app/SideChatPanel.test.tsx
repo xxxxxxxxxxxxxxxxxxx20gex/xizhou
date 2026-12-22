@@ -69,6 +69,9 @@ describe("SideChatPanel", () => {
     expect(chat.interrupt).not.toHaveBeenCalled();
     rerender(<SideChatPanel {...props} addingDisabled />);
     expect((add as HTMLButtonElement).disabled).toBe(true);
+    expect(add.hasAttribute("data-switch-lock")).toBe(true);
+    fireEvent.click(add);
+    expect(chat.addChat).toHaveBeenCalledTimes(2);
   });
 
   it("offers an empty side chat the latest reply without sending or losing the draft", () => {

@@ -5,6 +5,7 @@ import { ComposerResizeHandle } from "../composer/ComposerResizeHandle";
 import { ScopedModelPicker } from "../models/ScopedModelPicker";
 import { ConversationTimeline } from "../threads/ConversationTimeline";
 import { PanelExpandIcon, SidebarIcon } from "../../shared/PanelIcons";
+import { threadButtonState } from "../../shared/threadButtonState";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import type { SideChat } from "../runtime/useSideChat";
 import "./SideChatPanel.css";
@@ -85,7 +86,7 @@ function SideChatHeader({
   chat, maximized, onToggleMaximize, onClose, onBack, onHide, addingDisabled, focusInput,
 }: Omit<Props, "loadModels" | "inputRef"> & { focusInput: () => void }) {
   const restartDialog = useRef<HTMLDialogElement>(null);
-  const canRestart = !addingDisabled && !!chat.thread && !chat.running && !chat.submitting;
+  const restart = threadButtonState(addingDisabled, !chat.thread || chat.running || chat.submitting);
 
   return <>
     <header className="side-chat-header">
@@ -93,9 +94,9 @@ function SideChatHeader({
         {onBack && <CompactIconButton className="side-chat-back" onClick={onBack} label="返回功能区" icon={<ChevronLeft aria-hidden="true" />} />}
         <SideChatTabList chat={chat} onClose={onClose} />
         <CompactIconButton className="side-chat-add" label="新建侧聊" icon={<Plus aria-hidden="true" />}
-          disabled={addingDisabled || !chat.thread} onClick={() => { focusInput(); void chat.addChat(); }} />
+          {...threadButtonState(addingDisabled, !chat.thread)} onClick={() => { focusInput(); void chat.addChat(); }} />
         {chat.turns.length > 0 && chat.hasNewContext && <CompactIconButton
-          className="side-chat-refresh" disabled={!canRestart} label="读取最新主对话" icon={<RefreshCw aria-hidden="true" />}
+          className="side-chat-refresh" {...restart} label="读取最新主对话" icon={<RefreshCw aria-hidden="true" />}
           onClick={() => restartDialog.current?.showModal()} />}
       </div>
       <div className="side-chat-actions">
@@ -109,7 +110,7 @@ function SideChatHeader({
       <p>读取主对话最近完成的回复，清空当前标签的记录，保留草稿和模型选择。</p>
       <footer>
         <button className="secondary-button" type="button" onClick={() => restartDialog.current?.close()}>取消</button>
-        <button className="primary-button" type="button" disabled={!canRestart}
+        <button className="primary-button" type="button" {...restart}
           onClick={() => { restartDialog.current?.close(); focusInput(); void chat.restartChat(); }}>刷新</button>
       </footer>
     </dialog>
@@ -162,7 +163,7 @@ export function SideChatPanel(props: Props) {
           <div className="side-chat-empty">
             <strong>{preparing ? "正在准备侧聊…" : chat.hasNewContext ? "主对话有新回复" : chat.inheritedContext ? "已读取主对话" : "独立侧聊"}</strong>
             {!preparing && (chat.hasNewContext
-              ? <button type="button" disabled={props.addingDisabled || chat.submitting} onClick={() => { focusInput(); void chat.restartChat(); }}>读取最新回复</button>
+              ? <button type="button" {...threadButtonState(props.addingDisabled, chat.submitting)} onClick={() => { focusInput(); void chat.restartChat(); }}>读取最新回复</button>
               : <span>{chat.inheritedContext ? "截至最近一次完整回复 · " : ""}只读访问</span>)}
           </div>
         )}

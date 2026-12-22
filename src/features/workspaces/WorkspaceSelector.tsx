@@ -1,5 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { Folder, X } from "lucide-react";
+import { threadButtonState } from "../../shared/threadButtonState";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import { errorMessage } from "../../shared/errors";
 import { projectName } from "./workspaceState";
@@ -7,11 +8,12 @@ import { projectName } from "./workspaceState";
 interface Props {
   path: string | null;
   disabled: boolean;
+  switching?: boolean;
   onChange: (path: string | null) => void;
   onError: (message: string) => void;
 }
 
-export function WorkspaceSelector({ path, disabled, onChange, onError }: Props) {
+export function WorkspaceSelector({ path, disabled, switching, onChange, onError }: Props) {
   async function chooseProject() {
     try {
       const selected = await open({ directory: true, multiple: false, title: "选择 Codex 项目目录" });
@@ -26,7 +28,7 @@ export function WorkspaceSelector({ path, disabled, onChange, onError }: Props) 
       <button
         type="button"
         className="composer-workspace-button"
-        disabled={disabled}
+        {...threadButtonState(switching, disabled)}
         onClick={() => void chooseProject()}
         aria-label={path ? `当前项目：${projectName(path)}` : "选择项目"}
         title={path ? `${path}（点击切换项目）` : "选择项目（可选）"}
@@ -36,7 +38,7 @@ export function WorkspaceSelector({ path, disabled, onChange, onError }: Props) 
       </button>
       {path && <CompactIconButton
         className="clear-workspace-button"
-        disabled={disabled}
+        {...threadButtonState(switching, disabled)}
         onClick={() => onChange(null)}
         label="取消自定义项目"
         title="取消自定义项目，使用默认工作区"

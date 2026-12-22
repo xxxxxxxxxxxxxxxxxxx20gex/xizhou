@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { ThreadReadState } from "../../generated/app-server/v2/ThreadReadState";
+import { threadButtonState } from "../../shared/threadButtonState";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import { ContextMenu, type ContextMenuAction } from "../../shared/ContextMenu";
 import { writeClipboardText } from "../../shared/clipboard";
@@ -121,6 +122,15 @@ function ProjectSection({ projects, archived, disclosure, children }: {
   </section>;
 }
 
+function OpeningStatus() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 200);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return visible ? <small role="status" className="thread-opening">打开中</small> : null;
+}
+
 export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
   const projects = props.projects;
   const viewToggle = useRef<HTMLButtonElement>(null);
@@ -136,7 +146,8 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
     return { ...groups, visibleThreads, dragItems };
   }, [defaultRoots, order.ordered, projects, props.archived, props.threads]);
   const isPinnedProject = (path: string) => projects.pinned.includes(projectPathKey(path));
-  const canReorder = !props.archived && !props.disabled && !props.loading && !props.actionThreadId;
+  const switching = props.openingThreadId != null;
+  const canReorder = !props.archived && !props.disabled && !switching && !props.loading && !props.actionThreadId;
   const dragScope = `${props.orderScope ?? "default"}:${props.archived}:${JSON.stringify(props.defaultProjectRoots)}`;
   const disclosure = useProjectDisclosure(dragScope, projectGroups, props);
   const visibleRecent = disclosure.expanded ? recent.filter(thread => !disclosure.open.get(projectPathKey(thread.cwd))) : recent;
@@ -199,7 +210,7 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
   }
 
   function menuActions(thread: Thread): ContextMenuAction[] {
-    const busy = props.disabled || props.actionThreadId === thread.id;
+    const busy = switching || props.disabled || props.actionThreadId === thread.id;
     const running = props.runningThreadIds.has(thread.id);
     const receipt = props.readStates?.get(thread.id);
     const markRead = props.onMarkRead;
@@ -260,24 +271,25 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
             aria-keyshortcuts={sortable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
             aria-current={thread.id === props.activeThreadId ? "page" : undefined}
             disabled={busy || props.archived}
-            onClick={() => { if (shortcut || !drag.consumeClick()) props.onOpen(thread.id); }}
+            aria-disabled={switching || undefined}
+            onClick={() => { if (!switching && (shortcut || !drag.consumeClick())) props.onOpen(thread.id); }}
             title={props.archived
               ? `${threadFullTitle(thread)}\n${dateFormatter.format(new Date(thread.updatedAt * 1000))}\n恢复 Session 后可打开`
               : `${threadFullTitle(thread)}\n${thread.cwd}\n${dateFormatter.format(new Date(thread.updatedAt * 1000))}${sortable ? "\n在组内拖动调整顺序，或按 Alt+↑ / Alt+↓" : ""}`}
           >
             <span className="thread-copy">
               <span className="thread-title"><span className="thread-title-text">{threadTitle(thread)}</span></span>
-              {opening ? <small role="status" className="thread-opening">打开中</small>
-                : feedback && <small role="status" className="thread-feedback">{feedback}</small>}
+              {feedback && <small role="status" className="thread-feedback">{feedback}</small>}
             </span>
             <ThreadIndicator state={state} />
           </button>
           <div className={`thread-actions ${menuOpen ? "menu-open" : ""}`}>
+            {opening && <OpeningStatus />}
             {props.archived ? (
               <CompactIconButton className="thread-action-button" disabled={busy} onClick={() => props.onUnarchive(thread.id)} label="恢复 Session" icon={<ArchiveRestore aria-hidden="true" />} />
             ) : <>
-              <CompactIconButton className="thread-action-button" disabled={busy} onClick={() => props.onTogglePin(thread)} label={isThreadPinned(thread) ? "取消置顶" : "置顶"} icon={<Pin aria-hidden="true" fill={isThreadPinned(thread) ? "currentColor" : "none"} />} />
-              <CompactIconButton className="thread-action-button" disabled={busy || running} onClick={() => props.onArchive(thread.id)} label={running ? "运行中无法归档" : "归档"} icon={<Archive aria-hidden="true" />} />
+              <CompactIconButton className="thread-action-button" {...threadButtonState(switching, busy)} onClick={() => props.onTogglePin(thread)} label={isThreadPinned(thread) ? "取消置顶" : "置顶"} icon={<Pin aria-hidden="true" fill={isThreadPinned(thread) ? "currentColor" : "none"} />} />
+              <CompactIconButton className="thread-action-button" {...threadButtonState(switching, busy || running)} onClick={() => props.onArchive(thread.id)} label={running ? "运行中无法归档" : "归档"} icon={<Archive aria-hidden="true" />} />
             </>}
           </div>
         </div>
@@ -303,7 +315,7 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
           }}
         />
         {props.search && props.onSearchOpen && <HistorySearch key={String(props.archived)} api={props.search} onOpen={props.onSearchOpen}
-          disabled={props.disabled} archived={props.archived} hidden={projects.removed} />}
+          disabled={switching || props.disabled} archived={props.archived} hidden={projects.removed} />}
         {(props.archived || !projectGroups.length) && <CompactIconButton label="添加项目" icon={<FolderPlus aria-hidden="true" />} disabled={projects.choosing} onClick={() => void projects.add()} />}
       </div>
       <nav className="thread-list" aria-label={props.archived ? "已归档会话" : "本地历史会话"}>

@@ -25,9 +25,9 @@
 .side-chat-tab:not(:is(.active, :hover, :focus-within)) .compact-icon-button { visibility: hidden; }
 .side-chat-tab .compact-icon-button:hover { background: var(--surface-panel); }
 .side-chat-title-group .side-chat-add { margin-left: 2px; }
-.side-chat-title-group .side-chat-add:enabled { color: var(--text-secondary); }
+.side-chat-title-group .side-chat-add:is(:enabled, [data-switch-lock]) { color: var(--text-secondary); }
 .side-chat-add svg { width: 18px; height: 18px; stroke-width: 1.6; }
-.side-chat-header .side-chat-refresh:enabled { color: var(--accent-info); }
+.side-chat-header .side-chat-refresh:is(:enabled, [data-switch-lock]) { color: var(--accent-info); }
 .side-chat-actions { flex: none; }
 .side-chat-actions .compact-icon-button:last-child { border-radius: 50%; background: var(--surface-raised); color: var(--text-primary); }
 .side-chat-actions .compact-icon-button:last-child:hover { background: var(--surface-selected); }

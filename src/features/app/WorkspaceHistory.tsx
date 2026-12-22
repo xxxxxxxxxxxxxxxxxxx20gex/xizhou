@@ -43,7 +43,7 @@ export function WorkspaceHistory({ session, projects, defaultProjectRoots, indic
     openingThreadId={session.openingThreadId}
     loading={session.historyLoading}
     error={session.historyError}
-    disabled={session.submitting || session.openingThreadId !== null || session.threadActionId !== null}
+    disabled={session.submitting || session.threadActionId !== null}
     actionThreadId={session.threadActionId}
     runningThreadIds={session.runningTurns}
     indicator={indicator}

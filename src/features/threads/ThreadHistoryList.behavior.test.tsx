@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -18,17 +18,39 @@ function ThreadHistoryList(props: Omit<ComponentProps<typeof HistoryList>, "proj
   return <HistoryList {...props} projects={projects} />;
 }
 
-it("identifies only the pending row without treating it as selected, running or unread", () => {
-  const values = props({ threads: [thread("A"), thread("B")], activeThreadId: "A" });
-  const view = render(<ThreadHistoryList {...values} disabled openingThreadId="B" />);
-  const row = view.container.querySelector('[aria-busy="true"]');
-  expect(row?.getAttribute("data-history-thread")).toBe("B");
-  expect(row?.textContent).toContain("打开中");
-  expect(view.container.querySelector('[aria-current="page"]')?.textContent).toBe("A");
-  expect(row?.querySelector(".thread-indicator")).toBeNull();
-  view.rerender(<ThreadHistoryList {...values} />);
-  expect(screen.queryByText("打开中")).toBeNull();
-  expect(view.container.querySelector('[aria-current="page"]')?.textContent).toBe("A");
+it("locks a switch immediately without flashing the slow status or dropping keyboard focus", () => {
+  vi.useFakeTimers();
+  try {
+    const values = props({ threads: [thread("A"), thread("B")], activeThreadId: "A" });
+    const view = render(<ThreadHistoryList {...values} />);
+    const target = screen.getByRole("button", { name: "B" });
+    target.focus();
+    view.rerender(<ThreadHistoryList {...values} openingThreadId="B" />);
+    const row = target.closest(".thread-row")!;
+    expect(row.getAttribute("aria-busy")).toBe("true");
+    expect(view.container.querySelector('[aria-current="page"]')?.textContent).toBe("A");
+    expect(row.querySelector(".thread-indicator")).toBeNull();
+    expect(target.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(target);
+    expect(values.onOpen).not.toHaveBeenCalled();
+    expect(row.querySelector<HTMLButtonElement>(".thread-action-button")?.disabled).toBe(true);
+    act(() => vi.advanceTimersByTime(100));
+    expect(screen.queryByText("打开中")).toBeNull();
+    view.rerender(<ThreadHistoryList {...values} />);
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.queryByText("打开中")).toBeNull();
+    expect(document.activeElement).toBe(target);
+    view.rerender(<ThreadHistoryList {...values} openingThreadId="B" />);
+    act(() => vi.advanceTimersByTime(250));
+    expect(screen.getByRole("status").textContent).toBe("打开中");
+    view.rerender(<ThreadHistoryList {...values} activeThreadId="B" />);
+    expect(screen.queryByText("打开中")).toBeNull();
+    expect(document.activeElement).toBe(target);
+    fireEvent.click(target);
+    expect(values.onOpen).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });

@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：显式打开侧聊会聚焦侧聊输入框。切回主会话时自动恢复侧聊标签，不主动移入焦点。
+- 最近变更：切换会话时，[临时锁定](../../src/shared/threadButtonState.ts)的新建对话、项目、权限和侧聊按钮保留原配色，业务禁用仍置灰。主会话和右侧面板同帧切换。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-22
 
@@ -60,7 +60,7 @@
 - 已建会话的工具栏显示上下文占比，悬停或键盘聚焦可查看用量与会话累计。空闲时点击可请求压缩，运行中与请求未完成时仅可查看。
 - [useComposerSubmission](../../src/features/composer/useComposerSubmission.ts) 协调输入、引导、斜杠命令与编辑，`useComposerDraft` 管理草稿版本。
 - 从功能区点击「侧边聊天」或按 `Ctrl+Alt+S` 聚焦侧聊输入框。准备期间输入框只读，准备完成后不重新抢焦点。已打开时再按快捷键可直接回到侧聊。
-- [侧聊标签](../../src/features/app/SideChatPanel.tsx)用首问或空白编号区分，运行和出错显示状态点。滚轮横移标签栏，标签聚焦时用左右键切换，Home / End 到首尾。关闭选中项后优先显示右侧邻居，最后一个关闭后回到功能区。功能首页、项目文件和侧聊在窗口内分别记住宽度。
+- 显式打开侧聊时聚焦输入框，切回主会话时恢复标签但不抢焦点。[侧聊标签](../../src/features/app/SideChatPanel.tsx)用首问或空白编号区分，运行和出错显示状态点。滚轮横移标签栏，标签聚焦时用左右键切换，Home / End 到首尾。关闭选中项后优先显示右侧邻居，最后一个关闭后回到功能区。功能首页、项目文件和侧聊在窗口内分别记住宽度。
 - 三栏并排时主对话至少保留 440 px。右栏被窗口挤窄后，左分隔线仍能从当前位置双向拖动或用方向键每次移动 16 px。调左栏不覆盖右栏的偏好宽度。
 - 侧聊拖动上边框调高（42–120px），底部工具栏固定。支持上下方向键，拖动时按 Esc 还原；结束后恢复输入焦点。链接图标表示跟随主对话，菜单可恢复跟随。空白页区分独立对话和已继承上下文；重连提示随回合显示，长错误在提示区内滚动。
 - 输入区：目标和队列为 Composer 上方独立无框行；提示关闭、目标清除、队列操作复用紧凑图标按钮。主输入框在支持 `field-sizing` 的 WebView2 中随内容和列宽自动调整，旧版按输入测高。右上手柄和方向键可指定 64–320px 的高度，清空草稿后恢复自动调整。Escape 取消拖动并还原原先的高度模式。编辑历史消息直接显示原文。叠放布局和导航避让见 [时间线](timeline-status.md)，队列及提交生命周期见 [项目与线程](workspace-thread-status.md)。

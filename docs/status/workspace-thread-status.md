@@ -2,9 +2,10 @@
 
 - 模块职责：管理项目目录、历史列表、主会话与侧聊的生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
-- 最近变更：打开未加载的历史只读取本地消息。查看权限、访问会话 MCP 或继续执行时才[恢复订阅](../../src/features/runtime/useThreadSubscriptions.ts)。正在运行或已订阅的会话保持实时同步。
-- 打开时目标行立即显示「打开中」。核对目标 ID、主会话来源和通知跳转的可见范围，失败保留原会话和草稿。切换成功后在后台退订上一空闲会话，切回时只等待目标自己的退订。退订和队列同步失败单独记录。
-- [侧栏历史](../../src/features/app/WorkspaceHistory.tsx)只在列表、操作和任务状态等相关输入变化时刷新。后台目标单独变化会刷新会话状态，重复通知不触发重绘。项目区收起时，跳过隐藏分组的行构建。打开会话时保留手形指针和行内反馈，隐藏的操作按钮随状态禁用，跳过逐行过渡动画。悬停、聚焦和已展开菜单的反馈保留。
+- 最近变更：[历史行](../../src/features/threads/ThreadHistoryList.tsx)立即标记 `aria-busy`，切换期间拦截重复打开和排序，保留手形指针与键盘焦点。超过 200 ms 才在原操作区显示「打开中」，完成或失败时取消提示。
+- 打开未加载的历史只读取本地消息。查看权限、访问会话 MCP 或继续执行时才[恢复订阅](../../src/features/runtime/useThreadSubscriptions.ts)。正在运行或已订阅的会话保持实时同步。
+- 打开时核对目标 ID、主会话来源和通知跳转的可见范围，失败保留原会话和草稿。切换成功后在后台退订上一空闲会话，切回时只等待目标自己的退订。退订和队列同步失败单独记录。
+- [侧栏历史](../../src/features/app/WorkspaceHistory.tsx)只在列表、操作和任务状态等相关输入变化时刷新。后台目标单独变化会刷新会话状态，重复通知不触发重绘。项目区收起时，跳过隐藏分组的行构建。切换时保持悬停行的标题宽度，置顶和归档按钮锁定时不触发逐行变色。
 - 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useSideChat`、`useWorkspaceFiles`、`WorkspaceExplorer`。
 - 最后更新：2026-12-22
 

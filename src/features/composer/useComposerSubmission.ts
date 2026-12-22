@@ -267,7 +267,7 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
 
   function editLastMessage(item: Extract<ThreadItem, { type: "userMessage" }>) {
     const turn = session.turns[session.turns.length - 1];
-    if (!session.thread || session.running || session.submitting || !turn || turn.status === "inProgress") return;
+    if (!session.thread || session.openingThreadId || session.running || session.submitting || !turn || turn.status === "inProgress") return;
     if (turn.items.filter((entry) => entry.type === "userMessage").length !== 1 || !turn.items.some((entry) => entry.id === item.id)) {
       setUiError("该回合包含追加指令，暂不支持单独替换其中一条消息。");
       return;

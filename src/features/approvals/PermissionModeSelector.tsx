@@ -18,6 +18,7 @@ import {
   type PermissionMode,
 } from "./permissionModes";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
+import { threadButtonState } from "../../shared/threadButtonState";
 import { moveMenuFocus } from "../../shared/menuNavigation";
 
 interface Props {
@@ -27,6 +28,7 @@ interface Props {
   onError: (message: string) => void;
   canReview?: boolean;
   disabled?: boolean;
+  switching?: boolean;
   onChange: (mode: PermissionMode) => void;
   onReviewerChange: (reviewer: ApprovalReviewerMode) => void;
 }
@@ -38,7 +40,7 @@ function PermissionIcon({ mode }: { mode: Props["value"] }) {
   return <ShieldAlert aria-hidden="true" />;
 }
 
-export function PermissionModeSelector({ value, reviewer, disabled, onChange, onReviewerChange, loadProfiles, onError, canReview = value !== "full" }: Props) {
+export function PermissionModeSelector({ value, reviewer, disabled, switching, onChange, onReviewerChange, loadProfiles, onError, canReview = value !== "full" }: Props) {
   const [open, setOpen] = useState(false);
   const [profiles, setProfiles] = useState<PermissionProfileSummary[] | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -79,7 +81,7 @@ export function PermissionModeSelector({ value, reviewer, disabled, onChange, on
         ref={triggerRef}
         className={`permission-trigger ${value === "full" ? "danger" : ""}`}
         type="button"
-        disabled={disabled}
+        {...threadButtonState(switching, disabled)}
         onClick={() => { setProfiles(null); setOpen(!open); }}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -107,7 +109,7 @@ export function PermissionModeSelector({ value, reviewer, disabled, onChange, on
             return (
               <button
                 key={mode.id}
-                disabled={disabled || value === null || !allowed}
+                disabled={switching || disabled || value === null || !allowed}
                 className={`${mode.id === value ? "active" : ""} ${mode.id === "full" ? "danger" : ""}`}
                 onClick={() => select(mode.id)}
                 role="menuitemradio"
@@ -121,7 +123,7 @@ export function PermissionModeSelector({ value, reviewer, disabled, onChange, on
           })}
           {value !== null && canReview && <button
             type="button"
-            disabled={disabled || !profiles}
+            disabled={switching || disabled || !profiles}
             className="permission-reviewer-toggle"
             role="menuitemcheckbox"
             aria-checked={reviewer !== "user"}
