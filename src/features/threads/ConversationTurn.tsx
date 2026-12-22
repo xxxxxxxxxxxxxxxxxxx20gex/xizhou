@@ -221,7 +221,7 @@ export const ConversationTurn = memo(function ConversationTurn({
                   {message.text && <div className="user-message">{message.text}</div>}
                   {(message.text || block.item.id.startsWith("local-user:steer:") || (block.item.id === firstUserMessageId && sentTiming)) && (
                     <div className="message-meta">
-                      {block.item.id.startsWith("local-user:steer:") && <span className="message-timing" role="status">{active ? "等待处理" : "尚未确认接收"}</span>}
+                      {block.item.id.startsWith("local-user:steer:") && <span className="message-status" role="status">{active ? "等待处理" : "尚未确认接收"}</span>}
                       {block.item.id === firstUserMessageId && sentTiming && <MessageTime timestamp={sentTiming} />}
                       {message.text && (
                         <div className="message-actions">
@@ -296,7 +296,7 @@ export const ConversationTurn = memo(function ConversationTurn({
               {block.item.id === lastAgentMessageId && (
                 <div className="message-meta">
                   {answerTiming ? <MessageTime timestamp={answerTiming} durationMs={firstActivityBlockIndex < 0 ? durationMs : null} />
-                    : (active || turn.status === "inProgress") && <span className="message-timing">生成中</span>}
+                    : (active || turn.status === "inProgress") && <span className="message-status">生成中</span>}
                   {!active && (
                     <div className="message-actions">
                       <MessageCopyButton text={agentText} label="复制回答" />

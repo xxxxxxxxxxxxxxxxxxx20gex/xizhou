@@ -288,6 +288,7 @@ Radii:
 
 - User messages are compact right-aligned bubbles sized to content, with a sensible maximum width.
 - Message footers place local date and time to the minute, optional elapsed time and actions on one row 8px below the content. Align right for user bubbles and left for replies. Use `--text-label` with tabular UI digits; reveal seconds on hover.
+- With a fine hover pointer, reveal timestamps and actions only for the hovered message or a footer with visible keyboard focus. Keep the path from the content to the actions inside the same hover area and reserve the footer height. Keep live statuses visible. On devices without hover, show the footer controls directly.
 - Footer copy/edit/fork use 12px Lucide icons (1px rendered stroke) on 24px targets (`--control-height-inline`). Keep the shared hover and keyboard focus states. Copy feedback replaces the icon in place.
 - User bubbles use the borderless `--surface-message`, 8px vertical and 16px horizontal padding, and the 18px composer radius. User text preserves line breaks and wraps long unbroken strings.
 - Assistant responses are unframed. Align summaries, answers, tables and resources to the same left edge. Separate paragraphs by 16px, list items by 2px.

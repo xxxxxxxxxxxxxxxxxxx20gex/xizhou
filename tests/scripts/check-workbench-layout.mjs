@@ -2,6 +2,15 @@ import { screenshot } from './screenshot.mjs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 const {chromium} = await import(pathToFileURL(process.argv[2]).href);
+async function checkFooters(page, visibleIndex = -1) {
+  await page.waitForFunction(index => [...document.querySelectorAll('.message-meta')].every((row, i) =>
+    [...row.querySelectorAll('.message-timing, .message-actions')].every(el => {
+      const style = getComputedStyle(el);
+      return i === index ? style.opacity === '1' && style.pointerEvents === 'auto'
+        : style.opacity === '0' && style.pointerEvents === 'none';
+    })), visibleIndex, { timeout: 2500 });
+}
+
 const browser = await chromium.launch({executablePath:process.argv[3],headless:true});
 try {
  const page=await browser.newPage(); const errors=[];
@@ -63,20 +72,36 @@ try {
         assert.equal(await button.getAttribute('aria-label'),await button.getAttribute('title'));
       }
     }
+    await page.mouse.move(1,1);
+    await checkFooters(page);
+    const before = await rows.evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()));
     await screenshot(page.locator('.conversation-turn-frame'), 'messages-'+theme+'-'+width+'.png');
+    await page.locator('.user-message').hover();
+    await checkFooters(page, 0);
+    await rows.first().getByRole('button').first().hover();
+    await checkFooters(page, 0);
+    await answer.locator('p').first().hover();
+    await checkFooters(page, 1);
+    await rows.last().getByRole('button').last().hover();
+    await checkFooters(page, 1);
+    assert.deepEqual(await rows.evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON())), before);
   }
   const userCopy=page.getByRole('button',{name:'复制消息',exact:true});
+  await page.locator('.user-message').hover();
   await userCopy.hover(); assert.equal(await userCopy.evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
   await page.keyboard.press('Tab'); await userCopy.focus();
   assert.equal(await userCopy.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
   await page.mouse.move(width-1,height-1);
+  await checkFooters(page, 0);
   await userCopy.blur();
+  await checkFooters(page);
   await page.evaluate(()=>{
     document.execCommand=()=>false;
     Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw new Error('denied');}}});
   });
   const answerCopy=page.getByRole('button',{name:'复制回答',exact:true});
   await answerCopy.focus();
+  await checkFooters(page, 1);
   assert.equal(await answerCopy.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
   await page.keyboard.press('Enter');
   const retry=page.getByRole('button',{name:'复制失败，点击重试'});
@@ -85,9 +110,12 @@ try {
   await retry.press('Enter');
   await page.getByRole('button',{name:'已复制回答'}).locator('.lucide-check').waitFor();
   assert.match(await page.evaluate(()=>window.copied),/git status/);
+  await page.locator('.user-message').hover();
   await userCopy.click();
   await page.getByRole('button',{name:'已复制消息'}).locator('.lucide-check').waitFor();
   assert.equal(await page.evaluate(()=>window.copied),'请优化工作台的 UI 设计');
+  await page.mouse.move(1,1);
+  await checkFooters(page);
   const project=page.locator('.history-project').first();
   const historyRow=project.locator('.thread-row').first();
   const heading=project.locator('summary');

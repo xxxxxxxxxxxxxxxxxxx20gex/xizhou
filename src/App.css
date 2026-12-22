@@ -101,8 +101,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .message-meta { display: flex; max-width: 100%; min-height: var(--control-height-inline); flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); }
 .user-message-group > .message-meta { justify-content: flex-end; }
 .agent-content > .message-meta { margin-top: var(--space-2); }
-.message-timing { color: var(--text-muted); font: var(--text-label)/16px var(--font-ui); font-variant-numeric: tabular-nums; }
+.message-timing, .message-status { color: var(--text-muted); font: var(--text-label)/16px var(--font-ui); font-variant-numeric: tabular-nums; }
 .message-actions { display: flex; flex: none; }
+@media (hover: hover) and (pointer: fine) {
+  .message-timing, .message-actions { transition: opacity var(--motion-fast); }
+  :is(.user-message-group, .agent-content):not(:hover) > .message-meta:not(:has(:focus-visible)) > :is(.message-timing, .message-actions) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
 .message-actions .compact-icon-button { width: var(--control-height-inline); height: var(--control-height-inline); flex-basis: var(--control-height-inline); border-radius: var(--radius-sm); }
 .message-actions .compact-icon-button svg { width: 12px; height: 12px; stroke-width: 2; }
 .turn-error { margin-top: var(--space-3); color: var(--accent-danger); font-size: var(--text-meta); line-height: 16px; }
