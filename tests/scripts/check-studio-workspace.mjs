@@ -11,7 +11,7 @@ try {
     await page.setViewportSize({ width, height });
     await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1435}`);
     await page.evaluate(async () => {
-      const { APP_VERSION } = await import(new URL('/src/appVersion.ts', location.origin).href);
+      const { APP_VERSION } = await import(new URL('/src/shared/appVersion.ts', location.origin).href);
       localStorage.setItem('xizhou.update-check', JSON.stringify({appVersion:APP_VERSION,checkedAt:Date.now(),version:'1.2.3'}));
     });
     await page.reload();

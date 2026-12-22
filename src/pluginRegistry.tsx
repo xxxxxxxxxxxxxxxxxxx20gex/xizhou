@@ -1,5 +1,5 @@
-import { desktopPet } from "../features/desktopPet/DesktopPet";
-import { createPluginHost } from "./host";
+import { desktopPet } from "./features/desktopPet/DesktopPet";
+import { createPluginHost } from "./plugins/host";
 
 // Only reviewed, compiled-in plugins. One entry per plugin, in sidebar order.
 export const { PluginHost, pluginPages, rejected } = createPluginHost([desktopPet]);

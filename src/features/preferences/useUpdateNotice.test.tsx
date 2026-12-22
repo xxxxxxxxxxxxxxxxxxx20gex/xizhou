@@ -3,7 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { check } from "@tauri-apps/plugin-updater";
 import { invoke, isTauri, Resource } from "@tauri-apps/api/core";
-import { APP_VERSION } from "../../appVersion";
+import { APP_VERSION } from "../../shared/appVersion";
 import { useUpdateNotice } from "./useUpdateNotice";
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: vi.fn() }));

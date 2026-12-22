@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, TauriEvent } from "@tauri-apps/api/event";
 import { PluginSlot } from "../../plugins/host";
-import { PluginHost, pluginPages } from "../../plugins/registry";
+import { PluginHost, pluginPages } from "../../pluginRegistry";
 import { defaultRules, parseRules, scheduledSlot, type Clip } from "./petRules";
 import { rulesKey } from "./petController";
 import { PetPlayer } from "./PetPlayer";

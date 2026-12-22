@@ -4,7 +4,7 @@ import "./App.css";
 import "./styles/tokens.css";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { PluginHost } from "./plugins/registry";
+import { PluginHost } from "./pluginRegistry";
 
 const label = isTauri() ? getCurrentWindow().label : "main";
 const App = React.lazy(() => import("./App"));

@@ -1,8 +1,8 @@
 import { useCallback, useState, type ComponentType } from "react";
-import type { Model } from "../generated/app-server/v2/Model";
-import type { ModelSettings } from "../features/models/types";
-import { ScopedModelPicker } from "../features/models/ScopedModelPicker";
-import type { PluginAgent, PluginPageProps } from "./api";
+import type { Model } from "../../generated/app-server/v2/Model";
+import type { ModelSettings } from "../models/types";
+import { ScopedModelPicker } from "../models/ScopedModelPicker";
+import type { PluginAgent, PluginPageProps } from "../../plugins/api";
 
 interface Props {
   active?: boolean;

@@ -6,8 +6,8 @@ import { Notebook } from "lucide-react";
 import type { PluginPageProps, PluginProviderProps, ShellPlugin } from "./api";
 import { createPluginHost, PluginSlot } from "./host";
 import { reportActivity, useComposerActivity, watchActivity } from "./workspaceActivity";
-import { rejected } from "./registry";
-import { AgentPluginPage } from "./AgentPluginPage";
+import { rejected } from "../pluginRegistry";
+import { AgentPluginPage } from "../features/app/AgentPluginPage";
 import { appendOpenAiBuiltinModels, defaultConversation } from "../features/models/channels";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });

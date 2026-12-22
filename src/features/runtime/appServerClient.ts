@@ -1,4 +1,4 @@
-import { APP_NAME, APP_VERSION } from "../../appVersion";
+import { APP_NAME, APP_VERSION } from "../../shared/appVersion";
 import { ExtensionClient } from "./extensionClient";
 import { managedPackageName } from "../extensions/pluginPolicy";
 import { HISTORY_PAGE_SIZE, historyItemsView, hydrateThreadHistory as hydratePaginatedThreadHistory, relocatePastedImages } from "./threadHistoryClient";

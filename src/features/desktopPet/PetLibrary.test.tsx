@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { PluginSlot } from "../../plugins/host";
-import { PluginHost, pluginPages } from "../../plugins/registry";
+import { PluginHost, pluginPages } from "../../pluginRegistry";
 import { reportActivity } from "../../plugins/workspaceActivity";
 import { libraryKey, rulesKey } from "./petController";
 import { defaultRules, parseRules, type Clip } from "./petRules";

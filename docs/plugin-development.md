@@ -26,7 +26,7 @@ export const notes = {
 ```
 
 1. 独立包导出 ESM 和 `.d.ts`，使用 React 19、`@types/react` 19、`lucide-react` 1；把 React 和图标库作为 peer，构建排除 `react`、`react/jsx-runtime`、`lucide-react`，避免重复运行时。其他 TypeScript 工程消费声明时也要提供匹配版本的公共类型包或等效 `paths` 映射。样式随入口加载。独立测试时自行传入 `onClose` 和模拟订阅函数。
-2. 宿主引入仓内入口或已构建的包（本地联调可用 `pnpm add ../notes`）。在[注册表](../src/plugins/registry.tsx)导入 `notes`，将列表改为 `createPluginHost([desktopPet, notes])`。纯 UI 插件无需修改 App、事件生产者、Rust 或其他插件。正式接入须确保干净检出也能还原依赖，不提交开发机路径。
+2. 应用层引入仓内入口或已构建的包（本地联调可用 `pnpm add ../notes`）。在[应用注册表](../src/pluginRegistry.tsx)导入 `notes`，将列表改为 `createPluginHost([desktopPet, notes])`。纯 UI 插件无需修改 App、事件生产者、Rust 或其他插件。正式接入须确保干净检出也能还原依赖，不提交开发机路径。
 3. 在插件根目录维护 `README.md`，将链接加入[文档地图](README.md)。移除时同步移除注册、依赖、权限与导航，说明已存数据去向，不自动清空用户数据。
 
 ## 按需加载与重试

@@ -34,7 +34,7 @@ try {
     const {PluginHost,pluginPages,PluginSlot,reportActivity}=await import('/tests/scripts/plugin-fixture.ts');
     window.reportActivity=reportActivity;
     const PetSettings=pluginPages.find(p=>p.id==='pet').Panel;
-    const {AgentPluginPage}=await import('/src/plugins/AgentPluginPage.tsx');
+    const {AgentPluginPage}=await import('/src/features/app/AgentPluginPage.tsx');
     const settings={modelId:'main-model',reasoningEffort:'low',serviceTier:'priority'};
     const loadModels=async()=>{
       window.catalogReads=(window.catalogReads??0)+1;

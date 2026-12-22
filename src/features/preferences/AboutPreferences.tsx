@@ -1,7 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ExternalLink } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
-import { APP_VERSION } from "../../appVersion";
+import { APP_VERSION } from "../../shared/appVersion";
 import { errorMessage } from "../../shared/errors";
 
 const REPOSITORY = "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou";

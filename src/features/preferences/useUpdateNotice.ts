@@ -1,7 +1,7 @@
 import { Channel, invoke, isTauri, Resource } from "@tauri-apps/api/core";
 import { check } from "@tauri-apps/plugin-updater";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { APP_VERSION } from "../../appVersion";
+import { APP_VERSION } from "../../shared/appVersion";
 import { errorMessage } from "../../shared/errors";
 
 const STORAGE_KEY = "xizhou.update-check";
