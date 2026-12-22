@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RpcNotSentError, RpcResponseError, type AppServerClient } from "./appServerClient";
-import { localCopies, useQueuedTurns, type QueuedTurnInput } from "./useQueuedTurns";
+import type { ThreadQueueListResponse } from "../../generated/app-server/v2/ThreadQueueListResponse";
+import { MAX_QUEUED_TURNS_PER_THREAD, localCopies, useQueuedTurns, type QueuedTurnInput } from "./useQueuedTurns";
 import { userMessagePresentation } from "./userMessagePresentation";
 import { buildUserInput, extensionMentions, validatedUserInput } from "./sessionInput";
 import { errorMessage } from "../../shared/errors";
@@ -12,108 +13,128 @@ interface Props {
   setError: (message: string) => void;
 }
 
-export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) {
-  const { queuedTurns, get, enqueue, setServerId, remove: removeItem, replaceThread, clear: clearStored, clearThread } = useQueuedTurns();
-  const [unsupported, setUnsupported] = useState({ edit: false, reorder: false });
-  const mutating = useRef(new Set<string>());
-  const pendingAdds = useRef(new Map<string, Promise<string>>());
-  const pendingDeletes = useRef(new Map<string, Promise<void>>());
-  const pendingStarts = useRef(new Set<string>());
-  const refreshes = useRef(new Map<string, { dirty: boolean }>());
-  const generation = useRef(0);
-  const threadGenerations = useRef(new Map<string, number>());
-  const threadGeneration = useCallback((threadId: string) => threadGenerations.current.get(threadId) ?? 0, []);
-  const invalidateThread = useCallback((threadId: string, retainLocal = false) => {
-    mutating.current.delete(threadId);
-    threadGenerations.current.set(threadId, threadGeneration(threadId) + 1);
-    refreshes.current.delete(threadId);
-    if (retainLocal) replaceThread(threadId, localCopies(get(threadId)));
-    else clearThread(threadId);
-  }, [clearThread, threadGeneration, get, replaceThread]);
-  useEffect(() => () => {
-    generation.current += 1;
-    mutating.current.clear();
-    threadGenerations.current.clear();
-    pendingAdds.current.clear(); pendingDeletes.current.clear(); pendingStarts.current.clear(); refreshes.current.clear();
-  }, []);
+interface QueueActivity {
+  adds: Map<string, Promise<string>>;
+  deletes: Map<string, Promise<void>>;
+  refreshing?: Promise<void>;
+  dirty: boolean;
+  mutating: boolean;
+  starting: boolean;
+}
 
-  const refresh = useCallback(async (threadId: string) => {
-    const expectedThreadGeneration = threadGeneration(threadId);
-    const pending = refreshes.current.get(threadId);
-    if (pending) { pending.dirty = true; return; }
-    const operation = { dirty: false };
-    refreshes.current.set(threadId, operation);
-    try {
-      const client = await ensureConnected();
-      do {
-        if (refreshes.current.get(threadId) !== operation || expectedThreadGeneration !== threadGeneration(threadId)) return;
-        operation.dirty = false;
-        const response = await client.listQueuedSubmissions({ threadId });
-        if (refreshes.current.get(threadId) !== operation || expectedThreadGeneration !== threadGeneration(threadId)) return;
-        if (operation.dirty) continue;
-        const existing = get(threadId);
-        const byId = new Map(existing.map((item) => [item.id, item]));
-        const next: QueuedTurnInput[] = response.data.map((item) => {
-          const preserved = byId.get(item.clientUserMessageId);
-          if (preserved && !item.input.length) return { ...preserved, addFailure: undefined, serverId: item.id };
-          const { text, files, images } = userMessagePresentation({ type: "userMessage", id: item.id, clientId: item.clientUserMessageId, content: item.input });
-          const skills = extensionMentions(item.input);
-          return {
-            id: item.clientUserMessageId, serverId: item.id, text,
-            mentions: files.map(file => preserved?.mentions.find(m => m.path === file.path) ?? file),
-            skills: skills.map(skill => preserved?.skills.find(s => s.path === skill.path) ?? skill),
-            images: images.map(image => preserved?.images?.find(i => image.path ? i.path === image.path
-              : image.fileId ? i.fileId === image.fileId : i.url === image.url) ?? image),
-            collaborationMode: preserved?.collaborationMode ?? "default",
-          };
-        });
-        // A snapshot taken before add/delete acknowledgement cannot discard
-        // the user's pending operation or report cancellation as complete.
-        const ids = new Set(next.map((item) => item.id));
-        next.push(...existing.filter((item) => !ids.has(item.id) && (item.addFailure || pendingAdds.current.has(item.id) || pendingDeletes.current.has(item.id))));
-        replaceThread(threadId, next);
-      } while (operation.dirty);
-    } finally {
-      if (refreshes.current.get(threadId) === operation) refreshes.current.delete(threadId);
+function reconcileQueue(data: ThreadQueueListResponse["data"], existing: QueuedTurnInput[], pending: QueueActivity) {
+  const byId = new Map(existing.map(item => [item.id, item]));
+  const next = data.map((item): QueuedTurnInput => {
+    const preserved = byId.get(item.clientUserMessageId);
+    byId.delete(item.clientUserMessageId);
+    if (preserved && !item.input.length) return { ...preserved, addFailure: undefined, serverId: item.id };
+    const { text, files, images } = userMessagePresentation({ type: "userMessage", id: item.id, clientId: item.clientUserMessageId, content: item.input });
+    const skills = extensionMentions(item.input);
+    return {
+      id: item.clientUserMessageId, serverId: item.id, text,
+      mentions: files.map(file => preserved?.mentions.find(m => m.path === file.path) ?? file),
+      skills: skills.map(skill => preserved?.skills.find(s => s.path === skill.path) ?? skill),
+      images: images.map(image => preserved?.images?.find(i => image.path ? i.path === image.path
+        : image.fileId ? i.fileId === image.fileId : i.url === image.url) ?? image),
+      collaborationMode: preserved?.collaborationMode ?? "default",
+    };
+  });
+  // A snapshot taken before acknowledgement must keep pending items visible.
+  for (const item of byId.values()) {
+    if (item.addFailure || pending.adds.has(item.id) || pending.deletes.has(item.id)) next.push(item);
+  }
+  return next;
+}
+
+export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) {
+  const { queuedTurns, get, enqueue, setServerId, remove: removeItem, replaceThread, clear: clearStored } = useQueuedTurns();
+  const [unsupported, setUnsupported] = useState({ edit: false, reorder: false });
+  const active = useRef(new Map<string, QueueActivity>());
+
+  // Entry identity separates a reopened session from requests still settling on its old connection.
+  const activity = useCallback((threadId: string) => {
+    let entry = active.current.get(threadId);
+    if (!entry) {
+      entry = { adds: new Map(), deletes: new Map(), dirty: false, mutating: false, starting: false };
+      active.current.set(threadId, entry);
     }
-  }, [ensureConnected, get, replaceThread, threadGeneration]);
+    return entry;
+  }, []);
+  const release = useCallback((threadId: string, entry: QueueActivity) => {
+    if (active.current.get(threadId) === entry && !entry.refreshing && !entry.mutating &&
+        !entry.starting && !entry.adds.size && !entry.deletes.size) active.current.delete(threadId);
+  }, []);
+  const invalidateThread = useCallback((threadId: string, retainLocal = false) => {
+    active.current.delete(threadId);
+    replaceThread(threadId, retainLocal ? localCopies(get(threadId)) : []);
+  }, [get, replaceThread]);
+  useEffect(() => () => { active.current = new Map(); }, []);
+
+  const refresh = useCallback((threadId: string) => {
+    const entry = activity(threadId);
+    if (entry.refreshing) {
+      entry.dirty = true;
+      return entry.refreshing;
+    }
+    // An edit must wait for the same follow-up read as a concurrent queue notification.
+    entry.refreshing = (async () => {
+      try {
+        const client = await ensureConnected();
+        while (active.current.get(threadId) === entry) {
+          entry.dirty = false;
+          const response = await client.listQueuedSubmissions({ threadId });
+          if (active.current.get(threadId) !== entry) return;
+          if (entry.dirty) continue;
+          replaceThread(threadId, reconcileQueue(response.data, get(threadId), entry));
+          return;
+        }
+      } catch (error) {
+        if (active.current.get(threadId) === entry) throw error;
+      } finally {
+        entry.refreshing = undefined;
+        release(threadId, entry);
+      }
+    })();
+    return entry.refreshing;
+  }, [activity, ensureConnected, get, release, replaceThread]);
+
+  const afterMutation = useCallback((threadId: string, entry: QueueActivity) => {
+    if (active.current.get(threadId) === entry) {
+      void refresh(threadId).catch(error => setError(errorMessage(error)));
+    }
+  }, [refresh, setError]);
 
   const add = useCallback((threadId: string, input: Omit<QueuedTurnInput, "id">) => {
     const id = `queued-turn-${crypto.randomUUID()}`;
-    if (!enqueue(threadId, input, id)) { setError("当前 Session 最多排队 10 条消息"); return false; }
-    const epoch = generation.current;
-    const threadEpoch = threadGeneration(threadId);
+    if (!enqueue(threadId, input, id)) { setError(`当前 Session 最多排队 ${MAX_QUEUED_TURNS_PER_THREAD} 条消息`); return false; }
+    const entry = activity(threadId);
     let attempted = false;
     const promise = ensureConnected().then(async (client) => {
-      if (epoch !== generation.current || threadEpoch !== threadGeneration(threadId)) throw new Error("会话已重置");
+      if (active.current.get(threadId) !== entry) throw new Error("会话已重置");
       const submission = buildUserInput(input.text, input.mentions, input.skills, input.images);
       attempted = true;
       const response = await client.addQueuedSubmission({ threadId, clientUserMessageId: id, input: submission });
-      if (epoch === generation.current && threadEpoch === threadGeneration(threadId)) setServerId(threadId, id, response.queuedSubmission.id);
+      if (active.current.get(threadId) === entry) setServerId(threadId, id, response.queuedSubmission.id);
       return response.queuedSubmission.id;
     });
-    pendingAdds.current.set(id, promise);
+    entry.adds.set(id, promise);
     void promise.catch((error) => {
-      if (epoch === generation.current && threadEpoch === threadGeneration(threadId)) {
-        if (get(threadId).some(item => item.id === id && item.serverId)) return;
-        const rejected = !attempted || error instanceof RpcNotSentError || error instanceof RpcResponseError;
-        replaceThread(threadId, get(threadId).map(item => item.id === id
-          ? { ...item, addFailure: rejected ? "rejected" : "unknown" } : item));
-        setError(`${rejected ? "入队失败，可恢复编辑" : "入队未确认，请先核对会话，避免重复发送"}：${errorMessage(error)}`);
-      }
+      if (active.current.get(threadId) !== entry) return;
+      const current = get(threadId);
+      if (current.some(item => item.id === id && item.serverId)) return;
+      const rejected = !attempted || error instanceof RpcNotSentError || error instanceof RpcResponseError;
+      replaceThread(threadId, current.map(item => item.id === id
+        ? { ...item, addFailure: rejected ? "rejected" : "unknown" } : item));
+      setError(`${rejected ? "入队失败，可恢复编辑" : "入队未确认，请先核对会话，避免重复发送"}：${errorMessage(error)}`);
     }).finally(() => {
-      if (pendingAdds.current.get(id) === promise) {
-        pendingAdds.current.delete(id);
-        if (epoch === generation.current && threadEpoch === threadGeneration(threadId)) {
-          void refresh(threadId).catch((error) => { if (epoch === generation.current && threadEpoch === threadGeneration(threadId)) setError(errorMessage(error)); });
-        }
-      }
+      entry.adds.delete(id);
+      afterMutation(threadId, entry);
     });
     return true;
-  }, [enqueue, ensureConnected, get, refresh, replaceThread, setError, setServerId, threadGeneration]);
+  }, [activity, afterMutation, enqueue, ensureConnected, get, replaceThread, setError, setServerId]);
 
   const remove = useCallback((threadId: string, id: string): Promise<void> => {
-    const previous = pendingDeletes.current.get(id);
+    const previous = active.current.get(threadId)?.deletes.get(id);
     if (previous) return previous;
     const queued = get(threadId).find((item) => item.id === id);
     if (!queued) return Promise.reject(new Error("消息已离开待发送队列，请检查会话。"));
@@ -121,44 +142,38 @@ export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) 
       removeItem(threadId, id);
       return Promise.resolve();
     }
-    const epoch = generation.current;
-    const threadEpoch = threadGeneration(threadId);
+    const runtime = active.current;
+    const entry = activity(threadId);
+    const checkCurrent = () => {
+      if (runtime !== active.current) throw new Error("Runtime 已重置，请重新检查队列。");
+      if (runtime.get(threadId) !== entry) throw new Error("Session 已关闭，请重新检查队列。");
+    };
     const promise = (async () => {
-      const serverId = queued.serverId ?? await pendingAdds.current.get(id);
-      if (epoch !== generation.current) throw new Error("Runtime 已重置，请重新检查队列。");
-      if (threadEpoch !== threadGeneration(threadId)) throw new Error("Session 已关闭，请重新检查队列。");
+      const serverId = queued.serverId ?? await entry.adds.get(id);
+      checkCurrent();
       if (!serverId) throw new Error("消息尚未完成入队，请稍后重试。");
       const client = await ensureConnected();
-      if (epoch !== generation.current) throw new Error("Runtime 已重置，请重新检查队列。");
-      if (threadEpoch !== threadGeneration(threadId)) throw new Error("Session 已关闭，请重新检查队列。");
+      checkCurrent();
       const response = await client.deleteQueuedSubmission({ threadId, queuedSubmissionId: serverId });
-      if (epoch !== generation.current) throw new Error("Runtime 已重置，请重新检查队列。");
-      if (threadEpoch !== threadGeneration(threadId)) throw new Error("Session 已关闭，请重新检查队列。");
+      checkCurrent();
       if (!response.deleted) throw new Error("消息已离开待发送队列，可能已开始执行，无法撤回。");
+      if (entry.refreshing) entry.dirty = true;
       removeItem(threadId, id);
       reportActivity("undo");
-      const activeRefresh = refreshes.current.get(threadId);
-      if (activeRefresh) activeRefresh.dirty = true;
-    })();
-    pendingDeletes.current.set(id, promise);
-    void promise.finally(() => {
-      if (pendingDeletes.current.get(id) === promise) {
-        pendingDeletes.current.delete(id);
-        if (epoch === generation.current && threadEpoch === threadGeneration(threadId)) {
-          void refresh(threadId).catch((error) => { if (epoch === generation.current && threadEpoch === threadGeneration(threadId)) setError(errorMessage(error)); });
-        }
-      }
-    }).catch(() => undefined);
+    })().finally(() => {
+      entry.deletes.delete(id);
+      afterMutation(threadId, entry);
+    });
+    entry.deletes.set(id, promise);
     return promise;
-  }, [ensureConnected, get, refresh, removeItem, setError, threadGeneration]);
+  }, [activity, afterMutation, ensureConnected, get, removeItem]);
 
   const modify = useCallback(async (threadId: string, change: QueuedTurnInput | string[]) => {
-    if (mutating.current.has(threadId)) throw Error("正在同步队列，请稍后再试。");
-    const epoch = generation.current;
-    const threadEpoch = threadGeneration(threadId);
-    const current = () => epoch === generation.current && threadEpoch === threadGeneration(threadId);
-    const key = Array.isArray(change) ? "reorder" : "edit";
-    mutating.current.add(threadId);
+    const entry = activity(threadId);
+    if (entry.mutating) throw Error("正在同步队列，请稍后再试。");
+    const current = () => active.current.get(threadId) === entry;
+    let applied = false;
+    entry.mutating = true;
     try {
       const client = await ensureConnected();
       if (!current()) throw Error("会话已重置，请先核对队列。");
@@ -177,48 +192,52 @@ export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) 
         const input = validatedUserInput(change.text.trim(), change.mentions, change.skills, change.images ?? []);
         await client.updateQueuedSubmission({ threadId, queuedSubmissionId, input });
       }
+      applied = true;
+      if (current()) await refresh(threadId);
+      if (!current()) throw Error("会话已重置，请先核对队列。");
     } catch (error) {
-      if (current() && error instanceof RpcResponseError && error.message.startsWith("-32601:")) {
-        setUnsupported(value => ({ ...value, [key]: true }));
-        throw Error("当前内核不支持此操作，请核对队列。");
+      if (!applied && current()) {
+        afterMutation(threadId, entry);
+        if (error instanceof RpcResponseError && error.message.startsWith("-32601:")) {
+          const key = Array.isArray(change) ? "reorder" : "edit";
+          setUnsupported(value => ({ ...value, [key]: true }));
+          throw Error("当前内核不支持此操作，请核对队列。");
+        }
       }
       throw error;
     } finally {
-      if (current()) {
-        mutating.current.delete(threadId);
-        await refresh(threadId);
-      }
+      entry.mutating = false;
+      release(threadId, entry);
     }
-  }, [ensureConnected, get, refresh, threadGeneration]);
+  }, [activity, afterMutation, ensureConnected, get, refresh, release]);
 
   const start = useCallback(async (threadId: string) => {
     const next = get(threadId).find(item => !item.addFailure);
-    if (!next || pendingDeletes.current.has(next.id) || pendingStarts.current.has(threadId)) return false;
-    pendingStarts.current.add(threadId);
-    const epoch = generation.current;
-    const threadEpoch = threadGeneration(threadId);
+    if (!next) return false;
+    const entry = activity(threadId);
+    if (entry.deletes.has(next.id) || entry.starting) return false;
+    entry.starting = true;
+    const current = () => active.current.get(threadId) === entry;
     try {
-      const serverId = next.serverId ?? await pendingAdds.current.get(next.id);
-      if (!serverId || epoch !== generation.current || threadEpoch !== threadGeneration(threadId)) return false;
+      const serverId = next.serverId ?? await entry.adds.get(next.id);
+      if (!serverId || !current()) return false;
       const client = await ensureConnected();
-      if (epoch !== generation.current || threadEpoch !== threadGeneration(threadId)) return false;
+      if (!current()) return false;
       await client.startQueuedSubmission({ threadId, queuedSubmissionId: serverId });
-      if (epoch !== generation.current || threadEpoch !== threadGeneration(threadId)) return false;
+      if (!current()) return false;
       await refresh(threadId);
-      return true;
+      return current();
     } catch (error) {
-      if (epoch === generation.current) setError(`无法恢复队列消息：${errorMessage(error)}`);
+      if (current()) setError(`无法恢复队列消息：${errorMessage(error)}`);
       return false;
     } finally {
-      if (epoch === generation.current) pendingStarts.current.delete(threadId);
+      entry.starting = false;
+      release(threadId, entry);
     }
-  }, [ensureConnected, get, refresh, setError, threadGeneration]);
+  }, [activity, ensureConnected, get, refresh, release, setError]);
 
   const clear = useCallback((retainLocal = false) => {
-    generation.current += 1;
-    mutating.current.clear();
-    threadGenerations.current.clear();
-    pendingAdds.current.clear(); pendingDeletes.current.clear(); pendingStarts.current.clear(); refreshes.current.clear();
+    active.current = new Map();
     setUnsupported({ edit: false, reorder: false });
     clearStored(retainLocal);
   }, [clearStored]);

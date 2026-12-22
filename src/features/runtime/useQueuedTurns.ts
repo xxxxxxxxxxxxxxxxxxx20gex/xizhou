@@ -16,16 +16,33 @@ export interface QueuedTurnInput {
   collaborationMode: ModeKind;
 }
 
+function sameItems<T>(a: T[] = [], b: T[] = []) {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
+function sameTurn(a: QueuedTurnInput, b: QueuedTurnInput) {
+  return a === b || (a.id === b.id && a.text === b.text && a.serverId === b.serverId &&
+    a.addFailure === b.addFailure && a.collaborationMode === b.collaborationMode &&
+    sameItems(a.mentions, b.mentions) && sameItems(a.skills, b.skills) && sameItems(a.images, b.images));
+}
+
 export function useQueuedTurns() {
-  const queuedTurnsRef = useRef<ReadonlyMap<string, QueuedTurnInput[]>>(new Map());
-  const [queuedTurns, setQueuedTurns] = useState<ReadonlyMap<string, QueuedTurnInput[]>>(
-    () => new Map(),
-  );
+  const [queuedTurns, setQueuedTurns] = useState<ReadonlyMap<string, QueuedTurnInput[]>>(() => new Map());
+  const queuedTurnsRef = useRef(queuedTurns);
 
   const replace = useCallback((next: ReadonlyMap<string, QueuedTurnInput[]>) => {
     queuedTurnsRef.current = next;
     setQueuedTurns(next);
   }, []);
+
+  const replaceThread = useCallback((threadId: string, inputs: QueuedTurnInput[]) => {
+    const current = queuedTurnsRef.current.get(threadId) ?? [];
+    if (current.length === inputs.length && current.every((item, i) => sameTurn(item, inputs[i]))) return;
+    const next = new Map(queuedTurnsRef.current);
+    if (inputs.length) next.set(threadId, inputs);
+    else next.delete(threadId);
+    replace(next);
+  }, [replace]);
 
   const enqueue = useCallback((
     threadId: string,
@@ -34,43 +51,19 @@ export function useQueuedTurns() {
   ) => {
     const current = queuedTurnsRef.current.get(threadId) ?? [];
     if (current.length >= MAX_QUEUED_TURNS_PER_THREAD) return false;
-    const next = new Map(queuedTurnsRef.current);
-    next.set(threadId, [...current, { ...input, id }]);
-    replace(next);
+    replaceThread(threadId, [...current, { ...input, id }]);
     return true;
-  }, [replace]);
+  }, [replaceThread]);
 
   const setServerId = useCallback((threadId: string, id: string, serverId: string) => {
     const current = queuedTurnsRef.current.get(threadId);
-    if (!current) return;
-    const next = new Map(queuedTurnsRef.current);
-    next.set(threadId, current.map((item) => item.id === id ? { ...item, serverId } : item));
-    replace(next);
-  }, [replace]);
+    if (current) replaceThread(threadId, current.map(item => item.id === id ? { ...item, serverId } : item));
+  }, [replaceThread]);
 
-  const replaceThread = useCallback((threadId: string, inputs: QueuedTurnInput[]) => {
-    const next = new Map(queuedTurnsRef.current);
-    if (inputs.length) next.set(threadId, inputs);
-    else next.delete(threadId);
-    replace(next);
-  }, [replace]);
-
-  const remove = useCallback((threadId: string, queuedTurnIdToRemove: string) => {
+  const remove = useCallback((threadId: string, id: string) => {
     const current = queuedTurnsRef.current.get(threadId);
-    if (!current?.some((input) => input.id === queuedTurnIdToRemove)) return;
-    const remaining = current.filter((input) => input.id !== queuedTurnIdToRemove);
-    const next = new Map(queuedTurnsRef.current);
-    if (remaining.length) next.set(threadId, remaining);
-    else next.delete(threadId);
-    replace(next);
-  }, [replace]);
-
-  const clearThread = useCallback((threadId: string) => {
-    if (!queuedTurnsRef.current.has(threadId)) return;
-    const next = new Map(queuedTurnsRef.current);
-    next.delete(threadId);
-    replace(next);
-  }, [replace]);
+    if (current) replaceThread(threadId, current.filter(item => item.id !== id));
+  }, [replaceThread]);
 
   const clear = useCallback((retainLocal = false) => {
     if (!queuedTurnsRef.current.size) return;
@@ -89,7 +82,7 @@ export function useQueuedTurns() {
     [],
   );
 
-  return { queuedTurns, enqueue, setServerId, replaceThread, remove, clearThread, clear, get };
+  return { queuedTurns, enqueue, setServerId, replaceThread, remove, clear, get };
 }
 
 export function localCopies(items: QueuedTurnInput[]): QueuedTurnInput[] {

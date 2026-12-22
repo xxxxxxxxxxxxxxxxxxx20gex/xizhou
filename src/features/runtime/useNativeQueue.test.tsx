@@ -176,3 +176,117 @@ it("keeps a pending local copy on disconnect but never carries it to another hom
   rerender("home-b");
   expect(result.current.get("t")).toEqual([]);
 });
+
+it("keeps a reopened queue independent of a late start and its cleanup", async () => {
+  const { result, client, finishAdd, setError } = setup();
+  await act(async () => { result.current.add("t", input); });
+  await act(async () => { finishAdd(); });
+  let failOld!: (error: Error) => void;
+  let finishNew!: () => void;
+  client.startQueuedSubmission
+    .mockImplementationOnce(() => new Promise((_, reject) => { failOld = reject; }))
+    .mockImplementationOnce(() => new Promise(resolve => { finishNew = () => resolve({}); }));
+  let old!: Promise<boolean>, current!: Promise<boolean>;
+  await act(async () => { old = result.current.start("t"); });
+  act(() => result.current.clearThread("t"));
+  await act(() => result.current.refresh("t"));
+  await act(async () => { current = result.current.start("t"); });
+  expect(client.startQueuedSubmission).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    failOld(new Error("closed"));
+    expect(await old).toBe(false);
+    expect(await result.current.start("t")).toBe(false);
+    finishNew();
+    expect(await current).toBe(true);
+  });
+  expect(setError).not.toHaveBeenCalled();
+  expect(client.startQueuedSubmission).toHaveBeenCalledTimes(2);
+});
+
+it("ignores a late queue read failure after close but surfaces an active failure", async () => {
+  const { result, client } = setup();
+  let fail!: (error: Error) => void;
+  let old!: Promise<void>;
+  client.listQueuedSubmissions.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+  await act(async () => { old = result.current.refresh("t"); });
+  act(() => result.current.clearThread("t"));
+  await act(async () => {
+    fail(Error("stale"));
+    await expect(old).resolves.toBeUndefined();
+    client.listQueuedSubmissions.mockRejectedValueOnce(Error("offline"));
+    await expect(result.current.refresh("t")).rejects.toThrow("offline");
+  });
+});
+
+it("does not report a stale edit as saved after a session closes", async () => {
+  const { result, client, finishAdd } = setup();
+  await act(async () => { result.current.add("t", input); });
+  await act(async () => { finishAdd(); });
+  let finish!: () => void;
+  Object.assign(client, { updateQueuedSubmission: () => new Promise<void>(resolve => { finish = resolve; }) });
+  let save!: Promise<void>;
+  await act(async () => { save = result.current.modify("t", result.current.get("t")[0]); });
+  act(() => result.current.clearThread("t"));
+  await act(async () => {
+    finish();
+    await expect(save).rejects.toThrow("重置");
+  });
+  expect(result.current.get("t")).toEqual([]);
+});
+
+it("does not publish new queue state on an empty history open or unchanged snapshot", async () => {
+  const { result, client } = setup();
+  const empty = result.current.queuedTurns;
+  await act(() => result.current.refresh("t"));
+  expect(result.current.queuedTurns).toBe(empty);
+  client.listQueuedSubmissions.mockResolvedValue({ nextCursor: null, data: [
+    { id: "m", clientUserMessageId: "u", responsesapiClientMetadata: null,
+      input: [{ type: "text", text: "draft", text_elements: [] }] },
+  ] });
+  await act(() => result.current.refresh("t"));
+  const snapshot = result.current.queuedTurns;
+  await act(() => result.current.refresh("t"));
+  expect(result.current.queuedTurns).toBe(snapshot);
+});
+
+it("coalesces queue notifications and waits for the latest snapshot before closing an edit", async () => {
+  const { result, client, finishAdd } = setup();
+  await act(async () => { result.current.add("t", input); });
+  await act(async () => { finishAdd(); });
+  const item = result.current.get("t")[0];
+  const edited = { id: "native", clientUserMessageId: item.id, responsesapiClientMetadata: null,
+    input: [{ type: "text" as const, text: "updated", text_elements: [] }] };
+  Object.assign(client, { updateQueuedSubmission: vi.fn().mockResolvedValue({ queuedSubmission: edited }) });
+  let finishRead!: () => void;
+  client.listQueuedSubmissions.mockClear()
+    .mockImplementationOnce(() => new Promise(resolve => { finishRead = () => resolve({ data: [], nextCursor: null }); }))
+    .mockResolvedValueOnce({ data: [edited], nextCursor: null });
+  const saved = vi.fn();
+  let refresh!: Promise<void>, save!: Promise<void>;
+  await act(async () => { refresh = result.current.refresh("t"); });
+  await act(async () => {
+    void result.current.refresh("t");
+    save = result.current.modify("t", { ...item, text: "updated" }).then(saved);
+  });
+  expect(saved).not.toHaveBeenCalled();
+  expect(result.current.get("t")[0].text).toBe(input.text);
+  await act(async () => { finishRead(); await Promise.all([save, refresh]); });
+  expect(client.listQueuedSubmissions).toHaveBeenCalledTimes(2);
+  expect(result.current.get("t")[0].text).toBe("updated");
+  expect(saved).toHaveBeenCalledOnce();
+});
+
+it("keeps attachment identity across snapshots but publishes a changed attachment", async () => {
+  const { result, client } = setup();
+  const snapshot = (path: string) => ({ nextCursor: null, data: [
+    { id: "m", clientUserMessageId: "u", responsesapiClientMetadata: null, input: [{ type: "localImage" as const, path }] },
+  ] });
+  client.listQueuedSubmissions.mockResolvedValue(snapshot("C:/a.png"));
+  await act(() => result.current.refresh("t"));
+  const rows = result.current.queuedTurns;
+  await act(() => result.current.refresh("t"));
+  expect(result.current.queuedTurns).toBe(rows);
+  client.listQueuedSubmissions.mockResolvedValueOnce(snapshot("C:/b.png"));
+  await act(() => result.current.refresh("t"));
+  expect(result.current.get("t")[0].images?.[0].path).toBe("C:/b.png");
+});
