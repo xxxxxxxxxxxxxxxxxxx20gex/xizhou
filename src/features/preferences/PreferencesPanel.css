@@ -147,8 +147,6 @@
 .channel-editor-actions > :first-child { margin-right: auto; }
 @media (max-width: 640px) { .settings-group-label { grid-column: 1/-1; } .channel-editor .preferences-field { grid-template-columns: minmax(0,1fr); } }
 .update-notice { flex: none; color: var(--accent-info); font-size: var(--text-meta); font-weight: 500; }
-.sidebar-footer > span { flex: 1; }
-.sidebar-footer strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preferences-about-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); color: var(--text-secondary); font-size: var(--text-ui); }
 .preferences-about-row a { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-height-compact); color: var(--accent-info); }
 .preferences-about-row svg { width: var(--icon-size-inline); height: var(--icon-size-inline); }

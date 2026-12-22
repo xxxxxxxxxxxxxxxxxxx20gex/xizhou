@@ -1,7 +1,7 @@
 # 栖舟 · xizhou Design Standard
 
 > Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
-> Last updated: 2026-12-19.
+> Last updated: 2026-12-22.
 
 ## Product Character
 
@@ -245,6 +245,7 @@ Radii:
 
 - The product title belongs to the frameless window title bar and is not repeated inside the sidebar.
 - Sidebar primary actions use borderless icon-and-label rows, not framed buttons.
+- Keep settings and app updates separate. Show a download icon only when an update exists. Reuse its hit area for progress, errors and the ready state. Installation always requires confirmation.
 - Place Plugins directly below New conversation, then Desktop pet. Open either page in the conversation area without replacing the draft. Keep GIF import, previews, display mode and playback rules on the pet page. Show rename and delete only for the selected custom clip. Keep per-event bindings in an expandable section under automatic playback. Give Plugins, MCP and Skills separate tabs, each with Built-in and Personal views and its own search. Show the effective scope of package overrides. Keep MCP accessible from the composer. Plugin marketplace management is outside the shell product surface.
 
 ## Panels, Menus, And Dialogs

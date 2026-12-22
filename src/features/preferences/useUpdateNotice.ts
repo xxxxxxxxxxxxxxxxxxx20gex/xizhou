@@ -39,7 +39,7 @@ async function close(resource?: Resource | null) {
   catch (error) { console.warn("更新资源释放失败", error); }
 }
 
-// Progress should only rerender the open About page, not the whole workbench.
+// Only the sidebar progress icon and the open About page subscribe to byte updates.
 function createProgress() {
   let snapshot: Progress = [0, null];
   const listeners = new Set<() => void>();

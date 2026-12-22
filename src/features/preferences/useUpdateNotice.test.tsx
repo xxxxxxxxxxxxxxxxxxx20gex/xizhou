@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { check } from "@tauri-apps/plugin-updater";
 import { invoke, isTauri, Resource } from "@tauri-apps/api/core";
 import { APP_VERSION } from "../../shared/appVersion";
+import { SidebarFooter } from "../app/SidebarFooter";
 import { useUpdateNotice } from "./useUpdateNotice";
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: vi.fn() }));
@@ -95,6 +96,31 @@ it("releases an in-flight result after unmount without persisting its notice", a
 function release(version = "1.0.0") {
   return { version, rid: 12, body: "升级前请备份。", close: vi.fn() } as unknown as NonNullable<Awaited<ReturnType<typeof check>>>;
 }
+
+it("downloads from the sidebar once, shows progress and never installs on a second click", async () => {
+  const open = vi.fn();
+  function Footer() {
+    return <SidebarFooter updates={useUpdateNotice()} channel="测试" openPreferences={open} />;
+  }
+  vi.mocked(check).mockResolvedValue(release());
+  let finish!: (rid: number) => void;
+  vi.mocked(invoke).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  render(<Footer />);
+  expect(screen.queryByRole("button", { name: /下载更新/ })).toBeNull();
+  await advance(20_000);
+  fireEvent.click(screen.getByRole("button", { name: "打开设置" }));
+  expect(open).toHaveBeenLastCalledWith("personalization");
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /下载更新 · v1.0.0/ })));
+  expect(open).toHaveBeenLastCalledWith("about");
+  expect(invoke).toHaveBeenCalledWith("download_update", expect.objectContaining({ rid: 12 }));
+  const { onProgress } = vi.mocked(invoke).mock.calls[0][1] as { onProgress: { onmessage: (data: number[]) => void } };
+  act(() => onProgress.onmessage([20, 40]));
+  fireEvent.click(screen.getByRole("button", { name: /正在下载更新 50%/ }));
+  await act(async () => finish(7));
+  fireEvent.click(screen.getByRole("button", { name: /更新已就绪/ }));
+  expect(open).toHaveBeenCalledTimes(4);
+  expect(invoke).toHaveBeenCalledOnce();
+});
 
 it("keeps opt-ins across restarts, downloads only when enabled and never auto-installs", async () => {
   const first = renderHook(useUpdateNotice);

@@ -7,7 +7,6 @@ import {
   MessageCircle,
   PanelLeft,
   PanelRight,
-  Settings,
   Boxes,
 } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -32,6 +31,7 @@ import { ModelQuickPicker } from "./features/models/ModelQuickPicker";
 import { ModelSettingsPanel } from "./features/models/ModelSettingsPanel";
 import { PreferencesPanel } from "./features/preferences/PreferencesPanel";
 import { ContentWidthMenu } from "./features/layout/ContentWidthMenu";
+import { SidebarFooter } from "./features/app/SidebarFooter";
 import { useUpdateNotice } from "./features/preferences/useUpdateNotice";
 import { RuntimeNoticeBanner } from "./features/runtime/RuntimeNoticeBanner";
 import { visibleMainThread } from "./features/threads/historyGroups";
@@ -307,11 +307,7 @@ function App() {
           <WorkspaceHistory key={session.codexHome} session={session} projects={sidebarProjects}
             defaultProjectRoots={defaultProjectDirectory?.rootPaths} indicator={indicator}
             positions={positions} setMainView={setMainView} />
-          <button className="sidebar-footer" onClick={() => openPreferences(updateNotice.badge ? "about" : "personalization")} aria-label={updateNotice.phase === "ready" ? "打开设置，更新已就绪" : updateNotice.version ? "打开设置，有新版本" : "打开设置"} title="设置">
-            <Settings aria-hidden="true" />
-            <span><strong>{activeChannel(settings)?.name ?? "未配置渠道"}</strong></span>
-            {updateNotice.badge && <small className="update-notice">{updateNotice.badge}</small>}
-          </button>
+          <SidebarFooter channel={activeChannel(settings)?.name ?? "未配置渠道"} updates={updateNotice} openPreferences={openPreferences} />
         </aside>
 
         <div

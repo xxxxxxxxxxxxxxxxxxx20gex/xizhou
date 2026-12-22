@@ -3,7 +3,7 @@
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
 - 最近变更：已读的完成或已停止会话不亮点。托盘首颗红点居中，任务栏首颗红点靠近标志上方。
-- 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
+- 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-22
 
 ## 内置 UI 插件与桌宠
@@ -32,6 +32,7 @@
 - 默认窗口：启动最大化；标题栏还原按钮和双击共用 `toggle_window_maximized`，按当前显示器工作区宽、高的 85% 居中。最小外框为 900×640 逻辑像素，换算 DPI 并受工作区上限约束。普通窗口跨显示器、DPI 或工作区变化时只校正不再适配的边界，最大化／最小化时暂缓；不保存退出位置和大小。原生拖拽／快捷键还原沿用 Windows 保存位置。自绘标题栏不保证 Windows 11 Snap Layout 悬停菜单。
 - 设置：提供个性化、外观、模型渠道、运行环境、诊断、关于六类；侧栏分为偏好／连接与系统。个性化与外观显示共享保存动作，其他分类仅关闭或执行本页操作；高级设置和主设置均支持焦点循环和 Escape。渠道编辑替换列表；切换分类或关闭设置会丢弃未保存的渠道草稿。模型与凭据事务见 [模型配置](model-config-status.md)。
 - 沙箱配置：已就绪时隐藏管理员配置入口和旧错误；未配置或需要更新时才显示入口。提交后禁止重复操作，以 Runtime 完成通知为准，关闭设置不丢进度。失败时提供重试和可展开的错误详情；状态查询失败显示“未确认”。
+- [左下角设置按钮](../../src/features/app/SidebarFooter.tsx)始终进入个性化。发现栖舟新版本时旁边出现下载按钮，点击打开「关于」并发起下载。下载中显示进度环，下载就绪或失败时点击只查看详情。进度单独订阅，不触发工作台逐帧更新。
 - [更新控制器](../../src/features/preferences/useUpdateNotice.ts)随主窗口运行。默认自动检查、不开启自动下载；启动后延迟 20 秒检查，窗口隐藏时跳过，恢复可见时按间隔判断。自动检查按应用版本限频 24 小时，失败也限频。手动检查只展示结果；下载前重新检查，目标版本变化需重新确认。安装只由用户点击触发，核对主会话、侧聊、插件任务、待发队列与沙箱，期间暂停提交，失败后恢复并显示错误。
 - Studio Notebook 新配置默认浅色，保留已有偏好。主界面与右键 Portal 共用主题并可跟随系统。`contentWidth` 与主题共用本地个性化设置，顶栏和设置页分别更新自己的字段。缺失或未知档位按标准显示；独立侧聊、文件预览和对话框不继承主栏宽度。宽度保存失败保留原档，菜单内可重试；菜单已收起时在按钮下方短暂提示，不抢焦点。
 - Windows 名称：产品名、文件描述和发布者为“栖舟”。安装路径、旧注册键与快捷方式归属见[安装兼容说明](../../src-tauri/installer/README.md)。从 v0.4.0 起，普通安装创建快捷方式时也会检查同名冲突。

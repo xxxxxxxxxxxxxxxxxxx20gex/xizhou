@@ -104,11 +104,17 @@ try {
         assert(Math.abs(text.y + text.height / 2 - (box.y + box.height / 2)) < 1, 'mode label must be vertically centered');
       }
       await screenshot(page.locator('.conversation-empty'), `${theme}-${width}.png`);
-      const settingsButton = page.getByRole('button',{name:'打开设置，有新版本'});
-      assert(await settingsButton.locator('.update-notice').isVisible());
+      const settingsButton = page.getByRole('button',{name:'打开设置', exact:true});
+      const updateButton = page.getByRole('button',{name:'下载更新 · v1.2.3'});
+      const settingsBox = await settingsButton.boundingBox(), updateBox = await updateButton.boundingBox();
+      assert(updateBox.width >= 28 && updateBox.height >= 28);
+      assert(settingsBox.x + settingsBox.width <= updateBox.x);
+      assert.equal(await settingsButton.locator('button').count(),0);
       assert(await settingsButton.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await settingsButton.click();
       const dialog = page.getByRole('dialog',{name:'设置'});
+      await dialog.getByRole('button',{name:'个性化'}).waitFor();
+      await dialog.getByRole('button',{name:/关于/}).click();
       await dialog.getByText('新版本 v1.2.3').waitFor();
       await dialog.getByRole('button',{name:'外观'}).click();
       await dialog.getByRole('radio',{name:/浅色/}).check();
