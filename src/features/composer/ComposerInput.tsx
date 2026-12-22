@@ -90,9 +90,15 @@ export function ComposerInput({ inputRef, value, skills, placeholder, controls, 
       }
     }
     if (input.dataset.manualHeight && (value || inline.length)) return;
-    delete input.dataset.manualHeight;
-    input.style.height = "auto";
-    input.style.height = input.scrollHeight + "px";
+    if (input.dataset.manualHeight) {
+      delete input.dataset.manualHeight;
+      input.style.removeProperty("height");
+    }
+    // Older WebView2 builds need an explicit textarea height.
+    if (input instanceof HTMLTextAreaElement && !CSS.supports("field-sizing", "content")) {
+      input.style.height = "auto";
+      input.style.height = input.scrollHeight + "px";
+    }
   }, [inputRef, value, inline]);
 
   const shared = {

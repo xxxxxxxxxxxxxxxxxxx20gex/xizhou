@@ -1,3 +1,5 @@
+.composer textarea.composer-input { field-sizing: content; }
+
 .composer div.composer-input {
   padding: 2px var(--control-height-compact) 2px 2px;
   white-space: pre-wrap;

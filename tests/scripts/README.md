@@ -57,7 +57,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 | `pnpm test:history-projects` | 1437 | 普通对话跨目录分组、项目嵌套、排序、置顶、移除与重新添加、刷新保序。 |
 | `pnpm test:conversation-history` | 1435 | 上翻锚点、按需读取、局部重试、搜索原文、保留草稿和回到最新。 |
 | `pnpm test:history-order-layout` | 1436 | 会话拖拽与键盘排序、状态圆点、悬停提示、未读菜单、取消、焦点与边缘滚动。 |
-| `pnpm test:composer-layout` | 1435 | 输入区缩放、栖舟办公与单项技能的行内删除及光标恢复、队列、权限、菜单与焦点、系统减少动态效果时停止键描边仍移动及应用关闭动画后静止，以及窄输入框中图片和文件移除的点击区与键盘操作。 |
+| `pnpm test:composer-layout` | 1435 | 输入区随宽度换行、手动调高与取消、栖舟办公与单项技能的行内删除及光标恢复、队列、权限、菜单与焦点、系统减少动态效果时停止键描边仍移动及应用关闭动画后静止，以及窄输入框中图片和文件移除的点击区与键盘操作。 |
 | `pnpm test:composer-timeline-layout` | 1436 | 三档宽度下输入框与回合对齐，拖高输入框后的导航命中、滚动轨道、最新回复避让与历史锚点。 |
 | `pnpm test:side-chat-layout` | 1436 | 侧聊输入框上边框拖动与键盘调高、选模、推理强度、恢复跟随、焦点、切换保留、草稿、后台回复、关闭／重置、滚动和错误提示。 |
 | `pnpm test:async-question-layout` | 1436 | 选项、自由输入、提交锁定和键盘操作。 |

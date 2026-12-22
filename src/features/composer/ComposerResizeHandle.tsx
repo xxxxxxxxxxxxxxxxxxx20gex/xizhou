@@ -8,7 +8,7 @@ interface Props {
 }
 
 export function ComposerResizeHandle({ inputRef, variant = "grip" }: Props) {
-  const drag = useRef<{ id: number; y: number; height: number; restoreFocus: boolean } | null>(null);
+  const drag = useRef<{ id: number; y: number; height: number; autoHeight?: string; restoreFocus: boolean } | null>(null);
   const [percent, setPercent] = useState(0);
 
   function resize(height: number) {
@@ -38,6 +38,7 @@ export function ComposerResizeHandle({ inputRef, variant = "grip" }: Props) {
       event.preventDefault();
       drag.current = {
         id: event.pointerId, y: event.clientY, height: input.getBoundingClientRect().height,
+        autoHeight: variant === "grip" && !input.dataset.manualHeight ? input.style.height : undefined,
         restoreFocus: variant === "edge" && document.activeElement === input,
       };
       event.currentTarget.focus({ preventScroll: true });
@@ -52,7 +53,11 @@ export function ComposerResizeHandle({ inputRef, variant = "grip" }: Props) {
     },
     onKeyDown(event) {
       if (event.key === "Escape" && drag.current) {
-        resize(drag.current.height);
+        const input = inputRef.current;
+        if (input && drag.current.autoHeight !== undefined) {
+          delete input.dataset.manualHeight;
+          input.style.height = drag.current.autoHeight;
+        } else resize(drag.current.height);
         finish(event.currentTarget);
         event.preventDefault();
         event.stopPropagation();

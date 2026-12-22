@@ -160,7 +160,18 @@ try {
       await queue.waitFor({state:'detached'});
       assert.deepEqual(await stop.boundingBox(), beforeStop);
       assert.equal(await page.evaluate(()=>!!(window.interrupted || window.guided)),false);
-      await page.locator('.composer-input').fill('');
+      const draft = page.locator('.composer-input');
+      await draft.fill('输入框需要随列宽自动换行。'.repeat(8));
+      const wide = await draft.evaluate(el => el.clientHeight);
+      await composer.evaluate(el => { el.style.width = '320px'; });
+      const narrow = await draft.evaluate(el => [el.clientHeight, el.scrollHeight]);
+      assert(narrow[0] > wide && narrow[0] === narrow[1], 'draft should grow when the column narrows');
+      await composer.evaluate(el => { el.style.width = ''; });
+      assert.equal(await draft.evaluate(el => el.clientHeight), wide);
+      await draft.fill('一行内容\n'.repeat(25));
+      assert.equal(await draft.evaluate(el => el.clientHeight), 320);
+      await draft.fill('');
+      assert.equal(await draft.evaluate(el => el.clientHeight), 64);
       const usage = page.locator('.context-usage');
       assert.equal(await usage.innerText(),'12%');
       await usage.hover();
@@ -227,11 +238,23 @@ try {
     await page.keyboard.press("Escape");
     await page.mouse.up();
     assert.equal(await input.evaluate(el => el.getBoundingClientRect().height), inputBefore.height);
+    const multipleLines = '一行内容\n'.repeat(6);
+    await input.fill(multipleLines);
+    assert(await input.evaluate(el => el.clientHeight > 100 && el.clientHeight === el.scrollHeight),
+      'cancelling a drag should restore automatic height');
+    await input.fill('');
     await handle.focus();
     await page.keyboard.press("ArrowUp");
     assert.equal(await input.evaluate(el => el.getBoundingClientRect().height), inputBefore.height + 16);
-    await page.keyboard.press("ArrowDown");
+    await input.fill(multipleLines);
+    assert.equal(await input.evaluate(el => el.clientHeight), inputBefore.height + 16);
+    await handle.press("ArrowDown");
     assert.equal(await input.evaluate(el => el.getBoundingClientRect().height), inputBefore.height);
+    await input.fill('');
+    await input.fill(multipleLines);
+    assert(await input.evaluate(el => el.clientHeight > 100 && el.clientHeight === el.scrollHeight),
+      'clearing a draft should release the manual height');
+    await input.fill('');
     await page.mouse.move(grip.x + 14, grip.y + 14);
     await page.mouse.down();
     await page.mouse.move(grip.x + 14, grip.y - 350, {steps:8});
