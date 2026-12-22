@@ -150,11 +150,12 @@ function Answer({ text, active, onOpenPath, onOpenError }: Pick<Props, "active" 
   // visible in the same commit; a continuous stream must not defer forever.
   const pending = active && !!shown && text !== shown && text.startsWith(shown);
   const flush = useEffectEvent(() => setShown(text));
+  // A delta can land in the same render as a flush, keeping pending true.
   useEffect(() => {
     if (!pending) return;
     const timer = window.setTimeout(flush, 40);
     return () => window.clearTimeout(timer);
-  }, [pending]);
+  }, [pending, shown]);
   if (!pending && text !== shown) setShown(text);
   return <AnswerMarkdown className="agent-response" onOpenPath={onOpenPath} onOpenError={onOpenError}>
     {pending ? shown : text}

@@ -62,6 +62,25 @@ describe("ConversationTimeline native scroll controller", () => {
     expect(answer()).toBe("回答 替换后结束");
   });
 
+  it("continues refreshing when a new delta shares the timer's render batch", () => {
+    const stream = (text: string) => <ConversationTimeline running
+      turns={[{ ...turn("1", text, true), status: "inProgress" }]} />;
+    const view = render(stream("甲"));
+    const answer = () => view.container.querySelector(".agent-response")?.textContent;
+    view.rerender(stream("甲乙"));
+    act(() => {
+      vi.advanceTimersByTime(40);
+      view.rerender(stream("甲乙丙"));
+    });
+    expect(answer()).toBe("回答 甲乙");
+    act(() => vi.advanceTimersByTime(40));
+    expect(answer()).toBe("回答 甲乙丙");
+    view.rerender(stream("甲乙丙丁"));
+    view.unmount();
+    act(() => vi.advanceTimersByTime(40));
+    expect(answer()).toBeUndefined();
+  });
+
   it("uses the current fork handler for an unchanged historical turn", () => {
     const first = vi.fn(), next = vi.fn();
     const turns = [turn("1", "问题", true)];
