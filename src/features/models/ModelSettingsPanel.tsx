@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, X } from "lucide-react";
 import type { Model } from "../../generated/app-server/v2/Model";
+import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import { useSettingsDialog } from "../../shared/useSettingsDialog";
 import { errorMessage } from "../../shared/errors";
 import { modelPreferences } from "./modelPreferences";
@@ -63,12 +64,21 @@ export function ModelSettingsPanel({
   const [draft, setDraft] = useState(settings);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
-  const choicesRef = useRef<HTMLDetailsElement>(null);
+  const [choosing, setChoosing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const picker = useDismissiblePopover<HTMLDivElement>({ open: choosing, onClose: () => setChoosing(false) });
   const dialogRef = useSettingsDialog(() => { if (!saving) onClose(); });
+  useEffect(() => {
+    if (!choosing) return;
+    const list = picker.current?.querySelector(".model-picker-options");
+    (list?.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? list?.querySelector("button"))?.focus();
+  }, [choosing, picker]);
+
   const models = useMemo(() => loadModels(), [loadModels]);
   const channelId = draft.route?.channelId ?? providerSettings.activeChannelId ?? "";
   const channel = providerSettings.channels.find(item => item.id === channelId);
   const id = draft.route?.originalId ?? draft.modelId;
+  const label = modelLabel(draft);
   const route = channel?.catalog.kind === "gateway" ? channel.catalog.models.find(item => item.id === id) : undefined;
   const selected = models.find(item => item.model === draft.modelId);
   const protocol = selected?.protocol ?? "responses";
@@ -121,20 +131,25 @@ export function ModelSettingsPanel({
             <div className="channel-picker-header"><h3>新对话默认模型</h3>
               <button className="channel-picker-manage secondary-button" onClick={onManageChannels}>管理渠道<ArrowRight aria-hidden="true" /></button>
             </div>
-            <details ref={choicesRef} className="field channel-models">
-              <summary title={modelLabel(draft)}><span>{modelLabel(draft)}</span><ChevronDown aria-hidden="true" /></summary>
-              <ModelChoices items={models} selectedId={draft.modelId} onChoose={model => {
-                if (draft.modelId !== model.model) {
-                  setDraft(model.defaults);
-                  setEditedEffort(undefined);
-                }
-                const details = choicesRef.current;
-                if (details) {
-                  details.open = false;
-                  details.querySelector("summary")?.focus();
-                }
-              }} />
-            </details>
+            <div ref={picker} className="channel-models model-picker-anchor" onKeyDown={event => {
+              if (choosing && event.key === "Tab") setChoosing(false);
+            }}>
+              <button type="button" ref={trigger} className="channel-model-trigger" title={label}
+                aria-label={`新对话默认模型：${label}`} aria-haspopup="dialog" aria-expanded={choosing}
+                onClick={() => setChoosing(!choosing)}>
+                <span>{label}</span><ChevronDown aria-hidden="true" />
+              </button>
+              {choosing && <div className="model-picker-popover" role="dialog" aria-label="新对话默认模型">
+                <ModelChoices items={models} selectedId={draft.modelId} onChoose={model => {
+                  if (draft.modelId !== model.model) {
+                    setDraft(model.defaults);
+                    setEditedEffort(undefined);
+                  }
+                  setChoosing(false);
+                  trigger.current?.focus();
+                }} />
+              </div>}
+            </div>
           </section>
           {(efforts.length > 0 || tiers.length > 0) && <section className="model-settings-group">
             <h3>回答偏好</h3>

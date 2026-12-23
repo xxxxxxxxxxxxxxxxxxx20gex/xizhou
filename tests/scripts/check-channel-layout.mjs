@@ -144,6 +144,20 @@ ${fixture}
 window.show("providers");
 </script></body></html>` }));
 
+const modelTrigger = page.getByRole("button", { name: /^新对话默认模型：/ });
+const modelList = page.getByRole("dialog", { name: "新对话默认模型", exact: true });
+
+function modelLayout() {
+  return page.locator(".settings-modal").evaluate(modal => {
+    const body = modal.querySelector(".settings-body");
+    const controls = modal.querySelectorAll("header, .channel-model-trigger, .model-settings-group h3, footer button");
+    return {
+      bounds: [modal, ...controls].map(el => el.getBoundingClientRect().toJSON()),
+      scroll: [body.scrollTop, body.scrollHeight, body.clientHeight],
+    };
+  });
+}
+
 async function assertSurface(kind, viewport) {
   const label = kind === "providers" ? "模型渠道" : "模型与回答偏好";
   await page.getByText(label).first().waitFor();
@@ -197,21 +211,41 @@ try {
           const managed = await page.evaluate(() => window.__managed ?? 0);
           await page.keyboard.press("Enter");
           assert.equal(await page.evaluate(() => window.__managed), managed + 1);
-          await dialog.locator(".channel-models summary").click();
+          const layout = await modelLayout();
+          await modelTrigger.click();
+          assert.deepEqual(await modelLayout(), layout, "opening the list must not move the dialog or its actions");
           assert.equal(await dialog.getByRole("searchbox").count(),0);
-          const choice = dialog.locator(".channel-models button").nth(1);
+          const choice = modelList.getByRole("button", { name: "deepseek-flash" });
           assert.equal((await choice.boundingBox()).height, 32);
           assert.equal(await dialog.getByText(/DeepSeek 官方|备用中转|OpenAI 官方/).count(),0);
           assert.deepEqual(await dialog.locator(".model-choice-name").allTextContents(),["gpt-5.6-sol","deepseek-flash"]);
           assert.equal(await dialog.getByText(/#\d|xz-/).count(),0);
+          await page.keyboard.press("ArrowDown");
+          assert(await choice.evaluate(el => el === document.activeElement));
+          await page.keyboard.press("Escape");
+          assert(await modelTrigger.evaluate(el => el === document.activeElement));
+          assert.deepEqual(await modelLayout(), layout, "dismissing the list must preserve positions");
+          for (const key of ["Tab", "Shift+Tab"]) {
+            await modelTrigger.press("Enter");
+            await modelList.waitFor();
+            await page.keyboard.press(key);
+            await modelList.waitFor({ state: "hidden" });
+            assert(await dialog.evaluate(el => el.contains(document.activeElement)), `${key} must stay in settings`);
+          }
+          await modelTrigger.click();
+          await dialog.getByRole("heading", { name: "模型与回答偏好" }).click();
+          assert.equal(await modelList.count(), 0);
+          await modelTrigger.click();
           await choice.click();
-          assert.equal(await dialog.locator("summary").innerText(), "deepseek-flash");
+          assert.equal(await modelTrigger.innerText(), "deepseek-flash");
+          assert.deepEqual(await modelLayout(), layout, "fewer preference rows must not move the footer");
           await assertSurface(kind, viewport);
           const save = dialog.locator('footer .primary-button');
           assert.equal(await dialog.getByRole("status").count(), 0);
           assert.equal(await dialog.getByText(/回答详细程度|推理摘要|服务层级/).count(),0);
-          await dialog.locator(".channel-models summary").click();
-          await dialog.locator(".channel-models button").first().click();
+          await modelTrigger.click();
+          await modelList.getByRole("button", { name: "gpt-5.6-sol" }).click();
+          assert.deepEqual(await modelLayout(), layout, "restoring all preferences must keep the dialog anchored");
           await dialog.getByRole("button", {name:"适中"}).click();
           const reads = await page.evaluate(() => window.panelReads);
           const bounds = await dialog.boundingBox();
@@ -436,14 +470,20 @@ try {
         }
       }
       await page.evaluate(() => window.show("relay"));
-      await page.locator(".channel-models summary").click();
+      await modelTrigger.waitFor();
+      const relayLayout = await modelLayout();
+      await modelTrigger.click();
       assert.equal(await page.getByRole("searchbox").count(),0);
       assert.equal(await page.locator(".model-choice-name").count(),50);
       await page.getByText("显示更多模型").click();
+      assert.deepEqual(await modelLayout(), relayLayout, "long lists must scroll independently");
+      const menu = await modelList.boundingBox();
+      assert(menu.y + menu.height <= (await page.locator(".settings-modal footer").boundingBox()).y, "list must clear the footer");
       await screenshot(page, `advanced-models-${theme}-${width}.png`);
       await page.getByRole("button",{name:"Relay-90",exact:true}).press("Enter");
-      assert.equal(await page.locator(".channel-models summary").innerText(), "Relay-90");
-      assert(await page.locator(".channel-models summary").evaluate(el=>el===document.activeElement));
+      assert.equal(await modelTrigger.innerText(), "Relay-90");
+      assert(await modelTrigger.evaluate(el=>el===document.activeElement));
+      assert.deepEqual(await modelLayout(), relayLayout);
       await page.getByRole('button',{name:'保存配置'}).click();
       await page.waitForFunction(() => window.chosen === "Relay-90" && !window.finishRestart);
       for (const scope of ["quick","侧聊","工坊"]) {

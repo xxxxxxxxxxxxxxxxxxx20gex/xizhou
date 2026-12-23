@@ -90,13 +90,35 @@ describe("ModelSettingsPanel", () => {
     ] });
     const { onSave } = renderPanel({ settings: directory.defaultModel, loadModels: directory.choices, switchDisabled: true });
     expect(screen.queryByLabelText("渠道选择")).toBeNull();
-    fireEvent.click(screen.getByText("custom-model", { selector: "summary span" }));
+    const trigger = screen.getByRole("button", { name: "新对话默认模型：custom-model" });
+    fireEvent.click(trigger);
     expect(screen.queryByText("OpenAI 官方")).toBeNull();
     expect(screen.queryByLabelText("筛选渠道")).toBeNull();
     expect(onSave).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: /deepseek-flash/ }));
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
     expect(onSave).toHaveBeenCalledWith({ conversation: deepSeekChannel.conversation, channelId: openAiChannel.id, requiresRestart: false });
+  });
+
+  it("dismisses the model list before the settings dialog and keeps unsaved preferences", async () => {
+    const onClose = vi.fn();
+    const { onSave } = renderPanel({ onClose });
+    fireEvent.click(await screen.findByTitle("high"));
+    const trigger = screen.getByRole("button", { name: "新对话默认模型：custom-model" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const selected = screen.getByRole("button", { name: "custom-model" });
+    expect(document.activeElement).toBe(selected);
+    fireEvent.keyDown(selected, { key: "Escape" });
+    expect(document.activeElement).toBe(trigger);
+    expect(screen.queryByRole("dialog", { name: "新对话默认模型" })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTitle("high").getAttribute("aria-pressed")).toBe("true");
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("ignores late catalog failures while saving and keeps the real failure on screen", async () => {
