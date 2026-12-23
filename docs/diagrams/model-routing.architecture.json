@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "7fa7f0b85f93dd0c2a4d2a1ec7c2033e24ded65b"
+      "revision": "298d093b584549a52f834c1903d444c76ecd2697"
     },
     "locale": "zh-CN",
     "output": "model-routing.html",
@@ -56,11 +56,11 @@
         },
         {
           "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 61,
+          "line": 87,
           "end_line": 97
         }
       ],
-      "explanation": "启动时读取渠道及凭据快照，保留原版执行核心。按连接方式选择直连或启动本机组件。"
+      "explanation": "按配置启动唯一的 Codex Core 和可选的本机组件。已知官方地址只替换路径，主机和密钥仍属于原渠道。"
     },
     {
       "id": "vault",
@@ -97,8 +97,8 @@
       "sources": [
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 306,
-          "end_line": 329
+          "line": 308,
+          "end_line": 331
         },
         {
           "path": "tests/scripts/probe-model-bridge.mjs",
@@ -123,8 +123,8 @@
       "sources": [
         {
           "path": "bridge/main.go",
-          "line": 78,
-          "end_line": 110
+          "line": 79,
+          "end_line": 111
         },
         {
           "path": "bridge/routing.go",
@@ -144,25 +144,25 @@
       "type": "external",
       "icon": "gateway",
       "label": "渠道服务端",
-      "sublabel": "所选渠道的模型接口",
+      "sublabel": "同站目录与推理接口",
       "sources": [
         {
           "path": "bridge/protocols.go",
           "line": 38,
-          "end_line": 64
+          "end_line": 70
         },
         {
           "path": "bridge/protocols.go",
-          "line": 66,
-          "end_line": 125
+          "line": 72,
+          "end_line": 131
         },
         {
-          "path": "tests/scripts/bridge-routing.mjs",
-          "line": 25,
-          "end_line": 44
+          "path": "src/features/models/compatibleServices.json",
+          "line": 1,
+          "end_line": 27
         }
       ],
-      "explanation": "已知官方入口按所选协议定位实际路径。中转站保留配置的地址前缀和原始模型 ID。不同站点的同名模型可以并发使用。"
+      "explanation": "智谱与百炼按服务地址和型号匹配同站路径。中转站沿用配置的地址前缀、原始 ID 和自身声明。"
     }
   ],
   "boundaries": [
@@ -248,13 +248,13 @@
       "citations": [
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 364,
-          "end_line": 378
+          "line": 366,
+          "end_line": 380
         },
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 291,
-          "end_line": 298
+          "line": 293,
+          "end_line": 300
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
@@ -272,8 +272,8 @@
       "citations": [
         {
           "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 61,
-          "end_line": 68
+          "line": 63,
+          "end_line": 70
         },
         {
           "path": "src-tauri/src/app_server/mod.rs",
@@ -282,7 +282,7 @@
         },
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 306,
+          "line": 287,
           "end_line": 321
         }
       ],
@@ -297,18 +297,18 @@
       "citations": [
         {
           "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 61,
-          "end_line": 68
+          "line": 63,
+          "end_line": 70
         },
         {
           "path": "src-tauri/src/config/gateway.rs",
-          "line": 96,
-          "end_line": 102
+          "line": 141,
+          "end_line": 146
         },
         {
           "path": "bridge/main.go",
-          "line": 199,
-          "end_line": 212
+          "line": 200,
+          "end_line": 213
         }
       ],
       "detail": "多渠道、任一非 Responses 模型或同一模型支持多个接口时，请求发往本机组件。"
@@ -331,12 +331,12 @@
           "end_line": 56
         },
         {
-          "path": "bridge/forward.go",
-          "line": 100,
-          "end_line": 128
+          "path": "src/features/models/compatibleServices.ts",
+          "line": 44,
+          "end_line": 62
         }
       ],
-      "detail": "还原原始模型 ID。仅转发至本次指定的接口，失败不自动换站或换协议。"
+      "detail": "仅向本次指定的接口转发，失败不改站点或协议。官方地址按支持清单选路，中转站不套用原厂规则。"
     },
     {
       "id": "bootstrap",
@@ -347,20 +347,21 @@
       "citations": [
         {
           "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 61,
-          "end_line": 97
+          "line": 63,
+          "end_line": 101
+        },
+        {
+          "path": "src-tauri/src/config/gateway.rs",
+          "line": 99,
+          "end_line": 138
         },
         {
           "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 106,
-          "end_line": 117
-        },
-        {
-          "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 136,
-          "end_line": 157
+          "line": 140,
+          "end_line": 161
         }
-      ]
+      ],
+      "detail": "通过管道下发路由、同站接口路径与密钥。Core 只接收本机组件的临时令牌。"
     },
     {
       "id": "discovery",
@@ -371,21 +372,21 @@
       "citations": [
         {
           "path": "src-tauri/src/channel_probe.rs",
-          "line": 263,
-          "end_line": 282
+          "line": 113,
+          "end_line": 144
         },
         {
           "path": "src-tauri/src/channel_probe/directory.rs",
-          "line": 102,
-          "end_line": 123
+          "line": 104,
+          "end_line": 127
         },
         {
           "path": "src/features/models/modelProtocols.ts",
-          "line": 56,
-          "end_line": 75
+          "line": 59,
+          "end_line": 76
         }
       ],
-      "detail": "合并同一 ID 已声明的接口。密钥目录优先。目录格式只作提示，原厂范围只对已知官方地址生效。"
+      "detail": "智谱与百炼按配置的主机读取各自的模型目录。优先使用密钥目录的声明，只有官方服务才使用核对过的型号和地域范围。"
     },
     {
       "id": "events",

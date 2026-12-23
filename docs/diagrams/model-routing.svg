@@ -4,8 +4,9 @@
         <desc id="archify-diagram-description">由 Archify 生成的架构图。
 direct · core → upstream · 单站 Responses 直连 — 仅未启用渠道标识、所有模型都只使用 Responses 时直连。多接口模型即使首选 Responses 也使用本机组件。
 local · core → bridge · 多站、转换或多接口 — 多渠道、任一非 Responses 模型或同一模型支持多个接口时，请求发往本机组件。
-forward · bridge → upstream · Responses 透传或转换 — 还原原始模型 ID。仅转发至本次指定的接口，失败不自动换站或换协议。
-discovery · host → upstream · 读取模型目录 — 合并同一 ID 已声明的接口。密钥目录优先。目录格式只作提示，原厂范围只对已知官方地址生效。</desc>
+forward · bridge → upstream · Responses 透传或转换 — 仅向本次指定的接口转发，失败不改站点或协议。官方地址按支持清单选路，中转站不套用原厂规则。
+bootstrap · host → bridge · 管道传路由与密钥 — 通过管道下发路由、同站接口路径与密钥。Core 只接收本机组件的临时令牌。
+discovery · host → upstream · 读取模型目录 — 智谱与百炼按配置的主机读取各自的模型目录。优先使用密钥目录的声明，只有官方服务才使用核对过的型号和地域范围。</desc>
         <style><![CDATA[
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
@@ -482,15 +483,15 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
           <path data-graph-role="automatic-crossover-underlay" d="M 262 299 L 262 323 Q 262 335 274 335 L 885 335 Q 897 335 897 323 L 897 292" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-detail="还原原始模型 ID。仅转发至本次指定的接口，失败不自动换站或换协议。" data-edge-id="forward" data-composition-points="262,299;262,335;897,335;897,292" data-composition-crossover="halo" data-composition-independent="true" d="M 262 299 L 262 323 Q 262 335 274 335 L 885 335 Q 897 335 897 323 L 897 292" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-detail="仅向本次指定的接口转发，失败不改站点或协议。官方地址按支持清单选路，中转站不套用原厂规则。" data-edge-id="forward" data-composition-points="262,299;262,335;897,335;897,292" data-composition-crossover="halo" data-composition-independent="true" d="M 262 299 L 262 323 Q 262 335 274 335 L 885 335 Q 897 335 897 323 L 897 292" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
           <path data-graph-role="automatic-crossover-underlay" d="M 476 135 L 476 144.88 Q 476 154 466.88 154 L 274 154 Q 262 154 262 166 L 262 219" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="host" data-edge-to="bridge" data-edge-label="管道传路由与密钥" data-edge-key="6" data-edge-id="bootstrap" data-composition-points="476,135;476,154;262,154;262,219" data-composition-crossover="halo" data-composition-independent="true" d="M 476 135 L 476 144.88 Q 476 154 466.88 154 L 274 154 Q 262 154 262 166 L 262 219" class="a-dashed" data-animate="edge" style="--step:6" stroke-width="1.5" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+          <path data-edge-from="host" data-edge-to="bridge" data-edge-label="管道传路由与密钥" data-edge-key="6" data-edge-detail="通过管道下发路由、同站接口路径与密钥。Core 只接收本机组件的临时令牌。" data-edge-id="bootstrap" data-composition-points="476,135;476,154;262,154;262,219" data-composition-crossover="halo" data-composition-independent="true" d="M 476 135 L 476 144.88 Q 476 154 466.88 154 L 274 154 Q 262 154 262 166 L 262 219" class="a-dashed" data-animate="edge" style="--step:6" stroke-width="1.5" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:7">
           <path data-graph-role="automatic-crossover-underlay" d="M 654 135 L 654 144.88 Q 654 154 663.12 154 L 885 154 Q 897 154 897 166 L 897 226" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="host" data-edge-to="upstream" data-edge-label="读取模型目录" data-edge-key="7" data-edge-detail="合并同一 ID 已声明的接口。密钥目录优先。目录格式只作提示，原厂范围只对已知官方地址生效。" data-edge-id="discovery" data-composition-points="654,135;654,154;897,154;897,226" data-composition-crossover="halo" data-composition-independent="true" d="M 654 135 L 654 144.88 Q 654 154 663.12 154 L 885 154 Q 897 154 897 166 L 897 226" class="a-dashed" data-animate="edge" style="--step:7" stroke-width="1.5" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+          <path data-edge-from="host" data-edge-to="upstream" data-edge-label="读取模型目录" data-edge-key="7" data-edge-detail="智谱与百炼按配置的主机读取各自的模型目录。优先使用密钥目录的声明，只有官方服务才使用核对过的型号和地域范围。" data-edge-id="discovery" data-composition-points="654,135;654,154;897,154;897,226" data-composition-crossover="halo" data-composition-independent="true" d="M 654 135 L 654 144.88 Q 654 154 663.12 154 L 885 154 Q 897 154 897 166 L 897 226" class="a-dashed" data-animate="edge" style="--step:7" stroke-width="1.5" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:8">
           <path data-graph-role="automatic-crossover-underlay" d="M 634 219 L 634 135" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -562,15 +563,15 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
           <text data-detail="fine" x="108" y="282.5" class="t-backend" font-size="10" text-anchor="start" data-card-width="162">本机回环 · 临时令牌</text>
         </g>
 
-        <g id="node-upstream" data-node-id="upstream" data-node-label="渠道服务端" tabindex="0" role="button" aria-label="聚焦渠道服务端，所选渠道的模型接口, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="所选渠道的模型接口" data-node-context="架构组件" data-node-card="">
-          <title>渠道服务端 · 所选渠道的模型接口 · 架构组件</title>
+        <g id="node-upstream" data-node-id="upstream" data-node-label="渠道服务端" tabindex="0" role="button" aria-label="聚焦渠道服务端，同站目录与推理接口, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="同站目录与推理接口" data-node-context="架构组件" data-node-card="">
+          <title>渠道服务端 · 同站目录与推理接口 · 架构组件</title>
           <rect x="883" y="226" width="206" height="66" rx="8" class="c-mask"/>
           <rect x="883" y="226" width="206" height="66" rx="8" class="c-external" data-animate="node" style="--step:4" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="gateway" class="semantic-sigil s-external" transform="translate(895 251) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M2 14V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v10M5 14V5h6v9M1 14h5m4 0h5"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="921" y="259" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">渠道服务端</text>
-          <text data-detail="context" x="921" y="275" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">所选渠道的模型接口</text>
+          <text data-detail="context" x="921" y="275" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">同站目录与推理接口</text>
         </g>
 
         <!-- Connection labels -->
@@ -594,15 +595,15 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
           <rect x="304" y="248" width="138" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
           <text x="373" y="262" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="373" dy="0">多站、转换或多接口</tspan></text>
         </g>
-        <g data-detail="context" data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-detail="还原原始模型 ID。仅转发至本次指定的接口，失败不自动换站或换协议。" data-edge-id="forward">
+        <g data-detail="context" data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-detail="仅向本次指定的接口转发，失败不改站点或协议。官方地址按支持清单选路，中转站不套用原厂规则。" data-edge-id="forward">
           <rect x="736" y="324" width="152" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
           <text x="812" y="338" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="812" dy="0">Responses 透传或转换</tspan></text>
         </g>
-        <g data-detail="context" data-edge-from="host" data-edge-to="bridge" data-edge-label="管道传路由与密钥" data-edge-key="6" data-edge-id="bootstrap">
+        <g data-detail="context" data-edge-from="host" data-edge-to="bridge" data-edge-label="管道传路由与密钥" data-edge-key="6" data-edge-detail="通过管道下发路由、同站接口路径与密钥。Core 只接收本机组件的临时令牌。" data-edge-id="bootstrap">
           <rect x="200" y="171" width="124" height="22" rx="11" class="c-mask c-pill c-pill-dashed"/>
           <text x="262" y="185" class="t-edge-dashed" font-size="11" font-weight="500" text-anchor="middle"><tspan x="262" dy="0">管道传路由与密钥</tspan></text>
         </g>
-        <g data-detail="context" data-edge-from="host" data-edge-to="upstream" data-edge-label="读取模型目录" data-edge-key="7" data-edge-detail="合并同一 ID 已声明的接口。密钥目录优先。目录格式只作提示，原厂范围只对已知官方地址生效。" data-edge-id="discovery">
+        <g data-detail="context" data-edge-from="host" data-edge-to="upstream" data-edge-label="读取模型目录" data-edge-key="7" data-edge-detail="智谱与百炼按配置的主机读取各自的模型目录。优先使用密钥目录的声明，只有官方服务才使用核对过的型号和地域范围。" data-edge-id="discovery">
           <rect x="727" y="143" width="97" height="22" rx="11" class="c-mask c-pill c-pill-dashed"/>
           <text x="775.5" y="157" class="t-edge-dashed" font-size="11" font-weight="500" text-anchor="middle"><tspan x="775.5" dy="0">读取模型目录</tspan></text>
         </g>
