@@ -104,4 +104,19 @@ describe("cross-channel model directory", () => {
     expect(runtimeChange(single, { ...single, channels: [reordered] })).toBe(false);
     expect(runtimeChange(single, { ...single, channels: [{ ...relay, catalog: { kind: "gateway", models: [{id, protocol:"chat"}] } }] })).toBe(true);
   });
+
+  it("does not route a conversation to an unselected replacement or restart for menu-only changes", () => {
+    const relay: Channel = { ...a, catalog: { kind: "gateway", models: [
+      { id, protocol: "chat", source: "manual", replacementProtocols: ["claude"] },
+    ] } };
+    const saved = { ...both, channels: [relay] };
+    const directory = createModelDirectory(saved);
+    expect(directory.choices().map(item => item.protocol)).toEqual(["chat"]);
+    expect(directory.choices("claude")).toEqual([]);
+    expect(directory.resolve("xz.claude/" + id)).toBeNull();
+    const edited: Channel = { ...relay, catalog: { kind: "gateway", models: [
+      { id, protocol: "chat", source: "manual", replacementProtocols: ["responses"] },
+    ] } };
+    expect(runtimeChange(saved, { ...saved, channels: [edited] })).toBe(false);
+  });
 });

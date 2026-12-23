@@ -25,6 +25,12 @@ pub struct ModelRoute {
     pub protocol: Protocol,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub protocols: Vec<Protocol>,
+    #[serde(
+        default,
+        rename = "replacementProtocols",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub replacement_protocols: Option<Vec<Protocol>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -49,6 +55,7 @@ impl ModelRoute {
             id,
             protocol,
             protocols: Vec::new(),
+            replacement_protocols: None,
             effort: None,
             source: None,
             google_auth: false,

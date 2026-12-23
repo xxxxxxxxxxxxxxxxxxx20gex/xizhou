@@ -118,7 +118,10 @@ export function GatewayDirectory({ draft, picking, onChange }: Props) {
         const { id, owner, route, unavailable } = item;
         const selected = checked.has(id);
         const isDefault = id === modelId;
-        const options = selected && (onlySelected || !directory) ? protocolOptions(route, draft) : [];
+        const showProtocol = selected && (onlySelected || !directory);
+        const options = showProtocol ? protocolOptions(route, draft) : [];
+        const withdrawn = showProtocol && !options.includes(route.protocol);
+        const canChange = options.length > 1 || (options.length === 1 && withdrawn);
         return <div key={id} className="gateway-row" data-default={isDefault} data-unavailable={!!unavailable}>
           <label>
             <input type="checkbox" aria-label={id} checked={selected} disabled={!selected && (!!unavailable || atLimit)}
@@ -128,17 +131,18 @@ export function GatewayDirectory({ draft, picking, onChange }: Props) {
             {unavailable && <small>{unavailable}</small>}
             {owner && !onlySelected && <small title={owner}>{owner}</small>}
           </label>
-          {options.length === 1 && <small className="gateway-fixed-protocol">{protocolLabels[route.protocol]}</small>}
-          {options.length > 1 && <div className="gateway-protocol">
+          {showProtocol && !canChange && !unavailable && <small className="gateway-fixed-protocol">{protocolLabels[route.protocol]}</small>}
+          {canChange && <div className="gateway-protocol">
             <select aria-label={id + " 接入方式"} value={route.protocol} onChange={event => {
               const protocol = event.target.value as ModelProtocol;
               const updated = routeFor({
-                ...item, protocols: route.protocols ?? item.protocols,
+                ...item, protocols: route.replacementProtocols ?? route.protocols ?? item.protocols,
                 publicOnly: route.publicOnly, googleAuth: route.googleAuth || item.googleAuth,
               }, draft, protocol);
               setLocal(new Map(local).set(id, updated));
               update(new Map(checked).set(id, updated));
             }}>
+              {withdrawn && <option disabled hidden value={route.protocol}>{protocolLabels[route.protocol]}</option>}
               {options.map(key => <option key={key} value={key}>{protocolLabels[key]}</option>)}
             </select>
             <ChevronDown aria-hidden="true" />

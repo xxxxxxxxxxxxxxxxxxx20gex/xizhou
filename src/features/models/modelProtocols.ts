@@ -70,12 +70,14 @@ export function routeFor(item: DiscoveredModel, connection: Connection, override
   return {
     id, protocol, source: override ? "manual" : protocols.length ? "directory" : "connection",
     ...(declared && (supported.length > 1 || override) && supported.includes(protocol) && { protocols: supported }),
+    ...(declared && !supported.includes(protocol) && { replacementProtocols: supported }),
     ...((protocol === "gemini" || supported.includes("gemini")) && google && { googleAuth: true }),
     ...(item.publicOnly && { publicOnly: true }),
   };
 }
 
 export function protocolOptions(route: ModelRoute, connection: Connection): ModelProtocol[] {
+  if (route.replacementProtocols) return route.replacementProtocols;
   if (route.protocols) return route.protocols;
   const root = connection.baseUrl.trim().replace(/\/+$/, "");
   const official = officialProtocols(root, route.id, route.source === "directory" ? [route.protocol] : []);

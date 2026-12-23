@@ -237,6 +237,44 @@ describe("ProviderChannelsPanel", () => {
     expect(savedSettings(onSave).channels[0].catalog).toEqual({ kind: "gateway", models: expected });
   });
 
+  it("keeps a withdrawn choice visible but offers only declared replacements after saving and reopening", async () => {
+    const id = "Claude-x";
+    const saved: Channel = { ...openAiChannel, baseUrl: "https://relay.test/v1",
+      conversation: { ...openAiChannel.conversation, modelId: id },
+      catalog: { kind: "gateway", models: [
+        { id, protocol: "chat", protocols: ["claude", "chat"], source: "manual", effort: "high" },
+      ] } };
+    const onSave = panel({ ...providerSettings, channels: [saved] });
+    click("编辑 OpenAI 官方");
+    report([{ id, protocols: ["claude"], toolOnly: false }]);
+    click("获取模型");
+    await screen.findByText("读取完成");
+    click("已选 1");
+    function checkOptions() {
+      const select = screen.getByLabelText("Claude-x 接入方式") as HTMLSelectElement;
+      expect(select.value).toBe("chat");
+      expect(Array.from(select.options).filter(o => !o.disabled).map(o => o.value)).toEqual(["claude"]);
+    }
+    checkOptions();
+    click("返回编辑");
+    checkOptions();
+    click("保存渠道");
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    const next = savedSettings(onSave);
+    cleanup();
+    const replace = panel(next);
+    click("编辑 OpenAI 官方");
+    checkOptions();
+    input("Claude-x 接入方式", "claude");
+    expect(screen.queryByLabelText("Claude-x 接入方式")).toBeNull();
+    expect(screen.getByText("Claude Messages")).toBeTruthy();
+    click("保存渠道");
+    await waitFor(() => expect(replace).toHaveBeenCalledOnce());
+    expect(savedSettings(replace).channels[0].catalog).toEqual({
+      kind: "gateway", models: [{ id, protocol: "claude", protocols: ["claude"], source: "manual" }],
+    });
+  });
+
   it("supports manual addition, channel default changes and Gemini IDs with no directory call", async () => {
     const onSave = panel({ ...providerSettings, channels: [openAiChannel] }, false, []);
     addChannel();

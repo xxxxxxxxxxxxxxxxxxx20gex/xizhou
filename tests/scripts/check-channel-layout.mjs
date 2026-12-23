@@ -337,6 +337,19 @@ try {
           await protocol.press("Escape");
           await page.getByRole("button",{name:"选择模型",exact:true}).click();
           await page.evaluate(() => {
+            window.__TAURI_INTERNALS__.invoke = async () => ({
+              status:200, modelCount:1, models:[{id:"approved-chat",protocols:["chat"],toolOnly:false}], message:"已更新",
+            });
+          });
+          await page.getByRole("button",{name:"刷新模型"}).click();
+          await page.getByRole("button",{name:"已选 2"}).click();
+          assert.equal(await protocol.inputValue(), "claude");
+          assert.deepEqual(await protocol.locator("option:enabled").evaluateAll(options => options.map(o => o.value)), ["chat"]);
+          await screenshot(page, `withdrawn-${theme}-${width}.png`);
+          await protocol.selectOption("chat");
+          await page.locator(".gateway-fixed-protocol", {hasText:"Chat Completions"}).waitFor();
+          assert.equal(await protocol.count(), 0);
+          await page.evaluate(() => {
             window.__TAURI_INTERNALS__.invoke = async () => {
               const models = Array.from({length:1000}, (_, i)=>({id:i ? "relay-"+i : "unknown", protocols:["chat"],toolOnly:false}));
               return { status:200,modelCount:models.length,models,message:"连接正常，模型目录返回 1000 个模型。" };

@@ -62,7 +62,11 @@ describe("gateway protocol selection", () => {
       { id: "gemini-x", protocols: ["gemini"], toolOnly: false },
       { id: "alias", protocols: [], toolOnly: false },
     ];
-    expect(refreshDirectory({ ...relay, models }, directory).models).toEqual(models);
+    expect(refreshDirectory({ ...relay, models }, directory).models).toEqual([
+      { ...models[0], replacementProtocols: ["responses"] },
+      { ...models[1], replacementProtocols: ["gemini"] },
+      ...models.slice(2),
+    ]);
   });
 
   it("keeps catalog hints separate from endpoint declarations and restricts known services", () => {
@@ -90,7 +94,44 @@ describe("gateway protocol selection", () => {
     const refreshed = refreshDirectory({ ...relay, models }, [{ id, protocols: ["chat", "claude"], toolOnly: false }]);
     expect(refreshed.models).toEqual([{ ...models[0], protocols: ["claude", "chat"] }]);
     expect(refreshDirectory(refreshed, [{ id, protocols: [], toolOnly: false }]).models).toEqual(refreshed.models);
-    expect(refreshDirectory(refreshed, [{ id, protocols: ["responses"], toolOnly: false }]).models).toEqual(models);
+    expect(refreshDirectory(refreshed, [{ id, protocols: ["responses"], toolOnly: false }]).models)
+      .toEqual([{ ...models[0], replacementProtocols: ["responses"] }]);
+  });
+
+  it("keeps a withdrawn preference separate from the protocols available for a new choice", () => {
+    const item: DiscoveredModel = { id: "claude-x", protocols: ["chat", "claude"], toolOnly: false };
+    const saved = { ...routeFor(item, relay, "chat"), effort: "high" };
+    const changed = refreshDirectory({ ...relay, models: [saved] }, [{ ...item, protocols: ["claude"] }]);
+    expect(changed.models[0]).toMatchObject({ protocol: "chat", effort: "high", source: "manual" });
+    expect(changed.models[0].protocols).toBeUndefined();
+    expect(protocolOptions(changed.models[0], changed)).toEqual(["claude"]);
+    const missing = refreshDirectory(changed, [{ ...item, protocols: [] }]);
+    expect(protocolOptions(missing.models[0], missing)).toEqual(["claude"]);
+    const restored = refreshDirectory(missing, [item]);
+    expect(restored.models).toEqual([saved]);
+  });
+
+  it("filters replacements by official endpoint and model path constraints without enabling fallback protocols", () => {
+    const id = "org/model";
+    const saved: ChannelDraft = { ...relay, models: [{ id, protocol: "chat", source: "manual" }] };
+    const narrowed = refreshDirectory(saved, [{ id, protocols: ["claude", "gemini", "responses"], toolOnly: false }]);
+    expect(protocolOptions(narrowed.models[0], narrowed)).toEqual(["responses", "claude"]);
+    const direct = refreshDirectory({ ...saved, baseUrl: "https://api.openai.com/v1" },
+      [{ id, protocols: ["claude", "responses"], toolOnly: false }]);
+    expect(protocolOptions(direct.models[0], direct)).toEqual(["responses"]);
+    const fixed = routeFor({ id: "gpt-5-codex", protocols: [], toolOnly: false }, direct, "chat");
+    expect(fixed.replacementProtocols).toEqual(["responses"]);
+    const none = refreshDirectory(narrowed, [{ id, protocols: ["gemini"], toolOnly: false }]);
+    expect(protocolOptions(none.models[0], none)).toEqual([]);
+  });
+
+  it("drops older alternatives when none of the new declarations fit an automatically selected route", () => {
+    const id = "org/model";
+    const initial = select(id, ["chat", "claude"]);
+    const updated = refreshDirectory({ ...relay, models: [initial] }, [{ id, protocols: ["gemini"], toolOnly: false }]);
+    expect(updated.models[0].protocol).toBe(initial.protocol);
+    expect(updated.models[0].protocols).toBeUndefined();
+    expect(protocolOptions(updated.models[0], updated)).toEqual([]);
   });
 
   it.each([

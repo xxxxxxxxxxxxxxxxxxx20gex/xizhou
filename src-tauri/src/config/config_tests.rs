@@ -82,6 +82,25 @@ fn gateway_catalog_roundtrips_with_a_valid_default_and_unique_routes() {
 }
 
 #[test]
+fn keeps_replacement_choices_separate_from_active_model_routes() {
+    let mut settings = default_settings();
+    let channel = &mut settings.channels[0];
+    channel.conversation.model_id = Some("model".into());
+    for choices in [r#"["chat","claude"]"#, "[]"] {
+        let json = format!(
+            r#"{{"kind":"gateway","models":[{{"id":"model","protocol":"responses","source":"manual","replacementProtocols":{choices}}}]}}"#
+        );
+        channel.catalog = serde_json::from_str(&json).unwrap();
+        assert!(!channel.needs_translation());
+        let saved = serde_json::to_value(&channel.catalog).unwrap();
+        assert_eq!(
+            saved,
+            serde_json::from_str::<serde_json::Value>(&json).unwrap()
+        );
+    }
+}
+
+#[test]
 fn accepts_https_and_loopback_http_but_rejects_public_http() {
     let mut settings = default_settings();
     for base_url in ["https://api.example.com/v1", "http://localhost:8080/v1", "http://127.0.0.1:8080/v1", "http://[::1]:8080/v1"] {

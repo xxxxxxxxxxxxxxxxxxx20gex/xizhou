@@ -26,6 +26,8 @@ export interface ModelRoute {
   id: string;
   protocol: ModelProtocol;
   protocols?: ModelProtocol[];
+  /** Menu choices only, used when the saved protocol falls outside the latest declaration. */
+  replacementProtocols?: ModelProtocol[];
   effort?: string;
   source?: "directory" | "connection" | "manual";
   googleAuth?: boolean;

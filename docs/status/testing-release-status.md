@@ -13,7 +13,7 @@
 - 验证证据：[完整门禁](PROJECT_STATUS.md#完整验证基线)与[专项检查](#专项覆盖与边界)分别记录。复测方法见[测试脚本](../../tests/scripts/README.md)。
 - 2026-12-22，Windows 默认并发下 MCP 资源预览曾等待超时。单独复测与限制 4 个 Vitest 工作进程均通过，原因未确认。重现方法见[并发检查](../../tests/scripts/README.md#日常检查)。
 - 2026-12-23，`pnpm test:commit` 和 `pnpm test:protocol-surface` 通过。[提交检查](../../AGENTS.md#提交与复查)只验证本地消息格式。协议调用面检查不能替代真实内核探针。
-- 2026-12-23，`pnpm desktop:build` 原位覆盖 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希和 57 个技能资源条目。WebView2 验证工作台与选模。Rust 检查缓存与此路径隔离。`runtime:probe-tools` 在隔离 PATH 下验证随包 rg。
+- 2026-12-24，`pnpm desktop:build` 原位覆盖 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希和 57 个技能资源条目。WebView2 启动后核对工作台和退回托盘。选模验证见[渠道和参数](../verification/model-routing.md#渠道和参数)。Rust 检查缓存与此路径隔离。2026-12-23，`runtime:probe-tools` 在隔离 PATH 下验证随包 rg。
 - 2026-12-20，Windows 安装器专项检查桌面及开始菜单冲突、输出目录完整性、命名、签名配对、残留签名清理、更新地址和中文摘要。命令见[Windows 与发布专项](../../tests/scripts/README.md#windows-与发布专项)，实际发布证据见[最近发布](#最近发布)。
 
 ## 专项覆盖与边界
@@ -55,8 +55,6 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 | Runtime 与历史迁移 | 2026-12-15，协议调用面与真实 Core 升级探针 | 当前调用面见[协议状态](protocol-status.md)。三档权限、设置通知、换模、首屏与冷恢复、隔离 0.160.1 默认与 legacy 历史、CLI／后台迁移、回退、分叉、归档、队列、侧聊、已读冲突、置顶、审查、模型目录及文件大小通过。仅本机模拟 Responses；不代表真实大型库或收费渠道。 |
 
 ## 未覆盖范围
-
-已复现的边界问题见[手动首选与目录收窄](../verification/model-routing.md#渠道和参数)。
 
 - 真实 Windows Credential Manager 故障注入、第三方 MCP OAuth、多渠道收费模型对话、生图／高德 API 账号权限和配额。
 - 干净机器安装升级、真实客户端在线更新、跨实体显示器、长期动画性能。Chrome 已验证分栏拖动；WebView2 三栏拖动、手写触控与编辑仍缺完整端到端验证。
