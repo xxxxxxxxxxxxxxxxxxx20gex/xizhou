@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
-- 最近变更：恢复主窗时重新核对当前会话的已读条件，任务栏和托盘同步最新计数。当前会话在侧栏和标题栏共用打开后的活动状态。
+- 最近变更：从主界面按 `Ctrl+N` 回到新对话并聚焦输入框。已在新对话中输入的草稿随快捷键保留。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-24
 
@@ -57,6 +57,7 @@
 - [useComposerSubmission](../../src/features/composer/useComposerSubmission.ts) 协调输入、引导、斜杠命令与编辑，`useComposerDraft` 管理草稿版本。
 - 功能首页、项目文件和侧聊在窗口内分别记住宽度。侧聊的快捷键、焦点与标签切换见[侧聊交互](side-chat-status.md#标签与释放)。
 - 三栏并排时主对话至少保留 440 px。右栏被窗口挤窄后，左分隔线仍能从当前位置双向拖动或用方向键每次移动 16 px。调左栏不覆盖右栏的偏好宽度。
+- 新建对话：`Ctrl+N` 与侧栏操作共用工作台入口。切换会话、提交和对话框打开时不触发，忽略按键重复和输入法组字。已有会话的草稿按[会话归属](workspace-thread-status.md#目录与历史)保留。
 - 输入区：目标和队列为 Composer 上方独立无框行；提示关闭、目标清除、队列操作复用紧凑图标按钮。主输入框在支持 `field-sizing` 的 WebView2 中随内容和列宽自动调整，旧版按输入测高。右上手柄和方向键可指定 64–320px 的高度，清空草稿后恢复自动调整。Escape 取消拖动并还原原先的高度模式。编辑历史消息直接显示原文。叠放布局和导航避让见 [时间线](timeline-status.md)，队列及提交生命周期见 [项目与线程](workspace-thread-status.md)。
 - 失败队列项可恢复编辑或丢弃本地副本，不提供引导。继续发送仅统计原生队列和正在提交的消息。
 - 提示规则：普通信息／弃用提示 5 秒，一般警告 8 秒，安全提示持续到关闭或解除；普通重复提示刷新计时，MCP 同一可见启动失败不延长计时。沙箱准备完成清理旧提示，设置入口使用管理员模式。MCP 启动提示与模型安全缓冲的具体生命周期分别由 [MCP 服务](mcp-status.md#配置与反馈) 和 [客户端](app-server-client-status.md) 维护。

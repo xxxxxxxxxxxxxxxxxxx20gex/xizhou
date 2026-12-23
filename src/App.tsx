@@ -217,16 +217,6 @@ function App() {
     focusSideChat(request => request + 1);
     void session.sideChat.openChat();
   }
-  const onSideChatShortcut = useEffectEvent(openSideChat);
-  useEffect(() => {
-    const handleShortcut = (event: globalThis.KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.key.toLowerCase() !== "s") return;
-      event.preventDefault();
-      onSideChatShortcut();
-    };
-    window.addEventListener("keydown", handleShortcut);
-    return () => window.removeEventListener("keydown", handleShortcut);
-  }, []);
 
   async function openConversationPath(path: string) {
     const resolvedPath = currentProjectPath
@@ -265,6 +255,29 @@ function App() {
   const switchingThread = session.openingThreadId !== null;
   const needsModelSetup = !session.thread && !session.modelPending && !!session.modelNotice && !directory.hasAvailable;
   const threadBusy = session.submitting || session.threadActionId !== null;
+  function newConversation(keepUnsent = false) {
+    openPage("conversation");
+    if (!keepUnsent || session.thread || !(draft || mentions.length || images.length || skills.length)) startNewTask();
+    requestAnimationFrame(() => composerInputRef.current?.focus());
+  }
+
+  const handleShortcut = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    if (event.altKey && key === "s") {
+      event.preventDefault();
+      openSideChat();
+    } else if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && key === "n") {
+      event.preventDefault();
+      if (event.repeat || switchingThread || threadBusy || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      newConversation(true);
+    }
+  });
+  useEffect(() => {
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
   const mcp = {
     revision: session.mcpRevision, onChanged: session.mcpChanged,
     loadServers: session.listMcpServers, loginServer: session.loginMcpServer, reloadServers: session.reloadMcpServers,
@@ -297,7 +310,8 @@ function App() {
       >
         <aside className="sidebar panel">
           <nav className="sidebar-actions" aria-label="主要操作">
-            <button className="sidebar-action sidebar-action-new" onClick={() => { setMainView("conversation"); startNewTask(); }} {...threadButtonState(switchingThread, threadBusy)}>
+            <button className="sidebar-action sidebar-action-new" title="新建对话 (Ctrl+N)" aria-keyshortcuts="Control+N"
+              onClick={() => newConversation()} {...threadButtonState(switchingThread, threadBusy)}>
               <MessageSquarePlus aria-hidden="true" />
               <span>新建对话</span>
             </button>

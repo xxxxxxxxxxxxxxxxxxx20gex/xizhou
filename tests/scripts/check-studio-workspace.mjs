@@ -82,6 +82,9 @@ try {
       const install = page.getByRole('dialog',{name:'安装插件'});
       await install.waitFor();
       await install.getByRole('textbox').fill('C:/fixture/demo.zip');
+      await page.keyboard.press('Control+n');
+      assert(await install.isVisible());
+      assert.equal(await install.getByRole('textbox').inputValue(),'C:/fixture/demo.zip');
       await install.getByRole('button',{name:'检查来源'}).waitFor();
       await page.keyboard.press('Escape');
       await install.waitFor({state:'detached'});
@@ -89,6 +92,14 @@ try {
       await page.getByRole('button',{name:'返回会话'}).click();
       assert.equal(await skills.getAttribute('aria-current'),null);
       assert.equal(await draft.inputValue(),'保留这份草稿');
+      await skills.click();
+      await page.keyboard.press('Control+Shift+n');
+      assert.equal(await skills.getAttribute('aria-current'),'page');
+      await page.keyboard.press('Control+n');
+      await draft.waitFor({ timeout: 3000 });
+      await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='任务内容', null, { timeout:3000 });
+      assert.equal(await draft.inputValue(),'保留这份草稿');
+      assert.equal(await nav.getByRole('button',{name:'新建对话'}).getAttribute('aria-keyshortcuts'),'Control+N');
       const pet=nav.getByRole('button',{name:'桌宠'});
       const petRow=await pet.boundingBox();
       assert(petRow.y>=skillRow.y+skillRow.height && petRow.x===skillRow.x);
