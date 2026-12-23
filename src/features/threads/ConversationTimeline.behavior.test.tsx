@@ -444,6 +444,6 @@ describe("async model questions", () => {
       { questionItemId: '["request_user_input_async","question-agent",0]', question: "查哪类项目？", answer: "开源项目" },
       { questionItemId: '["request_user_input_async","question-agent",1]', question: "补充说明", answer: "优先中文项目" },
     ]);
-    await vi.waitFor(() => expect(screen.getByRole("button", { name: "已发送回答" })).toBeTruthy());
+    await vi.waitFor(() => expect(screen.getByText("回答已发送")).toBeTruthy());
   });
 });

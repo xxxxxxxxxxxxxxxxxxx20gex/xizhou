@@ -1,10 +1,11 @@
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { TextElement } from "../../generated/app-server/v2/TextElement";
 import { ATTACHED_FILES_HEADING, type FileMention, type ImageAttachment } from "./sessionInput";
-import { parseQuestionReply } from "./asyncQuestionReply";
+import { parseQuestionReply, type QuestionReply } from "./asyncQuestionReply";
 
 export interface UserMessagePresentation {
   text: string;
+  replies?: QuestionReply[];
   files: FileMention[];
   images: ImageAttachment[];
 }
@@ -18,12 +19,12 @@ function isAbsoluteLocalPath(path: string) {
   return /^(?:[A-Za-z]:[\\/]|\\\\|\/)/.test(path);
 }
 
-function textPresentation(text: string, elements: TextElement[]) {
+function textPresentation(text: string, elements: TextElement[]): Omit<UserMessagePresentation, "images"> {
   const replies = parseQuestionReply(text);
-  if (replies) return { text: replies.map((reply) => `${reply.question}\n${reply.answer}`).join("\n\n"), files: [] as FileMention[] };
+  if (replies) return { replies, text: replies.map((reply) => `${reply.question}\n${reply.answer}`).join("\n\n"), files: [] };
   const marker = `${ATTACHED_FILES_HEADING}\n`;
   const markerIndex = text.lastIndexOf(marker);
-  if (markerIndex < 0 || elements.length === 0) return { text, files: [] as FileMention[] };
+  if (markerIndex < 0 || elements.length === 0) return { text, files: [] };
   const files = elements.flatMap((element) => {
     const path = utf8Slice(text, element.byteRange.start, element.byteRange.end).trim();
     return path ? [{ name: element.placeholder || path.split(/[\\/]/).pop() || path, path }] : [];
@@ -37,11 +38,13 @@ function textPresentation(text: string, elements: TextElement[]) {
 export function userMessagePresentation(item: ThreadItem): UserMessagePresentation {
   if (item.type !== "userMessage") return { text: "", files: [], images: [] };
   const textParts: string[] = [];
+  let replies: QuestionReply[] | undefined;
   const files: FileMention[] = [];
   const images: ImageAttachment[] = [];
   item.content.forEach((content) => {
     if (content.type === "text") {
       const presentation = textPresentation(content.text, content.text_elements);
+      if (presentation.replies) replies = presentation.replies;
       if (presentation.text) textParts.push(presentation.text);
       files.push(...presentation.files);
     } else if (content.type === "localImage") {
@@ -53,5 +56,5 @@ export function userMessagePresentation(item: ThreadItem): UserMessagePresentati
       files.push({ name: content.name, path: content.path });
     }
   });
-  return { text: textParts.join("\n"), files, images };
+  return { text: textParts.join("\n"), files, images, ...(replies && textParts.length === 1 && { replies }) };
 }

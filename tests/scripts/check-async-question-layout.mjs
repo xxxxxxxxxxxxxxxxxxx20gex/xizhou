@@ -15,17 +15,25 @@ try {
     const {default:React}=await import('/node_modules/.vite/deps/react.js');
     const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
     await import('/src/styles/tokens.css'); await import('/src/App.css'); await import('/src/features/threads/ConversationTimeline.css');
-    const {AsyncQuestionCard}=await import('/src/features/threads/AsyncQuestionCard.tsx');
+    const {ConversationTimeline}=await import('/src/features/threads/ConversationTimeline.tsx');
     const {ReviewPanel}=await import('/src/features/commands/ReviewPanel.tsx');
     await import('/src/features/commands/CommandPanels.css');
     window.sent=[];
     const h=React.createElement;
     const root=ReactDOM.createRoot(document.getElementById('root'));
     window.review=()=>root.render(h('div',{className:'composer',style:{position:'absolute',bottom:80,width:'50vw',left:'25vw'}},h(ReviewPanel,{startReview:async target=>{window.target=target;return true},onStarted:()=>root.render(null),onClose:()=>root.render(null)})));
-    root.render(h('main',{className:'conversation-turn-frame'},h(AsyncQuestionCard,{
-      itemId:'probe-question', questions:[{title:'需要哪种项目？请选择或填写自己的需求。',options:['成品工具','可部署或二次开发的开源项目，包含中文说明和本地运行方式']},{title:'补充说明',options:null}],
-      onSubmit:text=>{window.sent.push(text); return new Promise(resolve=>{window.finish=resolve;});}
-    })));
+    const questions=[{title:'需要哪种项目？请选择或填写自己的需求。',options:['成品工具','可部署或二次开发的开源项目，包含中文说明和本地运行方式']},{title:'补充说明',options:null}];
+    const text=questions.map(q=>[q.title,...(q.options??[]).map(s=>'- '+s)].join('\\n')).join('\\n\\n');
+    const user=(id,text)=>({type:'userMessage',id,clientId:null,content:[{type:'text',text,text_elements:[]}]});
+    const agent={type:'agentMessage',id:'probe-question',text,phase:'final_answer',delivery:'async',questions,moderation:null,memoryCitation:null};
+    const turn={id:'ask',items:[user('start','帮我选择一个项目'),agent],itemsView:'full',startedAt:1760000000,completedAt:1760000005,durationMs:5000,status:'completed',error:null};
+    const onAnswerQuestions=text=>{window.sent.push(text);return new Promise(resolve=>{window.finish=resolve})};
+    const timeline=(turns,running=false)=>root.render(h('main',{style:{height:'100vh'}},h(ConversationTimeline,{threadId:'thread',turns,running,onAnswerQuestions})));
+    timeline([turn]);
+    window.receive=()=>timeline([turn,{...turn,id:'answered',items:[user('reply',window.sent[0]),{...agent,id:'next',text:'好的，下面是几个选择。',questions:null}],startedAt:1760000006,completedAt:1760000008}]);
+    window.stream=()=>timeline([{...turn,status:'inProgress',completedAt:null,startedAt:Math.floor(Date.now()/1000)-11,durationMs:null,
+      items:[turn.items[0],{...agent,id:'preamble',text:'我会先查看目录，再核对项目要求。',questions:null},
+        {type:'commandExecution',source:'agent',command:'pnpm test',cwd:'C:/project',id:'cmd',processId:'1',commandActions:[],exitCode:null,durationMs:null,aggregatedOutput:null,status:'inProgress'}]}],true);
   </script></body></html>`}));
   for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
     for (const theme of ['dark','light']) {
@@ -34,6 +42,8 @@ try {
       await page.locator('.async-question-card').waitFor();
       await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
       const first=page.getByRole('textbox').first();
+      await page.getByRole('button',{name:'成品工具',exact:true}).click();
+      assert.equal(await first.inputValue(),'成品工具');
       await first.fill('自定义方向');
       await page.getByRole('textbox').last().fill('中文资料');
       await page.keyboard.press('Tab');
@@ -53,7 +63,22 @@ try {
       const wire=await page.evaluate(()=>window.sent[0]);
       assert(wire.includes('questionItemId'));
       await page.evaluate(()=>window.finish(true));
-      await page.getByRole('button',{name:'已发送回答',exact:true}).waitFor();
+      await page.getByText('回答已发送',{exact:true}).waitFor();
+      await page.evaluate(()=>window.receive());
+      const reply=page.locator('.user-question-reply');
+      await reply.waitFor();
+      assert.equal(await page.locator('.async-question-card').count(),0);
+      assert.deepEqual(await reply.locator('dd').allTextContents(),['自定义方向','中文资料']);
+      assert.equal(await page.getByText('补充说明',{exact:true}).count(),1);
+      assert(!await page.locator('body').innerText().then(text=>text.includes('questionItemId')));
+      assert(await reply.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth));
+      await screenshot(page, `answered-${theme}-${width}.png`);
+      await page.evaluate(()=>window.stream());
+      await page.locator('.turn-generating').waitFor();
+      const positions=await page.evaluate(()=>['.user-message','.turn-work-status','.agent-response','.command-drawer','.turn-generating']
+        .map(selector=>document.querySelector(selector).getBoundingClientRect().top));
+      assert(positions.every((y,i)=>!i || y>positions[i-1]), positions.join(' '));
+      await screenshot(page, `running-${theme}-${width}.png`);
       await page.evaluate(()=>window.review());
       const target=page.getByRole('combobox',{name:'审查目标'});
       await target.waitFor();

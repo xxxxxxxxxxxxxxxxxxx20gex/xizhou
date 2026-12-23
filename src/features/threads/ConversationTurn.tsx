@@ -18,7 +18,7 @@ import { userMessagePresentation } from "../runtime/userMessagePresentation";
 import type { ThreadProcessEvent } from "../runtime/sessionState";
 import { TurnResourceOutputs } from "./TurnResourceOutputs";
 import { AsyncQuestionCard } from "./AsyncQuestionCard";
-import { presentedItem } from "./agentMessagePresentation";
+import { presentedTurnItem } from "./agentMessagePresentation";
 
 interface Props {
   turn: Turn;
@@ -53,7 +53,7 @@ function hasVisibleContent(item: ThreadItem) {
     return item.summary.some((part) => part.trim().length > 0)
       || item.content.some((part) => part.trim().length > 0);
   }
-  if (item.type === "agentMessage") return item.text.trim().length > 0;
+  if (item.type === "agentMessage") return !!item.questions?.length || item.text.trim().length > 0;
   return true;
 }
 
@@ -74,7 +74,7 @@ function orderedTurnBlocks(items: ThreadItem[]) {
       blocks.push({ type: "user", item });
       return;
     }
-    if (item.type === "agentMessage" && item.phase !== "commentary") {
+    if (item.type === "agentMessage" && (item.phase !== "commentary" || item.questions?.length)) {
       flushActivity();
       blocks.push({ type: "answer", item });
       return;
@@ -185,10 +185,10 @@ export const ConversationTurn = memo(function ConversationTurn({
   onOpenInExplorer,
   onOpenError,
 }: Props) {
-  const items = useMemo(() => turn.items.map(presentedItem), [turn.items]);
+  const items = useMemo(() => turn.items.map(item => presentedTurnItem(item, questionReplies)), [turn.items, questionReplies]);
   const blocks = orderedTurnBlocks(items);
   const firstUserMessageId = items.find((item) => item.type === "userMessage")?.id;
-  const answerItems = items.filter((item): item is Extract<ThreadItem, { type: "agentMessage" }> => item.type === "agentMessage" && item.phase !== "commentary" && hasVisibleContent(item));
+  const answerItems = blocks.flatMap(block => block.type === "answer" ? [block.item] : []);
   const firstUserBlockIndex = blocks.findIndex((block) => block.type === "user");
   const firstActivityBlockIndex = blocks.findIndex((block) => block.type === "activity");
   const finalActivityBlockIndex = lastActivityBlockIndex(blocks);
@@ -199,9 +199,8 @@ export const ConversationTurn = memo(function ConversationTurn({
     && activityBlocks.length > 0 && finalActivityBlockIndex < finalAnswerBlockIndex;
   const durationMs = turnDurationMs(turn);
   const lastAgentMessageId = answerItems[answerItems.length - 1]?.id;
-  const sentTiming = formatMessageTimestamp(turn.startedAt);
   const answerTiming = formatMessageTimestamp(turn.completedAt);
-  const agentText = answerItems.map((item) => item.text).join("\n\n");
+  const agentText = answerItems.map((item) => item.text).filter(Boolean).join("\n\n");
   const fileChangeItems = items.filter((item): item is Extract<ThreadItem, { type: "fileChange" }> => item.type === "fileChange");
 
   const processing = active && !turn.id.startsWith("local-turn:") && (
@@ -219,17 +218,26 @@ export const ConversationTurn = memo(function ConversationTurn({
             <div className="user-message-group" data-message-id={block.item.id}>
               {(() => {
                 const message = userMessagePresentation(block.item);
+                const started = block.item.id === firstUserMessageId ? turn.startedAt : null;
+                const sentTiming = formatMessageTimestamp(block.item.startedAtMs == null ? started : block.item.startedAtMs / 1_000);
                 return <>
                   {block.item.content.map(item => item.type === "mention" && item.path.startsWith("plugin://")
                     ? <span className="skill-chip" key={item.path}><span>@{item.name}</span></span> : null)}
                   {(message.files.length > 0 || message.images.length > 0) && readFile && (
                     <AttachmentGallery files={message.files} images={message.images} readFile={readFile} onOpenPath={onOpenPath} align="end" />
                   )}
-                  {message.text && <div className="user-message">{message.text}</div>}
-                  {(message.text || block.item.id.startsWith("local-user:steer:") || (block.item.id === firstUserMessageId && sentTiming)) && (
+                  {message.replies ? (
+                    <dl className="user-message user-question-reply">
+                      {message.replies.map((reply, index) => <div key={index}>
+                        <dt>{reply.question}</dt>
+                        <dd>{reply.answer}</dd>
+                      </div>)}
+                    </dl>
+                  ) : message.text && <div className="user-message">{message.text}</div>}
+                  {(message.text || block.item.id.startsWith("local-user:steer:") || sentTiming) && (
                     <div className="message-meta">
                       {block.item.id.startsWith("local-user:steer:") && <span className="message-status" role="status">{active ? "等待处理" : "尚未确认接收"}</span>}
-                      {block.item.id === firstUserMessageId && sentTiming && <MessageTime timestamp={sentTiming} />}
+                      {sentTiming && <MessageTime timestamp={sentTiming} />}
                       {message.text && (
                         <div className="message-actions">
                           <MessageCopyButton text={message.text} label="复制消息" />
@@ -289,16 +297,16 @@ export const ConversationTurn = memo(function ConversationTurn({
           )}
           {block.type === "answer" && (
             <div className="agent-content" data-message-id={block.item.id}>
-              <Answer text={block.item.text} active={active && block.item.id === lastAgentMessageId && !block.item.moderation && !block.item.questions?.length}
-                onOpenPath={onOpenPath} onOpenError={onOpenError} />
+              {block.item.text && <Answer text={block.item.text} active={active && block.item.id === lastAgentMessageId && !block.item.moderation && !block.item.questions?.length}
+                onOpenPath={onOpenPath} onOpenError={onOpenError} />}
               {block.item.questions && block.item.questions.length > 0 && (
                 <AsyncQuestionCard key={block.item.id} itemId={block.item.id} questions={block.item.questions} replies={questionReplies} onSubmit={onAnswerQuestions} />
               )}
-              {!active && block.item.id === lastAgentMessageId && (
+              {!active && block.item.id === lastAgentMessageId && (agentText || canFork || answerTiming) && (
                 <div className="message-meta">
                   {answerTiming && <MessageTime timestamp={answerTiming} durationMs={firstActivityBlockIndex < 0 ? durationMs : null} />}
                   <div className="message-actions">
-                    <MessageCopyButton text={agentText} label="复制回答" />
+                    {agentText && <MessageCopyButton text={agentText} label="复制回答" />}
                     {canFork && <CompactIconButton label="分叉 Session" icon={<GitFork aria-hidden="true" />} onClick={() => onFork?.(turn.id)} />}
                   </div>
                 </div>
