@@ -10,6 +10,7 @@
 - 接手跨模块工作：[项目总状态](status/PROJECT_STATUS.md)。核对某项能力是否已交付时，分开看[全量门禁结果](status/PROJECT_STATUS.md#完整验证基线)、[专项覆盖与限制](status/testing-release-status.md#专项覆盖与边界)和[发布记录](status/testing-release-status.md#最近发布)。
 - 排查会话问题可从[输入与历史编辑](status/timeline-status.md#输入确认与历史编辑)、[定位与已读](status/timeline-status.md#历史读取与定位)、[待发队列与侧聊](status/workspace-thread-status.md#排队引导与临时侧聊)或[后台提醒](status/ui-shell-status.md#后台任务提醒)进入。复测环境见[对话能力隔离核对](status/testing-release-status.md#对话能力隔离核对)。
 - 规划对话改进：[对话候选工作单](../design-plans/conversation-experience.md)列出 23 项后续方向。
+- 调整模型接入或更新 CLIProxyAPI，先看[原厂支持矩阵与协议升级检查](model-protocols.md)，再核对[模型配置](status/model-config-status.md)和[真实内核探针](status/testing-release-status.md#多协议验证)。
 - 修改界面：先读 [DESIGN.md](../DESIGN.md)，再查对应模块和[测试脚本](../tests/scripts/README.md)。设计方案不是验收记录。
 - 开发内置 UI 插件：[通用开发规范与接入示例](plugin-development.md) · [公共类型](../src/plugins/api/index.d.ts)。插件功能文档：[桌宠](../src/features/desktopPet/README.md)。
 
@@ -32,7 +33,7 @@
 
 | 主题 | 预览 | 可编辑源图 | 设计依据 |
 | --- | --- | --- | --- |
-| 渠道目录、同协议选模与会话路由 | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-009](decisions/ADR-009-conversation-model-routing.md) |
+| 渠道目录、同协议选模与[协议转换](model-protocols.md) | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-009](decisions/ADR-009-conversation-model-routing.md) |
 | 个人插件安装授权、失败回退、`@` 引用栖舟办公、其他插件包或单项技能与编辑校验 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
 | 插件管理页刷新、MCP 按需查询与环境匹配 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |
 | 首次发送的即时显示、权限核对与草稿恢复 | [SVG](diagrams/first-send.svg) | [Archify JSON](diagrams/first-send.architecture.json) | [输入确认与历史编辑](status/timeline-status.md#输入确认与历史编辑) |

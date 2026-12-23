@@ -23,11 +23,15 @@ pub(super) struct Directory {
 
 fn endpoint(hint: &str) -> Option<Protocol> {
     match hint.trim().to_ascii_lowercase().as_str() {
-        "openai-response" | "openai-responses" | "responses" | "/v1/responses" => {
+        "openai-response" | "openai-responses" | "responses" | "/responses" | "/v1/responses" => {
             Some(Protocol::Responses)
         }
-        "openai" | "chat" | "chat-completions" | "/v1/chat/completions" => Some(Protocol::Chat),
-        "anthropic" | "claude" | "messages" | "/v1/messages" => Some(Protocol::Claude),
+        "openai" | "chat" | "chat-completions" | "/chat/completions" | "/v1/chat/completions" => {
+            Some(Protocol::Chat)
+        }
+        "anthropic" | "claude" | "messages" | "/messages" | "/v1/messages" => {
+            Some(Protocol::Claude)
+        }
         "gemini" | "generatecontent" | "streamgeneratecontent" => Some(Protocol::Gemini),
         _ => None,
     }
@@ -266,6 +270,16 @@ mod tests {
         assert!(list.models[1].public_only && list.models[2].tool_only);
         assert_eq!(list.models[1].protocols, [Protocol::Claude, Protocol::Chat]);
         assert!(list.supplement(br#"{"success":false,"data":[]}"#).is_none());
+    }
+
+    #[test]
+    fn normalizes_unversioned_protocol_paths_and_deduplicates() {
+        let mut list = Directory::default();
+        list.append(br#"{"data":[{"id":"alias","supported_endpoint_types":["/responses","/messages","/chat/completions","/v1/messages"]}]}"#).unwrap();
+        assert_eq!(
+            list.models[0].protocols,
+            [Protocol::Responses, Protocol::Claude, Protocol::Chat]
+        );
     }
 
     #[test]

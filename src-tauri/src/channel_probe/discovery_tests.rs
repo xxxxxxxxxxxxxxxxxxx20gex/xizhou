@@ -74,3 +74,35 @@ fn native_fallback_preserves_alias_and_stops_on_success_or_rate_limit() {
     let (report, _) = probe(&[(429, "")]);
     assert_eq!(report.status, 429);
 }
+
+#[test]
+fn compatibility_catalogs_keep_their_own_path_and_auth_scheme() {
+    for (root, protocol, path) in [
+        (
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+            Protocol::Chat,
+            "/v1beta/openai/models",
+        ),
+        (
+            "https://generativelanguage.googleapis.com",
+            Protocol::Gemini,
+            "/v1beta/models",
+        ),
+        (
+            "https://api.deepseek.com/anthropic",
+            Protocol::Responses,
+            "/models",
+        ),
+        ("https://api.deepseek.com", Protocol::Responses, "/models"),
+        (
+            "https://example.test/anthropic",
+            Protocol::Responses,
+            "/anthropic/models",
+        ),
+    ] {
+        let (catalog, actual) = directory_target(root);
+        assert_eq!(actual, protocol);
+        let endpoint = reqwest::Url::parse(&models_endpoint(catalog, actual).unwrap()).unwrap();
+        assert_eq!(endpoint.path(), path);
+    }
+}

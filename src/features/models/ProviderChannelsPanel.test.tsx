@@ -141,7 +141,7 @@ describe("ProviderChannelsPanel", () => {
     expect(savedSettings(save).channels[2].catalog).toEqual({ kind: "gateway", models: [
       { id: "relay/GPT-x", protocol: "responses", source: "directory" },
       { id: "gemini-x", protocol: "gemini", source: "directory", publicOnly: true },
-      { id: "deepseek-flash", protocol: "chat", source: "directory" },
+      { id: "deepseek-flash", protocol: "responses", source: "directory" },
       { id: "Claude-x", protocol: "claude", source: "directory", publicOnly: true },
     ] });
   });

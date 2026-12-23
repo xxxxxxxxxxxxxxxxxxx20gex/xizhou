@@ -5,52 +5,18 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/url"
 	"strings"
 
 	tr "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
-	_ "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator/builtin"
 )
-
-const responses = tr.FormatOpenAIResponse
-
-var formats = map[string]tr.Format{
-	"responses": responses, "chat": tr.FormatOpenAI, "claude": tr.FormatClaude, "gemini": tr.FormatGemini,
-}
-
-func validProtocol(protocol string) bool { return formats[protocol] != "" }
-
-func (d destination) endpoint(format tr.Format, stream bool) string {
-	root, model := d.BaseURL, d.ID
-	switch format {
-	case tr.FormatOpenAI:
-		return root + "/chat/completions"
-	case tr.FormatClaude:
-		if u, _ := url.Parse(root); u.Path == "" {
-			root += "/v1"
-		}
-		return root + "/messages"
-	case tr.FormatGemini:
-		method := ":generateContent"
-		if stream {
-			method = ":streamGenerateContent?alt=sse"
-		}
-		root = strings.TrimSuffix(root, "/v1")
-		if !strings.HasSuffix(root, "/v1beta") {
-			root += "/v1beta"
-		}
-		return root + "/models/" + url.PathEscape(strings.TrimPrefix(model, "models/")) + method
-	default:
-		return root + "/responses"
-	}
-}
 
 const maxReply = 32 << 20
 
 func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, target destination, stream bool) {
 	model := target.ID
-	format := formats[target.Protocol]
-	address := target.endpoint(format, stream)
+	spec := protocols[target.Protocol]
+	format := spec.format
+	address := spec.endpoint(target, stream)
 	if strings.HasSuffix(r.URL.Path, "/compact") {
 		if format != responses {
 			reject(w, 400, "当前协议无法远程压缩，请保留此会话并切回原模型或新建对话。")
@@ -61,7 +27,7 @@ func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, tar
 	body := raw
 	if format != responses {
 		out := tr.TranslateRequestEnvelope(r.Context(), responses, format, tr.RequestEnvelope{Format: responses, Model: model, Body: raw, Stream: stream})
-		if out.Err != nil || !json.Valid(out.Body) || !tr.HasStreamResponseTransformer(responses, format) || !tr.HasNonStreamResponseTransformer(responses, format) {
+		if out.Err != nil || !json.Valid(out.Body) {
 			reject(w, 400, "该请求无法转换为目标协议，请切换模型。")
 			return
 		}
@@ -76,14 +42,7 @@ func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, tar
 	if stream {
 		req.Header.Set("Accept", "text/event-stream")
 	}
-	if format == tr.FormatClaude {
-		req.Header.Set("X-Api-Key", target.Key)
-		req.Header.Set("Anthropic-Version", "2023-06-01")
-	} else if format == tr.FormatGemini && target.GoogleAuth {
-		req.Header.Set("X-Goog-Api-Key", target.Key)
-	} else {
-		req.Header.Set("Authorization", "Bearer "+target.Key)
-	}
+	spec.authorize(req.Header, target)
 	if format == responses {
 		for _, key := range []string{"User-Agent", "OpenAI-Beta", "session_id", "originator", "x-codex-turn-state", "x-codex-turn-metadata", "x-client-request-id"} {
 			if target.Prefix != "" && (key == "x-codex-turn-state" || key == "session_id" || key == "x-codex-turn-metadata") {
@@ -122,7 +81,7 @@ func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, tar
 	var data []byte
 	if !stream {
 		data, err = io.ReadAll(io.LimitReader(res.Body, maxReply+1))
-		if err != nil || len(data) > maxReply || !validPacket(data) || (format != responses && !validResult(format, data)) {
+		if err != nil || len(data) > maxReply || !spec.validResult(data) {
 			reject(w, 502, "上游未返回有效结果")
 			return
 		}
@@ -145,7 +104,7 @@ func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, tar
 		return
 	}
 	if stream {
-		translateEvents(w, r, res.Body, format, model, raw, body)
+		translateEvents(w, r, res.Body, spec, model, raw, body)
 		return
 	}
 	var state any
@@ -159,24 +118,13 @@ func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, tar
 }
 
 // Do not let an empty/mismatched HTTP 200 envelope become a successful answer.
-func validResult(format tr.Format, data []byte) bool {
-	var result struct {
-		Choices    []json.RawMessage
-		Content    []json.RawMessage
-		Candidates []json.RawMessage
+func (p protocolSpec) validResult(data []byte) bool {
+	if p.format == responses {
+		var result struct{ Error json.RawMessage }
+		return json.Unmarshal(data, &result) == nil && (result.Error == nil || string(result.Error) == "null") && !bytes.Equal(data, []byte("null"))
 	}
-	if json.Unmarshal(data, &result) != nil {
-		return false
-	}
-	switch format {
-	case tr.FormatOpenAI:
-		return len(result.Choices) > 0
-	case tr.FormatClaude:
-		return len(result.Content) > 0
-	case tr.FormatGemini:
-		return len(result.Candidates) > 0
-	}
-	return false
+	var result upstreamPacket
+	return result.decode(data) && p.hasResult(&result)
 }
 
 type flushingWriter struct{ http.ResponseWriter }

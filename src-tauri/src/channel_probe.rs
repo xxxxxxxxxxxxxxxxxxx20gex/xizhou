@@ -106,30 +106,43 @@ pub async fn test_channel_connection(
     discover(&base_url, &api_key).await
 }
 
+// The catalog endpoint and the inference protocol are separate contracts.
+fn directory_target(base: &str) -> (&str, Protocol) {
+    match base {
+        "https://generativelanguage.googleapis.com/v1beta/openai" => (base, Protocol::Chat),
+        "https://api.deepseek.com/anthropic" | "https://api.deepseek.com/anthropic/v1" => {
+            ("https://api.deepseek.com", Protocol::Responses)
+        }
+        _ if base.ends_with("/v1beta")
+            || base.starts_with("https://generativelanguage.googleapis.com/")
+            || base == "https://generativelanguage.googleapis.com" =>
+        {
+            (base, Protocol::Gemini)
+        }
+        _ if base.starts_with("https://api.anthropic.com/")
+            || base == "https://api.anthropic.com" =>
+        {
+            (base, Protocol::Claude)
+        }
+        _ => (base, Protocol::Responses),
+    }
+}
+
 async fn discover(base: &str, key: &str) -> Result<ChannelProbeReport, String> {
     let base = base.trim().trim_end_matches('/');
     let started = std::time::Instant::now();
-    let native = if base.ends_with("/v1beta")
-        || base.starts_with("https://generativelanguage.googleapis.com/")
-        || base == "https://generativelanguage.googleapis.com"
-    {
-        Protocol::Gemini
-    } else if base.starts_with("https://api.anthropic.com/") || base == "https://api.anthropic.com"
-    {
-        Protocol::Claude
-    } else {
-        Protocol::Responses
-    };
+    let (catalog, native) = directory_target(base);
     let client = client()?;
     let first = fetch_directory(
         &client,
-        models_endpoint(base, native)?,
+        models_endpoint(catalog, native)?,
         key,
         native,
         started,
     )
     .await?;
     if native == Protocol::Responses
+        && catalog == base
         && first.model_count.is_none()
         && matches!(first.status, 200 | 400 | 401 | 403 | 404 | 405)
     {
@@ -251,7 +264,7 @@ async fn fetch_directory(
             continue;
         }
         let mut partial = false;
-        if valid && matches!(protocol, Protocol::Claude | Protocol::Gemini) {
+        if valid && protocol != Protocol::Responses {
             for item in &mut directory.models {
                 if item.protocols.is_empty() {
                     item.protocols.push(protocol);

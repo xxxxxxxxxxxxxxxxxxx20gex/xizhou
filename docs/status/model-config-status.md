@@ -2,15 +2,15 @@
 
 - 模块职责：管理渠道、模型清单、路由身份和回答参数。凭据持久化与补偿见[凭据安全](credentials-status.md)。
 - 当前状态：新对话可选择各渠道已添加的对话模型。主会话独立选择，[临时侧聊](workspace-thread-status.md#排队引导与临时侧聊)和[插件对话](../plugin-development.md#插件对话)可跟随主对话或独立选模。
-- 最近变更：已有会话只显示同协议模型，切换协议需手动新建对话。同协议可以跨渠道选模。使用方法见[配置说明](../../README.md#配置-gpt--deepseek)。
+- 最近变更：同一模型有多种接口时按[厂商和兼容地址](../model-protocols.md)稳定选路，已有会话只列同协议模型。使用方法见[配置说明](../../README.md#配置-gpt--deepseek)。
 - 当前接口：`ProviderChannelsPanel`、`ModelSettingsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence`、`test_channel_connection(baseUrl, channelId, secret)`。
 - 最后更新：2026-12-23
 
 ## 目录与参数
 
 - [目录获取](../../src-tauri/src/channel_probe.rs)只在用户点击时请求。默认向渠道根地址下的 `/models` 发送 Bearer。已识别的原生地址优先使用对应目录。标准接口不兼容时，可按顺序尝试同站 Claude 和 Gemini 目录。遇限流即停，仅本机允许 HTTP，不跟随重定向。总时限 20 秒，单次目录最多 10 页、4 MiB、1000 项。
-- [解析](../../src-tauri/src/channel_probe/directory.rs)读取 `data[].id`、`models[].slug` 或 `models[].name`。含 `supported_endpoint_types` 时，用无凭据请求补充同站同前缀的 `/api/pricing`，最多额外占用剩余时限中的 4 秒。按大小写敏感的 ID 合并，密钥目录的协议优先。补充失败保留密钥目录。仅公开项以 `publicOnly` 标记来源，允许用户自行选取，不做计费试探。非对话项排在后面，禁选。
-- [草稿](../../src/features/models/channelDraft.ts)按目录声明限定可选协议，在可用协议中优先匹配模型族。无声明时按名称、原生地址和预设推断，未知网关别名默认 Chat。Gemini 路径只接受单段名称或 `models/名称`。自动路由在刷新时重新计算，手动覆盖、历史未标来源项、缺失项及顺序保留。筛选后的批量操作仅作用于匹配项，取消编辑不写盘。
+- [解析](../../src-tauri/src/channel_probe/directory.rs)读取 `data[].id`、`models[].slug` 或 `models[].name`。含 `supported_endpoint_types` 时，用无凭据请求补充同站同前缀的 `/api/pricing`，最多额外占用剩余时限中的 4 秒。按大小写敏感的 ID 合并，密钥目录的协议优先。补充失败保留密钥目录。仅公开项在后台保留 `publicOnly`，可直接勾选，不做计费试探。非对话项排在后面，禁选。
+- [草稿](../../src/features/models/channelDraft.ts)在添加和刷新时调用[协议选择](../../src/features/models/modelProtocols.ts)。厂商依据、目录声明、兼容地址、Gemini 路径限制和覆盖顺序见[模型协议](../model-protocols.md)。手动覆盖、历史未标来源项、缺失项及顺序保留。筛选后的批量操作仅作用于匹配项，取消编辑不写盘。
 - [模型清单](../../src/features/models/modelDirectory.ts)按渠道 ID 和精确模型 ID 绑定。同名渠道附短 ID，缺密钥的显式选项禁用。多渠道时可按站筛选或搜索全部渠道，多渠道或超过 6 项时显示搜索框，首批最多 50 项。单站原生预设保留 Core 目录和 [OpenAI 快捷项](../../src/features/models/channels.ts)。新增第二个渠道时保留当前原生选择和已存默认，旧多站预设只知道曾保存的默认项，其他候选需手动添加。
 - `modelProvider/list` 定位默认 Provider，固定 ID 分页读取 `model/list`。仅精确匹配的 Responses 模型采用 Core 元数据，其他协议不推断推理强度、图片和服务层级。仅有转换协议时跳过元数据读取。网关元数据不可用时仍可使用显式清单。选模和调整推理强度不会反复加载已打开的菜单。
 

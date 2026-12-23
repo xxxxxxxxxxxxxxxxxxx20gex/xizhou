@@ -1,5 +1,6 @@
+import { acceptsModel, routeFor } from "./modelProtocols";
 import { defaultConversation } from "./channels";
-import type { Channel, DiscoveredModel, ModelProtocol, ModelRoute } from "./types";
+import type { Channel, DiscoveredModel, ModelRoute } from "./types";
 
 export interface ChannelDraft extends Pick<Channel, "id" | "vendor" | "name" | "baseUrl"> {
   modelId: string;
@@ -15,34 +16,6 @@ export function editChannel(channel: Channel): ChannelDraft {
   return { id, vendor, name, baseUrl, modelId: conversation.modelId, isNew: false, models };
 }
 
-// 与 config/gateway.rs 的单段路径限制一致。
-export function supportsGeminiId(id: string) {
-  const name = id.replace(/^models\//, "");
-  return !!name && name !== "." && name !== ".." && !/[/:?#%\\]/.test(name);
-}
-
-export function usesGoogleKey(item: DiscoveredModel, draft: ChannelDraft) {
-  return item.googleAuth || item.id.startsWith("models/") || /\/v1beta\/?$/.test(draft.baseUrl.trim())
-    || /^https:\/\/generativelanguage\.googleapis\.com(\/|$)/i.test(draft.baseUrl.trim());
-}
-
-export function routeFor(item: DiscoveredModel, draft: ChannelDraft): ModelRoute {
-  const { id, protocols } = item;
-  const name = id.slice(id.lastIndexOf("/") + 1).toLowerCase();
-  const google = usesGoogleKey(item, draft);
-  const native: ModelProtocol = /^claude([-.]|$)/.test(name) ? "claude"
-    : /^gemini([-.]|$)/.test(name) || google ? "gemini"
-    : /^(gpt[-.]|chatgpt-|o[134](-|$))/.test(name) || draft.vendor === "deepseek" || draft.vendor === "openai"
-      ? "responses" : "chat";
-  const eligible = protocols.filter(p => p !== "gemini" || supportsGeminiId(id));
-  const protocol = eligible.includes(native) ? native : eligible[0] ?? protocols[0] ?? native;
-  return {
-    id, protocol, source: protocols.length ? "directory" : "connection",
-    ...(protocol === "gemini" && google && { googleAuth: true }),
-    ...(item.publicOnly && { publicOnly: true }),
-  };
-}
-
 export function refreshDirectory(draft: ChannelDraft, directory: DiscoveredModel[]): ChannelDraft {
   const catalog = new Map(directory.map(item => [item.id, item]));
   const models = draft.models.map(saved => {
@@ -52,7 +25,7 @@ export function refreshDirectory(draft: ChannelDraft, directory: DiscoveredModel
       return { ...saved, publicOnly: item.publicOnly || undefined };
     }
     const next = routeFor(item, draft);
-    return next.protocol === "gemini" && !supportsGeminiId(next.id) ? saved : next;
+    return acceptsModel(next.protocol, next.id) ? next : saved;
   });
   // Keep selectable models together without reordering the user's saved routes.
   return { ...draft, directory: [...directory.filter(item => !item.toolOnly), ...directory.filter(item => item.toolOnly)], models };

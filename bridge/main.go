@@ -56,6 +56,7 @@ func newBridge(cfg config) (*bridge, error) {
 	}
 	routes := make(map[string]destination)
 	prefixes := make(map[string]bool)
+	checked := make(map[string]bool)
 	for i := range cfg.Channels {
 		ch := &cfg.Channels[i]
 		u, err := url.Parse(strings.TrimRight(ch.BaseURL, "/"))
@@ -74,7 +75,13 @@ func newBridge(cfg config) (*bridge, error) {
 		ch.BaseURL = u.String()
 		for _, m := range ch.Models {
 			alias := ch.Prefix + m.ID
-			if !validModel(m.ID, m.Protocol) || routes[alias].channel != nil || !validProtocol(m.Protocol) {
+			if !checked[m.Protocol] {
+				if !validProtocol(m.Protocol) {
+					return nil, errors.New("unsupported model protocol")
+				}
+				checked[m.Protocol] = true
+			}
+			if !validModel(m.ID, m.Protocol) || routes[alias].channel != nil {
 				return nil, errors.New("invalid model")
 			}
 			routes[alias] = destination{ch, m}

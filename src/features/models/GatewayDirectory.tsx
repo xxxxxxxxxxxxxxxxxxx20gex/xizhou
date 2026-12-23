@@ -1,14 +1,11 @@
 import { useState } from "react";
 import { Plus, Search, Star } from "lucide-react";
 import { CompactIconButton } from "../../shared/CompactIconButton";
-import { routeFor, supportsGeminiId, usesGoogleKey, type ChannelDraft } from "./channelDraft";
+import type { ChannelDraft } from "./channelDraft";
+import { acceptsModel, protocolLabels, routeFor } from "./modelProtocols";
 import type { DiscoveredModel, ModelProtocol, ModelRoute } from "./types";
 import { useModelSearch } from "./useModelSearch";
 import "./GatewayDirectory.css";
-
-const protocols: Record<ModelProtocol, string> = {
-  responses: "Responses", chat: "Chat Completions", claude: "Claude Messages", gemini: "Gemini",
-};
 
 interface Props {
   draft: ChannelDraft;
@@ -28,7 +25,7 @@ export function GatewayDirectory({ draft, onChange }: Props) {
   }
   const choices = Array.from(rows.values(), item => {
     const route = checked.get(item.id) ?? local.get(item.id) ?? routeFor(item, draft);
-    const unavailable = item.toolOnly ? "非对话" : route.protocol === "gemini" && !supportsGeminiId(item.id) ? "ID 不兼容" : "";
+    const unavailable = item.toolOnly ? "非对话" : !acceptsModel(route.protocol, item.id) ? "ID 不兼容" : "";
     return { ...item, route, unavailable };
   });
   const filtered = onlySelected ? choices.filter(item => checked.has(item.id)) : choices;
@@ -67,7 +64,6 @@ export function GatewayDirectory({ draft, onChange }: Props) {
     if (!manual || atLimit) return;
     const item: DiscoveredModel = { id: needle, protocols: [], toolOnly: false };
     const route = routeFor(item, draft);
-    if (route.protocol === "gemini" && !supportsGeminiId(needle)) route.protocol = "chat";
     setLocal(new Map(local).set(needle, route));
     update(new Map(checked).set(needle, route));
     search("");
@@ -120,15 +116,14 @@ export function GatewayDirectory({ draft, onChange }: Props) {
             ? <select aria-label={id + " 接入方式"} value={route.protocol} autoFocus
               onBlur={() => setEditing("")} onChange={event => {
                 const protocol = event.target.value as ModelProtocol;
-                const updated: ModelRoute = { id, protocol, source: "manual", publicOnly: route.publicOnly,
-                  ...(protocol === "gemini" && usesGoogleKey(item, draft) && { googleAuth: true }) };
+                const updated = routeFor({ ...item, publicOnly: route.publicOnly, googleAuth: route.googleAuth || item.googleAuth }, draft, protocol);
                 setLocal(new Map(local).set(id, updated));
                 update(new Map(checked).set(id, updated));
               }}>
-              {Object.entries(protocols).map(([key, label]) => <option key={key} value={key} disabled={key === "gemini" && !supportsGeminiId(id)}>{label}</option>)}
+              {Object.entries(protocolLabels).map(([key, label]) => <option key={key} value={key} disabled={!acceptsModel(key as ModelProtocol, id)}>{label}</option>)}
             </select>
             : <button type="button" className="gateway-protocol" aria-label={id + " 修改接入方式"}
-              onClick={() => setEditing(id)}>{protocols[route.protocol]}</button>)}
+              onClick={() => setEditing(id)}>{protocolLabels[route.protocol]}</button>)}
           {selected && <CompactIconButton icon={<Star aria-hidden="true" />} label={id + (isDefault ? " 默认模型" : " 设为默认")}
             disabled={isDefault} title={isDefault ? "渠道默认模型" : "设为渠道默认模型"} onClick={() => onChange({ ...draft, modelId: id })} />}
         </div>;

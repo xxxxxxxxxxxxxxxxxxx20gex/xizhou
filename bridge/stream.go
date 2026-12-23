@@ -10,38 +10,13 @@ import (
 	tr "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
 
-func validPacket(data []byte) bool {
-	var payload struct{ Error json.RawMessage }
-	return json.Unmarshal(data, &payload) == nil && (payload.Error == nil || string(payload.Error) == "null") && !bytes.Equal(data, []byte("null"))
-}
-
-// The SDK can synthesize a completed event from [DONE] alone. Only finalize
-// streams whose upstream has actually declared a finish reason.
-func finished(format tr.Format, data []byte) bool {
-	var event struct {
-		Type    string
-		Choices []struct {
-			Reason string `json:"finish_reason"`
-		}
-		Candidates []struct{ FinishReason string }
-	}
-	if json.Unmarshal(data, &event) != nil {
-		return false
-	}
-	switch format {
-	case tr.FormatOpenAI:
-		return len(event.Choices) > 0 && event.Choices[0].Reason != ""
-	case tr.FormatClaude:
-		return event.Type == "message_stop"
-	case tr.FormatGemini:
-		return len(event.Candidates) > 0 && event.Candidates[0].FinishReason != ""
-	}
-	return false
+func (p *upstreamPacket) decode(data []byte) bool {
+	return json.Unmarshal(data, p) == nil && (p.Error == nil || string(p.Error) == "null") && !bytes.Equal(data, []byte("null"))
 }
 
 // Preserve complete SSE events across transport chunks. The SDK keeps tool IDs,
 // partial argument strings and usage in a separate state per request.
-func translateEvents(w http.ResponseWriter, r *http.Request, src io.Reader, format tr.Format, model string, raw, body []byte) {
+func translateEvents(w http.ResponseWriter, r *http.Request, src io.Reader, spec protocolSpec, model string, raw, body []byte) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	out := flushingWriter{w}
@@ -56,12 +31,14 @@ func translateEvents(w http.ResponseWriter, r *http.Request, src io.Reader, form
 	sawFinish := false
 	emit := func(packet []byte) bool {
 		done := bytes.Equal(packet, []byte("[DONE]"))
-		if (done && !sawFinish) || (!done && !validPacket(packet)) {
+		// The SDK can synthesize a completed event from [DONE] alone.
+		var event upstreamPacket
+		if (done && !sawFinish) || (!done && !event.decode(packet)) {
 			failed()
 			return true
 		}
-		sawFinish = sawFinish || finished(format, packet)
-		for _, event := range tr.TranslateStream(r.Context(), format, responses, model, raw, body, append([]byte("data: "), packet...), &state) {
+		sawFinish = sawFinish || spec.finished(&event)
+		for _, event := range tr.TranslateStream(r.Context(), spec.format, responses, model, raw, body, append([]byte("data: "), packet...), &state) {
 			event = bytes.TrimSpace(event)
 			if len(event) == 0 {
 				continue
@@ -100,7 +77,7 @@ func translateEvents(w http.ResponseWriter, r *http.Request, src io.Reader, form
 			return
 		}
 		// Only a complete finish_reason lets the SDK finalize on transport EOF.
-		if sawFinish && format != tr.FormatClaude && emit([]byte("[DONE]")) {
+		if sawFinish && spec.finalizeOnEOF && emit([]byte("[DONE]")) {
 			return
 		}
 	}
