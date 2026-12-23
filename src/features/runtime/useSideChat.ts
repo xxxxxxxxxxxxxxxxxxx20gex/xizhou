@@ -153,6 +153,7 @@ export function useSideChat({
   }, [discardDraft, parentId, tabs]);
 
   const latestCompleted = useMemo(() => mainThread && lastForkableTurn(mainTurns), [mainThread, mainTurns]);
+  const parentModel = mainModelId ?? mainThread?.model ?? "";
   const openChat = useCallback(async (mode: "open" | "add" | "refresh" = "open") => {
     const current = tabs.active(parentId);
     if (current && mode === "open") return Boolean(current.state.thread);
@@ -181,8 +182,7 @@ export function useSideChat({
       }
       if (!isRetained(entry)) return false;
       const target = entry.modelOverride ?? settings;
-      const parentModel = lastTurnId ? mainModelId ?? mainThread?.model : undefined;
-      const protocol = lastTurnId ? directory?.protocolFor(parentModel ?? "") : undefined;
+      const protocol = lastTurnId ? directory?.protocolFor(parentModel) : undefined;
       const model = directory ? directory.current(target, protocol) : target;
       if (!model) throw new Error(lastTurnId ? "请选择与主对话协议相同的可用模型。" : "请先选择可用模型。");
       const options = {
@@ -212,7 +212,10 @@ export function useSideChat({
       }
       entry.client = client;
       entry.forkPoint = lastTurnId;
-      entry.historyModel = lastTurnId ? directory?.resolve(parentModel ?? "") ?? model : undefined;
+      // A legacy ID identifies the protocol but does not prove which site owns the history.
+      entry.historyModel = lastTurnId
+        ? directory?.resolve(parentModel) ?? { ...model, modelId: parentModel, route: undefined }
+        : undefined;
       // Inherited parent turns are context, not messages in the side timeline.
       apply(entry, { type: "loadThread", thread: { ...response.thread, turns: [] } });
       return tabs.active(visibleParentId.current) === entry;
@@ -227,7 +230,7 @@ export function useSideChat({
       if (isRetained(entry)) entry.submitting = false;
       refresh();
     }
-  }, [apply, ensureConnected, isRetained, latestCompleted, mainModelId, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, release, settings, directory, tabs]);
+  }, [apply, ensureConnected, isRetained, latestCompleted, parentModel, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, release, settings, directory, tabs]);
 
   const setModelOverride = useCallback((model: ModelSettings | null) => {
     const entry = tabs.active(parentId);
@@ -398,7 +401,8 @@ export function useSideChat({
     thread: state.thread, turns: state.turns,
     modelSettings, modelNotice, protocol, canFollowMain, followsMain: canFollowMain && !entry?.modelOverride, setModelOverride,
     inheritedContext: !!entry?.forkPoint,
-    hasNewContext: !!entry?.state.thread && !!latestCompleted && entry.forkPoint !== latestCompleted,
+    hasNewContext: !!entry?.state.thread && !!latestCompleted && entry.forkPoint !== latestCompleted
+      && (!directory || !!model && directory.protocolFor(model.modelId) === directory.protocolFor(parentModel)),
     retryingMessage: entry?.retryingMessage ?? null,
     running: entry?.running ?? false, submitting: entry?.submitting ?? false,
     anySubmitting: [...tabs.all].some((item) => item.submitting),

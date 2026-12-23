@@ -124,6 +124,37 @@ it("restricts forked history immediately, using the authoritative parent model",
   expect(result.current.modelNotice).toContain("two");
 });
 
+it("keeps the history warning when a legacy fork has no recorded channel", async () => {
+  const client = { forkThread: async () => ({ thread: fakeThread(), ...sidePermissions }) } as unknown as AppServerClient;
+  const { result } = renderHook(() => useSideChat({
+    clientRef: { current: client }, ensureConnected: async () => client,
+    mainThread: { ...fakeThread(), id: "parent", model: settings.modelId },
+    mainTurns: [fakeTurn("completed")], settings: second, directory: mixed,
+    markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
+  }));
+  await act(async () => { expect(await result.current.openChat()).toBe(true); });
+  expect(result.current.protocol).toBe("responses");
+  expect(result.current.modelNotice).toContain("two");
+  act(() => result.current.setModelOverride(first));
+  expect(result.current.modelNotice).toContain("one");
+});
+
+it("only offers a context refresh when the selected side model can inherit the parent", async () => {
+  const client = { startThread: async () => ({ thread: fakeThread(), ...sidePermissions }) } as unknown as AppServerClient;
+  const { result, rerender } = renderHook((completed: boolean) => useSideChat({
+    clientRef: { current: client }, ensureConnected: async () => client,
+    mainThread: { ...fakeThread(), id: "parent", model: first.modelId },
+    mainTurns: completed ? [fakeTurn("completed")] : [], settings: first, directory: mixed,
+    markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
+  }), { initialProps: false });
+  await act(async () => { expect(await result.current.openChat()).toBe(true); });
+  act(() => result.current.setModelOverride(claude));
+  rerender(true);
+  expect(result.current.hasNewContext).toBe(false);
+  act(() => result.current.setModelOverride(second));
+  expect(result.current.hasNewContext).toBe(true);
+});
+
 it("restores the recorded protocol and ignores inherited GPT effort on translated history", () => {
   const { result, rerender } = renderHook((model: string) => useConversationModel(first, mixed, {
     ...initialAgentSessionState, thread: { ...fakeThread(), model, reasoningEffort: "medium" },
