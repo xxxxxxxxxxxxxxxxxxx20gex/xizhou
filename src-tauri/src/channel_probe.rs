@@ -110,9 +110,6 @@ pub async fn test_channel_connection(
 fn directory_target(base: &str) -> (&str, Protocol) {
     match base {
         "https://generativelanguage.googleapis.com/v1beta/openai" => (base, Protocol::Chat),
-        "https://api.deepseek.com/anthropic" | "https://api.deepseek.com/anthropic/v1" => {
-            ("https://api.deepseek.com", Protocol::Responses)
-        }
         _ if base.ends_with("/v1beta")
             || base.starts_with("https://generativelanguage.googleapis.com/")
             || base == "https://generativelanguage.googleapis.com" =>
@@ -124,7 +121,7 @@ fn directory_target(base: &str) -> (&str, Protocol) {
         {
             (base, Protocol::Claude)
         }
-        _ => (base, Protocol::Responses),
+        _ => (crate::config::gateway::openai_root(base), Protocol::Responses),
     }
 }
 

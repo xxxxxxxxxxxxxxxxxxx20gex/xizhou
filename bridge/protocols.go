@@ -35,6 +35,34 @@ type upstreamPacket struct {
 
 func bearer(h http.Header, d destination) { h.Set("Authorization", "Bearer "+d.Key) }
 
+// Normalize once, after the exact alias has been captured. Only the official
+// service roots have known sibling paths. Relay prefixes and IDs are opaque.
+func (ch *channel) destination(m route) destination {
+	root := ch.BaseURL
+	switch root {
+	case "https://generativelanguage.googleapis.com", "https://generativelanguage.googleapis.com/v1",
+		"https://generativelanguage.googleapis.com/v1beta", "https://generativelanguage.googleapis.com/v1beta/openai":
+		switch m.Protocol {
+		case "chat":
+			root = "https://generativelanguage.googleapis.com/v1beta/openai"
+			m.ID = strings.TrimPrefix(m.ID, "models/")
+		case "gemini":
+			root = "https://generativelanguage.googleapis.com/v1beta"
+			m.GoogleAuth = true
+		}
+	case "https://api.anthropic.com":
+		if m.Protocol == "chat" {
+			root += "/v1"
+		}
+	}
+	if root != ch.BaseURL {
+		site := *ch
+		site.BaseURL = root
+		ch = &site
+	}
+	return destination{ch, m}
+}
+
 var protocols = map[string]protocolSpec{
 	"responses": {
 		format:    responses,

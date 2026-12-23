@@ -85,7 +85,7 @@ fn configuration<'a>(
         crate::config::gateway::validate(&models)?;
         destinations.push(Destination {
             prefix: prefix(channel, multi),
-            base_url: &channel.base_url,
+            base_url: crate::config::gateway::openai_root(&channel.base_url),
             key,
             models,
             verbosity: channel.conversation.verbosity.as_deref(),

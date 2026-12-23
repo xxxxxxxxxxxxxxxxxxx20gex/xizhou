@@ -83,6 +83,17 @@ fn channel(vendor: &str, base_url: &str, conversation: ChannelConversationSettin
 }
 
 #[test]
+fn direct_responses_uses_the_official_root_after_a_manual_protocol_change() {
+    let site = channel(
+        VENDOR_DEEPSEEK,
+        "https://api.deepseek.com/anthropic/",
+        ChannelConversationSettings::default(),
+    );
+    let args = app_server_arguments(&site, None, None, None, false).unwrap();
+    assert!(args.iter().any(|arg| arg.ends_with(r#"base_url="https://api.deepseek.com""#)));
+}
+
+#[test]
 fn native_routes_do_not_require_a_bridge_and_mixed_routes_do_not_fall_back() {
     use crate::config::gateway::{ModelRoute, Protocol};
     let mut channel = channel(VENDOR_OPENAI, "https://example.invalid/v1", ChannelConversationSettings::default());

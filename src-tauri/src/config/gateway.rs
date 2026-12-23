@@ -73,6 +73,18 @@ pub fn validate(routes: &[ModelRoute]) -> Result<(), String> {
     Ok(())
 }
 
+// Catalog and OpenAI-format traffic share a root even when the user pasted
+// the official DeepSeek Messages URL. Keep the saved credential identity intact.
+pub(crate) fn openai_root(base: &str) -> &str {
+    match base.trim_end_matches('/') {
+        "https://api.deepseek.com/anthropic" | "https://api.deepseek.com/anthropic/v1" => {
+            "https://api.deepseek.com"
+        }
+        "https://api.openai.com" => "https://api.openai.com/v1",
+        _ => base,
+    }
+}
+
 impl super::Channel {
     pub fn needs_translation(&self) -> bool {
         matches!(&self.catalog, super::ChannelCatalog::Gateway { models }

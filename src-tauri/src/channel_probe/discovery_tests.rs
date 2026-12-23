@@ -94,6 +94,7 @@ fn compatibility_catalogs_keep_their_own_path_and_auth_scheme() {
             "/models",
         ),
         ("https://api.deepseek.com", Protocol::Responses, "/models"),
+        ("https://api.openai.com", Protocol::Responses, "/v1/models"),
         (
             "https://example.test/anthropic",
             Protocol::Responses,

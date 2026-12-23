@@ -84,7 +84,7 @@ func newBridge(cfg config) (*bridge, error) {
 			if !validModel(m.ID, m.Protocol) || routes[alias].channel != nil {
 				return nil, errors.New("invalid model")
 			}
-			routes[alias] = destination{ch, m}
+			routes[alias] = ch.destination(m)
 		}
 	}
 	token := make([]byte, 32)

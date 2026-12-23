@@ -284,7 +284,8 @@ fn app_server_arguments(
     routed: bool,
 ) -> Result<Vec<String>, String> {
     const PROVIDER_ID: &str = "codex_shell_gateway";
-    let base_url = serde_json::to_string(local_url.unwrap_or(&channel.base_url))
+    let root = local_url.unwrap_or_else(|| crate::config::gateway::openai_root(&channel.base_url));
+    let base_url = serde_json::to_string(root)
         .map_err(|error| format!("Base URL 编码失败：{error}"))?;
     let mut arguments = vec![
         "app-server".to_string(),

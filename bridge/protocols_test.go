@@ -5,6 +5,27 @@ import (
 	"testing"
 )
 
+func TestOfficialCompatibilityOverrides(t *testing.T) {
+	for _, tc := range []struct{ protocol, root, want, model string }{
+		{"chat", "https://generativelanguage.googleapis.com/v1beta", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "demo"},
+		{"gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "https://generativelanguage.googleapis.com/v1beta/models/demo:generateContent", "models/demo"},
+		{"chat", "https://example.test/v1beta", "https://example.test/v1beta/chat/completions", "models/demo"},
+		{"chat", "https://api.anthropic.com", "https://api.anthropic.com/v1/chat/completions", "models/demo"},
+	} {
+		b, err := newBridge(config{Channels: []channel{{BaseURL: tc.root, Key: "fixture", Models: []route{{ID: "models/demo", Protocol: tc.protocol}}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := b.routes["models/demo"]
+		if tc.protocol == "gemini" && !target.GoogleAuth {
+			t.Error("official Gemini endpoint requires Google credentials")
+		}
+		if got := protocols[tc.protocol].endpoint(target, false); got != tc.want || target.ID != tc.model {
+			t.Errorf("%s sent to %s with model %q", tc.protocol, got, target.ID)
+		}
+	}
+}
+
 func TestSDKAndProtocolContracts(t *testing.T) {
 	for name := range protocols {
 		if !validProtocol(name) {

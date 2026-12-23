@@ -2,7 +2,7 @@
 
 - 模块职责：选择、验证和启动原版 `codex.exe` 及其同源配套程序，隔离运行目录和子进程环境。
 - 当前状态：开发版暂存版本和四个文件的 SHA-256 以 [Runtime 清单](../../bundled/runtime-manifest.json) 为准。二进制不进入 Git；公开包版本见[最近发布](testing-release-status.md#最近发布)。
-- 最近变更：本机组件按[协议表](../../bridge/protocols.go)处理地址、鉴权和完成条件。启动时核对配置用到的 SDK 请求、流式及非流式回复转换能力。
+- 最近变更：手动切换官方兼容协议时，按[目标接口](../model-protocols.md#转换与传输)使用对应路径。自定义中转站保留原前缀。
 - 退出与更新：主窗口独占更新下载，可取消；验签后暂存在匿名临时文件，安装前核对摘要，不把路径或安装包交给前端。主窗口收起不停止执行核心。主动退出与[更新安装](../../src-tauri/src/application_update.rs)在工作线程先终止并等待子进程退出，`RunEvent::Exit` 仅兜底。启动核心、修改数据目录、清理和退出互斥；退出遇忙时提示重试，不等待迁移完成。安装器启动失败会尝试恢复主窗并允许重新连接。
 - 最后更新：2026-12-23
 
@@ -21,7 +21,7 @@
 
 ## 启动与目录
 
-- 当前接口：[进程入口](../../src-tauri/src/app_server/mod.rs)的 `app_server_start` / `app_server_stop` 按代际管理唯一 Core 和可选兼容组件。`app_server_arguments` 保持 `codex_shell_gateway` 和 Responses。无可用渠道时不启动。普通单站纯 Responses 直接连接，Core 使用渠道密钥。启用组件时只给 Core 临时令牌。保存与失败恢复见[模型配置](model-config-status.md)。
+- 当前接口：[进程入口](../../src-tauri/src/app_server/mod.rs)的 `app_server_start` / `app_server_stop` 按代际管理唯一 Core 和可选兼容组件。`app_server_arguments` 保持 `codex_shell_gateway` 和 Responses。无可用渠道时不启动。仅在 `routed` 关闭且全部模型使用 Responses 时直接连接，Core 使用渠道密钥。曾启用渠道标识的配置即使只剩一站也经过本机组件。启用组件时只给 Core 临时令牌。保存与失败恢复见[模型配置](model-config-status.md)。
 - [兼容组件](../../src-tauri/src/app_server/bridge.rs)用于多渠道来源区分或非 Responses 协议。仅从应用同目录启动，5 秒内通过管道接收有密钥的渠道和路由表，在 IPv4 回环随机端口握手。停机、重启、启动失败和对应代际的 Core 输出关闭时回收。宿主退出后 stdin 断开自退。失败不切换渠道。
 - [转发](../../bridge/forward.go)使用已匹配的目标。[协议契约](../model-protocols.md#转换与传输)定义鉴权、终止条件和 SDK 边界。转换前去掉继承的顶层 `reasoning`，Responses 保留原参数。401、403 和 404 提示检查渠道权限或模型地址，不回显上游错误正文。最多并发 8 个请求，单请求和响应各限 32 MiB，单个转换事件限 4 MiB。非 Responses 不支持远程压缩。
 - 显式模型清单或回环组件会关闭 Core 的 `api_key_model_discovery`，避免恢复历史等待第三方目录。回环模式还关闭请求和流重试。多渠道请求由[路由处理](../../bridge/routing.go)还原原始 ID，剥离上游会话状态，仅向原渠道还原可复用的加密内容。遇到无法转移的压缩历史、仅靠上游状态续接的请求时停止发送。见[路由决策](../decisions/ADR-009-conversation-model-routing.md)。
