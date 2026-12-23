@@ -106,8 +106,8 @@ impl Directory {
                 let existing = &mut self.models[*index];
                 if existing.protocols.is_empty() {
                     existing.protocols = item.protocols;
+                    existing.tool_only |= item.tool_only;
                 }
-                existing.tool_only |= item.tool_only;
                 if existing.owner.is_none() {
                     existing.owner = item.owner;
                 }
@@ -270,6 +270,24 @@ mod tests {
         assert!(list.models[1].public_only && list.models[2].tool_only);
         assert_eq!(list.models[1].protocols, [Protocol::Claude, Protocol::Chat]);
         assert!(list.supplement(br#"{"success":false,"data":[]}"#).is_none());
+    }
+
+    #[test]
+    fn public_metadata_only_classifies_entries_without_key_protocols() {
+        let mut list = Directory::default();
+        list.append(
+            br#"{"data":[{"id":"text","supported_endpoint_types":["messages"]},{"id":"art"}]}"#,
+        )
+        .unwrap();
+        list.supplement(
+            br#"{"success":true,"data":[
+            {"model_name":"text","supported_endpoint_types":["image-generation"]},
+            {"model_name":"art","supported_endpoint_types":["image-generation"]}
+        ]}"#,
+        )
+        .unwrap();
+        assert!(!list.models[0].tool_only);
+        assert!(list.models[1].tool_only);
     }
 
     #[test]
