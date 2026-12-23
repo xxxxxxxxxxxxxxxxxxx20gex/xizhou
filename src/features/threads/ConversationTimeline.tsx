@@ -23,6 +23,7 @@ interface Props {
   retryingMessage?: string | null;
   threadId?: string | null;
   readState?: ThreadReadState;
+  windowRestore?: number;
   onMarkRead?: (threadId: string, receipt: ThreadReadState, read: boolean) => Promise<void>;
   forkDisabled?: boolean;
   onFork?: (threadId: string, lastTurnId: string) => void;
@@ -91,6 +92,7 @@ const Timeline = memo(function Timeline({
   retryingMessage = null,
   threadId = null,
   readState,
+  windowRestore,
   onMarkRead,
   forkDisabled = false,
   onFork,
@@ -130,27 +132,34 @@ const Timeline = memo(function Timeline({
   const [atBottom, setAtBottom] = useState(true);
   const attemptedReceipt = useRef<string | null>(null);
   const latest = turns[turns.length - 1];
+  const jump = historyWindow?.jump;
   const fork = useCallback((turnId: string) => { if (threadId) onFork?.(threadId, turnId); }, [onFork, threadId]);
   const readAttachment = useMemo(() => sharePending(readFile), [readFile]);
   const checkAttachment = useMemo(() => sharePending(pathExists), [pathExists]);
   useEffect(() => {
-    // A manual mark points to threadStart. Only acknowledge a visible, finished reply.
+    // The first unread turn can precede the last reply. A missing turn may
+    // still be in flight, and a manual threadStart mark requires an explicit open.
     if (!atBottom || running || !threadId || !onMarkRead || readState?.firstUnread?.type !== "turn"
-      || latest?.status !== "completed" || latest.id !== readState.firstUnread.turnId) return;
+      || latest?.status === "inProgress") return;
+    const first = readState.firstUnread.turnId;
+    if (latest?.id !== first && !turns.some(turn => turn.id === first)) return;
     const acknowledge = () => {
-      if (document.visibilityState !== "visible" || !document.hasFocus() || !scrollerRef.current
+      if (!atBottomRef.current || document.visibilityState !== "visible" || !document.hasFocus() || !scrollerRef.current
         || !isAtBottom(scrollerRef.current) || attemptedReceipt.current === readState.revision) return;
       attemptedReceipt.current = readState.revision;
       void onMarkRead(threadId, readState, true);
     };
     acknowledge();
+    // WebView2 can retain DOM focus while hidden. Native restore precedes set_focus.
+    const frame = windowRestore && attemptedReceipt.current !== readState.revision ? requestAnimationFrame(acknowledge) : null;
     window.addEventListener("focus", acknowledge);
     document.addEventListener("visibilitychange", acknowledge);
     return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
       window.removeEventListener("focus", acknowledge);
       document.removeEventListener("visibilitychange", acknowledge);
     };
-  }, [atBottom, latest, onMarkRead, readState, running, threadId]);
+  }, [atBottom, jump, latest, onMarkRead, readState, running, threadId, turns, windowRestore]);
   const [hasNewActivity, setHasNewActivity] = useState(false);
   const [visibleStartIndex, setVisibleStartIndex] = useState(Math.max(0, turns.length - 1));
   const previousActivityRef = useRef({ running, turns, processEventsByTurnId });
@@ -261,7 +270,6 @@ const Timeline = memo(function Timeline({
     updateBottomState(true);
   }, [returnToLatest, scrollToTop, updateBottomState]);
 
-  const jump = historyWindow?.jump;
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     if (!jump || !scroller) return;

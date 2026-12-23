@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
 import { useReducer, useState } from "react";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useTaskReturn } from "../app/useTaskReturn";
+import { WorkspaceHistory } from "../app/WorkspaceHistory";
 import { useComposerDraft } from "../composer/useComposerDraft";
 import { ServerInteractionStore, type ServerInteractionPayload } from "../interactions/serverInteractionStore";
 import { useThreadIndicator } from "../threads/ThreadIndicator";
+import { useSidebarProjects } from "../threads/useSidebarProjects";
 import { useTaskbarBadge } from "../window/useTaskbarBadge";
 import { agentSessionReducer, initialAgentSessionState } from "./sessionState";
 import { setup, thread, turn } from "./threadControllerFixtures";
@@ -34,12 +36,12 @@ function harness() {
     const historyWindow = useHistoryWindow(props.clientRef.current, state);
     const composer = useComposerDraft(home, state.thread?.id ?? "");
     const [reminders] = useState(() => new TaskReminders(controller.hasFollowUp, controller.hasActiveGoal));
-    const session = { ...controller, ...state, codexHome:home, historyWindow, runningTurns,
+    const session = { ...state, ...controller, codexHome:home, historyWindow, runningTurns,
       reminders, interactionStore: store } as unknown as AgentSession;
     const open = useTaskReturn({ session, hidden, positions, showConversation: vi.fn(), report });
     const indicator = useThreadIndicator(session);
     useTaskbarBadge(session, indicator, hidden, remindersEnabled);
-    return { ...controller, state, composer, historyWindow, open, reminders, indicator };
+    return { ...controller, session, state, composer, historyWindow, open, reminders, indicator };
   }, { initialProps });
   return { ...hooks, client, store, positions, report };
 }
@@ -91,7 +93,6 @@ it("counts visible main conversations once across unread, approval and question 
   wait();
   expect(badges().pop()).toEqual({ count: 3 });
   act(() => result.current.onThreadStatus({ threadId: "working", status: { type: "idle" } }));
-  wait();
   expect(badges().pop()).toEqual({ count: 2 });
   act(() => {
     result.current.onReadStateChanged({ threadId: "thread-a", readState: read });
@@ -127,11 +128,9 @@ it("cancels transient badges and clears counts on opt-out, removal and disconnec
   expect(invoke).toHaveBeenLastCalledWith("set_taskbar_badge", { count: 1 });
   vi.mocked(invoke).mockClear();
   const handlers = vi.mocked(listen).mock.calls.filter(([name]) => name === "taskbar-restore");
-  const restore = handlers[handlers.length - 1][1];
+  expect(handlers).toHaveLength(1);
+  const restore = handlers[0][1];
   const event = { event: "taskbar-restore", id: 1, payload: null };
-  act(() => { handlers[0][1](event); });
-  wait();
-  expect(invoke).not.toHaveBeenCalled();
   act(() => { restore(event); restore(event); });
   wait();
   expect(invoke).toHaveBeenCalledExactlyOnceWith("set_taskbar_badge", { count: 1 });
@@ -144,6 +143,9 @@ it("cancels transient badges and clears counts on opt-out, removal and disconnec
   expect(invoke).toHaveBeenLastCalledWith("set_taskbar_badge", { count: 1 });
   act(() => result.current.removeThread("thread-a"));
   expect(invoke).toHaveBeenLastCalledWith("set_taskbar_badge", { count: 0 });
+  vi.mocked(invoke).mockClear();
+  act(() => { restore(event); });
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("set_taskbar_badge", { count: 0 });
   mark("thread-b", true);
   wait();
   rerender({ ...active, home: "" });
@@ -223,6 +225,8 @@ it("does not turn a completed history item into a new notification on open", asy
   const status = () => result.current.indicator(row);
   await act(async () => { await result.current.openThread(row.id); });
   expect(status()).toBeUndefined();
+  const staleRow = thread(row.id, { status: { type: "active", activeFlags: ["waitingOnApproval"] } });
+  expect(result.current.indicator(staleRow)).toEqual(status());
   act(() => result.current.onReadStateChanged({ threadId: row.id,
     readState: { revision: "r1", firstUnread: { type: "turn", turnId: "saved" } } }));
   expect(status()).toMatchObject({ kind: "unread", unread: true });
@@ -232,6 +236,100 @@ it("does not turn a completed history item into a new notification on open", asy
   await act(async () => { await result.current.openThread("thread-b"); });
   expect(status()).toBeUndefined();
   expect(client.startTurn).not.toHaveBeenCalled();
+});
+
+it("keeps the unread dot and scroll position on failed open, then clears both on a successful sidebar click", async () => {
+  const { result, client, positions } = harness();
+  await waitFor(() => expect(result.current.history).toHaveLength(3));
+  const id = "thread-a";
+  const key = JSON.stringify(["home", id]);
+  positions.set(key, { id: "past", offset: 35 });
+  vi.useFakeTimers();
+  const unread = { revision: "new", firstUnread: { type: "turn" as const, turnId: "done" } };
+  act(() => result.current.onReadStateChanged({ threadId: id, readState: unread }));
+  act(() => { vi.advanceTimersByTime(310); });
+  expect(invoke).toHaveBeenLastCalledWith("set_taskbar_badge", { count: 1 });
+  vi.mocked(invoke).mockClear();
+  const updateReadState = vi.fn(async () => ({ readState: { firstUnread: null, revision: "seen" } }));
+  Object.assign(client, { updateReadState });
+  const { result: projects } = renderHook(() => useSidebarProjects("home"));
+  const sidebar = () => <WorkspaceHistory session={result.current.session} projects={projects.current}
+    indicator={result.current.indicator} positions={positions} openLatest={result.current.open} setMainView={vi.fn()} />;
+  const view = render(sidebar());
+  const row = () => view.container.querySelector('[data-history-thread="thread-a"] .thread-main')!;
+  expect(row().querySelector(".thread-indicator.unread")).toBeTruthy();
+  client.resumeThread.mockRejectedValueOnce(Error("offline"));
+  await act(async () => { fireEvent.click(row()); });
+  expect(positions.has(key)).toBe(true);
+  expect(updateReadState).not.toHaveBeenCalled();
+  view.rerender(sidebar());
+  expect(row().querySelector(".thread-indicator.unread")).toBeTruthy();
+  await act(async () => { fireEvent.click(row()); });
+  view.rerender(sidebar());
+  expect(positions.has(key)).toBe(false);
+  expect(updateReadState).toHaveBeenCalledExactlyOnceWith({ threadId: id, expectedRevision: "new", operation: { type: "read" } });
+  expect(row().querySelector(".thread-indicator")).toBeNull();
+  expect(invoke).toHaveBeenLastCalledWith("set_taskbar_badge", { count: 0 });
+});
+
+it.each([true, false])("uses the receipt returned at open time before acknowledging a sidebar click (old position %s)", async stored => {
+  const { result, client, positions } = harness();
+  await waitFor(() => expect(result.current.history).toHaveLength(3));
+  const row = thread("thread-a");
+  if (stored) positions.set(JSON.stringify(["home", row.id]), { id: "old", offset: 42 });
+  const unread = { revision: "listed", firstUnread: { type: "threadStart" as const } };
+  act(() => result.current.onReadStateChanged({ threadId: row.id, readState: unread }));
+  const latest = { revision: "opened", firstUnread: stored ? null : unread.firstUnread };
+  client.readThread.mockImplementationOnce(async () => ({ thread: row, readState: latest }));
+  const updateReadState = vi.fn(async () => ({ readState: { firstUnread: null, revision: "seen" } }));
+  Object.assign(client, { updateReadState });
+  const { result: projects } = renderHook(() => useSidebarProjects("home"));
+  const view = render(<WorkspaceHistory session={result.current.session} projects={projects.current}
+    indicator={result.current.indicator} positions={positions} openLatest={result.current.open} setMainView={vi.fn()} />);
+  await act(async () => { fireEvent.click(view.container.querySelector('[data-history-thread="thread-a"] .thread-main')!); });
+  if (latest.firstUnread) expect(updateReadState).toHaveBeenCalledExactlyOnceWith({
+    threadId: row.id, expectedRevision: "opened", operation: { type: "read" },
+  });
+  else expect(updateReadState).not.toHaveBeenCalled();
+  expect(result.current.indicator(row)).toBeUndefined();
+});
+
+it("reconciles a notification opened on the same thread, even from the archive", async () => {
+  const { result, client, positions } = harness();
+  await waitFor(() => expect(result.current.history).toHaveLength(3));
+  const row = thread("thread-a");
+  await act(async () => { await result.current.openThread(row.id); });
+  const key = JSON.stringify(["home", row.id]);
+  positions.set(key, { id: "past", offset: 10 });
+  act(() => result.current.onReadStateChanged({ threadId: row.id,
+    readState: { revision: "old", firstUnread: { type: "turn", turnId: "done" } } }));
+  await act(async () => { result.current.showArchivedHistory(true); });
+  const read = { firstUnread: null, revision: "seen" };
+  client.readThread.mockImplementationOnce(async () => ({ thread: row, readState: read }));
+  client.listThreads.mockImplementationOnce(async () => ({ data: [row], nextCursor: null, readStates: { [row.id]: read } }));
+  await act(async () => { expect(await result.current.open(row.id)).toBe(true); });
+  expect(positions.has(key)).toBe(false);
+  expect(result.current.historyArchived).toBe(false);
+  expect(result.current.historyWindow.jump).toBe(1);
+  expect(result.current.indicator(row)).toBeUndefined();
+});
+
+it("uses the local read receipt on opening a thread without overriding a newer notification", async () => {
+  const { result, client } = harness();
+  await waitFor(() => expect(result.current.history).toHaveLength(3));
+  const row = thread("thread-a");
+  const unread = { revision: "next", firstUnread: { type: "turn" as const, turnId: "next" } };
+  const read = { revision: "seen", firstUnread: null };
+  client.readThread.mockImplementationOnce(async () => ({ thread: row, readState: unread }));
+  await act(async () => { await result.current.openThread(row.id); });
+  expect(result.current.indicator(row)?.unread).toBe(true);
+  client.readThread.mockImplementationOnce(async () => {
+    result.current.onReadStateChanged({ threadId: row.id, readState: read });
+    return { thread: row, readState: unread };
+  });
+  await act(async () => { await result.current.open(row.id); });
+  expect(result.current.indicator(row)).toBeUndefined();
+  expect(client.listThreads).toHaveBeenCalledOnce();
 });
 
 it("shows pending answers and failures but leaves completed and stopped threads quiet", async () => {

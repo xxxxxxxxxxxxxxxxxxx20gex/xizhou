@@ -158,7 +158,7 @@ function App() {
   } = useAppController({ onOpenSketch: () => setSketchOpen(true) });
   const [positions] = useState(() => new Map<string, { id: string; offset: number }>());
   const indicator = useThreadIndicator(session);
-  useTaskbarBadge(session, indicator, sidebarProjects.removed, personalization.taskNotifications !== false);
+  const windowRestore = useTaskbarBadge(session, indicator, sidebarProjects.removed, personalization.taskNotifications !== false);
   const returnToTask = useTaskReturn({
     session, hidden: sidebarProjects.removed, positions, report: setUiError,
     showConversation: () => { setSideChatMaximized(false); setMainView("conversation"); },
@@ -312,7 +312,7 @@ function App() {
           </nav>
           <WorkspaceHistory key={session.codexHome} session={session} projects={sidebarProjects}
             defaultProjectRoots={defaultProjectDirectory?.rootPaths} indicator={indicator}
-            positions={positions} setMainView={setMainView} />
+            positions={positions} openLatest={returnToTask} setMainView={setMainView} />
           <SidebarFooter updates={updateNotice} openPreferences={openPreferences} />
         </aside>
 
@@ -360,6 +360,7 @@ function App() {
               running={session.running}
               retryingMessage={session.retryingMessage}
               threadId={session.thread?.id}
+              windowRestore={windowRestore}
               readState={!session.historyWindow.restoring && !session.historyWindow.newer && !session.historyWindow.busy && !session.historyWindow.focus && session.thread && !settingsOpen && !preferencesOpen && !sideChatMaximized && !session.historyArchived
                 ? session.historyReadStates.get(session.thread.id) : undefined}
               onMarkRead={session.markThreadRead}

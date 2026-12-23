@@ -41,6 +41,7 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 | 历史定位 | 2026-12-22，`pnpm runtime:probe-history` 用中文、英文、表情及相同回复核对首轮、消息 ID 和命中游标，搜索未调用模型。隔离 Core 可搜索和读取归档，但拒绝直接恢复归档。 | 四尺寸双主题浏览器验证定位和返回，未验真实大库。 |
 | 待发队列 | 2026-12-22，[`pnpm runtime:probe-queue`](../../tests/scripts/probe-conversation-queue.mjs) 验证编辑保留 ID、拒绝部分顺序、分两页取回全部 3 条、按 C、A、B′ 执行及同目录重启回读。Hook 测试另验游标重复时保留原快照、重置中断翻页、并发编辑、空快照复用与附件变化。四尺寸双主题验证编辑与排序。 | 未验多客户端并发写。 |
 | 长会话读取 | 2026-12-21，`pnpm runtime:probe-history` 在同一份 240 轮隔离会话核对分页、图片输入、失败命令、输出省略与回读、首轮中文原文。`pnpm test:conversation-history` 四尺寸双主题覆盖上翻锚点、输出失败重试、回到最新。 | 未测真实大库、MCP 输出和真实桌面点击到正文绘制耗时。 |
+| 未读同步 | 2026-12-24，`pnpm test conversationExperience useThreadHistory ConversationTimeline.behavior` 覆盖侧栏打开时回执变化、点击失败和重试、旧阅读位置、连续多轮、托盘恢复未触发 DOM 聚焦、从归档返回当前会话、延迟分页与写入、角标递减和零值重绘。 | 使用模拟 Core 和 Tauri，未在真实 Windows 通知中复测本次同步改动。 |
 | 图标红点 | 2026-12-22，`pnpm runtime:probe-upgrade` 用隔离 Core 验证未读回执、更新、版本冲突和通知。联测覆盖去重、归档、隐藏、断线、恢复和过时监听，补测打开已读历史不显示完成点。四尺寸双主题复核侧栏。模拟未读回执，转交前端计数给原位 Debug，读取 Windows 图标与托盘提示。0 至 12 颗均可区分且不遮挡标志，16 时仍显示 12 颗、提示为 16，清零恢复原图。另有提问、回答、关闭提醒及恢复窗口回归。 | Windows 11，150% 缩放，托盘首颗居中。固定任务栏角标由系统定位，首颗在图标中线右侧约 5.5 个物理像素。未覆盖其他缩放、安装版、资源管理器重启或真实模型任务。 |
 | 后台提醒 | 2026-12-22，`pnpm test taskReminders ServerInteractionDialog conversationExperience` 覆盖前台、拒绝、自动续答、过期和去重。Hook 联测在 A 激活目标并编辑队列，B 定位首轮留草稿，模拟通知返回 A 再回 B，核对草稿和定位。四尺寸双主题验证圆点悬停和提醒开关。Rust 用隔离的临时注册表项验证登记显示名且不覆盖已有值。 | 本机 Windows 返回 `DisabledForUser`。仍需在允许通知的 Windows 分别验证免安装与安装版的实际投递、前台静默、失焦、托盘和双会话同时等待，点击有效、已处理和过期提醒，检查原窗口唯一、无敏感预览、无自动批准。 |
 

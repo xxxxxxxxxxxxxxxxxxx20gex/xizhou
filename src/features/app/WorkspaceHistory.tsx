@@ -11,17 +11,23 @@ interface Props {
   defaultProjectRoots?: readonly string[];
   indicator: ReturnType<typeof useThreadIndicator>;
   positions: ReadonlyMap<string, unknown>;
+  openLatest: (threadId: string, options: { markAsRead: boolean }) => Promise<boolean>;
   setMainView: (view: "conversation") => void;
 }
 
-export function WorkspaceHistory({ session, projects, defaultProjectRoots, indicator, positions, setMainView }: Props) {
+export function WorkspaceHistory({ session, projects, defaultProjectRoots, indicator, positions, openLatest, setMainView }: Props) {
   const { codexHome, historyReadStates, markThreadRead, openThread, historyWindow: { hasPosition } } = session;
+  const activeId = session.thread?.id;
   const open = useCallback(async (threadId: string) => {
-    setMainView("conversation");
     const receipt = historyReadStates.get(threadId);
-    if (await openThread(threadId) && receipt?.firstUnread && !hasPosition(threadId)
-      && !positions.has(JSON.stringify([codexHome, threadId]))) void markThreadRead(threadId, receipt, true);
-  }, [codexHome, hasPosition, historyReadStates, markThreadRead, openThread, positions, setMainView]);
+    if (receipt?.firstUnread && (threadId === activeId || hasPosition(threadId)
+      || positions.has(JSON.stringify([codexHome, threadId])))) {
+      await openLatest(threadId, { markAsRead: true });
+      return;
+    }
+    setMainView("conversation");
+    await openThread(threadId, undefined, { markAsRead: !!receipt?.firstUnread });
+  }, [activeId, codexHome, hasPosition, historyReadStates, openLatest, openThread, positions, setMainView]);
 
   const openResult = useCallback(async (id: string, hit?: HistoryAnchor) => {
     if (!await openThread(id, hit)) return false;

@@ -158,6 +158,43 @@ it.each(["a", "other"])("applies a write only to the revision it replaced in a d
   expect(result.current.readStates.get("t")).toEqual(revision === receipt.revision ? read : listed);
 });
 
+it("accepts a newly seen revision while a previous acknowledgement is in flight", async () => {
+  const { result, receipt, updateReadState } = setup();
+  await act(async () => { await result.current.refresh(); });
+  const next = { revision: "next", firstUnread: { type: "turn" as const, turnId: "2" } };
+  const read = { revision: "read", firstUnread: null };
+  let finish!: (value: unknown) => void;
+  updateReadState.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce({ readState: read });
+  await act(async () => {
+    const first = result.current.markRead("t", receipt, true);
+    await Promise.resolve();
+    result.current.onReadStateChanged({ threadId: "t", readState: next });
+    const second = result.current.markRead("t", next, true);
+    finish({ readState: { revision: "old", firstUnread: null } });
+    await Promise.all([first, second]);
+  });
+  expect(updateReadState.mock.calls.map(([params]) => params.expectedRevision)).toEqual(["a", "next"]);
+  expect(result.current.readStates.get("t")).toEqual(read);
+});
+
+it("does not restore an unread event overtaken by a successful write during pagination", async () => {
+  const { result, receipt, page, listThreads, updateReadState } = setup();
+  await act(async () => { await result.current.refresh(); });
+  const read = { revision: "read", firstUnread: null };
+  let finish!: (value: unknown) => void;
+  listThreads.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  updateReadState.mockResolvedValueOnce({ readState: read });
+  await act(async () => {
+    const loading = result.current.refresh();
+    result.current.onReadStateChanged({ threadId: "t", readState: receipt });
+    await result.current.markRead("t", receipt, true);
+    finish(page);
+    await loading;
+  });
+  expect(result.current.readStates.get("t")).toEqual(read);
+});
+
 it("keeps receipts for the off-page active thread and ancestors but prunes discarded rows", async () => {
   const { result, receipt, listThreads } = setup();
   listThreads.mockResolvedValueOnce({ data: [{ id: "parent", name: "old" }], nextCursor: "next" })

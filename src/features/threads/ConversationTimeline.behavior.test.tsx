@@ -217,6 +217,41 @@ describe("ConversationTimeline native scroll controller", () => {
     expect(onMarkRead).toHaveBeenCalledTimes(1);
   });
 
+  it("reads consecutive background replies on return, even when the first unread turn is not the last", () => {
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const onMarkRead = vi.fn(async () => {});
+    const receipt = { firstUnread: { type: "turn" as const, turnId: "1" }, revision: "r" };
+    const props = { turns: [turn("1", "one", true), turn("2", "two", true)], running: false, threadId: "t", onMarkRead };
+    const view = render(<ConversationTimeline {...props} readState={receipt} />);
+    const scroller = sizeScroller();
+    focus.mockReturnValue(true);
+    scroller.scrollTop = 100;
+    fireEvent.focus(window);
+    expect(onMarkRead).not.toHaveBeenCalled();
+    scroller.scrollTop = 600;
+    fireEvent.focus(window);
+    expect(onMarkRead).toHaveBeenCalledExactlyOnceWith("t", receipt, true);
+    view.rerender(<ConversationTimeline {...props} readState={{ firstUnread: { type: "turn", turnId: "future" }, revision: "future" }} />);
+    fireEvent.focus(window);
+    expect(onMarkRead).toHaveBeenCalledOnce();
+  });
+
+  it("rechecks a visible reply on tray restore without requiring a second DOM focus event", () => {
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const onMarkRead = vi.fn(async () => {});
+    const readState = { firstUnread: { type: "turn" as const, turnId: "1" }, revision: "r" };
+    const props = { turns: [turn("1", "one", true)], running: false, threadId: "t", readState, onMarkRead };
+    const view = render(<ConversationTimeline {...props} windowRestore={0} />);
+    sizeScroller();
+    view.rerender(<ConversationTimeline {...props} windowRestore={1} />);
+    expect(onMarkRead).not.toHaveBeenCalled();
+    focus.mockReturnValue(true);
+    act(() => vi.advanceTimersByTime(40));
+    expect(onMarkRead).toHaveBeenCalledExactlyOnceWith("t", readState, true);
+  });
+
   it("uses one native scroll container and starts at the bottom", () => {
     render(<ConversationTimeline turns={[turn("1", "第一问"), turn("2", "第二问")]} running={false} />);
     const scroller = sizeScroller();

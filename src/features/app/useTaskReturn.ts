@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { AgentSession } from "../runtime/useAgentSession";
@@ -17,11 +17,12 @@ export function useTaskReturn(options: Options) {
   const latest = useRef(options);
   latest.current = options;
 
-  async function open(threadId: string, requestId?: JsonRpcId) {
+  const open = useCallback(async (threadId: string, { requestId, markAsRead }: { requestId?: JsonRpcId; markAsRead?: boolean } = {}) => {
     const { session, positions, report, showConversation } = latest.current;
     const home = session.codexHome;
     if (!home) return false;
     const opened = await session.openThread(threadId, undefined, {
+      markAsRead,
       allow: thread => home === latest.current.session.codexHome && visibleMainThread(thread, latest.current.hidden),
       onReady: () => {
         session.historyWindow.forget(threadId);
@@ -33,15 +34,16 @@ export function useTaskReturn(options: Options) {
       report("无法返回该任务，请检查会话是否可见，或稍后从历史记录打开。");
       return false;
     }
+    if (session.historyArchived) session.showArchivedHistory(false);
     if (threadId === session.thread?.id) session.historyWindow.goLatest();
     if (requestId !== undefined) session.interactionStore.focus(threadId, requestId);
     showConversation();
     return true;
-  }
+  }, []);
 
   const activate = useEffectEvent(async (token: [number, number]) => {
     const target = latest.current.session.reminders.take(token);
-    if (target && await open(target.threadId, target.requestId)) {
+    if (target && await open(target.threadId, { requestId: target.requestId })) {
       await invoke("restore_task_window").catch(() => latest.current.report("请从托盘打开栖舟查看任务。"));
     }
   });

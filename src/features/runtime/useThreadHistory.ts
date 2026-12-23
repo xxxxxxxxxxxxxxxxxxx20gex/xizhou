@@ -13,7 +13,7 @@ type ThreadPatch = Partial<Pick<Thread, "section" | "sectionEnteredAt" | "name" 
 
 interface PendingPage {
   fields: Map<string, ThreadPatch>;
-  receipts: Map<string, { notification: ThreadReadState } | { expected: Set<string> }>;
+  receipts: Map<string, { notification: ThreadReadState } | { expected: Set<string | undefined> }>;
   removed: Set<string>;
 }
 
@@ -56,7 +56,7 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
   const [{ threads, readStates }, setHistory] = useState<{ threads: Thread[]; readStates: ReadonlyMap<string, ThreadReadState> }>(
     () => ({ threads: [], readStates: new Map() }),
   );
-  const pendingWrites = useRef(new Map<string, symbol>());
+  const pendingWrites = useRef(new Map<string, { revision: string }>());
   const sectionRequests = useRef(new Map<string, symbol>());
   const nextCursorRef = useRef<string | null>(null);
   const archivedRef = useRef(false);
@@ -141,15 +141,27 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
 
   const loadMore = useCallback(() => refresh(true), [refresh]);
 
-  const onReadStateChanged = useCallback(({ threadId, readState }: ThreadReadStateChangedNotification) => {
-    pendingPage.current?.receipts.set(threadId, { notification: readState });
-    setHistory(current => current.threads.some(thread => thread.id === threadId)
-      ? { ...current, readStates: new Map(current.readStates).set(threadId, readState) } : current);
+  const onReadStateChanged = useCallback(({ threadId, readState }: ThreadReadStateChangedNotification,
+    previous?: ThreadReadState | null) => {
+    const receipts = pendingPage.current?.receipts;
+    if (previous === undefined) receipts?.set(threadId, { notification: readState });
+    else if (receipts) {
+      const change = receipts.get(threadId);
+      if (!change) receipts.set(threadId, { expected: new Set([previous?.revision]) });
+      else if ("expected" in change) change.expected.add(previous?.revision);
+    }
+    setHistory(current => {
+      const existing = current.readStates.get(threadId);
+      if (previous !== undefined && existing?.revision !== previous?.revision) return current;
+      if (!existing && !current.threads.some(thread => thread.id === threadId)) return current;
+      return { ...current, readStates: new Map(current.readStates).set(threadId, readState) };
+    });
   }, []);
 
   const markRead = useCallback(async (threadId: string, receipt: ThreadReadState, read: boolean) => {
-    if (pendingWrites.current.has(threadId) || read === (receipt.firstUnread === null)) return;
-    const token = Symbol();
+    if (pendingWrites.current.get(threadId)?.revision === receipt.revision || read === (receipt.firstUnread === null)) return;
+    // A newly displayed revision supersedes an earlier write for this thread.
+    const token = { revision: receipt.revision };
     pendingWrites.current.set(threadId, token);
     setError(current => current.startsWith("更新会话已读状态失败：") ? "" : current);
     try {
@@ -159,15 +171,7 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
         threadId, operation: { type: read ? "read" : "unread" }, expectedRevision: receipt.revision,
       });
       if (pendingWrites.current.get(threadId) !== token) return;
-      // A later notification can precede this response. Revisions are opaque.
-      const receipts = pendingPage.current?.receipts;
-      if (receipts) {
-        const change = receipts.get(threadId);
-        if (!change) receipts.set(threadId, { expected: new Set([receipt.revision]) });
-        else if ("expected" in change) change.expected.add(receipt.revision);
-      }
-      setHistory(current => current.readStates.get(threadId)?.revision === receipt.revision
-        ? { ...current, readStates: new Map(current.readStates).set(threadId, readState) } : current);
+      onReadStateChanged({ threadId, readState }, receipt);
     } catch (cause) {
       if (pendingWrites.current.get(threadId) !== token) return;
       const updated = await refresh();
@@ -175,7 +179,7 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
     } finally {
       if (pendingWrites.current.get(threadId) === token) pendingWrites.current.delete(threadId);
     }
-  }, [ensureConnected, refresh]);
+  }, [ensureConnected, onReadStateChanged, refresh]);
 
   const clearReceipts = useCallback(() => {
     pendingPage.current = null;

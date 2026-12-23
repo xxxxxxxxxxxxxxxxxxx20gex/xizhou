@@ -120,6 +120,9 @@ export function useThreadController(props: Props) {
   });
   const {
     activeThreads: activeHistory,
+    readStates: historyReadStates,
+    markRead,
+    onReadStateChanged,
     archived: historyArchived,
     error: historyError,
     hasMore: historyHasMore,
@@ -277,11 +280,22 @@ export function useThreadController(props: Props) {
     unsubscribeIfIdle,
   });
 
-  const openThread = useCallback(async (threadId: string, focus?: HistoryAnchor, target?: { allow: (thread: Thread) => boolean; onReady: () => void }) => {
+  const openThread = useCallback(async (threadId: string, focus?: HistoryAnchor, options?: {
+    allow?: (thread: Thread) => boolean;
+    onReady?: () => void;
+    markAsRead?: boolean;
+  }) => {
     if (threadOperationRef.current) return false;
-    if (!target && threadId === threadIdRef.current) {
-      if (focus) dispatch({ type: "focusHistory", focus });
+    const { allow, onReady, markAsRead } = options ?? {};
+    let receipt = historyReadStates.get(threadId);
+    const ready = () => {
+      onReady?.();
+      if (markAsRead && receipt?.firstUnread) void markRead(threadId, receipt, true);
       return true;
+    };
+    if (!allow && threadId === threadIdRef.current) {
+      if (focus) dispatch({ type: "focusHistory", focus });
+      return ready();
     }
     const token = Symbol();
     threadOperationRef.current = token;
@@ -302,12 +316,16 @@ export function useThreadController(props: Props) {
       const attached = subscriptions.has(threadId) || isThreadRunning(threadId);
       let local: Thread | undefined;
       let mode: Thread["historyMode"] | undefined;
-      if (target || !attached) {
-        const { thread } = await client.readThread({ threadId, includeTurns: false });
+      if (allow || !attached) {
+        const { thread, readState } = await client.readThread({ threadId, includeTurns: false });
         if (!isCurrent()) return false;
         if (thread.id !== threadId || !isMainConversation(thread)) throw new Error("返回的会话与所选主对话不匹配，请刷新历史后重试。");
-        if (target && !target.allow(thread)) return false;
-        if (previousThreadId === threadId) return true;
+        if (allow && !allow(thread)) return false;
+        if (readState && readState.revision !== receipt?.revision) {
+          onReadStateChanged({ threadId, readState }, receipt ?? null);
+          receipt = readState;
+        }
+        if (previousThreadId === threadId) return ready();
         mode = thread.historyMode;
         if (!attached && thread.status.type === "notLoaded") local = thread;
       } else {
@@ -319,16 +337,15 @@ export function useThreadController(props: Props) {
         ? { ...await client.hydrateThreadHistory(local, undefined), permissions: undefined }
         : await resumeWithHistory(client, threadId, mode);
       if (!isCurrent()) return false;
-      if ((!local && (openedThread.id !== threadId || !isMainConversation(openedThread))) || (target && !target.allow(openedThread))) {
+      if ((!local && (openedThread.id !== threadId || !isMainConversation(openedThread))) || (allow && !allow(openedThread))) {
         // Never detach an already open conversation or a side chat owned by another controller.
         if (!local && isMainConversation(openedThread) && !subscriptions.has(openedThread.id)) {
           subscriptions.add(openedThread.id);
           await unsubscribeIfIdle(openedThread.id);
         }
-        if (!target) setError("返回的会话与所选主对话不匹配，请刷新历史后重试。");
+        if (!allow) setError("返回的会话与所选主对话不匹配，请刷新历史后重试。");
         return false;
       }
-      target?.onReady();
       if (!local) subscriptions.add(openedThread.id);
       threadIdRef.current = openedThread.id;
       const live = liveTurns.restore(openedThread, isThreadRunning(threadId));
@@ -341,7 +358,7 @@ export function useThreadController(props: Props) {
       });
       syncQueue(openedThread.id);
       void unsubscribeIfIdle(previousThreadId);
-      return isCurrent();
+      return isCurrent() && ready();
     } catch (readError) {
       if (isCurrent()) {
         setError(errorMessage(readError));
@@ -357,6 +374,9 @@ export function useThreadController(props: Props) {
     }
   }, [
     activeHistory,
+    historyReadStates,
+    markRead,
+    onReadStateChanged,
     applyThreadRuntimeState,
     detaching,
     onRuntimeLog,
@@ -536,11 +556,11 @@ export function useThreadController(props: Props) {
     historyLoading,
     historyError,
     historyHasMore,
-    historyReadStates: threadHistory.readStates,
+    historyReadStates,
     historySearch: threadHistory.search,
     resetHistory: threadHistory.resetHistory,
-    markThreadRead: threadHistory.markRead,
-    onReadStateChanged: threadHistory.onReadStateChanged,
+    markThreadRead: markRead,
+    onReadStateChanged,
     onSectionChanged: threadHistory.onSectionChanged,
     openingThreadId,
     threadActionId,
