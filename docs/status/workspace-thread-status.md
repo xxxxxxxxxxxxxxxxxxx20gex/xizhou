@@ -2,12 +2,12 @@
 
 - 模块职责：管理项目目录、历史列表、主会话生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
-- 最近变更：侧聊只在能够继承新回复时提供刷新入口。分叉自无渠道标识的旧会话时，首次发送前会提示接收历史的渠道。
+- 最近变更：[历史列表](../../src/features/runtime/useThreadHistory.ts)合并分页时按版本处理已读回执，迟到的写入不会清除新未读或让首页之外的未读会话消失。
 - 打开未加载的历史时并行读取本地消息与[上次保存的权限标识](approvals-status.md)，正文不等待标识。打开权限菜单、访问会话 MCP 或继续执行时才[恢复订阅](../../src/features/runtime/useThreadSubscriptions.ts)。正在运行或已订阅的会话保持实时同步。
 - 打开时核对目标 ID、主会话来源和通知跳转的可见范围，失败保留原会话和草稿。切换成功后在后台退订上一空闲会话，切回时只等待目标自己的退订。退订和队列同步失败单独记录。
 - [侧栏历史](../../src/features/app/WorkspaceHistory.tsx)只在列表、操作和任务状态等相关输入变化时刷新。后台目标单独变化会刷新会话状态，重复通知不触发重绘。项目区收起时，跳过隐藏分组的行构建。切换时保持悬停行的标题宽度，置顶和归档按钮锁定时不触发逐行变色。
 - 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
-- 最后更新：2026-12-23
+- 最后更新：2026-12-24
 
 ## 目录与历史
 
@@ -29,6 +29,7 @@
 - [历史搜索](../../src/features/threads/HistorySearch.tsx)沿用活跃或归档范围。每页先查 20 条标题，再查正文。原文预览只读对应回合摘要，不拉取工具输出。整页不可见时仍可继续。归档只读预览。
 - 搜索原文用命中游标、回合和消息 ID 核对，正文不可用时保留标题。预览不打开会话、不写已读。打开正文后[历史窗口](timeline-status.md)暂存位置，回到最新后才恢复自动已读。
 - `thread/list.readStates` 与 `thread/readState/changed` 驱动未读圆环。从普通列表打开且未恢复旧阅读位置时标为已读；前台自动已读还要求窗口聚焦、页面可见、时间线到底且显示匹配的最新完成回合。手动未读 `threadStart` 不因聚焦清除。更新带 `expectedRevision`，冲突刷新，不盲重试。无回执或归档时不提供操作。
+- 刷新和翻页期间优先保留收到的未读通知。写入只替换请求指定的版本，列表返回其他版本时保留列表结果。首页之外的未读会话按本地已合并的状态保留。
 
 ## 侧栏收录与排序
 
@@ -60,9 +61,9 @@
 
 ## 风险与验证
 
-- 已知问题：[历史列表](../../src/features/runtime/useThreadHistory.ts)刷新前已收到新未读，刷新中才收到旧写入的成功回执时，分页合并可能暂时清除新未读。重新刷新可向 Core 核实。断线后不能自动恢复任务；大型目录监听、源端分段读取和真实桌面文件定位仍缺完整验收。
+- 已知问题：断线后不能自动恢复任务。大型目录监听、源端分段读取和真实桌面文件定位仍缺完整验收。
 - 下一步：用真实长会话和允许通知的 Windows 环境复查后台切回，另验证大项目文件浏览。
 - [会话控制](../../src/features/runtime/useThreadController.ts)、[订阅管理](../../src/features/runtime/useThreadSubscriptions.ts)和[待发队列](../../src/features/runtime/useNativeQueue.ts)分支较多。调整订阅与状态切换时，一起复测[断线、迟到响应和编辑期间出队](testing-release-status.md#对话能力隔离核对)。
-- 验证证据：2026-12-22，[历史阅读](../../src/features/runtime/threadReading.test.tsx)覆盖未加载会话、权限索引不可用、首次发送与队列恢复、并发激活及失败重试。[生命周期](../../src/features/runtime/threadLifecycle.test.tsx)覆盖来源与 ID 不匹配、重置、退订和迟到响应。2026-12-19，预览回归覆盖中文和四字节字符跨截断点。
+- 验证证据：2026-12-24，[已读回执与分页](../verification/conversation.md#历史与阅读)覆盖通知和写入先后顺序。2026-12-22，[历史阅读](../../src/features/runtime/threadReading.test.tsx)覆盖未加载会话、权限索引不可用、首次发送与队列恢复、并发激活及失败重试。[生命周期](../../src/features/runtime/threadLifecycle.test.tsx)覆盖来源与 ID 不匹配、重置、退订和迟到响应。2026-12-19，预览回归覆盖中文和四字节字符跨截断点。
 - [命名和文件预览](../verification/conversation.md)与[目录迁移和排序](../verification/desktop.md#工作目录与会话列表)各自记录验证环境、日期和限制。
 - 相关决策：[运行数据隔离](../decisions/ADR-002-isolated-runtime-data.md)。

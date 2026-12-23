@@ -6,7 +6,7 @@
 - 当前接口：[`pnpm test:quality`](../../tests/scripts/README.md#日常检查)使用已暂存的 Core。Rust 检查在独立缓存中执行。浏览器和原生界面专项单独按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择。
 - 已知问题：缺少 CI、Windows Authenticode 和超长活动虚拟化。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。
 - 下一步：优先验证干净 Windows 安装升级、真实凭据与外网跨渠道对话，其余见[未覆盖范围](#未覆盖范围)。
-- 最后更新：2026-12-23
+- 最后更新：2026-12-24
 
 ## 当前验证基线
 
@@ -56,7 +56,7 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 
 ## 未覆盖范围
 
-已复现的边界问题见[已读与分页](../verification/conversation.md#历史与阅读)和[手动首选与目录收窄](../verification/model-routing.md#渠道和参数)。以下为待验证的场景。
+已复现的边界问题见[手动首选与目录收窄](../verification/model-routing.md#渠道和参数)。
 
 - 真实 Windows Credential Manager 故障注入、第三方 MCP OAuth、多渠道收费模型对话、生图／高德 API 账号权限和配额。
 - 干净机器安装升级、真实客户端在线更新、跨实体显示器、长期动画性能。Chrome 已验证分栏拖动；WebView2 三栏拖动、手写触控与编辑仍缺完整端到端验证。

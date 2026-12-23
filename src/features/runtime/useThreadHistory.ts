@@ -13,7 +13,7 @@ type ThreadPatch = Partial<Pick<Thread, "section" | "sectionEnteredAt" | "name" 
 
 interface PendingPage {
   fields: Map<string, ThreadPatch>;
-  receipts: Map<string, ThreadReadState>;
+  receipts: Map<string, { notification: ThreadReadState } | { expected: Set<string> }>;
   removed: Set<string>;
 }
 
@@ -105,14 +105,20 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
           // Completion refreshes only page one. Never infer a removal from a partial list.
           if (response.nextCursor !== null) {
             const pending = current.threads.filter(thread => thread.id !== activeId && !listed.has(thread.id)
-              && (thread.status.type === "active" || (page.receipts.get(thread.id) ?? current.readStates.get(thread.id))?.firstUnread));
+              && (thread.status.type === "active" || current.readStates.get(thread.id)?.firstUnread));
             rows = [...rows, ...pending.slice(0, 128)];
           }
           rows = retainBranchAncestors(rows, current.threads);
         }
         const receipts = new Map<string, ThreadReadState>();
         for (const { id } of rows) {
-          const receipt = page.receipts.get(id) ?? (listed.has(id) ? response.readStates?.[id] : current.readStates.get(id));
+          const live = current.readStates.get(id);
+          const change = page.receipts.get(id);
+          let receipt = listed.has(id) ? response.readStates?.[id] : live;
+          // History has already applied the revision check. Only a notification
+          // can supply a live state for a row that was not loaded yet.
+          if (change && "notification" in change) receipt = live ?? change.notification;
+          else if (change && (!receipt || change.expected.has(receipt.revision))) receipt = live;
           if (receipt) receipts.set(id, receipt);
         }
         return { threads: rows, readStates: receipts };
@@ -136,7 +142,7 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
   const loadMore = useCallback(() => refresh(true), [refresh]);
 
   const onReadStateChanged = useCallback(({ threadId, readState }: ThreadReadStateChangedNotification) => {
-    pendingPage.current?.receipts.set(threadId, readState);
+    pendingPage.current?.receipts.set(threadId, { notification: readState });
     setHistory(current => current.threads.some(thread => thread.id === threadId)
       ? { ...current, readStates: new Map(current.readStates).set(threadId, readState) } : current);
   }, []);
@@ -155,7 +161,11 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
       if (pendingWrites.current.get(threadId) !== token) return;
       // A later notification can precede this response. Revisions are opaque.
       const receipts = pendingPage.current?.receipts;
-      if (receipts && !receipts.has(threadId)) receipts.set(threadId, readState);
+      if (receipts) {
+        const change = receipts.get(threadId);
+        if (!change) receipts.set(threadId, { expected: new Set([receipt.revision]) });
+        else if ("expected" in change) change.expected.add(receipt.revision);
+      }
       setHistory(current => current.readStates.get(threadId)?.revision === receipt.revision
         ? { ...current, readStates: new Map(current.readStates).set(threadId, readState) } : current);
     } catch (cause) {

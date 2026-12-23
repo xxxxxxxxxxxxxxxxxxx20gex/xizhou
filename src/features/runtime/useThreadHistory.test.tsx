@@ -69,6 +69,33 @@ it("drops rows and cursors on an offline switch, then loads the new home once", 
   expect(result.current.threads).toEqual([{ id: "new" }]);
 });
 
+it.each(["listed", "off-page"])("keeps a newer %s unread received before refresh when a stale write finishes first", async scope => {
+  const { result, page, listThreads, receipt, updateReadState } = setup();
+  const threadId = "other";
+  const row = { id: threadId, status: { type: "idle" } };
+  const newer = { revision: "new", firstUnread: { type: "turn" as const, turnId: "2" } };
+  listThreads.mockResolvedValueOnce({ data: [row], readStates: { [threadId]: receipt }, nextCursor: null });
+  await act(async () => { await result.current.refresh(); });
+  let finishWrite!: (value: unknown) => void;
+  let finishPage!: (value: unknown) => void;
+  updateReadState.mockImplementationOnce(() => new Promise(resolve => { finishWrite = resolve; }));
+  listThreads.mockImplementationOnce(() => new Promise(resolve => { finishPage = resolve; }));
+  await act(async () => {
+    const writing = result.current.markRead(threadId, receipt, true);
+    await Promise.resolve();
+    result.current.onReadStateChanged({ threadId, readState: newer });
+    const loading = result.current.refresh();
+    await Promise.resolve();
+    finishWrite({ readState: { firstUnread: null, revision: "old" } });
+    await writing;
+    finishPage(scope === "listed" ? { data: [row], readStates: { [threadId]: newer }, nextCursor: null }
+      : { ...page, nextCursor: "more" });
+    await loading;
+  });
+  expect(result.current.readStates.get(threadId)).toEqual(newer);
+  expect(result.current.threads).toContainEqual(row);
+});
+
 it("keeps newer read notifications across delayed page and write responses", async () => {
   const { result, page, listThreads, receipt, updateReadState } = setup();
   await act(async () => { await result.current.refresh(); });
@@ -82,13 +109,53 @@ it("keeps newer read notifications across delayed page and write responses", asy
     const writing = result.current.markRead("t", receipt, true);
     await result.current.markRead("t", receipt, true);
     result.current.onReadStateChanged({ threadId: "t", readState: newer });
+    result.current.onReadStateChanged({ threadId: "new-row", readState: newer });
     finishWrite({ readState: { firstUnread: null, revision: "b" } });
     await writing;
-    finishPage(page);
+    finishPage({ ...page, data: [...page.data, { id: "new-row" }] });
     await loading;
   });
   expect(updateReadState).toHaveBeenCalledExactlyOnceWith({ threadId: "t", operation: { type: "read" }, expectedRevision: "a" });
   expect(result.current.readStates.get("t")).toEqual(newer);
+  expect(result.current.readStates.get("new-row")).toEqual(newer);
+});
+
+it("keeps a successful retry after an earlier receipt was superseded before pagination", async () => {
+  const { result, page, listThreads, receipt, updateReadState } = setup();
+  const newer = { ...receipt, revision: "new" };
+  const read = { revision: "read", firstUnread: null };
+  await act(async () => { await result.current.refresh(); });
+  let finish!: (value: unknown) => void;
+  listThreads.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  updateReadState.mockResolvedValueOnce({ readState: { revision: "old", firstUnread: null } })
+    .mockResolvedValueOnce({ readState: read });
+  await act(async () => {
+    const stale = result.current.markRead("t", receipt, true);
+    result.current.onReadStateChanged({ threadId: "t", readState: newer });
+    const loading = result.current.refresh();
+    await stale;
+    await result.current.markRead("t", newer, true);
+    finish({ ...page, readStates: { t: newer } });
+    await loading;
+  });
+  expect(result.current.readStates.get("t")).toEqual(read);
+});
+
+it.each(["a", "other"])("applies a write only to the revision it replaced in a delayed list (%s)", async revision => {
+  const { result, page, listThreads, receipt, updateReadState } = setup();
+  await act(async () => { await result.current.refresh(); });
+  const read = { revision: "read", firstUnread: null };
+  const listed = { ...receipt, revision };
+  let finish!: (value: unknown) => void;
+  listThreads.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  updateReadState.mockResolvedValueOnce({ readState: read });
+  await act(async () => {
+    const loading = result.current.refresh();
+    await result.current.markRead("t", receipt, true);
+    finish({ ...page, readStates: { t: listed } });
+    await loading;
+  });
+  expect(result.current.readStates.get("t")).toEqual(revision === receipt.revision ? read : listed);
 });
 
 it("keeps receipts for the off-page active thread and ancestors but prunes discarded rows", async () => {
