@@ -63,3 +63,41 @@ func TestModelSwitchScopesReasoningToResponses(t *testing.T) {
 		}
 	}
 }
+
+func TestExplicitRouteEffort(t *testing.T) {
+	for protocol, field := range map[string]string{
+		"claude": "output_config.effort", "chat": "reasoning_effort", "gemini": "generationConfig.thinkingConfig.thinkingLevel",
+	} {
+		t.Run(protocol, func(t *testing.T) {
+			seen := make(chan []byte, 1)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				data, _ := io.ReadAll(r.Body)
+				seen <- data
+				w.WriteHeader(http.StatusBadRequest)
+			}))
+			defer server.Close()
+			b, err := newBridge(config{Channels: []channel{{BaseURL: server.URL + "/v1", Key: "fixture", Models: []route{{ID: "demo", Protocol: protocol, Effort: "high"}}}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := httptest.NewRecorder()
+			b.ServeHTTP(w, submit(b, "/v1/responses", `{"model":"demo","stream":true,"service_tier":"priority","text":{"verbosity":"low"},"reasoning":{"effort":"medium","summary":"auto"},"input":"test"}`))
+			select {
+			case data := <-seen:
+				var value any
+				if err := json.Unmarshal(data, &value); err != nil {
+					t.Fatal(err)
+				}
+				for _, part := range strings.Split(field, ".") {
+					object, _ := value.(map[string]any)
+					value = object[part]
+				}
+				if value != "high" || strings.Contains(string(data), "budget_tokens") || strings.Contains(string(data), "service_tier") || strings.Contains(string(data), "verbosity") {
+					t.Errorf("unexpected upstream body %s", data)
+				}
+			default:
+				t.Fatalf("no request, status %d", w.Code)
+			}
+		})
+	}
+}

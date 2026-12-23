@@ -1,6 +1,6 @@
 import { ArrowUp, ChevronLeft, MessageCirclePlus, Plus, RefreshCw, Square, X } from "lucide-react";
 import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent, type RefObject } from "react";
-import type { Model } from "../../generated/app-server/v2/Model";
+import type { ModelChoice } from "../models/modelDirectory";
 import { ComposerResizeHandle } from "../composer/ComposerResizeHandle";
 import { ScopedModelPicker } from "../models/ScopedModelPicker";
 import { ConversationTimeline } from "../threads/ConversationTimeline";
@@ -12,7 +12,7 @@ import "./SideChatPanel.css";
 
 interface Props {
   chat: SideChat;
-  loadModels: () => Promise<Model[]>;
+  loadModels: () => ModelChoice[];
   maximized: boolean;
   onToggleMaximize: () => void;
   onClose: (id: number) => void;

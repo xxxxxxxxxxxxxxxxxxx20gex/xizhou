@@ -14,6 +14,14 @@ function select(id: string, protocols: ModelProtocol[], baseUrl = relay.baseUrl,
 }
 
 describe("gateway protocol selection", () => {
+  it("retains explicit effort only while the saved protocol remains the same", () => {
+    const id = "claude-sonnet-5-6";
+    const draft: ChannelDraft = { ...relay, models: [{ id, protocol: "claude", source: "directory", effort: "max" }] };
+    const refresh = (protocol: ModelProtocol) => refreshDirectory(draft, [{ id, protocols: [protocol], toolOnly: false }]).models[0];
+    expect(refresh("claude").effort).toBe("max");
+    expect(refresh("chat").effort).toBeUndefined();
+  });
+
   it.each([
     ["org/GPT-5.2", "responses"], ["deepseek-flash", "responses"],
     ["Claude-Sonnet", "claude"], ["gemini-pro", "gemini"], ["unknown", "chat"],

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { appendOpenAiBuiltinModels, createChannel, defaultConversation } from "./channels";
+import { createChannel, defaultConversation } from "./channels";
 import { runtimeChange } from "./gatewayModels";
-import { chooseModel, createModelDirectory, modelTitle } from "./modelDirectory";
+import { chooseModel, createModelDirectory, modelLabel } from "./modelDirectory";
 import type { Channel, ProviderSettings } from "./types";
 
 const id = "team/Chat-Original";
@@ -19,16 +19,14 @@ const both: ProviderSettings = { schemaVersion: 2, activeChannelId: "a", channel
 describe("cross-channel model directory", () => {
   it("only offers saved IDs, disambiguates duplicate names and restores a nested upstream ID exactly", () => {
     const directory = createModelDirectory(both);
-    const choices = directory.choices(appendOpenAiBuiltinModels([]));
+    const choices = directory.choices();
     expect(choices.map(item => item.model)).toEqual(["xz-a/" + id, "xz-a/gpt-6-sol", "xz-b/" + id]);
-    expect(choices[1].supportedReasoningEfforts.length).toBeGreaterThan(0);
-    expect(choices[0].supportedReasoningEfforts).toEqual([]);
-    expect(choices[0].defaults?.route?.channelName).not.toBe(choices[2].defaults?.route?.channelName);
+    expect(choices[0].defaults?.route?.channelNumber).not.toBe(choices[2].defaults?.route?.channelNumber);
     const target = chooseModel(directory.defaultModel, choices[2]);
     expect(target).toMatchObject({ modelId: "xz-b/" + id, verbosity: "high", reasoningSummary: "detailed" });
     expect(directory.resolve(target.modelId)).toEqual(target);
-    expect(modelTitle(target)).toContain(id);
-    expect(modelTitle(target)).not.toContain("xz-");
+    expect(modelLabel(target)).toContain(id);
+    expect(modelLabel(target)).not.toContain("xz-");
     expect(directory.defaultModel.route?.channelId).toBe("a");
     expect(b.conversation).not.toHaveProperty("route");
   });
@@ -39,14 +37,13 @@ describe("cross-channel model directory", () => {
     expect(directory.protocolFor("xz-b/" + id)).toBe("responses");
     expect(directory.protocolFor(id)).toBeNull();
     expect(directory.protocolFor("gpt-6-sol")).toBe("responses");
-    expect(directory.current(directory.choices([])[2].defaults!, "chat")).toBeNull();
+    expect(directory.current(directory.choices()[0].defaults, "chat")).toBeNull();
   });
 
   it("does not rebind retired, unknown, ambiguous or uncredentialed historical IDs", () => {
     const onlyB = createModelDirectory({ ...both, routed: true, channels: [b], activeChannelId: "b" });
     const keylessA = createModelDirectory(both, ["b"]);
-    expect(keylessA.choices([]).filter(choice => !choice.needsKey)).toHaveLength(1);
-    expect(keylessA.choices([]).filter(choice => choice.needsKey)).toHaveLength(2);
+    expect(keylessA.choices().map(item => item.model)).toEqual(["xz-b/" + id]);
     for (const lookup of [onlyB, keylessA]) {
       for (const missing of [id, "xz-a/" + id, "xz-removed/" + id, "xz-b/" + id.toLowerCase(), "xz-b/unknown"]) {
         expect(lookup.resolve(missing)).toBeNull();
@@ -56,13 +53,13 @@ describe("cross-channel model directory", () => {
     }
   });
 
-  it("honors direct IDs until a second channel is configured and updates renamed labels without changing ownership", () => {
+  it("honors direct IDs until a second channel is configured and preserves renamed routes without changing ownership", () => {
     const single = { ...both, channels: [a] };
     const original = createModelDirectory(single).defaultModel;
     expect(original.modelId).toBe(id);
     const renamed = { ...both, channels: [{ ...a, name: "New label" }, b] };
     expect(createModelDirectory(renamed).current(original)).toMatchObject({
-      modelId: "xz-a/" + id, route: { channelName: "New label", originalId: id },
+      modelId: "xz-a/" + id, route: { channelNumber: 1, originalId: id },
     });
     expect(runtimeChange(both, renamed)).toBe(false);
     expect(runtimeChange(single, both)).toBe(true);

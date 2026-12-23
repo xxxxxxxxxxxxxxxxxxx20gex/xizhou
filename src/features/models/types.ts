@@ -1,13 +1,13 @@
 import type { ReasoningSummary } from "../../generated/app-server/ReasoningSummary";
 
 type ReasoningEffort = string;
-export type Verbosity = "low" | "medium" | "high";
+type Verbosity = "low" | "medium" | "high";
 export type ServiceTier = "default" | "priority" | "flex";
 
 /** 仅供选择器与本次请求使用。渠道配置始终保留上游原始模型 ID。 */
 export interface RouteIdentity {
   channelId: string;
-  channelName: string;
+  channelNumber: number;
   originalId: string;
 }
 
@@ -26,6 +26,7 @@ export type ModelProtocol = "responses" | "chat" | "claude" | "gemini";
 export interface ModelRoute {
   id: string;
   protocol: ModelProtocol;
+  effort?: string;
   source?: "directory" | "connection" | "manual";
   googleAuth?: boolean;
   publicOnly?: boolean;

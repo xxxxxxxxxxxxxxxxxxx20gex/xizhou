@@ -25,6 +25,7 @@ export function refreshDirectory(draft: ChannelDraft, directory: DiscoveredModel
       return { ...saved, publicOnly: item.publicOnly || undefined };
     }
     const next = routeFor(item, draft);
+    if (saved.effort && next.protocol === saved.protocol) next.effort = saved.effort;
     return acceptsModel(next.protocol, next.id) ? next : saved;
   });
   // Keep selectable models together without reordering the user's saved routes.

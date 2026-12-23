@@ -52,14 +52,14 @@ function AdvancedHost({relay}) {
     listModels: async () => models,
   };
   const {save} = useProviderSettingsSave(settings, setSettings, session, true);
-  const loadModels = React.useCallback(async () => {
+  const loadMetadata = React.useCallback(async () => {
     window.panelReads = (window.panelReads ?? 0) + 1;
     if (switching.current) throw new Error('运行环境正在切换，请稍后重试');
-    return createModelDirectory(settings).choices(models);
+    return [...models, {...models[0],id:"gpt-5.6-sol",model:"gpt-5.6-sol"}];
   }, [settings]);
   return React.createElement(ModelSettingsPanel, {
     settings: createModelDirectory(settings).defaultModel,
-    providerSettings: settings, loadModels, onClose:noop,
+    providerSettings: settings, loadModels:createModelDirectory(settings).choices, loadMetadata, onClose:noop,
     onManageChannels:()=>{window.__managed=(window.__managed||0)+1;},
     onSave: async ({channelId, conversation, requiresRestart}) => {
       await save({...settings, activeChannelId:channelId, channels: settings.channels.map(channel=>channel.id===channelId ? {...channel, conversation} : channel)}, requiresRestart);
@@ -74,7 +74,7 @@ function QuickHost({scope}) {
     ...singleRelay.channels
   ]}), []);
   const [settings,setSettings] = React.useState(catalog.defaultModel);
-  const loadModels = React.useCallback(async () => catalog.choices([]), [catalog]);
+  const loadModels = catalog.choices;
   const onChange = next => {window.chosen = next.modelId;setSettings(next);};
   const props = {settings,loadModels,onChange,protocol:scope==="工坊"?undefined:"responses"};
   return React.createElement("div",{className:"composer-actions",style:{position:"fixed",bottom:48,right:64}},
@@ -185,16 +185,19 @@ try {
           await page.keyboard.press("Enter");
           assert.equal(await page.evaluate(() => window.__managed), managed + 1);
           await dialog.locator(".channel-models summary").click();
-          await dialog.getByLabel("筛选渠道").selectOption("");
-          const choice = page.getByRole("button", { name: /DeepSeek 官方直连备用路由/ });
+          assert.equal(await dialog.getByRole("searchbox").count(),0);
+          const choice = dialog.locator(".channel-models button").nth(1);
           assert.equal((await choice.boundingBox()).height, 32);
-          await choice.locator("small").evaluate(el => { el.textContent = "长渠道名称".repeat(30); });
-          assert(await dialog.locator(".channel-models small").nth(1).evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === "ellipsis"));
-          await dialog.locator(".channel-models button").nth(1).click();
-          assert.match(await dialog.locator("summary").innerText(), /deepseek-flash · DeepSeek 官方/);
+          assert.equal(await dialog.getByText(/DeepSeek 官方|备用中转|OpenAI 官方/).count(),0);
+          assert.deepEqual(await dialog.locator(".channel-models small").allTextContents(),["#2","#3"]);
+          await choice.click();
+          assert.equal(await dialog.locator("summary").innerText(), "deepseek-flash");
           await assertSurface(kind, viewport);
           const save = dialog.locator('footer .primary-button');
           assert.equal(await dialog.getByRole("status").count(), 0);
+          assert.equal(await dialog.getByText(/回答详细程度|推理摘要|服务层级/).count(),0);
+          await dialog.locator(".channel-models summary").click();
+          await dialog.locator(".channel-models button").first().click();
           await dialog.getByRole("button", {name:"适中"}).click();
           const reads = await page.evaluate(() => window.panelReads);
           const bounds = await dialog.boundingBox();
@@ -395,47 +398,38 @@ try {
       }
       await page.evaluate(() => window.show("relay"));
       await page.locator(".channel-models summary").click();
-      await page.getByLabel("搜索模型").fill("RELAY-999");
+      assert.equal(await page.getByRole("searchbox").count(),0);
+      assert.equal(await page.locator(".model-choice-name").count(),50);
+      await page.getByText("显示更多模型").click();
       await screenshot(page, `advanced-models-${theme}-${width}.png`);
-      await page.getByLabel("搜索模型").press("Enter");
-      await page.getByText("Relay-999 · 多模型中转").waitFor();
+      await page.getByRole("button",{name:"Relay-90",exact:true}).press("Enter");
+      assert.equal(await page.locator(".channel-models summary").innerText(), "Relay-90");
       assert(await page.locator(".channel-models summary").evaluate(el=>el===document.activeElement));
       await page.getByRole('button',{name:'保存配置'}).click();
-      await page.waitForFunction(() => window.chosen === "Relay-999" && !window.finishRestart);
+      await page.waitForFunction(() => window.chosen === "Relay-90" && !window.finishRestart);
       for (const scope of ["quick","侧聊","工坊"]) {
         await page.evaluate(value => window.show(value), scope);
         if (scope !== "quick") await page.locator(".model-button").click();
-        const filter = page.getByLabel("搜索模型");
-        const channel = page.getByLabel("筛选渠道");
-        assert.equal(await channel.inputValue(), "openai-1");
-        if (scope !== "工坊") {
-          assert.equal(await page.getByText(/同协议|切换协议/).count(), 0);
-          await filter.fill("Relay-999");
-          assert.equal(await page.locator(".model-choice-name").count(),0);
-        }
-        await channel.selectOption("relay-two");
-        const compatible = scope === "工坊" ? 2 : 1;
-        assert.equal(await page.locator(".model-choice-name").count(),compatible);
+        const popup = page.locator(".model-picker-popover");
+        await popup.waitFor();
+        assert.equal(await popup.locator("input,select").count(),0);
+        assert.equal(await popup.getByText(/同协议|切换协议|推理强度/).count(),0);
+        assert.equal(await popup.getByText("Relay-1",{exact:true}).count(),scope==="工坊"?2:0);
+        assert.equal(await popup.getByText("Relay-0",{exact:true}).count(),2);
         assert.equal(await page.evaluate(()=>window.chosen),null);
-        await channel.selectOption("");
-        await filter.fill("备用中转");
-        assert.equal(await page.locator(".model-choice-name").count(),compatible);
-        await filter.fill("Relay-0");
-        assert.equal(await page.locator(".model-choice-name").count(),2);
-        await filter.press("Enter");
-        assert.equal(await page.evaluate(()=>window.chosen),null);
-        await filter.fill("RELAY-998");
-        await filter.press("ArrowDown");
-        const button = page.getByRole("button",{name:"Relay-998 多模型中转",exact:true});
-        assert(await button.evaluate(el=>el===document.activeElement));
-        await button.press("Enter");
-        await page.waitForFunction(() => window.chosen === "xz-openai-1/Relay-998");
-        await filter.clear();
         assert(await page.locator(".model-picker-popover").evaluate(el=>{
           const rect = el.getBoundingClientRect();
           return rect.top>=0 && rect.right<=innerWidth && rect.bottom<=innerHeight && el.scrollWidth<=el.clientWidth;
         }));
         if (scope==="quick") await screenshot(page, `picker-${theme}-${width}.png`);
+        assert.equal(await popup.getByText(/备用中转|多模型中转/).count(),0);
+        const button = popup.getByRole("button",{name:"#2 Relay-0",exact:true});
+        await button.focus();
+        await button.press("ArrowDown");
+        const id = scope==="工坊" ? 1 : 2;
+        await page.keyboard.press("Enter");
+        await page.waitForFunction(id => window.chosen === "xz-openai-1/Relay-"+id,id);
+        if (scope!=="quick") await popup.waitFor({state:"hidden"});
       }
     }
   }

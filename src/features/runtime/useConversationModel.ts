@@ -32,7 +32,7 @@ export function useConversationModel(
   }
   const target = thread && selected && value?.route;
   const notice = missing || (target && target.channelId !== previous?.route?.channelId
-    ? `下次发送时，「${target.channelName}」将收到此对话的历史。` : "");
+    ? `下次发送时，渠道 #${target.channelNumber} 将收到此对话的历史。` : "");
 
   const choose = useCallback((model: ModelSettings | null) => {
     if (directory && model && protocol !== undefined && !directory.current(model, protocol)) return;

@@ -1,5 +1,4 @@
 import type { Channel, ModelSettings, ProviderSettings, VendorId } from "./types";
-import type { Model } from "../../generated/app-server/v2/Model";
 
 export interface VendorDescriptor {
   id: VendorId;
@@ -22,35 +21,6 @@ export const VENDORS: VendorDescriptor[] = [
   { id: "yunyi", label: "云驿", defaultBaseUrl: "https://gateway.doublell.online/v1" },
   { id: "gateway", label: "自定义网关", defaultBaseUrl: "" },
 ];
-
-// Product shortcuts, not a claim of gateway availability. Core metadata wins when available.
-const OPENAI_BUILTIN_MODEL_IDS = [
-  "gpt-6.2-astra", "gpt-6.2-sol",
-  "gpt-6.1-astra", "gpt-6.1-sol", "gpt-6.1-terra",
-  "gpt-6-astra", "gpt-6-sol", "gpt-6-luna",
-] as const;
-// Exact known families only: do not suppress gateway IDs such as gpt-5.20-custom.
-const LEGACY_OPENAI_MODEL_ID = /^gpt-(?:3\.5-turbo|4(?:o|\.1)?|4-turbo|5(?:\.[0-6])?)(?:-(?:codex|mini|nano|pro|chat-latest|sol|astra|codex-mini|codex-max))?(?:-\d{4}-\d{2}-\d{2})?$/i;
-
-export function appendOpenAiBuiltinModels(models: Model[]): Model[] {
-  const builtins: Model[] = OPENAI_BUILTIN_MODEL_IDS.map((id) => models.find((model) =>
-    model.id.toLowerCase() === id || model.model.toLowerCase() === id,
-  ) ?? ({
-    id, model: id, upgrade: null, upgradeInfo: null, availabilityNux: null, availableAccessPrograms: null,
-    displayName: id, description: "栖舟内置 GPT 模型 ID", modelSpecialty: null,
-    hidden: false, supportedReasoningEfforts: (id === "gpt-6.1-terra" || id === "gpt-6-luna"
-      ? ["none", "low", "medium", "high", "xhigh", "max"]
-      : ["low", "medium", "high"]).map((reasoningEffort) => ({ reasoningEffort, description: reasoningEffort })),
-    defaultReasoningEffort: "medium", inputModalities: ["text", "image"], supportsPersonality: false,
-    multiAgentVersion: null, additionalSpeedTiers: [], serviceTiers: [], defaultServiceTier: null, isDefault: false,
-  }));
-  const builtinIds = new Set<string>(OPENAI_BUILTIN_MODEL_IDS);
-  return [...builtins, ...models
-    .filter((model) => !builtinIds.has(model.id.toLowerCase()) && !builtinIds.has(model.model.toLowerCase()))
-    .map((model) => LEGACY_OPENAI_MODEL_ID.test(model.model) || LEGACY_OPENAI_MODEL_ID.test(model.id)
-      ? { ...model, hidden: true }
-      : model)];
-}
 
 export function vendorDescriptor(vendor: VendorId): VendorDescriptor {
   return VENDORS.find((descriptor) => descriptor.id === vendor) ?? VENDORS[0];
@@ -100,57 +70,9 @@ export function activeChannel(settings: ProviderSettings): Channel | null {
   return settings.channels[0] ?? null;
 }
 
-export function selectModel(settings: ModelSettings, id: string, model?: Model): ModelSettings {
-  if (settings.modelId === id) return settings;
-  return {
-    ...settings, modelId: id,
-    reasoningEffort: model?.supportedReasoningEfforts.length ? model.defaultReasoningEffort : null,
-    serviceTier: model?.serviceTiers.some(tier => tier.id === settings.serviceTier) ? settings.serviceTier : "default",
-  };
-}
-
 export function replaceChannel(settings: ProviderSettings, channel: Channel): ProviderSettings {
   return {
     ...settings,
     channels: settings.channels.map((current) => (current.id === channel.id ? channel : current)),
   };
-}
-
-function conversationEquals(left: ModelSettings, right: ModelSettings): boolean {
-  return (
-    left.modelId === right.modelId
-    && left.reasoningEffort === right.reasoningEffort
-    && left.reasoningSummary === right.reasoningSummary
-    && left.verbosity === right.verbosity
-    && left.serviceTier === right.serviceTier
-  );
-}
-
-// Only use model capabilities that match this route. Keep an explicit custom ID when metadata is unavailable.
-export function reconcileConversation(
-  conversation: ModelSettings,
-  models: Model[],
-): ModelSettings | null {
-  if (models.length === 0) return null;
-  if (conversation.modelId && !models.some((model) => model.model === conversation.modelId || model.id === conversation.modelId)) return null;
-  const selected = models.find(
-    (model) => model.model === conversation.modelId || model.id === conversation.modelId,
-  ) ?? models.find((model) => model.isDefault) ?? models[0];
-  const supportedEfforts = selected.supportedReasoningEfforts ?? [];
-  const reasoningEffort = conversation.reasoningEffort === null
-    || supportedEfforts.some((option) => option.reasoningEffort === conversation.reasoningEffort)
-    ? conversation.reasoningEffort
-    : null;
-  const tiers = selected.serviceTiers ?? [];
-  const serviceTier = conversation.serviceTier === "default"
-    || tiers.some((tier) => tier.id === conversation.serviceTier)
-    ? conversation.serviceTier
-    : "default";
-  const next: ModelSettings = {
-    ...conversation,
-    modelId: selected.model,
-    reasoningEffort,
-    serviceTier,
-  };
-  return conversationEquals(next, conversation) ? null : next;
 }

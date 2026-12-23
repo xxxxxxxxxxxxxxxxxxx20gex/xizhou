@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/MoeForge/moego/ojson"
 	tr "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
 
@@ -32,6 +33,16 @@ func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, tar
 			return
 		}
 		body = out.Body
+		// Passing reasoning.effort through the Claude translator can invent
+		// thinking.budget_tokens. Set native effort alongside any output format.
+		if target.Protocol == "claude" && target.Effort != "" {
+			var err error
+			body, err = ojson.SetBytes(body, "output_config.effort", target.Effort)
+			if err != nil {
+				reject(w, 400, "无法设置 Messages 输出参数。")
+				return
+			}
+		}
 	}
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, address, bytes.NewReader(body))
 	if err != nil {

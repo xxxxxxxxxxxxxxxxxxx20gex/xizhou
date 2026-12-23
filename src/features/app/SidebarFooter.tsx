@@ -6,7 +6,6 @@ import type { useUpdateNotice } from "../preferences/useUpdateNotice";
 type Updates = ReturnType<typeof useUpdateNotice>;
 
 interface Props {
-  channel: string;
   updates: Updates;
   openPreferences: (section: "about" | "personalization") => void;
 }
@@ -47,12 +46,12 @@ function UpdateButton({ updates, onOpen }: { updates: Updates; onOpen: () => voi
     }} />;
 }
 
-export function SidebarFooter({ channel, updates, openPreferences }: Props) {
+export function SidebarFooter({ updates, openPreferences }: Props) {
   return <div className="sidebar-footer">
     <button type="button" className="sidebar-settings" title="设置" aria-label="打开设置"
       onClick={() => openPreferences("personalization")}>
       <Settings aria-hidden="true" />
-      <strong>{channel}</strong>
+      <strong>设置</strong>
     </button>
     {updates.version && <UpdateButton updates={updates} onOpen={() => openPreferences("about")} />}
   </div>;

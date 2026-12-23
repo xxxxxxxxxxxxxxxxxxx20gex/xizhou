@@ -209,15 +209,16 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       {!draft && (
         <section className="preferences-group channel-list" aria-label="已配置渠道">
           {settings.channels.length === 0 && <p className="channel-empty">尚未配置渠道</p>}
-          {settings.channels.map((channel) => (
+          {settings.channels.map((channel, index) => (
             <article className="channel-row" key={channel.id} aria-label={channel.name}>
               <div className="channel-row-main">
                 <div className="channel-row-title">
+                  {settings.channels.length > 1 && <span>#{index + 1}</span>}
                   <strong title={channel.name}>{channel.name}</strong>
                   <span>{channel.catalog.kind === "gateway" ? `${channel.catalog.models.length} 个模型` : vendorDescriptor(channel.vendor).label}</span>
                 </div>
                 <small title={channel.baseUrl}>
-                  {hostOf(channel.baseUrl)} · {keyedChannels.includes(channel.id) ? channel.conversation.modelId || "内置目录" : "未保存密钥"}
+                  {hostOf(channel.baseUrl)} · {keyedChannels.includes(channel.id) ? channel.conversation.modelId || "未选择模型" : "未保存密钥"}
                 </small>
               </div>
               <div className="channel-row-actions">

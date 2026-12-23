@@ -1,41 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { Model } from "../../generated/app-server/v2/Model";
 import {
   activeChannel,
-  appendOpenAiBuiltinModels,
   createChannel,
   defaultConversation,
   generateChannelId,
-  reconcileConversation,
   replaceChannel,
   vendorDescriptor,
 } from "./channels";
 import type { Channel, ProviderSettings } from "./types";
-
-function model(overrides: Partial<Model> = {}): Model {
-  return {
-    id: "catalog-model",
-    model: "catalog-model",
-    upgrade: null,
-    upgradeInfo: null,
-    availabilityNux: null,
-    availableAccessPrograms: null,
-    displayName: "Catalog model",
-    description: "",
-    modelSpecialty: null,
-    hidden: false,
-    supportedReasoningEfforts: [],
-    defaultReasoningEffort: "none",
-    inputModalities: ["text"],
-    supportsPersonality: false,
-    multiAgentVersion: null,
-    additionalSpeedTiers: [],
-    serviceTiers: [],
-    defaultServiceTier: null,
-    isDefault: false,
-    ...overrides,
-  };
-}
 
 const openAi: Channel = {
   id: "openai-1",
@@ -60,35 +32,6 @@ function settings(activeChannelId: string | null, channels: Channel[]): Provider
 }
 
 describe("channel bookkeeping", () => {
-  it("puts the latest general-purpose models first without duplicates", () => {
-    const models = appendOpenAiBuiltinModels([]);
-    expect(models.map((model) => model.model)).toEqual(["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-astra", "gpt-6-sol", "gpt-6-luna"]);
-    expect(appendOpenAiBuiltinModels(models)).toHaveLength(8);
-  });
-  it("preserves Core metadata including hidden flags and case-insensitive aliases", () => {
-    const native = model({ id: "native-sol", model: "GPT-6.2-SOL", hidden: true, defaultReasoningEffort: "max" });
-    const models = appendOpenAiBuiltinModels([native]);
-    expect(models).toHaveLength(8);
-    expect(models[1]).toBe(native);
-  });
-  it("hides known legacy suggestions without deleting their metadata or custom IDs", () => {
-    const legacy = ["gpt-4o", "gpt-5.2", "gpt-5.2-codex", "gpt-5.3-codex"];
-    const custom = model({ id: "gpt-5.20-custom", model: "gpt-5.20-custom" });
-    const models = appendOpenAiBuiltinModels([...legacy.map((id) => model({ id, model: id })), custom]);
-    for (const id of legacy) expect(models.find((item) => item.model === id)?.hidden).toBe(true);
-    expect(models[models.length - 1]).toBe(custom);
-    expect(reconcileConversation({ ...openAi.conversation, modelId: "gpt-5.2", reasoningEffort: null, serviceTier: "default" }, models)).toBeNull();
-    expect(appendOpenAiBuiltinModels(models)).toEqual(models);
-  });
-  it("retains GPT-6 and 6.1 shortcuts and their native metadata", () => {
-    for (const id of ["gpt-6-astra", "gpt-6-sol", "gpt-6.1-astra", "gpt-6.1-sol"]) {
-      const native = model({ id: `native-${id}`, model: id.toUpperCase(), defaultReasoningEffort: "high" });
-      const result = appendOpenAiBuiltinModels([native]);
-      expect(result.find(item => item.model.toLowerCase() === id)).toBe(native);
-      expect(native.hidden).toBe(false);
-      expect(appendOpenAiBuiltinModels([]).find(item => item.model === id)?.hidden).toBe(false);
-    }
-  });
   it("creates a vendor-shaped channel with an empty conversation", () => {
     const channel = createChannel("deepseek", []);
 
@@ -123,49 +66,5 @@ describe("channel bookkeeping", () => {
     expect(next.channels[0].name).toBe("重命名");
     expect(next.channels[1]).toBe(current.channels[1]);
     expect(next.activeChannelId).toBe("openai-1");
-  });
-});
-
-describe("reconcileConversation", () => {
-  const catalog = [
-    model({ id: "deepseek-flash", model: "deepseek-flash", isDefault: true, supportedReasoningEfforts: [{ reasoningEffort: "low", description: "" }, { reasoningEffort: "high", description: "" }] }),
-    model({ id: "deepseek-v4-pro", model: "deepseek-v4-pro" }),
-  ];
-
-  it("preserves custom models not offered by the catalog", () => {
-    const reconciled = reconcileConversation({ ...deepSeek.conversation, modelId: "gpt-6-astra" }, catalog);
-    expect(reconciled).toBeNull();
-    expect(reconcileConversation({ ...deepSeek.conversation, modelId: "" }, catalog)?.modelId).toBe("deepseek-flash");
-  });
-
-  it("drops reasoning efforts and service tiers the new catalog does not declare", () => {
-    const reconciled = reconcileConversation(
-      { ...deepSeek.conversation, modelId: "deepseek-v4-pro", reasoningEffort: "high", serviceTier: "priority" },
-      catalog,
-    );
-
-    expect(reconciled).toMatchObject({ modelId: "deepseek-v4-pro", reasoningEffort: null, serviceTier: "default" });
-  });
-
-  it("keeps supported parameters and reports no change when nothing has to move", () => {
-    expect(reconcileConversation(deepSeek.conversation, catalog)).toBeNull();
-    expect(reconcileConversation(
-      { ...deepSeek.conversation, modelId: "deepseek-flash", reasoningEffort: "high" },
-      catalog,
-    )).toBeNull();
-  });
-
-  it("does nothing while the catalog is still unknown", () => {
-    expect(reconcileConversation(deepSeek.conversation, [])).toBeNull();
-  });
-
-  it("calibrating one channel cannot change another channel's parameters", () => {
-    const current = settings("deepseek-2", [openAi, deepSeek]);
-    const reconciled = reconcileConversation({ ...deepSeek.conversation, modelId: "" }, [model({ id: "deepseek-v4-pro", model: "deepseek-v4-pro", isDefault: true })]);
-    const next = replaceChannel(current, { ...deepSeek, conversation: reconciled ?? deepSeek.conversation });
-
-    expect(next.channels[0]).toBe(current.channels[0]);
-    expect(next.channels[0].conversation).toEqual(openAi.conversation);
-    expect(next.channels[1].conversation.modelId).toBe("deepseek-v4-pro");
   });
 });

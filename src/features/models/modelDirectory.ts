@@ -1,24 +1,18 @@
-import type { Model } from "../../generated/app-server/v2/Model";
-import { activeChannel, appendOpenAiBuiltinModels, defaultConversation, reconcileConversation, selectModel } from "./channels";
-import { gatewayModels } from "./gatewayModels";
+import { activeChannel, defaultConversation } from "./channels";
 import type { Channel, ModelProtocol, ModelRoute, ModelSettings, ProviderSettings, RouteIdentity } from "./types";
 
-export interface ModelChoice extends Model {
-  defaults?: ModelSettings;
-  protocol?: ModelProtocol;
-  needsKey?: boolean;
+export interface ModelChoice {
+  model: string;
+  defaults: ModelSettings;
+  protocol: ModelProtocol;
 }
 
 export function modelLabel(settings: ModelSettings) {
   return settings.route?.originalId || settings.modelId || "选择模型";
 }
 
-export function modelTitle(settings: ModelSettings) {
-  return [modelLabel(settings), settings.route?.channelName].filter(Boolean).join(" · ");
-}
-
 export function chooseModel(settings: ModelSettings, model: ModelChoice): ModelSettings {
-  return settings.modelId === model.model ? settings : model.defaults ?? selectModel(settings, model.model, model);
+  return settings.modelId === model.model ? settings : model.defaults;
 }
 
 function channelRoutes(channel: Channel): ModelRoute[] {
@@ -35,11 +29,9 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
   const routes = new Map<string, ModelRoute[]>();
   const allowed = new Map<string, Map<string, ModelProtocol>>();
   const legacyProtocols = new Map<string, ModelProtocol | null>();
-  const names = new Set<string>();
-  const repeated = new Set<string>();
-  for (const channel of providers.channels) {
-    if (names.has(channel.name)) repeated.add(channel.name);
-    names.add(channel.name);
+  const positions = new Map<string, number>();
+  for (const [index, channel] of providers.channels.entries()) {
+    positions.set(channel.id, index + 1);
     const models = channelRoutes(channel);
     routes.set(channel.id, models);
     allowed.set(channel.id, new Map(models.map(item => [item.id, item.protocol])));
@@ -62,8 +54,7 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
   }
 
   function identity(channel: Channel, originalId: string): RouteIdentity {
-    const channelName = repeated.has(channel.name) ? `${channel.name} · ${channel.id.slice(-8)}` : channel.name;
-    return { channelId: channel.id, channelName, originalId };
+    return { channelId: channel.id, channelNumber: positions.get(channel.id)!, originalId };
   }
 
   function bind(channel: Channel, actual: ModelSettings) {
@@ -74,6 +65,12 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
     };
   }
 
+  function preferences(channel: Channel, id: string) {
+    if (allowed.get(channel.id)?.get(id) !== "responses" && !native) return { ...defaultConversation(), modelId: id };
+    const saved = channel.conversation;
+    return saved.modelId === id ? saved : { ...defaultConversation(), modelId: id, verbosity: saved.verbosity };
+  }
+
   // Legacy sessions only recorded a raw ID. Multiple matches, a deleted alias or a missing
   // credential must never silently select another provider (even with the exact same ID).
   function resolve(id: string, saved?: RouteIdentity): ModelSettings | null {
@@ -82,7 +79,7 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
     const channel = saved ? channels.get(saved.channelId)
       : alias ? channels.get(alias[1]) : multi ? null : providers.channels[0];
     if (!channel || !connected(channel) || (!original && !native) || (!native && !allowed.get(channel.id)?.has(original))) return null;
-    return bind(channel, selectModel(channel.conversation, original));
+    return bind(channel, preferences(channel, original));
   }
 
   function current(model: ModelSettings, protocol?: ModelProtocol | null) {
@@ -92,29 +89,21 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
   }
 
   const primary = activeChannel(providers);
-  const defaultModel = primary && connected(primary) && (native || primary.conversation.modelId)
-    ? bind(primary, primary.conversation) : defaultConversation();
+  const defaultModel = primary && connected(primary) && primary.conversation.modelId
+    ? bind(primary, preferences(primary, primary.conversation.modelId)) : defaultConversation();
 
-  function choices(core: Model[]): ModelChoice[] {
+  function choices(): ModelChoice[] {
     return providers.channels.flatMap(channel => {
-      const needsKey = !connected(channel);
-      if (needsKey && channel.catalog.kind !== "gateway") return [];
-      const models = native ? (channel.vendor === "openai" ? appendOpenAiBuiltinModels(core) : core)
-        : gatewayModels(routes.get(channel.id)!, core);
-      return models.map((model, index) => {
-        const value = selectModel(channel.conversation, model.model, model);
-        const defaults = bind(channel, reconcileConversation(value, [model]) ?? value);
-        const route = native ? undefined : routes.get(channel.id)![index];
-        return { ...model, id: defaults.modelId, model: defaults.modelId, defaults, needsKey,
-          protocol: route?.protocol ?? "responses" };
+      if (!connected(channel)) return [];
+      return routes.get(channel.id)!.map(({ id, protocol }) => {
+        const defaults = bind(channel, preferences(channel, id));
+        return { model: defaults.modelId, defaults, protocol };
       });
     });
   }
 
-  const hasAvailable = providers.channels.some(channel => connected(channel) && (native || routes.get(channel.id)!.length > 0));
-  const needMetadata = providers.channels.some(channel => connected(channel) &&
-    (native || routes.get(channel.id)!.some(item => item.protocol === "responses")));
-  return { defaultModel, resolve, current, protocolFor, choices, native, hasAvailable, needMetadata };
+  const hasAvailable = providers.channels.some(channel => connected(channel) && routes.get(channel.id)!.length > 0);
+  return { defaultModel, resolve, current, protocolFor, choices, hasAvailable };
 }
 
 export type ModelDirectory = ReturnType<typeof createModelDirectory>;

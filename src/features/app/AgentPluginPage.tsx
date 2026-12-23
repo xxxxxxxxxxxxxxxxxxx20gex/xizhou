@@ -1,7 +1,6 @@
 import { useCallback, useState, type ComponentType } from "react";
-import type { Model } from "../../generated/app-server/v2/Model";
 import { defaultConversation } from "../models/channels";
-import type { ModelDirectory } from "../models/modelDirectory";
+import type { ModelChoice, ModelDirectory } from "../models/modelDirectory";
 import type { ModelSettings } from "../models/types";
 import { ScopedModelPicker } from "../models/ScopedModelPicker";
 import type { PluginAgent, PluginPageProps } from "../../plugins/api";
@@ -12,7 +11,7 @@ interface Props {
   onClose: () => void;
   directory: ModelDirectory;
   settings: ModelSettings;
-  loadModels: () => Promise<Model[]>;
+  loadModels: () => ModelChoice[];
   askAgent: (request: Parameters<PluginAgent>[0], settings: ModelSettings) => Promise<string>;
 }
 

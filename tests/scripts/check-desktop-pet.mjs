@@ -36,12 +36,10 @@ try {
     const PetSettings=pluginPages.find(p=>p.id==='pet').Panel;
     const {AgentPluginPage}=await import('/src/features/app/AgentPluginPage.tsx');
     const settings={modelId:'main-model',reasoningEffort:'low',serviceTier:'priority'};
-    const loadModels=async()=>{
+    const loadModels=()=>{
       window.catalogReads=(window.catalogReads??0)+1;
-      if(!window.catalogReady) throw Error('offline');
       return ['main-model','workshop-model','custom-'+'long'.repeat(18)].map(model=>({
-        id:model,model,defaultReasoningEffort:'medium',serviceTiers:[],
-        supportedReasoningEfforts:['medium','high'].map(reasoningEffort=>({reasoningEffort}))
+        model,protocol:'responses',defaults:{modelId:model,reasoningEffort:null,serviceTier:'default'}
       }));
     };
     window.isTauri=true;
@@ -102,7 +100,7 @@ try {
           h('section',{className:'conversation panel',style:{width:'calc(100% - 248px)'}},
             h('header',{className:'conversation-header'},count===-1?'桌宠':'你好'),
             h(AgentPluginPage,{Panel:PetSettings,active:count===-1,onClose:()=>window.mount('main'),
-              askAgent:window.askAgent,channelId:'example',settings,loadModels}),
+              askAgent:window.askAgent,directory:{current:model=>model},settings,loadModels}),
             count===-1 ? null : count ? h('textarea',{key:count,placeholder:'描述任务'}) : h(EmptyWorkspace))) : count===-1 ?
         h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'桌宠'),
           h(PetSettings,{onClose:()=>window.mount('main')})) : count ?

@@ -154,8 +154,6 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .model-button { display: inline-flex; height: var(--ui-control-height); min-width: 0; align-items: center; gap: 5px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--ui-control-radius); color: var(--text-secondary); background: transparent; font-size: var(--text-label); cursor: pointer; }
 .model-button > span { overflow: hidden; max-width: 180px; text-overflow: ellipsis; white-space: nowrap; }
 .model-button { max-width: 100%; }
-.model-button > small { color: var(--text-muted); font-size: var(--text-meta); text-transform: capitalize; white-space: nowrap; }
-.model-button > .model-source { min-width: 0; max-width: 7em; text-transform: none; overflow: hidden; text-overflow: ellipsis; }
 .model-button:hover, .model-button:focus-visible { color: var(--text-primary); background: var(--surface-raised); }
 .model-button:disabled { border-color: var(--border-subtle); color: var(--text-disabled); background: var(--surface-sidebar); cursor: not-allowed; }
 .model-picker-anchor { position: relative; min-width: 0; }
@@ -170,10 +168,6 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 }
 .model-route-notice button { flex: none; color: var(--accent-info); background: none; border: none; cursor: pointer; }
 .model-picker-options { display: grid; grid-template-columns: minmax(0, 1fr); overscroll-behavior: contain; max-height: 190px; gap: 0; overflow-y: auto; }
-.model-filters { display: flex; gap: var(--space-1); }
-.model-filters select { max-width: 46%; cursor: pointer; }
-.model-filter { min-width: 0; width: 100%; height: 28px; padding-inline: var(--space-2); margin-bottom: var(--space-1); border: 1px solid var(--border-default); border-radius: var(--radius-control); color: var(--text-primary); background: var(--surface-panel); font: var(--text-label)/16px var(--font-ui); }
-.model-filter:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
 .model-picker-options button { overflow-wrap: anywhere; gap: var(--space-2); }
 .model-picker-options button svg { flex: none; }
 .model-picker-options .model-choice-name, .model-picker-options button small {
@@ -186,11 +180,8 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .channel-models summary:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
 .channel-models[open] summary { margin-bottom: var(--space-2); }
 .channel-models .model-picker-options { max-height: 146px; }
-.model-picker-options.compact { display: flex; flex-wrap: wrap; max-height: none; gap: 2px; }
 .model-picker-options button, .model-picker-advanced { display: flex; width: 100%; min-height: var(--control-height); align-items: center; justify-content: space-between; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); color: var(--text-secondary); text-align: left; background: transparent; font-size: var(--text-ui); cursor: pointer; }
-.model-picker-options button:disabled { color: var(--text-muted); cursor: not-allowed; }
 .model-picker-options button:enabled:hover, .model-picker-options button:focus-visible, .model-picker-options button.active { color: var(--text-primary); background: var(--surface-selected); }
-.model-picker-options.compact button { width: auto; }
 .model-picker-empty { padding: var(--space-2); color: var(--text-muted); font-size: var(--text-label); }
 .model-picker-advanced { margin-top: var(--space-1); color: var(--text-muted); }
 .model-picker-advanced:hover { color: var(--text-primary); background: var(--surface-selected); }
@@ -295,8 +286,6 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .template-detail span { color: var(--text-muted); }.template-detail p { margin: 6px 0 0; color: var(--text-secondary); font-size: var(--text-meta); }
 .segmented { display: grid; grid-template-columns: repeat(6, 1fr); overflow: visible; border: 0; border-radius: var(--radius-control); gap: var(--space-1); }
 .segmented.three { grid-template-columns: repeat(3, 1fr); }
-.segmented.four { grid-template-columns: repeat(4, 1fr); }
-.segmented.five { grid-template-columns: repeat(5, 1fr); }
 .segmented.two { grid-template-columns: repeat(2, 1fr); }
 .segmented button { min-height: 32px; padding: 6px 8px; border: 0; border-right: 0; color: var(--text-muted); background: transparent; font: var(--text-label)/16px var(--font-ui); cursor: pointer; border-radius: var(--radius-control); }
 .segmented button:hover { color: var(--text-primary); background: var(--surface-raised); }

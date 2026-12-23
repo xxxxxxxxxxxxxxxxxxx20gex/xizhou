@@ -20,7 +20,8 @@ import { useResizablePanels } from "../layout/useResizablePanels";
 import { replaceChannel } from "../models/channels";
 import { createModelDirectory } from "../models/modelDirectory";
 import { useProviderSettingsSave } from "../models/useProviderSettingsSave";
-import type { ModelSettings, PersonalizationSettings, ProviderSettings } from "../models/types";
+import type { AdvancedSettings } from "../models/ModelSettingsPanel";
+import type { PersonalizationSettings, ProviderSettings } from "../models/types";
 import type { PreferencesSection } from "../preferences/PreferencesPanel";
 import { useAgentSession } from "../runtime/useAgentSession";
 import type { ExtensionMention } from "../runtime/sessionInput";
@@ -81,15 +82,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const composer = useComposerDraft(session.codexHome, session.thread?.id ?? "", createdId);
   const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills } = composer;
   const listModels = session.listModels;
-  const loadModels = useCallback(async () => {
-    if (!directory.needMetadata || keyedChannels?.length === 0) return directory.choices([]);
-    try { return directory.choices(await listModels()); }
-    catch (error) {
-      if (directory.native) throw error;
-      setUiError(`模型参数目录读取失败：${errorMessage(error)}`);
-      return directory.choices([]);
-    }
-  }, [directory, keyedChannels, listModels]);
+  const loadModels = directory.choices;
   const submission = useComposerSubmission({
     session, composer, setUiError, setSlashMenuDismissed,
     onOpenSketch: options.onOpenSketch,
@@ -121,10 +114,18 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     keyedChannels && { ids: keyedChannels, set: setKeyedChannels });
   const changeModelSettings = session.selectModel;
   const saveProviderSettings = providerSave.save;
-  async function saveAdvancedModelSettings({ conversation: next, channelId, requiresRestart }: { conversation: ModelSettings; channelId: string; requiresRestart: boolean }) {
+  async function saveAdvancedModelSettings({ conversation: next, channelId, requiresRestart, routeEffort }: AdvancedSettings) {
     const target = settings.channels.find((channel) => channel.id === channelId);
     if (!target) throw new Error("所选渠道不存在，请重新打开设置");
-    await saveProviderSettings({ ...replaceChannel(settings, { ...target, conversation: next }), activeChannelId: channelId }, requiresRestart);
+    const catalog = target.catalog;
+    const updated = routeEffort !== undefined && catalog.kind === "gateway"
+      ? { ...catalog, models: catalog.models.map(route => route.id === next.modelId ? { ...route, effort: routeEffort ?? undefined } : route) }
+      : catalog;
+    await saveProviderSettings({ ...replaceChannel(settings, { ...target, catalog: updated, conversation: next }), activeChannelId: channelId }, requiresRestart);
+    const sameModel = conversation.route?.channelId === channelId && conversation.route.originalId === next.modelId;
+    if (sameModel && (session.thread || session.modelPending) && directory.protocolFor(conversation.modelId) === "responses") {
+      session.selectModel({ ...next, modelId: conversation.modelId, route: conversation.route });
+    }
     setSettingsOpen(false);
   }
   const persistedSettings = providerSave.persisted;
@@ -433,7 +434,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     saveAdvancedModelSettings,
     saveProviderSettings,
     providerSyncFailure: providerSave.syncFailure,
-    loadModels,
+    loadModels, listModels,
     personalization,
     preferenceState,
     savePersonalization,

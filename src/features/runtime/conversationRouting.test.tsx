@@ -21,13 +21,13 @@ const channels = ["one", "two"].map((id): Channel => ({
 }));
 const providers: ProviderSettings = { schemaVersion: 2, routed: true, activeChannelId: "one", channels };
 const initial = createModelDirectory(providers);
-const [first, second] = initial.choices([]).map(item => item.defaults!);
+const [first, second] = initial.choices().map(item => item.defaults);
 
 const mixed = createModelDirectory({ ...providers, channels: [...channels, {
   ...channels[0], id: "three", name: "three",
   catalog: { kind: "gateway", models: [{ id: "custom", protocol: "claude" }] },
 }] });
-const claude = mixed.choices([])[2].defaults!;
+const claude = mixed.choices()[2].defaults;
 
 function setup() {
   const view = renderHook(directory => useAgentSession(directory.defaultModel, "workspace", "user", "C:/work", undefined, true, undefined, directory),
@@ -58,7 +58,7 @@ it("binds first send, preserves the running request, sends the next turn on the 
   expect(result.current.thread?.model).toBe(second.modelId);
   expect(result.current.running).toBe(true);
   finish();
-  expect(result.current.modelNotice).toContain("one");
+  expect(result.current.modelNotice).toContain("渠道 #1");
   act(() => result.current.selectModel(null));
   expect(result.current.conversation.modelId).toBe(second.modelId);
   act(() => result.current.selectModel(first));
@@ -121,7 +121,7 @@ it("restricts forked history immediately, using the authoritative parent model",
   expect(result.current.modelSettings.modelId).toBe(first.modelId);
   act(() => result.current.setModelOverride(second));
   expect(result.current.modelSettings.modelId).toBe(second.modelId);
-  expect(result.current.modelNotice).toContain("two");
+  expect(result.current.modelNotice).toContain("渠道 #2");
 });
 
 it("keeps the history warning when a legacy fork has no recorded channel", async () => {
@@ -134,9 +134,9 @@ it("keeps the history warning when a legacy fork has no recorded channel", async
   }));
   await act(async () => { expect(await result.current.openChat()).toBe(true); });
   expect(result.current.protocol).toBe("responses");
-  expect(result.current.modelNotice).toContain("two");
+  expect(result.current.modelNotice).toContain("渠道 #2");
   act(() => result.current.setModelOverride(first));
-  expect(result.current.modelNotice).toContain("one");
+  expect(result.current.modelNotice).toContain("渠道 #1");
 });
 
 it("only offers a context refresh when the selected side model can inherit the parent", async () => {
@@ -207,7 +207,7 @@ it("keeps unsent choices local and falls back to each thread’s recorded model 
   expect(result.current.settings.modelId).toBe(first.modelId);
   rerender("1");
   expect(result.current.settings.modelId).toBe(second.modelId);
-  expect(result.current.notice).toContain("two");
+  expect(result.current.notice).toContain("渠道 #2");
   expect(dispatch).not.toHaveBeenCalled();
 });
 

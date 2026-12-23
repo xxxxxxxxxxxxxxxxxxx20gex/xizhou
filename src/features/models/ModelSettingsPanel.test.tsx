@@ -53,7 +53,7 @@ const loadModels = vi.fn(async (): Promise<Model[]> => [{
   description: "",
   modelSpecialty: null,
   hidden: false,
-  supportedReasoningEfforts: [],
+  supportedReasoningEfforts: [{ reasoningEffort: "none", description: "" }, { reasoningEffort: "high", description: "" }],
   defaultReasoningEffort: "none",
   inputModalities: ["text"],
   supportsPersonality: false,
@@ -70,7 +70,8 @@ function renderPanel(overrides: Partial<ComponentProps<typeof ModelSettingsPanel
     <ModelSettingsPanel
       settings={conversation}
       providerSettings={providerSettings}
-      loadModels={loadModels}
+      loadModels={() => [{ model: conversation.modelId, protocol: "responses", defaults: conversation }]}
+      loadMetadata={loadModels}
       onManageChannels={vi.fn()}
       onClose={vi.fn()}
       onSave={onSave}
@@ -83,12 +84,13 @@ function renderPanel(overrides: Partial<ComponentProps<typeof ModelSettingsPanel
 describe("ModelSettingsPanel", () => {
   it("sets one saved model as the new-chat default, retaining the original ID and allowing active work", async () => {
     const directory = createModelDirectory(providerSettings);
-    const { onSave } = renderPanel({ settings: directory.defaultModel, loadModels: async () => directory.choices(await loadModels()), switchDisabled: true });
+    const { onSave } = renderPanel({ settings: directory.defaultModel, loadModels: directory.choices, switchDisabled: true });
     expect(screen.queryByLabelText("渠道选择")).toBeNull();
-    fireEvent.click(screen.getByText(/custom-model ·/));
-    fireEvent.change(await screen.findByLabelText("筛选渠道"), { target: { value: deepSeekChannel.id } });
+    fireEvent.click(screen.getByText("custom-model", { selector: "summary" }));
+    expect(screen.queryByText("OpenAI 官方")).toBeNull();
+    expect(screen.queryByLabelText("筛选渠道")).toBeNull();
     expect(onSave).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole("button", { name: "deepseek-flash" }));
+    fireEvent.click(await screen.findByRole("button", { name: /deepseek-flash/ }));
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
     expect(onSave).toHaveBeenCalledWith({ conversation: deepSeekChannel.conversation, channelId: deepSeekChannel.id, requiresRestart: false });
   });
@@ -98,10 +100,10 @@ describe("ModelSettingsPanel", () => {
     let rejectSave!: (error: Error) => void;
     const read = vi.fn(() => new Promise<Model[]>((_, reject) => { rejectRead = reject; }));
     renderPanel({
-      loadModels: read,
+      loadMetadata: read,
       onSave: () => new Promise<void>((_, reject) => { rejectSave = reject; }),
     });
-    fireEvent.click(screen.getByRole("button", { name: "适中" }));
+    expect(screen.getByText("新对话默认模型")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
     await act(async () => rejectRead(new Error("app-server 已停止")));
     expect(screen.queryByRole("alert")).toBeNull();
@@ -111,14 +113,14 @@ describe("ModelSettingsPanel", () => {
   });
 
   it("reports a genuine catalog error only for its own channel", async () => {
-    renderPanel({ loadModels: async () => { throw new Error("连接失败"); } });
+    renderPanel({ loadMetadata: async () => { throw new Error("连接失败"); } });
     expect((await screen.findByRole("alert")).textContent).toContain("连接失败");
   });
 
   it("keeps the draft and reports restart failures", async () => {
     const onClose = vi.fn();
     renderPanel({ onClose, onSave: vi.fn(async () => { throw new Error("重启失败"); }) });
-    fireEvent.click(screen.getByRole("button", { name: "适中" }));
+    fireEvent.click(await screen.findByRole("button", { name: "适中" }));
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
     expect(await screen.findByText("重启失败")).toBeTruthy();
     expect(screen.getByRole("button", { name: "适中" }).getAttribute("aria-pressed")).toBe("true");
@@ -127,25 +129,26 @@ describe("ModelSettingsPanel", () => {
 
   it("blocks verbosity restarts if a task starts while the editor is open", async () => {
     const { onSave } = renderPanel({ switchDisabled: true });
-    fireEvent.click(screen.getByRole("button", { name: "适中" }));
+    fireEvent.click(await screen.findByRole("button", { name: "适中" }));
     expect(screen.getByRole("button", { name: "保存配置" }).hasAttribute("disabled")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
-    expect(await screen.findByText(/完成后再保存回答详细程度/)).toBeTruthy();
+    expect(await screen.findByText(/完成后再保存回答偏好/)).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
-    fireEvent.click(screen.getAllByRole("button", { name: "默认" })[1]);
-    expect(screen.queryByText(/完成后再保存回答详细程度/)).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "默认" })[2]);
+    expect(screen.queryByText(/完成后再保存回答偏好/)).toBeNull();
     expect(screen.getByRole("button", { name: "保存配置" }).hasAttribute("disabled")).toBe(false);
   });
   it("saves native reasoning summary and catalog-declared service tier without restarting", async () => {
     const { onSave } = renderPanel();
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Fast" })).toBeTruthy());
+    fireEvent.click(screen.getByTitle("high"));
     fireEvent.click(screen.getAllByRole("button", { name: "详细" })[0]);
     fireEvent.click(screen.getByRole("button", { name: "Fast" }));
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({
-      conversation: { ...conversation, reasoningSummary: "detailed", serviceTier: "priority" },
+      conversation: { ...conversation, reasoningEffort: "high", reasoningSummary: "detailed", serviceTier: "priority" },
       channelId: openAiChannel.id,
       requiresRestart: false,
     }));
@@ -154,7 +157,7 @@ describe("ModelSettingsPanel", () => {
   it("restarts only when an app-server startup parameter changes", async () => {
     const { onSave } = renderPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: "适中" }));
+    fireEvent.click(await screen.findByRole("button", { name: "适中" }));
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({
@@ -166,17 +169,18 @@ describe("ModelSettingsPanel", () => {
 
   it("omits the tier picker when there is no alternative or saved override", async () => {
     const models = [{ ...(await loadModels())[0], serviceTiers: [] }];
-    renderPanel({ loadModels: vi.fn(async () => models) });
+    renderPanel({ loadMetadata: vi.fn(async () => models) });
     expect(screen.queryByText("服务层级")).toBeNull();
   });
 
   it("does not persist a service tier that the selected model does not declare", async () => {
     const { onSave } = renderPanel({
       settings: { ...conversation, serviceTier: "priority" },
-      loadModels: vi.fn(async () => [{ ...(await loadModels())[0], serviceTiers: [] }]),
+      loadMetadata: vi.fn(async () => [{ ...(await loadModels())[0], serviceTiers: [] }]),
     });
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "标准" })).toBeTruthy());
+    await screen.findByText("推理强度");
+    expect(screen.queryByText("服务层级")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({
@@ -186,4 +190,22 @@ describe("ModelSettingsPanel", () => {
     }));
   });
 
+
+  it.each([
+    ["claude", "claude-sonnet-5-6", "max"], ["gemini", "models/gemini-3-flash-preview", "minimal"],
+    ["chat", "gpt-6.3-astra", "xhigh"],
+  ] as const)("uses only explicit %s route effort, without loading Core", (protocol, id, level) => {
+    const channel: Channel = { ...openAiChannel, catalog: { kind: "gateway", models: [{ id, protocol, effort: "low" }] },
+      conversation: { ...conversation, modelId: id, reasoningEffort: null } };
+    const provider = { ...providerSettings, channels: [channel] };
+    const directory = createModelDirectory(provider);
+    const loadMetadata = vi.fn();
+    const { onSave } = renderPanel({ providerSettings: provider, settings: directory.defaultModel, loadModels: directory.choices, loadMetadata });
+    expect(loadMetadata).not.toHaveBeenCalled();
+    expect(screen.queryByText(/推理摘要|回答详细程度|服务层级/)).toBeNull();
+    expect(screen.getByTitle("low").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByTitle(level));
+    fireEvent.click(screen.getByText("保存配置"));
+    expect(onSave).toHaveBeenCalledWith({ conversation: channel.conversation, channelId: channel.id, requiresRestart: true, routeEffort: level });
+  });
 });

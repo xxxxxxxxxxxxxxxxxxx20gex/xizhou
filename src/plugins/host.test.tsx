@@ -9,7 +9,7 @@ import { reportActivity, useComposerActivity, watchActivity } from "./workspaceA
 import { rejected } from "../pluginRegistry";
 import { AgentPluginPage } from "../features/app/AgentPluginPage";
 import { createModelDirectory } from "../features/models/modelDirectory";
-import { appendOpenAiBuiltinModels, defaultConversation, createChannel } from "../features/models/channels";
+import { defaultConversation, createChannel } from "../features/models/channels";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -92,9 +92,9 @@ it("scopes a plugin model to its page and channel without replacing the draft or
       <button onClick={() => void askAgent?.(request)}>发送</button></>;
   }
   const { PluginHost, pluginPages } = createPluginHost([{ ...notes, page: { ...notes.page, Panel } }]);
-  const catalog = appendOpenAiBuiltinModels([]);
+  const catalog = [{ model: "example", protocol: "responses" as const, defaults: { ...defaultConversation(), modelId: "example" } }];
   const preset = createChannel("openai", []);
-  const loadModels = vi.fn(async () => catalog);
+  const loadModels = vi.fn(() => catalog);
   const page = (channelId: string, modelId: string) => <PluginHost label="main">
     <AgentPluginPage Panel={pluginPages[0].Panel} onClose={vi.fn()} directory={createModelDirectory({ schemaVersion: 2, activeChannelId: channelId, channels: [{ ...preset, id: channelId }] })}
       settings={{ ...defaultConversation(), modelId }} loadModels={loadModels} askAgent={agent} />

@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SideChatPanel } from "./SideChatPanel";
 import type { SideChat } from "../runtime/useSideChat";
 import { fakeTurn, settings } from "../runtime/sideChatTestFixtures";
-import { appendOpenAiBuiltinModels } from "../models/channels";
+import type { ModelChoice } from "../models/modelDirectory";
 
-const loadModels = async () => appendOpenAiBuiltinModels([]);
+const loadModels = (): ModelChoice[] => [{ model: "gpt-6.1-sol", protocol: "responses", defaults: { ...settings, modelId: "gpt-6.1-sol" } }];
 
 afterEach(cleanup);
 
@@ -41,14 +41,13 @@ function fakeChat(overrides: Partial<SideChat> = {}) {
 describe("SideChatPanel", () => {
   it("selects a local model or follows the main chat without submitting a draft", async () => {
     const chat = fakeChat({ draft: "保留这条" });
-    const load = vi.fn().mockRejectedValueOnce(new Error("offline")).mockImplementation(loadModels);
-    render(<SideChatPanel chat={chat} loadModels={load} maximized={false} onToggleMaximize={vi.fn()} onClose={vi.fn()} />);
+    render(<SideChatPanel chat={chat} loadModels={loadModels} maximized={false} onToggleMaximize={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText("独立侧聊")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /侧聊模型：跟随主对话/ }));
-    fireEvent.click(await screen.findByText(/目录加载失败/));
     fireEvent.click(await screen.findByText("gpt-6.1-sol"));
     expect(chat.setModelOverride).toHaveBeenCalledWith({ ...settings, modelId: "gpt-6.1-sol" });
     expect(screen.queryByText("高级设置")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /侧聊模型：跟随主对话/ }));
     fireEvent.click(screen.getByText("跟随主对话"));
     expect(chat.setModelOverride).toHaveBeenLastCalledWith(null);
     expect(chat.sendDraft).not.toHaveBeenCalled();

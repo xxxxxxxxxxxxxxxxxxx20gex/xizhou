@@ -23,6 +23,7 @@ import (
 type route struct {
 	ID         string
 	Protocol   string
+	Effort     string
 	GoogleAuth bool
 }
 type channel struct {

@@ -100,7 +100,7 @@ function release(version = "1.0.0") {
 it("downloads from the sidebar once, shows progress and never installs on a second click", async () => {
   const open = vi.fn();
   function Footer() {
-    return <SidebarFooter updates={useUpdateNotice()} channel="测试" openPreferences={open} />;
+    return <SidebarFooter updates={useUpdateNotice()} openPreferences={open} />;
   }
   vi.mocked(check).mockResolvedValue(release());
   let finish!: (rid: number) => void;

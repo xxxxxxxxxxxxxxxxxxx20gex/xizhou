@@ -23,6 +23,8 @@ pub struct ModelRoute {
     pub id: String,
     pub protocol: Protocol,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<RouteSource>,
     #[serde(
         default,
@@ -43,6 +45,7 @@ impl ModelRoute {
         Self {
             id,
             protocol,
+            effort: None,
             source: None,
             google_auth: false,
             public_only: false,

@@ -52,7 +52,6 @@
 .pw-design-options > span { flex: none; font-size: var(--text-label); line-height: var(--control-height-compact); }
 .pw-design-options > span:empty { display: none; }
 .pet-page .pw-design .model-button { height: var(--control-height-compact); gap: var(--space-1); padding-inline: var(--space-1); }
-.pw-design .model-button > small { display: none; }
 .pw-design .model-button svg { width: var(--icon-size-inline); }
 .pw-design .model-picker-popover { left: auto; right: 0; max-height: calc(100vh - 320px); overflow-y: auto; }
 .pet-page .pw-design .model-picker-options button { min-height: var(--control-height); overflow-wrap: anywhere; }

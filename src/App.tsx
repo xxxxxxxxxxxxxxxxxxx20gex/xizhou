@@ -23,7 +23,7 @@ import { ComposerAddMenu, ComposerAttachmentMenu } from "./features/composer/Com
 import { ComposerIntentControl } from "./features/composer/ComposerIntentControl";
 import { ComposerGoalStatus } from "./features/composer/ComposerGoalStatus";
 import { SlashCommandMenu } from "./features/commands/SlashCommandMenu";
-import { modelLabel, modelTitle } from "./features/models/modelDirectory";
+import { modelLabel } from "./features/models/modelDirectory";
 import { ModelQuickPicker } from "./features/models/ModelQuickPicker";
 import { ModelSettingsPanel } from "./features/models/ModelSettingsPanel";
 import { PreferencesPanel } from "./features/preferences/PreferencesPanel";
@@ -101,7 +101,7 @@ function App() {
     saveAdvancedModelSettings,
     saveProviderSettings,
     providerSyncFailure,
-    loadModels,
+    loadModels, listModels,
     personalization,
     preferenceState,
     savePersonalization,
@@ -263,7 +263,7 @@ function App() {
   }
 
   const switchingThread = session.openingThreadId !== null;
-  const needsModelSetup = !session.thread && !session.modelPending && !!session.modelNotice && !keyedChannels?.length;
+  const needsModelSetup = !session.thread && !session.modelPending && !!session.modelNotice && !directory.hasAvailable;
   const threadBusy = session.submitting || session.threadActionId !== null;
   const mcp = {
     revision: session.mcpRevision, onChanged: session.mcpChanged,
@@ -313,7 +313,7 @@ function App() {
           <WorkspaceHistory key={session.codexHome} session={session} projects={sidebarProjects}
             defaultProjectRoots={defaultProjectDirectory?.rootPaths} indicator={indicator}
             positions={positions} setMainView={setMainView} />
-          <SidebarFooter channel={conversation.route?.channelName ?? "请选择模型"} updates={updateNotice} openPreferences={openPreferences} />
+          <SidebarFooter updates={updateNotice} openPreferences={openPreferences} />
         </aside>
 
         <div
@@ -481,10 +481,8 @@ function App() {
                       ? <button type="button" className="model-button" onClick={() => openPreferences("providers")}>{needsModelSetup ? "添加模型" : "管理渠道"}</button>
                       : <button type="button" className="model-button" onClick={() => setModelPickerOpen((open) => !open)}
                           aria-haspopup="dialog" aria-expanded={modelPickerOpen} disabled={session.submitting || switchingThread}
-                          title={`选择模型与推理强度 · ${modelTitle(conversation)}`}>
+                          title={`选择模型 · ${modelLabel(conversation)}`}>
                           <span>{modelLabel(conversation)}</span>
-                          {settings.channels.length > 1 && conversation.route && <small className="model-source">{conversation.route.channelName}</small>}
-                          {conversation.reasoningEffort && <small>{conversation.reasoningEffort}</small>}
                           <ChevronDown className="chevron-icon" aria-hidden="true" />
                         </button>}
                     {modelPickerOpen && session.modelProtocol !== null && <ModelQuickPicker key={session.thread?.id} settings={conversation} protocol={session.modelProtocol} loadModels={loadModels} onChange={changeModelSettings} onAdvanced={() => { setModelPickerOpen(false); setSettingsOpen(true); }} onClose={() => setModelPickerOpen(false)} />}
@@ -572,7 +570,7 @@ function App() {
         </aside>
       </section>
 
-      {settingsOpen && <ModelSettingsPanel settings={directory.defaultModel} providerSettings={settings} loadModels={loadModels} onManageChannels={() => { setSettingsOpen(false); openPreferences("providers"); }} switchDisabled={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting} onClose={() => setSettingsOpen(false)} onSave={saveAdvancedModelSettings} />}
+      {settingsOpen && <ModelSettingsPanel settings={conversation.route ? conversation : directory.defaultModel} providerSettings={settings} loadModels={loadModels} loadMetadata={listModels} onManageChannels={() => { setSettingsOpen(false); openPreferences("providers"); }} switchDisabled={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting} onClose={() => setSettingsOpen(false)} onSave={saveAdvancedModelSettings} />}
       {preferencesOpen && preferenceState !== "loading" && <PreferencesPanel
         updates={updateNotice}
         settings={personalization}

@@ -22,13 +22,15 @@ func (d destination) upstreamBody(raw []byte) ([]byte, error) {
 		}
 	}
 	// Core retains the previous turn's effort when turn/start sends null.
-	// Translated routes expose no effort selector. Let the target choose its
-	// native default instead of synthesizing a provider-specific thinking budget.
-	if d.Prefix == "" && request["reasoning"] == nil {
-		return raw, nil
-	}
+	// Only an explicit route setting can opt into translated reasoning.
 	if d.Protocol != "responses" {
 		delete(request, "reasoning")
+		delete(request, "service_tier")
+		if d.Effort != "" && (d.Protocol == "chat" || d.Protocol == "gemini") {
+			request["reasoning"], _ = json.Marshal(map[string]string{"effort": d.Effort})
+		}
+	} else if d.Prefix == "" {
+		return raw, nil
 	}
 	if d.Prefix == "" {
 		return json.Marshal(request)

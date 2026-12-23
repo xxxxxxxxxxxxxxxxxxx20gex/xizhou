@@ -180,7 +180,10 @@ mod tests {
         second.id = "second".into();
         second.base_url = "https://other.example/v1".into();
         second.catalog = ChannelCatalog::Gateway {
-            models: vec![ModelRoute::new("a/B".into(), Protocol::Claude)],
+            models: vec![ModelRoute {
+                effort: Some("high".into()),
+                ..ModelRoute::new("a/B".into(), Protocol::Claude)
+            }],
         };
         let keys = BTreeMap::from([("first".into(), "one".into())]);
         assert!(configuration(&channels, false, &keys).unwrap().is_none());
@@ -202,6 +205,8 @@ mod tests {
         assert_eq!(packet["channels"][1]["prefix"], "xz-second/");
         assert_eq!(packet["channels"][1]["key"], "two");
         assert_eq!(packet["channels"][1]["models"][0]["protocol"], "claude");
+        assert_eq!(packet["channels"][1]["models"][0]["effort"], "high");
+        assert!(packet["channels"][0]["models"][0].get("effort").is_none());
         assert_eq!(packet["channels"][1]["baseUrl"], "https://other.example/v1");
         assert!(!packet.to_string().contains("orphan"));
     }

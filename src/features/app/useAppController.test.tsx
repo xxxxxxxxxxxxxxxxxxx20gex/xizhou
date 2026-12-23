@@ -529,20 +529,31 @@ it("does not move a queued message into the draft when native cancellation fails
   expect(result.current.draft).toBe("");
 });
 
-it("keeps the catalog mounted through model and effort writes but reloads for a new vendor", async () => {
+it("uses only saved local choices on open and after a channel edit", () => {
   const { result } = renderHook(useAppController);
   act(() => result.current.setSettings(channelSettings));
   const picker = () => <ModelQuickPicker settings={result.current.conversation} loadModels={result.current.loadModels} onChange={result.current.changeModelSettings} onClose={vi.fn()} />;
   const view = render(picker());
-  const button = await screen.findByRole("button", { name: /gpt-6-sol OpenAI 官方/ });
-  await act(async () => { fireEvent.click(button); });
+  fireEvent.click(screen.getByText("gpt-test"));
+  expect(session.selectModel).toHaveBeenCalledWith(expect.objectContaining({ modelId: "gpt-test", reasoningEffort: "low" }));
+  act(() => result.current.setSettings({ ...channelSettings, channels: [] }));
   view.rerender(picker());
-  expect(session.listModels).toHaveBeenCalledOnce();
-  expect(screen.getByRole("button", { name: /gpt-6-sol OpenAI 官方/ })).toBe(button);
-  act(() => result.current.setSettings({ ...channelSettings, channels: [{ ...channelSettings.channels[0], vendor: "deepseek" }] }));
-  view.rerender(picker());
-  await screen.findByText("暂无可选模型");
-  expect(session.listModels).toHaveBeenCalledTimes(2);
+  expect(screen.getByText("暂无可选模型")).toBeTruthy();
+  expect(session.listModels).not.toHaveBeenCalled();
+});
+
+it("persists translated effort on the selected route and clears only that override", async () => {
+  const { result } = renderHook(useAppController);
+  const channel = channelSettings.channels[0];
+  const models = [{ id: "claude-sonnet-5-6", protocol: "claude" as const }, { id: "other", protocol: "chat" as const, effort: "low" }];
+  const conversation = { ...channel.conversation, modelId: models[0].id, reasoningEffort: null };
+  act(() => result.current.setSettings({ ...channelSettings, channels: [{ ...channel, catalog: { kind: "gateway", models }, conversation }] }));
+  const input = { conversation, channelId: channel.id, requiresRestart: true };
+  await act(() => result.current.saveAdvancedModelSettings({ ...input, routeEffort: "high" }));
+  expect(result.current.settings.channels[0].catalog).toEqual({ kind: "gateway", models: [{ ...models[0], effort: "high" }, models[1]] });
+  await act(() => result.current.saveAdvancedModelSettings({ ...input, routeEffort: null }));
+  expect(result.current.settings.channels[0].catalog).toEqual({ kind: "gateway", models });
+  expect(session.restart).toHaveBeenCalledTimes(2);
 });
 
 it.each(["full", "workspace", "read"] as const)("preserves %s permission when switching model and effort", async (mode) => {

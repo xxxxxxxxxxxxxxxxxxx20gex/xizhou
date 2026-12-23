@@ -396,7 +396,7 @@ export function useSideChat({
   const destination = modelSettings.route;
   const modelNotice = directory && !destination ? "请重新选择可用模型。"
     : destination && (entry?.forkPoint || state.turns.length) && entry?.historyModel?.route?.channelId !== destination.channelId
-      ? `下次发送时，「${destination.channelName}」将收到侧聊历史。` : "";
+      ? `下次发送时，渠道 #${destination.channelNumber} 将收到侧聊历史。` : "";
   return {
     thread: state.thread, turns: state.turns,
     modelSettings, modelNotice, protocol, canFollowMain, followsMain: canFollowMain && !entry?.modelOverride, setModelOverride,
