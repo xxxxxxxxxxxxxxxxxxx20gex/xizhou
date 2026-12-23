@@ -184,3 +184,42 @@ func TestGeminiAuthenticationMatchesSource(t *testing.T) {
 		}
 	}
 }
+
+func TestMultipleProtocolsKeepOriginalModelAndOnlyPrimaryEffort(t *testing.T) {
+	for _, prefix := range []string{"", "xz-station/"} {
+		var calls atomic.Int32
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			var body map[string]any
+			if json.NewDecoder(r.Body).Decode(&body) != nil || body["model"] != "team/Shared" || r.URL.Path != "/v1/responses" {
+				t.Error("protocol-specific alias leaked or reached the wrong endpoint")
+			}
+			_, _ = io.WriteString(w, `{"output":[]}`)
+		}))
+		b, err := newBridge(config{Channels: []channel{{Prefix: prefix, BaseURL: s.URL + "/v1", Key: "mock", Models: []route{
+			{ID: "team/Shared", Protocol: "claude", Protocols: []string{"claude", "responses", "chat"}, Effort: "high"},
+		}}}})
+		if err != nil {
+			s.Close()
+			t.Fatal(err)
+		}
+		base := "xz"
+		if prefix != "" {
+			base = "xz-station"
+		}
+		if b.routes[base+".chat/team/Shared"].Effort != "" || b.routes[base+".claude/team/Shared"].Effort != "high" {
+			t.Error("effort crossed protocol boundaries")
+		}
+		for protocol, code := range map[string]int{"responses": 200, "gemini": 400} {
+			w := httptest.NewRecorder()
+			b.ServeHTTP(w, submit(b, "/v1/responses", `{"model":"`+base+"."+protocol+`/team/Shared"}`))
+			if w.Code != code {
+				t.Errorf("%s: got %d", protocol, w.Code)
+			}
+		}
+		s.Close()
+		if calls.Load() != 1 {
+			t.Error("unadvertised endpoint was contacted")
+		}
+	}
+}

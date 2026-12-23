@@ -1,4 +1,8 @@
-import type { Channel, ChannelSecretChange, ProviderSettings } from "./types";
+import type { Channel, ChannelSecretChange, ModelRoute, ProviderSettings } from "./types";
+
+function needsBridge(route: ModelRoute) {
+  return route.protocol !== "responses" || (route.protocols?.length ?? 0) > 1;
+}
 
 function routesChanged(before: Channel, after: Channel, multi: boolean) {
   const a = before.catalog;
@@ -8,13 +12,14 @@ function routesChanged(before: Channel, after: Channel, multi: boolean) {
     return multi && before.conversation.modelId !== after.conversation.modelId;
   }
   if (a === b) return false;
-  if (!multi && !a.models.some(route => route.protocol !== "responses") &&
-      !b.models.some(route => route.protocol !== "responses")) return false;
+  if (!multi && !a.models.some(needsBridge) &&
+      !b.models.some(needsBridge)) return false;
   if (a.models.length !== b.models.length) return true;
   const previous = new Map(a.models.map(route => [route.id, route]));
   return b.models.some(route => {
     const other = previous.get(route.id);
-    return other?.protocol !== route.protocol || other.effort !== route.effort || !!other.googleAuth !== !!route.googleAuth;
+    return other?.protocol !== route.protocol || other.effort !== route.effort || !!other.googleAuth !== !!route.googleAuth
+      || other.protocols?.length !== route.protocols?.length || route.protocols?.some(p => !other.protocols?.includes(p));
   });
 }
 

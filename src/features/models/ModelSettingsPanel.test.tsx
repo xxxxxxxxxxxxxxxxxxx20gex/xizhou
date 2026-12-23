@@ -83,7 +83,11 @@ function renderPanel(overrides: Partial<ComponentProps<typeof ModelSettingsPanel
 
 describe("ModelSettingsPanel", () => {
   it("sets one saved model as the new-chat default, retaining the original ID and allowing active work", async () => {
-    const directory = createModelDirectory(providerSettings);
+    const directory = createModelDirectory({ ...providerSettings, channels: [
+      { ...openAiChannel, catalog: { kind: "gateway", models: [
+        { id: conversation.modelId, protocol: "responses" }, { id: "deepseek-flash", protocol: "responses" },
+      ] } }, deepSeekChannel,
+    ] });
     const { onSave } = renderPanel({ settings: directory.defaultModel, loadModels: directory.choices, switchDisabled: true });
     expect(screen.queryByLabelText("渠道选择")).toBeNull();
     fireEvent.click(screen.getByText("custom-model", { selector: "summary" }));
@@ -92,7 +96,7 @@ describe("ModelSettingsPanel", () => {
     expect(onSave).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: /deepseek-flash/ }));
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
-    expect(onSave).toHaveBeenCalledWith({ conversation: deepSeekChannel.conversation, channelId: deepSeekChannel.id, requiresRestart: false });
+    expect(onSave).toHaveBeenCalledWith({ conversation: deepSeekChannel.conversation, channelId: openAiChannel.id, requiresRestart: false });
   });
 
   it("ignores late catalog failures while saving and keeps the real failure on screen", async () => {

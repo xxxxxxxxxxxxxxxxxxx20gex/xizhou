@@ -17,12 +17,15 @@ const b: Channel = { ...a, id: "b", baseUrl: "https://second.example/v1",
 const both: ProviderSettings = { schemaVersion: 2, activeChannelId: "a", channels: [a, b] };
 
 describe("cross-channel model directory", () => {
-  it("only offers saved IDs, disambiguates duplicate names and restores a nested upstream ID exactly", () => {
+  it("offers only the active channel and preserves the original destination of older conversations", () => {
     const directory = createModelDirectory(both);
     const choices = directory.choices();
-    expect(choices.map(item => item.model)).toEqual(["xz-a/" + id, "xz-a/gpt-6-sol", "xz-b/" + id]);
-    expect(choices[0].defaults?.route?.channelNumber).not.toBe(choices[2].defaults?.route?.channelNumber);
-    const target = chooseModel(directory.defaultModel, choices[2]);
+    expect(choices.map(item => item.model)).toEqual(["xz-a/" + id, "xz-a/gpt-6-sol"]);
+    const switched = createModelDirectory({ ...both, activeChannelId: "b" });
+    expect(switched.choices().map(item => item.model)).toEqual(["xz-b/" + id]);
+    const target = chooseModel(directory.defaultModel, switched.choices()[0]);
+    expect(directory.isPrimaryChoice(target)).toBe(false);
+    expect(runtimeChange(both, { ...both, activeChannelId: "b" })).toBe(false);
     expect(target).toMatchObject({ modelId: "xz-b/" + id, verbosity: "high", reasoningSummary: "detailed" });
     expect(directory.resolve(target.modelId)).toEqual(target);
     expect(modelLabel(target)).toContain(id);
@@ -37,13 +40,14 @@ describe("cross-channel model directory", () => {
     expect(directory.protocolFor("xz-b/" + id)).toBe("responses");
     expect(directory.protocolFor(id)).toBeNull();
     expect(directory.protocolFor("gpt-6-sol")).toBe("responses");
-    expect(directory.current(directory.choices()[0].defaults, "chat")).toBeNull();
+    expect(directory.current(directory.resolve("xz-b/" + id)!, "chat")).toBeNull();
   });
 
   it("does not rebind retired, unknown, ambiguous or uncredentialed historical IDs", () => {
     const onlyB = createModelDirectory({ ...both, routed: true, channels: [b], activeChannelId: "b" });
     const keylessA = createModelDirectory(both, ["b"]);
-    expect(keylessA.choices().map(item => item.model)).toEqual(["xz-b/" + id]);
+    expect(keylessA.choices()).toEqual([]);
+    expect(keylessA.hasAvailable).toBe(false);
     for (const lookup of [onlyB, keylessA]) {
       for (const missing of [id, "xz-a/" + id, "xz-removed/" + id, "xz-b/" + id.toLowerCase(), "xz-b/unknown"]) {
         expect(lookup.resolve(missing)).toBeNull();
@@ -59,7 +63,7 @@ describe("cross-channel model directory", () => {
     expect(original.modelId).toBe(id);
     const renamed = { ...both, channels: [{ ...a, name: "New label" }, b] };
     expect(createModelDirectory(renamed).current(original)).toMatchObject({
-      modelId: "xz-a/" + id, route: { channelNumber: 1, originalId: id },
+      modelId: "xz-a/" + id, route: { channelId: "a", originalId: id },
     });
     expect(runtimeChange(both, renamed)).toBe(false);
     expect(runtimeChange(single, both)).toBe(true);
@@ -67,5 +71,37 @@ describe("cross-channel model directory", () => {
     const extra: Channel = { ...b, catalog: { kind: "gateway", models: [{ id, protocol:"responses" }, { id: "other", protocol:"responses" }] } };
     expect(runtimeChange(singleNative, { ...singleNative, channels: [extra] })).toBe(false);
     expect(runtimeChange(both, { ...both, channels: [a, extra] })).toBe(true);
+  });
+
+  it("uses an advertised endpoint in a locked conversation and remembers it after switching defaults", () => {
+    const relay: Channel = { ...a, catalog: { kind: "gateway", models: [
+      { id, protocol: "chat", protocols: ["chat", "responses"] },
+    ] } };
+    const single = { ...both, channels: [relay] };
+    const directory = createModelDirectory(single);
+    expect(directory.choices().map(item => item.model)).toEqual(["xz.chat/" + id]);
+    expect(directory.choices("gemini")).toEqual([]);
+    expect(directory.choices(null)).toEqual([]);
+    const alternate = directory.choices("responses")[0].defaults;
+    expect(modelLabel(alternate)).toBe(id);
+    expect(directory.resolve(alternate.modelId)).toEqual(alternate);
+    expect(directory.isPrimaryChoice(alternate)).toBe(false);
+    expect(directory.isPrimaryChoice(directory.defaultModel)).toBe(true);
+    expect(directory.current(alternate, "chat")).toBeNull();
+    const multi = createModelDirectory({ ...both, channels: [relay, b] });
+    expect(multi.resolve(alternate.modelId)).toBeNull();
+    expect(multi.protocolFor(alternate.modelId)).toBe("responses");
+    expect(multi.current(alternate, "responses")?.modelId).toBe("xz-a.responses/" + id);
+    expect(multi.protocolFor("xz-a.claude/" + id)).toBeNull();
+    const changed: Channel = { ...relay, catalog: { kind: "gateway", models: [
+      { id, protocol: "responses", protocols: ["responses", "chat"] },
+    ] } };
+    expect(createModelDirectory({ ...single, channels: [changed] }).protocolFor(directory.defaultModel.modelId)).toBe("chat");
+    expect(runtimeChange(single, { ...single, channels: [a] })).toBe(true);
+    const reordered: Channel = { ...relay, catalog: { kind: "gateway", models: [
+      { id, protocol: "chat", protocols: ["responses", "chat"] },
+    ] } };
+    expect(runtimeChange(single, { ...single, channels: [reordered] })).toBe(false);
+    expect(runtimeChange(single, { ...single, channels: [{ ...relay, catalog: { kind: "gateway", models: [{id, protocol:"chat"}] } }] })).toBe(true);
   });
 });

@@ -263,9 +263,7 @@ async fn fetch_directory(
         let mut partial = false;
         if valid && protocol != Protocol::Responses {
             for item in &mut directory.models {
-                if item.protocols.is_empty() {
-                    item.protocols.push(protocol);
-                }
+                item.catalog_protocol.get_or_insert(protocol);
                 if protocol == Protocol::Gemini {
                     item.google_auth = true;
                 }

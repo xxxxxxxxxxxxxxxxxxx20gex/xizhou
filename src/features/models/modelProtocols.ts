@@ -19,12 +19,25 @@ export function acceptsModel(protocol: ModelProtocol, id: string) {
   return !!name && name !== "." && name !== ".." && !/[/:?#%\\]/.test(name);
 }
 
-function preferred(item: DiscoveredModel, connection: Connection, root: string, google: boolean): ModelProtocol {
-  if (/^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/openai$/i.test(root)) return "chat";
-  if (/^https:\/\/(api\.anthropic\.com|api\.deepseek\.com\/anthropic)(\/v1)?$/i.test(root)) return "claude";
-  if (/^https:\/\/api\.(openai|deepseek)\.com(\/v1)?$/i.test(root)) return "responses";
-  if (google) return "gemini";
+// Fixed service roots have known sibling endpoints. An arbitrary relay using the
+// same model names must supply its own endpoint list.
+function officialProtocols(root: string, id: string): ModelProtocol[] | undefined {
+  if (/^https:\/\/api\.openai\.com(\/v1)?$/i.test(root)) {
+    if (/^gpt-5(?:\.\d+)?-codex(?:-|$)/i.test(id)) return ["responses"];
+    return ["responses", "chat"];
+  }
+  if (/^https:\/\/api\.deepseek\.com(\/anthropic)?(\/v1)?$/i.test(root)) {
+    return root.includes("/anthropic") ? ["claude", "responses", "chat"] : ["responses", "chat", "claude"];
+  }
+  if (/^https:\/\/api\.anthropic\.com(\/v1)?$/i.test(root)) return ["claude", "chat"];
+  if (/^https:\/\/generativelanguage\.googleapis\.com(\/v1|\/v1beta(\/openai)?)?$/i.test(root)) {
+    return root.endsWith("/openai") ? ["chat", "gemini"] : ["gemini", "chat"];
+  }
+}
 
+function preferred(item: DiscoveredModel, connection: Connection, google: boolean): ModelProtocol {
+  if (!item.protocols.length && item.catalogProtocol) return item.catalogProtocol;
+  if (google) return "gemini";
   const name = item.id.slice(item.id.lastIndexOf("/") + 1).toLowerCase();
   if (/^claude([-.]|$)/.test(name)) return "claude";
   if (/^gemini([-.]|$)/.test(name)) return "gemini";
@@ -45,13 +58,25 @@ export function routeFor(item: DiscoveredModel, connection: Connection, override
   const root = connection.baseUrl.trim().replace(/\/+$/, "");
   const google = item.googleAuth || id.startsWith("models/") || root.endsWith("/v1beta")
     || /^https:\/\/generativelanguage\.googleapis\.com(\/|$)/i.test(root);
-  const order = preferences[preferred(item, connection, root, google)];
-  // A sole incompatible declaration stays visible as unavailable. Never invent a second endpoint.
-  const protocol = override ?? order.find(p => (!protocols.length || protocols.includes(p)) && acceptsModel(p, id))
-    ?? protocols[0];
+  const official = officialProtocols(root, id);
+  const order = official ?? preferences[preferred(item, connection, google)];
+  const declared = protocols.length ? protocols : official;
+  const supported = order.filter(p => (!declared || declared.includes(p)) && acceptsModel(p, id));
+  // A sole incompatible Gemini declaration remains visible but cannot be selected.
+  const protocol = override ?? supported[0] ?? protocols[0];
   return {
     id, protocol, source: override ? "manual" : protocols.length ? "directory" : "connection",
-    ...(protocol === "gemini" && google && { googleAuth: true }),
+    ...(declared && (supported.length > 1 || override) && supported.includes(protocol) && { protocols: supported }),
+    ...((protocol === "gemini" || supported.includes("gemini")) && google && { googleAuth: true }),
     ...(item.publicOnly && { publicOnly: true }),
   };
+}
+
+export function protocolOptions(route: ModelRoute, connection: Connection): ModelProtocol[] {
+  if (route.protocols) return route.protocols;
+  const root = connection.baseUrl.trim().replace(/\/+$/, "");
+  const official = officialProtocols(root, route.id);
+  if (route.source === "directory") return !official || official.includes(route.protocol) ? [route.protocol] : [];
+  const options = official ?? (Object.keys(protocolLabels) as ModelProtocol[]);
+  return options.filter(p => acceptsModel(p, route.id));
 }

@@ -209,20 +209,28 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       {!draft && (
         <section className="preferences-group channel-list" aria-label="已配置渠道">
           {settings.channels.length === 0 && <p className="channel-empty">尚未配置渠道</p>}
-          {settings.channels.map((channel, index) => (
+          {settings.channels.map(channel => (
             <article className="channel-row" key={channel.id} aria-label={channel.name}>
-              <div className="channel-row-main">
-                <div className="channel-row-title">
-                  {settings.channels.length > 1 && <span>#{index + 1}</span>}
-                  <strong title={channel.name}>{channel.name}</strong>
-                  <span>{channel.catalog.kind === "gateway" ? `${channel.catalog.models.length} 个模型` : vendorDescriptor(channel.vendor).label}</span>
-                </div>
-                <small title={channel.baseUrl}>
-                  {hostOf(channel.baseUrl)} · {keyedChannels.includes(channel.id) ? channel.conversation.modelId || "未选择模型" : "未保存密钥"}
-                </small>
-              </div>
+              <label className="channel-row-main">
+                <input type="radio" name="active-channel" aria-label={`使用渠道 ${channel.name}`}
+                  checked={channel.id === current?.id}
+                  disabled={busy || !!syncError || !keyedChannels.includes(channel.id) || !channel.conversation.modelId}
+                  onChange={() => {
+                    setPendingDelete(null);
+                    void commit({ ...settings, activeChannelId: channel.id }, false);
+                  }} />
+                <span className="channel-row-info">
+                  <span className="channel-row-title">
+                    <strong title={channel.name}>{channel.name}</strong>
+                    <span>{channel.catalog.kind === "gateway" ? channel.catalog.models.length : Number(!!channel.conversation.modelId)} 个模型</span>
+                  </span>
+                  <small title={channel.baseUrl}>
+                    {hostOf(channel.baseUrl)} · {keyedChannels.includes(channel.id) ? channel.conversation.modelId || "未选择模型" : "未保存密钥"}
+                  </small>
+                </span>
+              </label>
               <div className="channel-row-actions">
-                {channel.id === current?.id && <span className="channel-active-flag">{syncError ? "待同步" : "新对话默认"}</span>}
+                {channel.id === current?.id && syncError && <span className="channel-active-flag">待同步</span>}
                 <CompactIconButton
                   label={`编辑 ${channel.name}`}
                   icon={<Pencil aria-hidden="true" />}

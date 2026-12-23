@@ -9,7 +9,7 @@ import { CompactIconButton } from "../../shared/CompactIconButton";
 interface Props {
   settings: ModelSettings;
   protocol?: ModelProtocol | null;
-  loadModels: () => ModelChoice[];
+  loadModels: (protocol?: ModelProtocol | null) => ModelChoice[];
   onChange: (settings: ModelSettings) => void;
   onAdvanced?: () => void;
   followMain?: { scope: string; active: boolean; select: () => void };
@@ -17,8 +17,7 @@ interface Props {
 }
 
 export function ModelQuickPicker({ settings, protocol, loadModels, onChange, onAdvanced, onClose, followMain }: Props) {
-  const models = useMemo(() => loadModels().filter(item =>
-    protocol === undefined || item.protocol === protocol), [loadModels, protocol]);
+  const models = useMemo(() => loadModels(protocol), [loadModels, protocol]);
   const rootRef = useDismissiblePopover<HTMLDivElement>({
     open: true,
     onClose,

@@ -36,6 +36,7 @@
 .gateway-row label span, .gateway-manual span { flex: 1; text-align: left; }
 .gateway-directory input[type=checkbox] { flex: none; width: var(--icon-size); height: var(--icon-size); margin: 0; accent-color: var(--accent-info); }
 .gateway-directory label:has(input:enabled), .gateway-directory input[type=checkbox]:enabled { cursor: pointer; }
-.gateway-protocol { text-decoration: underline dotted var(--border-default); text-underline-offset: 3px; }
+.gateway-protocol { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.gateway-row .gateway-fixed-protocol { max-width: none; padding-inline: var(--space-2); }
 .gateway-manual { color: var(--accent-info); width: 100%; }
 .gateway-note { display: block; padding: var(--space-3); line-height: 20px; text-align: center; }

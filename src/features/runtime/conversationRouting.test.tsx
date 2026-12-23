@@ -21,13 +21,15 @@ const channels = ["one", "two"].map((id): Channel => ({
 }));
 const providers: ProviderSettings = { schemaVersion: 2, routed: true, activeChannelId: "one", channels };
 const initial = createModelDirectory(providers);
-const [first, second] = initial.choices().map(item => item.defaults);
+const first = initial.defaultModel;
+const other = createModelDirectory({ ...providers, activeChannelId: "two" });
+const second = other.defaultModel;
 
 const mixed = createModelDirectory({ ...providers, channels: [...channels, {
   ...channels[0], id: "three", name: "three",
   catalog: { kind: "gateway", models: [{ id: "custom", protocol: "claude" }] },
 }] });
-const claude = mixed.choices()[2].defaults;
+const claude = mixed.resolve("xz-three/custom")!;
 
 function setup() {
   const view = renderHook(directory => useAgentSession(directory.defaultModel, "workspace", "user", "C:/work", undefined, true, undefined, directory),
@@ -48,17 +50,19 @@ function setup() {
 }
 
 it("binds first send, preserves the running request, sends the next turn on the selected site, and supports undo", async () => {
-  const { result, send, start, finish, update } = setup();
+  const { result, send, start, finish, update, rerender } = setup();
+  rerender(other);
   act(() => result.current.selectModel(second));
   await act(async () => { expect(await result.current.send("first")).toBe(true); });
   expect(start).toHaveBeenCalledWith(expect.objectContaining({ model: second.modelId }));
   expect(send.mock.lastCall?.[0].model).toBe(second.modelId);
+  rerender(initial);
   act(() => result.current.selectModel(first));
   expect(update).not.toHaveBeenCalled();
   expect(result.current.thread?.model).toBe(second.modelId);
   expect(result.current.running).toBe(true);
   finish();
-  expect(result.current.modelNotice).toContain("渠道 #1");
+  expect(result.current.modelNotice).toContain("新渠道");
   act(() => result.current.selectModel(null));
   expect(result.current.conversation.modelId).toBe(second.modelId);
   act(() => result.current.selectModel(first));
@@ -82,11 +86,17 @@ it("only changes protocol in a manually opened new conversation", async () => {
   expect(start).toHaveBeenCalledOnce();
   expect(send).toHaveBeenCalledOnce();
   act(() => result.current.startNewTask());
+  const active = createModelDirectory({ ...providers, channels: [
+    { ...channels[0], catalog: { kind: "gateway", models: [
+      { id: settings.modelId, protocol: "responses" }, { id: "custom", protocol: "claude" },
+    ] } }, channels[1],
+  ] });
+  rerender(active);
   expect(result.current.modelProtocol).toBeUndefined();
-  act(() => result.current.selectModel(claude));
+  act(() => result.current.selectModel(active.choices()[1].defaults));
   await act(async () => { await result.current.send("independent"); });
   expect(start).toHaveBeenCalledTimes(2);
-  expect(send.mock.lastCall?.[0].model).toBe(claude.modelId);
+  expect(send.mock.lastCall?.[0].model).toBe("xz-one/custom");
   expect(result.current.modelProtocol).toBe("claude");
 });
 
@@ -121,7 +131,7 @@ it("restricts forked history immediately, using the authoritative parent model",
   expect(result.current.modelSettings.modelId).toBe(first.modelId);
   act(() => result.current.setModelOverride(second));
   expect(result.current.modelSettings.modelId).toBe(second.modelId);
-  expect(result.current.modelNotice).toContain("渠道 #2");
+  expect(result.current.modelNotice).toContain("新渠道");
 });
 
 it("keeps the history warning when a legacy fork has no recorded channel", async () => {
@@ -134,9 +144,9 @@ it("keeps the history warning when a legacy fork has no recorded channel", async
   }));
   await act(async () => { expect(await result.current.openChat()).toBe(true); });
   expect(result.current.protocol).toBe("responses");
-  expect(result.current.modelNotice).toContain("渠道 #2");
+  expect(result.current.modelNotice).toContain("新渠道");
   act(() => result.current.setModelOverride(first));
-  expect(result.current.modelNotice).toContain("渠道 #1");
+  expect(result.current.modelNotice).toContain("新渠道");
 });
 
 it("only offers a context refresh when the selected side model can inherit the parent", async () => {
@@ -170,8 +180,14 @@ it("restores the recorded protocol and ignores inherited GPT effort on translate
 
 it("does not send a retired choice or fall back to a same-named model", async () => {
   const { result, rerender, send, start } = setup();
-  act(() => result.current.selectModel(second));
-  rerender(createModelDirectory({ ...providers, channels: channels.slice(0, 1) }));
+  const updated = createModelDirectory({ ...providers, channels: [
+    { ...channels[0], catalog: { kind: "gateway", models: [
+      { id: settings.modelId, protocol: "responses" }, { id: "retired", protocol: "responses" },
+    ] } }, channels[1],
+  ] });
+  rerender(updated);
+  act(() => result.current.selectModel(updated.choices()[1].defaults));
+  rerender(initial);
   await act(async () => { expect(await result.current.send("draft")).toBe(false); });
   expect(result.current.error).toContain("重新选择模型");
   expect(start).not.toHaveBeenCalled();
@@ -184,9 +200,10 @@ it("does not send a retired choice or fall back to a same-named model", async ()
 it("asks for a choice when only a non-default channel is connected and never sends there implicitly", async () => {
   const { result, rerender, send } = setup();
   rerender(createModelDirectory(providers, ["two"]));
-  expect(result.current.modelNotice).toContain("选择其他模型");
+  expect(result.current.modelNotice).toContain("渠道密钥");
   await act(async () => { expect(await result.current.send("draft")).toBe(false); });
   expect(send).not.toHaveBeenCalled();
+  rerender(other);
   act(() => result.current.selectModel(second));
   await act(async () => { expect(await result.current.send("draft")).toBe(true); });
   expect(send.mock.lastCall?.[0].model).toBe(second.modelId);
@@ -207,7 +224,7 @@ it("keeps unsent choices local and falls back to each thread’s recorded model 
   expect(result.current.settings.modelId).toBe(first.modelId);
   rerender("1");
   expect(result.current.settings.modelId).toBe(second.modelId);
-  expect(result.current.notice).toContain("渠道 #2");
+  expect(result.current.notice).toContain("新渠道");
   expect(dispatch).not.toHaveBeenCalled();
 });
 
@@ -220,4 +237,35 @@ it("side chat may select the same upstream ID on a different channel without mut
   expect(send).toHaveBeenCalledWith(expect.objectContaining({ model: second.modelId, threadId: "side-thread" }));
   expect(result.current.conversation.modelId).toBe(first.modelId);
   expect(result.current.sideChat.modelSettings.modelId).toBe(second.modelId);
+});
+
+it("resets only the draft model on activation and keeps submitted history bound", async () => {
+  const { result, rerender, send, finish } = setup();
+  act(() => result.current.selectModel(first));
+  rerender(other);
+  expect(result.current.modelPending).toBe(false);
+  expect(result.current.conversation.modelId).toBe(second.modelId);
+  await act(async () => { await result.current.send("message"); });
+  finish();
+  rerender(initial);
+  expect(result.current.conversation.modelId).toBe(second.modelId);
+  expect(send.mock.lastCall?.[0].model).toBe(second.modelId);
+});
+
+it("uses the original protocol when switching to a model with another preferred protocol", async () => {
+  const { result, rerender, send, finish } = setup();
+  const directory = createModelDirectory({ ...providers, channels: [
+    { ...channels[0], catalog: { kind: "gateway", models: [
+      { id: settings.modelId, protocol: "responses" },
+      { id: "shared", protocol: "claude", protocols: ["claude", "responses"] },
+    ] } }, channels[1],
+  ] });
+  rerender(directory);
+  await act(async () => { await result.current.send("first"); });
+  finish();
+  const choices = directory.choices(result.current.modelProtocol);
+  act(() => result.current.selectModel(choices[1].defaults));
+  await act(async () => { await result.current.send("second"); });
+  expect(send.mock.lastCall?.[0].model).toBe("xz-one.responses/shared");
+  expect(result.current.modelProtocol).toBe("responses");
 });

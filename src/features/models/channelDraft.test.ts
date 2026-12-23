@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { routeFor, protocolOptions } from "./modelProtocols";
 import { refreshDirectory, type ChannelDraft } from "./channelDraft";
 import type { DiscoveredModel, ModelProtocol } from "./types";
 
@@ -62,5 +63,33 @@ describe("gateway protocol selection", () => {
       { id: "alias", protocols: [], toolOnly: false },
     ];
     expect(refreshDirectory({ ...relay, models }, directory).models).toEqual(models);
+  });
+
+  it("keeps catalog hints separate from endpoint declarations and restricts known services", () => {
+    const google = { ...relay, baseUrl: "https://generativelanguage.googleapis.com/v1beta" };
+    const model: DiscoveredModel = { id: "models/Flash", protocols: [], catalogProtocol: "gemini", toolOnly: false };
+    expect(routeFor(model, google).protocols).toEqual(["gemini", "chat"]);
+    expect(routeFor({ ...model, protocols: ["gemini"] }, google).protocols).toBeUndefined();
+    expect(routeFor(model, relay).protocols).toBeUndefined();
+    const openai = { ...relay, baseUrl: "https://api.openai.com/v1" };
+    const incompatible = routeFor({ ...model, id: "gpt-5-codex", protocols: ["chat"] }, openai);
+    expect(protocolOptions(incompatible, openai)).toEqual([]);
+    expect(select("gpt-5.2", [], "https://api.openai.com/v1").protocols).toEqual(["responses", "chat"]);
+    const codex = select("gpt-5-codex", [], "https://api.openai.com/v1");
+    expect(protocolOptions(codex, { ...relay, baseUrl: "https://api.openai.com/v1" })).toEqual(["responses"]);
+    expect(select("claude-x", [], "https://api.anthropic.com").protocols).toEqual(["claude", "chat"]);
+    expect(select("deepseek-x", [], "https://api.deepseek.com").protocols).toEqual(["responses", "chat", "claude"]);
+    expect(select("claude-x", ["responses", "claude"]).protocols).toEqual(["claude", "responses"]);
+    expect(select("claude-x", ["responses", "claude"], "https://api.anthropic.com").protocols).toBeUndefined();
+    expect(select("gemini-x", [], "https://relay.test/v1").protocols).toBeUndefined();
+  });
+
+  it("enriches a saved manual choice on refresh without losing its effort or inventing capabilities", () => {
+    const id = "claude-x";
+    const models: ChannelDraft["models"] = [{ id, protocol: "chat", source: "manual", effort: "high" }];
+    const refreshed = refreshDirectory({ ...relay, models }, [{ id, protocols: ["chat", "claude"], toolOnly: false }]);
+    expect(refreshed.models).toEqual([{ ...models[0], protocols: ["claude", "chat"] }]);
+    expect(refreshDirectory(refreshed, [{ id, protocols: [], toolOnly: false }]).models).toEqual(refreshed.models);
+    expect(refreshDirectory(refreshed, [{ id, protocols: ["responses"], toolOnly: false }]).models).toEqual(models);
   });
 });

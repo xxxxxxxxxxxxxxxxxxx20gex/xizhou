@@ -1,4 +1,4 @@
-import { useCallback, useState, type Dispatch } from "react";
+import { useCallback, useEffect, useState, type Dispatch } from "react";
 import { defaultConversation } from "../models/channels";
 import type { ModelDirectory } from "../models/modelDirectory";
 import type { ModelSettings } from "../models/types";
@@ -14,7 +14,8 @@ export function useConversationModel(
   // A picker change is local until the next request. Never publish into a running turn.
   const [pending, setPending] = useState(() => new Map<string, ModelSettings>());
   const key = thread?.id ?? "";
-  const selected = pending.get(key);
+  const choice = pending.get(key);
+  const selected = !thread && directory && choice?.route?.channelId !== directory.activeChannelId ? undefined : choice;
   const authoritative = threadSettings && "model" in threadSettings ? threadSettings : null;
   const persisted = authoritative?.model ?? thread?.model;
   const protocol = directory && thread ? directory.protocolFor(persisted ?? "") : undefined;
@@ -32,7 +33,7 @@ export function useConversationModel(
   }
   const target = thread && selected && value?.route;
   const notice = missing || (target && target.channelId !== previous?.route?.channelId
-    ? `下次发送时，渠道 #${target.channelNumber} 将收到此对话的历史。` : "");
+    ? "下次发送会将对话历史交给新渠道。" : "");
 
   const choose = useCallback((model: ModelSettings | null) => {
     if (directory && model && protocol !== undefined && !directory.current(model, protocol)) return;
@@ -53,6 +54,8 @@ export function useConversationModel(
       return next;
     });
   }, []);
+
+  useEffect(discardDraft, [directory?.activeChannelId, discardDraft]);
 
   const accepted = useCallback((threadId: string, model: ModelSettings) => {
     dispatch({ type: "threadModelAccepted", threadId, model });

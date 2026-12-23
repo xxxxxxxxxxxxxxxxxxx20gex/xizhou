@@ -257,12 +257,12 @@ it("consumes a standalone /skills but preserves drafts opened from the add menu"
   expect(result.current.draft).toBe("正文 /skills");
 });
 
-it("sets a new-chat default without changing the current thread or restarting Core", async () => {
+it("saves model preferences without activating another channel or restarting Core", async () => {
   const { result } = renderHook(useAppController);
   const target = { ...channelSettings.channels[0], id: "openai-2", name: "Alternate" };
   act(() => { result.current.setSettings({ ...channelSettings, channels: [...channelSettings.channels, target] }); result.current.setSettingsOpen(true); });
   await act(() => result.current.saveAdvancedModelSettings({ conversation: target.conversation, channelId: target.id, requiresRestart: false }));
-  expect(result.current.settings.activeChannelId).toBe(target.id);
+  expect(result.current.settings.activeChannelId).toBe(channelSettings.activeChannelId);
   expect(result.current.settingsOpen).toBe(false);
   expect(session.restart).not.toHaveBeenCalled();
   expect(session.selectModel).not.toHaveBeenCalled();

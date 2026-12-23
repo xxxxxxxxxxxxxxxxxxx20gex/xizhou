@@ -29,13 +29,11 @@ func (d destination) upstreamBody(raw []byte) ([]byte, error) {
 		if d.Effort != "" && (d.Protocol == "chat" || d.Protocol == "gemini") {
 			request["reasoning"], _ = json.Marshal(map[string]string{"effort": d.Effort})
 		}
-	} else if d.Prefix == "" {
-		return raw, nil
 	}
+	request["model"], _ = json.Marshal(d.ID)
 	if d.Prefix == "" {
 		return json.Marshal(request)
 	}
-	request["model"], _ = json.Marshal(d.ID)
 	// Upstream identifiers are scoped to one credential. Codex supplies the full input.
 	delete(request, "prompt_cache_key")
 	delete(request, "prompt_cache_retention")

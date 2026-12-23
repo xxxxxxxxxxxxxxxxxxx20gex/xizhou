@@ -31,7 +31,7 @@ it("keeps the chosen native ID alongside the saved default when adding a second 
   original.conversation.modelId = "old-default";
   const initial = { schemaVersion: 2, channels: [original], activeChannelId: original.id };
   const choice = { ...defaultConversation(), modelId: "team/Chosen", route: {
-    originalId: "team/Chosen", channelId: original.id, channelNumber: 1,
+    originalId: "team/Chosen", channelId: original.id,
   } };
   const session = { conversation: choice, acquireRuntimeChange: () => () => {}, restart: async () => true };
   const setSettings = vi.fn();

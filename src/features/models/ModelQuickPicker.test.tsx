@@ -36,16 +36,17 @@ describe("ModelQuickPicker", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("restricts an existing thread to its protocol across stations and retains saved preferences", () => {
+  it("restricts an existing thread to its protocol on the active station and retains saved preferences", () => {
     const onChange = vi.fn();
     render(<ModelQuickPicker settings={directory.defaultModel} loadModels={directory.choices}
       protocol="responses" onChange={onChange} onClose={vi.fn()} />);
     expect(screen.queryByText("Claude")).toBeNull();
-    expect(screen.getAllByText("GPT")).toHaveLength(2);
+    expect(screen.getAllByText("GPT")).toHaveLength(1);
     expect(screen.queryByText("B")).toBeNull();
-    fireEvent.click(screen.getByText("#2"));
+    expect(screen.queryByText(/#\d|xz-/)).toBeNull();
+    fireEvent.click(screen.getByText("GPT"));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
-      modelId: "xz-b/GPT", reasoningEffort: "high", serviceTier: "priority",
+      modelId: "xz-a/GPT", reasoningEffort: "high", serviceTier: "priority",
     }));
   });
 

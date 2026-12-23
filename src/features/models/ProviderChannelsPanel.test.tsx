@@ -75,14 +75,23 @@ function addChannel() {
 }
 
 describe("ProviderChannelsPanel", () => {
-  it("offers one list without activation controls and never reads any secret", () => {
+  it("shows the active station without numbering, disables unkeyed stations and never reads secrets", () => {
     panel();
     expect(screen.queryByText("激活")).toBeNull();
     expect(screen.getAllByRole("article")).toHaveLength(2);
-    expect(screen.getByText("新对话默认")).toBeTruthy();
+    expect(screen.queryByText(/#\d/)).toBeNull();
+    expect((screen.getByLabelText("使用渠道 OpenAI 官方") as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText("使用渠道 DeepSeek 官方") as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByText(/未保存密钥/)).toBeTruthy();
     click("编辑 OpenAI 官方");
     expect((screen.getByLabelText("API Key") as HTMLInputElement).value).toBe("");
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("activates a configured station without restarting the engine or looking up models", async () => {
+    const onSave = panel(providerSettings, true, ["openai-1", "deepseek-2"]);
+    fireEvent.click(screen.getByLabelText("使用渠道 DeepSeek 官方"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ ...providerSettings, activeChannelId: "deepseek-2" }, false, undefined));
     expect(invoke).not.toHaveBeenCalled();
   });
 
@@ -139,10 +148,10 @@ describe("ProviderChannelsPanel", () => {
     click("保存渠道");
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     expect(savedSettings(save).channels[2].catalog).toEqual({ kind: "gateway", models: [
-      { id: "relay/GPT-x", protocol: "responses", source: "directory" },
-      { id: "gemini-x", protocol: "gemini", source: "directory", publicOnly: true },
-      { id: "deepseek-flash", protocol: "responses", source: "directory" },
-      { id: "Claude-x", protocol: "claude", source: "directory", publicOnly: true },
+      { id: "relay/GPT-x", protocol: "responses", protocols: ["responses", "chat", "claude"], source: "directory" },
+      { id: "gemini-x", protocol: "gemini", protocols: ["gemini", "chat"], source: "directory", publicOnly: true },
+      { id: "deepseek-flash", protocol: "responses", protocols: ["responses", "chat"], source: "directory" },
+      { id: "Claude-x", protocol: "claude", protocols: ["claude", "chat"], source: "directory", publicOnly: true },
     ] });
   });
 
@@ -161,19 +170,20 @@ describe("ProviderChannelsPanel", () => {
 
   it("only corrects the chosen saved model and never drops missing routes", async () => {
     const models = Array.from({ length: 11 }, (_, index) => ({ id: "relay-" + index, protocol: "claude" as const }));
-    const channel = { ...openAiChannel, catalog: { kind: "gateway" as const, models },
+    const channel = { ...openAiChannel, baseUrl: "https://relay.test/v1", catalog: { kind: "gateway" as const, models },
       conversation: { ...openAiChannel.conversation, modelId: "relay-0" } };
     const onSave = panel({ ...providerSettings, channels: [channel] });
     click("编辑 OpenAI 官方");
-    report([{ id: "relay-8", protocols: ["responses"], toolOnly: false }]);
+    report([{ id: "relay-8", protocols: ["claude", "responses"], toolOnly: false }]);
     click("获取模型");
     await screen.findByText("读取完成");
     fireEvent.click(screen.getByLabelText("只看已选"));
     click("relay-8 修改接入方式");
+    expect(Array.from((screen.getByLabelText("relay-8 接入方式") as HTMLSelectElement).options, o => o.value)).toEqual(["responses", "claude"]);
     input("relay-8 接入方式", "responses");
     click("保存渠道");
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
-    const expected = models.map((model, i) => i === 8 ? { ...model, protocol: "responses", source: "manual" } : model);
+    const expected = models.map((model, i) => i === 8 ? { ...model, protocol: "responses", protocols: ["responses", "claude"], source: "manual" } : model);
     expect(savedSettings(onSave).channels[0].catalog).toEqual({ kind: "gateway", models: expected });
   });
 

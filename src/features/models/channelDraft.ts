@@ -1,4 +1,4 @@
-import { acceptsModel, routeFor } from "./modelProtocols";
+import { acceptsModel, protocolOptions, routeFor } from "./modelProtocols";
 import { defaultConversation } from "./channels";
 import type { Channel, DiscoveredModel, ModelRoute } from "./types";
 
@@ -20,13 +20,19 @@ export function refreshDirectory(draft: ChannelDraft, directory: DiscoveredModel
   const catalog = new Map(directory.map(item => [item.id, item]));
   const models = draft.models.map(saved => {
     const item = catalog.get(saved.id);
-    if (!item || item.toolOnly || !saved.source) return saved;
-    if (saved.source === "manual" || (saved.source === "directory" && !item.protocols.length)) {
+    if (!item || item.toolOnly) return saved;
+    const pinned = !saved.source || saved.source === "manual";
+    const next = routeFor(item, draft, pinned ? saved.protocol : undefined);
+    if (!item.protocols.length && !next.protocols && (pinned || saved.source === "directory" || saved.protocols)) {
       return { ...saved, publicOnly: item.publicOnly || undefined };
     }
-    const next = routeFor(item, draft);
+    if (pinned && !item.protocols.includes(saved.protocol) && !next.protocols) {
+      // Keep an explicit override but drop any alternate endpoints withdrawn upstream.
+      return { ...saved, protocols: undefined, publicOnly: item.publicOnly || undefined };
+    }
+    if (!saved.source) delete next.source;
     if (saved.effort && next.protocol === saved.protocol) next.effort = saved.effort;
-    return acceptsModel(next.protocol, next.id) ? next : saved;
+    return acceptsModel(next.protocol, next.id) && protocolOptions(next, draft).length ? next : saved;
   });
   // Keep selectable models together without reordering the user's saved routes.
   return { ...draft, directory: [...directory.filter(item => !item.toolOnly), ...directory.filter(item => item.toolOnly)], models };

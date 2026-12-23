@@ -391,8 +391,8 @@ function App() {
             {session.modelNotice && !needsModelSetup && <div role="status" className="model-route-notice">
               <span>{session.modelNotice}</span>
               {session.modelPending ? <button type="button" onClick={() => session.selectModel(null)}>撤销</button>
-                : session.modelProtocol !== null && <button type="button" onClick={() => keyedChannels?.length ? setModelPickerOpen(true) : openPreferences("providers")}>
-                  {keyedChannels?.length ? "选择模型" : "管理渠道"}
+                : session.modelProtocol !== null && <button type="button" onClick={() => directory.hasAvailable ? setModelPickerOpen(true) : openPreferences("providers")}>
+                  {directory.hasAvailable ? "选择模型" : "管理渠道"}
                 </button>}
             </div>}
             <TransientNotice key={session.thread?.id ?? "new"} message={uiError} onDismiss={() => setUiError("")} />
@@ -478,7 +478,7 @@ function App() {
                 <div className="composer-actions">
                   <div className="model-picker-anchor">
                     {needsModelSetup || session.modelProtocol === null
-                      ? <button type="button" className="model-button" onClick={() => openPreferences("providers")}>{needsModelSetup ? "添加模型" : "管理渠道"}</button>
+                      ? <button type="button" className="model-button" onClick={() => openPreferences("providers")}>{needsModelSetup && !keyedChannels?.length ? "添加模型" : "管理渠道"}</button>
                       : <button type="button" className="model-button" onClick={() => setModelPickerOpen((open) => !open)}
                           aria-haspopup="dialog" aria-expanded={modelPickerOpen} disabled={session.submitting || switchingThread}
                           title={`选择模型 · ${modelLabel(conversation)}`}>
@@ -570,7 +570,7 @@ function App() {
         </aside>
       </section>
 
-      {settingsOpen && <ModelSettingsPanel settings={conversation.route ? conversation : directory.defaultModel} providerSettings={settings} loadModels={loadModels} loadMetadata={listModels} onManageChannels={() => { setSettingsOpen(false); openPreferences("providers"); }} switchDisabled={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting} onClose={() => setSettingsOpen(false)} onSave={saveAdvancedModelSettings} />}
+      {settingsOpen && <ModelSettingsPanel settings={directory.isPrimaryChoice(conversation) ? conversation : directory.defaultModel} providerSettings={settings} loadModels={loadModels} loadMetadata={listModels} onManageChannels={() => { setSettingsOpen(false); openPreferences("providers"); }} switchDisabled={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting} onClose={() => setSettingsOpen(false)} onSave={saveAdvancedModelSettings} />}
       {preferencesOpen && preferenceState !== "loading" && <PreferencesPanel
         updates={updateNotice}
         settings={personalization}

@@ -44,7 +44,11 @@ const routes = Array.from({length:1000}, (_, i)=>({id:"Relay-"+i,protocol:i % 2 
 const singleRelay = {...providerSettings, channels:[{...providerSettings.channels[0], name:"多模型中转", vendor:"gateway",
   catalog:{kind:"gateway", models:routes}, conversation:{...conversation,modelId:"Relay-0"}}]};
 function AdvancedHost({relay}) {
-  const [settings, setSettings] = React.useState(relay ? singleRelay : providerSettings);
+  const [settings, setSettings] = React.useState(relay ? singleRelay : {...providerSettings,channels:[
+    {...providerSettings.channels[0], catalog:{kind:"gateway",models:[
+      {id:"gpt-5.6-sol",protocol:"responses"}, {id:"deepseek-flash",protocol:"responses"}
+    ]}}, ...providerSettings.channels.slice(1)
+  ]});
   const switching = React.useRef(false);
   const session = {
     acquireRuntimeChange() { switching.current = true; return () => { switching.current = false; }; },
@@ -189,7 +193,8 @@ try {
           const choice = dialog.locator(".channel-models button").nth(1);
           assert.equal((await choice.boundingBox()).height, 32);
           assert.equal(await dialog.getByText(/DeepSeek 官方|备用中转|OpenAI 官方/).count(),0);
-          assert.deepEqual(await dialog.locator(".channel-models small").allTextContents(),["#2","#3"]);
+          assert.deepEqual(await dialog.locator(".model-choice-name").allTextContents(),["gpt-5.6-sol","deepseek-flash"]);
+          assert.equal(await dialog.getByText(/#\d|xz-/).count(),0);
           await choice.click();
           assert.equal(await dialog.locator("summary").innerText(), "deepseek-flash");
           await assertSurface(kind, viewport);
@@ -234,6 +239,14 @@ try {
           assert.equal(actionBoxes.length,2);
           assert(actionBoxes.every(box=>box.reachable && box.height>=28 && box.width>=28 && box.top===actionBoxes[0].top));
           assert.equal(await page.getByRole("button",{name:"激活"}).count(),0);
+          const primary = page.getByLabel("使用渠道 OpenAI 官方");
+          const backup = page.getByLabel("使用渠道 备用中转");
+          assert(await primary.isChecked());
+          assert.equal(await page.locator(".channel-row").getByText(/#\d/).count(),0);
+          await backup.check();
+          assert(await backup.isChecked());
+          await primary.check();
+          assert.equal(await page.evaluate(()=>window.finishRestart),null);
           const add = page.getByRole('button',{name:'新增渠道',exact:true});
           assert.equal(await add.count(),1);
           await add.click();
@@ -249,7 +262,7 @@ try {
             window.__TAURI_INTERNALS__ = { invoke: async (method) => {
               if (method !== "test_channel_connection") throw Error("unexpected IPC " + method);
               const models = [
-                {id:"approved-chat",protocols:["chat"],toolOnly:false,owner:"Example"},
+                {id:"approved-chat",protocols:["chat","claude"],toolOnly:false,owner:"Example"},
                 {id:"gateway/"+"long-alias".repeat(12),protocols:["responses"],toolOnly:false},
                 {id:"unknown",protocols:[],toolOnly:false,publicOnly:true},
                 {id:"picture",protocols:[],toolOnly:true},
@@ -338,7 +351,7 @@ try {
           await page.getByRole('button',{name:'重试同步'}).click();
           await page.getByText('同步中…',{exact:true}).waitFor();
           await page.evaluate(()=>window.finishRestart(true));
-          await page.getByText('新对话默认',{exact:true}).waitFor();
+          await page.getByText('待同步').waitFor({state:'hidden'});
           assert.equal(await page.getByRole('alert').count(),0);
           await page.getByRole('button',{name:'个性化'}).click();
           const footer = page.locator('.preferences-modal > footer');
@@ -414,8 +427,9 @@ try {
         await popup.waitFor();
         assert.equal(await popup.locator("input,select").count(),0);
         assert.equal(await popup.getByText(/同协议|切换协议|推理强度/).count(),0);
-        assert.equal(await popup.getByText("Relay-1",{exact:true}).count(),scope==="工坊"?2:0);
-        assert.equal(await popup.getByText("Relay-0",{exact:true}).count(),2);
+        assert.equal(await popup.getByText("Relay-1",{exact:true}).count(),scope==="工坊"?1:0);
+        assert.equal(await popup.getByText("Relay-0",{exact:true}).count(),1);
+        assert.equal(await popup.getByText(/#\d|xz-/).count(),0);
         assert.equal(await page.evaluate(()=>window.chosen),null);
         assert(await page.locator(".model-picker-popover").evaluate(el=>{
           const rect = el.getBoundingClientRect();
@@ -423,7 +437,7 @@ try {
         }));
         if (scope==="quick") await screenshot(page, `picker-${theme}-${width}.png`);
         assert.equal(await popup.getByText(/备用中转|多模型中转/).count(),0);
-        const button = popup.getByRole("button",{name:"#2 Relay-0",exact:true});
+        const button = popup.getByRole("button",{name:"Relay-0",exact:true});
         await button.focus();
         await button.press("ArrowDown");
         const id = scope==="工坊" ? 1 : 2;

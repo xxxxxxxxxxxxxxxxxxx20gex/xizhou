@@ -61,7 +61,8 @@ fn supplement_is_anonymous_local_and_optional() {
 #[test]
 fn native_fallback_preserves_alias_and_stops_on_success_or_rate_limit() {
     let (report, requests) = probe(&[(401, ""), (200, r#"{"data":[{"id":"custom"}]}"#)]);
-    assert_eq!(report.models[0].protocols, [Protocol::Claude]);
+    assert_eq!(report.models[0].catalog_protocol, Some(Protocol::Claude));
+    assert!(report.models[0].protocols.is_empty());
     assert!(requests[1].contains("x-api-key: fixture-key"));
     let (report, requests) = probe(&[
         (404, ""),

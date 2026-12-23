@@ -182,6 +182,7 @@ mod tests {
         second.catalog = ChannelCatalog::Gateway {
             models: vec![ModelRoute {
                 effort: Some("high".into()),
+                protocols: vec![Protocol::Claude, Protocol::Chat],
                 ..ModelRoute::new("a/B".into(), Protocol::Claude)
             }],
         };
@@ -206,6 +207,7 @@ mod tests {
         assert_eq!(packet["channels"][1]["key"], "two");
         assert_eq!(packet["channels"][1]["models"][0]["protocol"], "claude");
         assert_eq!(packet["channels"][1]["models"][0]["effort"], "high");
+        assert_eq!(packet["channels"][1]["models"][0]["protocols"], serde_json::json!(["claude", "chat"]));
         assert!(packet["channels"][0]["models"][0].get("effort").is_none());
         assert_eq!(packet["channels"][1]["baseUrl"], "https://other.example/v1");
         assert!(!packet.to_string().contains("orphan"));

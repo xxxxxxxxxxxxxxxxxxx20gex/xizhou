@@ -7,7 +7,7 @@ import { ModelQuickPicker } from "./ModelQuickPicker";
 interface Props {
   scope: string;
   settings: ModelSettings;
-  loadModels: () => ModelChoice[];
+  loadModels: (protocol?: ModelProtocol | null) => ModelChoice[];
   followsMain: boolean;
   protocol?: ModelProtocol | null;
   canFollowMain?: boolean;

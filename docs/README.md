@@ -21,7 +21,7 @@
 | 进程启动、内核来源、数据目录 | [Codex Runtime](status/runtime-status.md) |
 | RPC、事件订阅、连接重置 | [app-server 客户端](status/app-server-client-status.md) |
 | 生成类型、实验能力、兼容门禁 | [协议与生成类型](status/protocol-status.md) |
-| 按站获取模型、自动选协议、跨渠道选模、参数和凭据保存 | [模型配置](status/model-config-status.md) · [凭据安全](status/credentials-status.md) |
+| 激活渠道、按站选模、兼容协议、参数和凭据保存 | [模型配置](status/model-config-status.md) · [凭据安全](status/credentials-status.md) |
 | 项目分组、历史回执、队列、侧聊、文件预览 | [工作区与线程](status/workspace-thread-status.md) |
 | 消息顺序、编辑、问答、附件和文件统计 | [任务时间线](status/timeline-status.md) · [Diff 与文件变更](status/diff-status.md) |
 | 权限、审批、反向请求 | [审批](status/approvals-status.md) |
@@ -33,7 +33,7 @@
 
 | 主题 | 预览 | 可编辑源图 | 设计依据 |
 | --- | --- | --- | --- |
-| 渠道目录、会话选模与[协议参数](model-protocols.md#高级设置与请求字段) | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-009](decisions/ADR-009-conversation-model-routing.md) |
+| 激活渠道、同一模型的多协议路由与[参数](model-protocols.md#高级设置与请求字段) | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-009](decisions/ADR-009-conversation-model-routing.md) · [ADR-010](decisions/ADR-010-multi-protocol-models.md) |
 | 个人插件安装授权、失败回退、`@` 引用栖舟办公、其他插件包或单项技能与编辑校验 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
 | 插件管理页刷新、MCP 按需查询与环境匹配 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |
 | 首次发送的即时显示、权限核对与草稿恢复 | [SVG](diagrams/first-send.svg) | [Archify JSON](diagrams/first-send.architecture.json) | [输入确认与历史编辑](status/timeline-status.md#输入确认与历史编辑) |
@@ -53,6 +53,7 @@
 - [ADR-007：个人插件由宿主确认、原版内核安装与选择](decisions/ADR-007-personal-plugin-boundary.md)
 - [ADR-008：本机服务启动授权独立于插件选择](decisions/ADR-008-plugin-service-consent.md)
 - [ADR-009：在一个原版内核中按会话选择模型和渠道](decisions/ADR-009-conversation-model-routing.md)
+- [ADR-010：区分模型首选协议和会话使用的协议](decisions/ADR-010-multi-protocol-models.md)
 
 ## 配套资料
 

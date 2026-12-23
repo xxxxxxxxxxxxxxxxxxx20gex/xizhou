@@ -8,6 +8,8 @@ use std::collections::HashMap;
 pub struct DiscoveredModel {
     pub id: String,
     pub protocols: Vec<Protocol>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub catalog_protocol: Option<Protocol>,
     pub tool_only: bool,
     pub owner: Option<String>,
     pub public_only: bool,
@@ -26,13 +28,18 @@ fn endpoint(hint: &str) -> Option<Protocol> {
         "openai-response" | "openai-responses" | "responses" | "/responses" | "/v1/responses" => {
             Some(Protocol::Responses)
         }
-        "openai" | "chat" | "chat-completions" | "/chat/completions" | "/v1/chat/completions" => {
-            Some(Protocol::Chat)
+        "openai"
+        | "openai-chat"
+        | "openai-chat-completions"
+        | "chat"
+        | "chat-completions"
+        | "/chat/completions"
+        | "/v1/chat/completions" => Some(Protocol::Chat),
+        "anthropic" | "anthropic-messages" | "claude" | "messages" | "/messages"
+        | "/v1/messages" => Some(Protocol::Claude),
+        "gemini" | "gemini-generate-content" | "generatecontent" | "streamgeneratecontent" => {
+            Some(Protocol::Gemini)
         }
-        "anthropic" | "claude" | "messages" | "/messages" | "/v1/messages" => {
-            Some(Protocol::Claude)
-        }
-        "gemini" | "generatecontent" | "streamgeneratecontent" => Some(Protocol::Gemini),
         _ => None,
     }
 }
@@ -155,9 +162,7 @@ impl Directory {
                 .or_else(|| owner_label(&item["owned_by"]))
                 .or_else(|| owner_label(&item["owner_by"]));
             let mut protocols = Vec::new();
-            if field == "slug" {
-                protocols.push(Protocol::Responses)
-            }
+            let mut catalog_protocol = (field == "slug").then_some(Protocol::Responses);
             let mut media = false;
             for hint in item["supported_endpoint_types"]
                 .as_array()
@@ -188,7 +193,7 @@ impl Directory {
                     list.iter()
                         .any(|m| m == "generateContent" || m == "streamGenerateContent")
                 }) {
-                    protocols = vec![Protocol::Gemini]
+                    catalog_protocol = Some(Protocol::Gemini);
                 } else {
                     media = true
                 }
@@ -210,6 +215,7 @@ impl Directory {
                 self.models.push(DiscoveredModel {
                     id: id.into(),
                     protocols,
+                    catalog_protocol,
                     tool_only,
                     owner,
                     public_only: public,
@@ -301,15 +307,26 @@ mod tests {
     }
 
     #[test]
+    fn separates_directory_format_from_advertised_inference_endpoints() {
+        let mut list = Directory::default();
+        list.append(br#"{"models":[{"name":"models/demo","supported_endpoint_types":["openai-chat-completions","anthropic-messages","gemini-generate-content","gemini"]}]}"#).unwrap();
+        assert_eq!(list.models[0].catalog_protocol, Some(Protocol::Gemini));
+        assert_eq!(
+            list.models[0].protocols,
+            [Protocol::Chat, Protocol::Claude, Protocol::Gemini]
+        );
+    }
+
+    #[test]
     fn reads_codex_and_gemini_catalogs() {
         let mut list = Directory::default();
         list.append(br#"{"models":[{"slug":"gpt-example"}]}"#)
             .unwrap();
         let token=list.append(br#"{"models":[{"name":"models/gemini-test","supportedGenerationMethods":["generateContent"]},{"name":"models/emb","supportedGenerationMethods":["embedContent"]}],"nextPageToken":"next"}"#);
         assert_eq!(token, Some(Some("next".into())));
-        assert_eq!(list.models[0].protocols, vec![Protocol::Responses]);
+        assert_eq!(list.models[0].catalog_protocol, Some(Protocol::Responses));
         assert_eq!(list.models[1].id, "models/gemini-test");
-        assert_eq!(list.models[1].protocols, vec![Protocol::Gemini]);
+        assert_eq!(list.models[1].catalog_protocol, Some(Protocol::Gemini));
         assert!(list.models[2].tool_only);
     }
 }

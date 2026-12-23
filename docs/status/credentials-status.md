@@ -3,7 +3,7 @@
 - 模块职责：在 Windows Credential Manager 保存渠道 API Key，仅在后端读取并注入授权子进程。
 - 当前状态：服务 com.codexshell.desktop、账号 provider-channel-credentials 保存按渠道 ID 索引的映射。前端只能提交密钥和查询存在性，无回读接口；MCP Token 继续使用栖舟独立的环境变量注入。
 - 最近变更：仅按显式操作读取模型目录。补充同站公开目录时使用独立的匿名客户端，无密钥、无重定向，失败不影响已取得的密钥目录。
-- [本机组件](../../src-tauri/src/app_server/bridge.rs)只在多渠道路由或协议转换时启动。宿主经专用管道提交路由表和匹配的密钥。组件不继承应用密钥环境，不走外部代理或重定向。仅接受本机临时令牌、已配置模型和限定路径，无配置读取或管理接口。单站纯 Responses 直连不启用组件。
+- [本机组件](../../src-tauri/src/app_server/bridge.rs)只在多渠道路由、多接口选路或协议转换时启动。宿主经专用管道提交路由表和匹配的密钥。组件不继承应用密钥环境，不走外部代理或重定向。仅接受本机临时令牌、已配置模型和限定路径，无配置读取或管理接口。单站纯 Responses 直连不启用组件。
 - 渠道绑定：获取目录和直连命名仅在渠道 ID 与已保存地址一致时复用密钥，忽略首尾空白与地址末尾的 `/`。经本机组件命名时沿用首轮模型的路由，组件退出不回退其他渠道。改址或复用旧 ID 时不能沿用旧密钥。
 - 迁移边界：v1 使用稳定的 vendor-legacy ID，保留 settings.v1.bak.json；新映射及配置成功写入后才删除旧凭据。备份或落盘失败上报且保留旧凭据，重试不会生成另一个随机身份。首次启动也先持久化默认渠道身份。
 - 当前接口：save_model_settings(settings, expected, secretChange)、channel_secret_presence、[channels_with_keys、key_for_destination（后端）](../../src-tauri/src/config/channel_keys.rs)、migrate_legacy_channel_secret、save_mcp_secret、read_environment。

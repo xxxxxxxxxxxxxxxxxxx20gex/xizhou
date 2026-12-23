@@ -121,8 +121,9 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     const updated = routeEffort !== undefined && catalog.kind === "gateway"
       ? { ...catalog, models: catalog.models.map(route => route.id === next.modelId ? { ...route, effort: routeEffort ?? undefined } : route) }
       : catalog;
-    await saveProviderSettings({ ...replaceChannel(settings, { ...target, catalog: updated, conversation: next }), activeChannelId: channelId }, requiresRestart);
-    const sameModel = conversation.route?.channelId === channelId && conversation.route.originalId === next.modelId;
+    await saveProviderSettings(replaceChannel(settings, { ...target, catalog: updated, conversation: next }), requiresRestart);
+    const sameModel = conversation.route?.channelId === channelId && conversation.route.originalId === next.modelId
+      && directory.isPrimaryChoice(conversation);
     if (sameModel && (session.thread || session.modelPending) && directory.protocolFor(conversation.modelId) === "responses") {
       session.selectModel({ ...next, modelId: conversation.modelId, route: conversation.route });
     }

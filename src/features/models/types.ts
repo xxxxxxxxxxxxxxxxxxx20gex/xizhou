@@ -7,7 +7,6 @@ export type ServiceTier = "default" | "priority" | "flex";
 /** 仅供选择器与本次请求使用。渠道配置始终保留上游原始模型 ID。 */
 export interface RouteIdentity {
   channelId: string;
-  channelNumber: number;
   originalId: string;
 }
 
@@ -26,6 +25,7 @@ export type ModelProtocol = "responses" | "chat" | "claude" | "gemini";
 export interface ModelRoute {
   id: string;
   protocol: ModelProtocol;
+  protocols?: ModelProtocol[];
   effort?: string;
   source?: "directory" | "connection" | "manual";
   googleAuth?: boolean;
@@ -34,6 +34,7 @@ export interface ModelRoute {
 export interface DiscoveredModel {
   id: string;
   protocols: ModelProtocol[];
+  catalogProtocol?: ModelProtocol;
   toolOnly: boolean;
   owner?: string | null;
   publicOnly?: boolean;

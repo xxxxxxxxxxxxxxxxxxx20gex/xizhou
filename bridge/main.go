@@ -23,6 +23,7 @@ import (
 type route struct {
 	ID         string
 	Protocol   string
+	Protocols  []string
 	Effort     string
 	GoogleAuth bool
 }
@@ -74,18 +75,38 @@ func newBridge(cfg config) (*bridge, error) {
 		}
 		prefixes[ch.Prefix] = true
 		ch.BaseURL = u.String()
-		for _, m := range ch.Models {
-			alias := ch.Prefix + m.ID
+		prefix := strings.TrimSuffix(ch.Prefix, "/")
+		if prefix == "" {
+			prefix = "xz"
+		}
+		register := func(alias string, m route) error {
 			if !checked[m.Protocol] {
 				if !validProtocol(m.Protocol) {
-					return nil, errors.New("unsupported model protocol")
+					return errors.New("unsupported model protocol")
 				}
 				checked[m.Protocol] = true
 			}
 			if !validModel(m.ID, m.Protocol) || routes[alias].channel != nil {
-				return nil, errors.New("invalid model")
+				return errors.New("invalid model")
 			}
 			routes[alias] = ch.destination(m)
+			return nil
+		}
+		for _, m := range ch.Models {
+			// Core defaults and pre-existing threads can still use the original ID.
+			if err := register(ch.Prefix+m.ID, m); err != nil {
+				return nil, err
+			}
+			for _, protocol := range m.Protocols {
+				target := m
+				target.Protocol = protocol
+				if protocol != m.Protocol {
+					target.Effort = ""
+				}
+				if err := register(prefix+"."+protocol+"/"+m.ID, target); err != nil {
+					return nil, err
+				}
+			}
 		}
 	}
 	token := make([]byte, 32)
@@ -180,7 +201,7 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reject(w, 400, "模型或渠道不可用，请重新选择模型或检查渠道密钥。")
 		return
 	}
-	if target.Prefix != "" || target.Protocol != "responses" {
+	if target.Prefix != "" || target.Protocol != "responses" || req.Model != target.ID {
 		raw, err = target.upstreamBody(raw)
 		if err != nil {
 			reject(w, 400, err.Error())

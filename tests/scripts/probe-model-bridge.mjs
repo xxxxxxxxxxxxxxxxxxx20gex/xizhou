@@ -19,6 +19,7 @@ const run = (name, args, extra) => spawn(join(binaries, name + "-x86_64-pc-windo
 });
 const protocols = ["responses", "chat", "claude", "gemini"];
 const models = protocols.map(protocol => ({ id: "mock-" + protocol, protocol }));
+models[0].protocols = ["responses", "chat"];
 const routes = ["/v1/responses", "/v1/chat/completions", "/v1/messages", "/v1beta/models/mock-gemini:streamGenerateContent?alt=sse"];
 let calls = 0, executions = 0, approvals = 0, sequence = 0, protocol;
 const turnIds = [];
@@ -37,7 +38,10 @@ async function upstream(req, res) {
   const payload = JSON.parse(raw);
   if (protocol === "responses") assert.equal(payload.reasoning?.effort, "medium");
   if (protocol === "claude") assert.equal(payload.thinking, undefined, "inherited GPT effort on Claude");
-  if (protocol === "chat") assert.equal(payload.reasoning_effort, undefined);
+  if (protocol === "chat") {
+    assert.equal(payload.reasoning_effort, undefined);
+    assert.equal(payload.model, models[0].id);
+  }
   if (protocol === "gemini") assert.equal(payload.generationConfig?.thinkingConfig, undefined);
   assert.ok(raw.includes("xz_probe"), "tool not forwarded");
   if (calls === 2) assert.ok(raw.includes("Minimal upstream SSE conversations"), "file content missing");
@@ -123,7 +127,7 @@ try {
     calls = executions = approvals = 0;
     finalText = "";
     const done = new Promise(resolveTurn => { complete = resolveTurn; });
-    await rpc("turn/start", { model: "xz-fixture/" + entry.id, threadId: thread.id,
+    await rpc("turn/start", { model: protocol === "chat" ? "xz-fixture.chat/" + models[0].id : "xz-fixture/" + entry.id, threadId: thread.id,
       effort: protocol === "responses" ? "medium" : null,
       input: [{ type: "text", text: sequence === 0 ? "first-turn" : "continue", text_elements: [] }] });
     const turn = await timeout(Promise.race([done, failure]));

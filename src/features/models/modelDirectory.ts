@@ -26,60 +26,64 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
   const multi = providers.routed || providers.channels.length > 1;
   const native = !multi && providers.channels[0]?.catalog.kind === "vendorDefault";
   const channels = new Map(providers.channels.map(channel => [channel.id, channel]));
-  const routes = new Map<string, ModelRoute[]>();
-  const allowed = new Map<string, Map<string, ModelProtocol>>();
+  const primary = activeChannel(providers);
+  const routes = new Map<string, Map<string, ModelRoute>>();
   const legacyProtocols = new Map<string, ModelProtocol | null>();
-  const positions = new Map<string, number>();
-  for (const [index, channel] of providers.channels.entries()) {
-    positions.set(channel.id, index + 1);
+  for (const channel of providers.channels) {
     const models = channelRoutes(channel);
-    routes.set(channel.id, models);
-    allowed.set(channel.id, new Map(models.map(item => [item.id, item.protocol])));
-    if (multi) for (const { id, protocol } of models) {
-      const previous = legacyProtocols.get(id);
-      legacyProtocols.set(id, previous === undefined || previous === protocol ? protocol : null);
+    routes.set(channel.id, new Map(models.map(item => [item.id, item])));
+    if (multi) for (const { id, protocol, protocols } of models) {
+      rememberLegacy(id, protocol);
+      for (const endpoint of protocols ?? []) rememberLegacy(`xz.${endpoint}/${id}`, endpoint);
     }
   }
+  function rememberLegacy(id: string, protocol: ModelProtocol) {
+    const previous = legacyProtocols.get(id);
+    legacyProtocols.set(id, previous === undefined || previous === protocol ? protocol : null);
+  }
 
-  // An old raw ID can identify a protocol without identifying a destination.
+  const active = primary && (!keyed || keyed.includes(primary.id)) ? primary : null;
+  const available = active && routes.get(active.id);
+
+  // Protocol-qualified IDs let Core keep a thread on its chosen endpoint even
+  // after the default for that upstream model changes.
+  function lookup(id: string, saved?: RouteIdentity) {
+    const raw = saved ? id === saved.originalId : !multi && (native || available?.has(id));
+    const alias = raw ? null : /^xz(?:-([a-z0-9-]+))?(?:\.([a-z]+))?\/(.+)$/.exec(id);
+    if (alias && !saved && !multi && (alias[1] || !alias[2])) return null;
+    const channelId = saved?.channelId ?? (multi ? alias?.[1] : primary?.id);
+    const channel = channelId && channels.get(channelId);
+    if (!channel) return null;
+    const original = saved?.originalId ?? alias?.[3] ?? id;
+    const route = routes.get(channel.id)?.get(original);
+    const protocol = route?.protocol ?? (native ? "responses" : null);
+    if (!protocol) return null;
+    if (alias?.[2] && alias[2] !== protocol) {
+      const alternate = route?.protocols?.find(p => p === alias[2]);
+      return alternate ? { channel, original, protocol: alternate } : null;
+    }
+    return { channel, original, protocol };
+  }
+
   function protocolFor(id: string): ModelProtocol | null {
-    if (native) return "responses";
-    if (!multi) return allowed.get(providers.channels[0]?.id)?.get(id) ?? null;
-    const alias = /^xz-([^/]+)\/(.+)$/.exec(id);
-    return alias ? allowed.get(alias[1])?.get(alias[2]) ?? null : legacyProtocols.get(id) ?? null;
+    return lookup(id)?.protocol ?? (multi ? legacyProtocols.get(id) : null) ?? null;
   }
 
-  function connected(channel: Channel) {
-    return !keyed || keyed.includes(channel.id);
-  }
-
-  function identity(channel: Channel, originalId: string): RouteIdentity {
-    return { channelId: channel.id, channelNumber: positions.get(channel.id)!, originalId };
-  }
-
-  function bind(channel: Channel, actual: ModelSettings) {
-    const original = actual.modelId;
-    return {
-      ...actual, modelId: multi ? `xz-${channel.id}/${original}` : original,
-      route: identity(channel, original),
-    };
-  }
-
-  function preferences(channel: Channel, id: string) {
-    if (allowed.get(channel.id)?.get(id) !== "responses" && !native) return { ...defaultConversation(), modelId: id };
+  function bind(channel: Channel, id: string, protocol: ModelProtocol): ModelSettings {
+    const route = routes.get(channel.id)?.get(id);
+    const prefix = multi ? `xz-${channel.id}` : "xz";
+    const modelId = (route?.protocols?.length ?? 0) > 1 ? `${prefix}.${protocol}/${id}` : multi ? `${prefix}/${id}` : id;
     const saved = channel.conversation;
-    return saved.modelId === id ? saved : { ...defaultConversation(), modelId: id, verbosity: saved.verbosity };
+    const preferences = protocol !== "responses" ? defaultConversation()
+      : saved.modelId === id && route?.protocol === protocol ? saved : { ...defaultConversation(), verbosity: saved.verbosity };
+    return { ...preferences, modelId, route: { channelId: channel.id, originalId: id } };
   }
 
-  // Legacy sessions only recorded a raw ID. Multiple matches, a deleted alias or a missing
-  // credential must never silently select another provider (even with the exact same ID).
+  // History stays bound to its original station until the user selects a replacement.
   function resolve(id: string, saved?: RouteIdentity): ModelSettings | null {
-    const alias = multi && !saved && /^xz-([^/]+)\/(.+)$/.exec(id);
-    const original = saved?.originalId ?? (alias ? alias[2] : id);
-    const channel = saved ? channels.get(saved.channelId)
-      : alias ? channels.get(alias[1]) : multi ? null : providers.channels[0];
-    if (!channel || !connected(channel) || (!original && !native) || (!native && !allowed.get(channel.id)?.has(original))) return null;
-    return bind(channel, preferences(channel, original));
+    const entry = lookup(id, saved);
+    if (!entry || (keyed && !keyed.includes(entry.channel.id))) return null;
+    return bind(entry.channel, entry.original, entry.protocol);
   }
 
   function current(model: ModelSettings, protocol?: ModelProtocol | null) {
@@ -88,22 +92,29 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
     return found ? { ...model, modelId: found.modelId, route: found.route } : null;
   }
 
-  const primary = activeChannel(providers);
-  const defaultModel = primary && connected(primary) && primary.conversation.modelId
-    ? bind(primary, preferences(primary, primary.conversation.modelId)) : defaultConversation();
+  const defaultModel = active?.conversation.modelId ? resolve(active.conversation.modelId, {
+    channelId: active.id, originalId: active.conversation.modelId,
+  }) ?? defaultConversation() : defaultConversation();
 
-  function choices(): ModelChoice[] {
-    return providers.channels.flatMap(channel => {
-      if (!connected(channel)) return [];
-      return routes.get(channel.id)!.map(({ id, protocol }) => {
-        const defaults = bind(channel, preferences(channel, id));
-        return { model: defaults.modelId, defaults, protocol };
-      });
-    });
+  function choices(protocol?: ModelProtocol | null): ModelChoice[] {
+    if (!active || !available || protocol === null) return [];
+    const result: ModelChoice[] = [];
+    for (const route of available.values()) {
+      const target = protocol ?? route.protocol;
+      if (target !== route.protocol && !route.protocols?.includes(target)) continue;
+      const defaults = bind(active, route.id, target);
+      result.push({ model: defaults.modelId, defaults, protocol: target });
+    }
+    return result;
   }
 
-  const hasAvailable = providers.channels.some(channel => connected(channel) && routes.get(channel.id)!.length > 0);
-  return { defaultModel, resolve, current, protocolFor, choices, hasAvailable };
+  function isPrimaryChoice(model: ModelSettings) {
+    const route = model.route;
+    return !!route && route.channelId === active?.id && available?.get(route.originalId)?.protocol === protocolFor(model.modelId);
+  }
+
+  return { defaultModel, resolve, current, protocolFor, choices, isPrimaryChoice,
+    activeChannelId: primary?.id, hasAvailable: !!available?.size };
 }
 
 export type ModelDirectory = ReturnType<typeof createModelDirectory>;

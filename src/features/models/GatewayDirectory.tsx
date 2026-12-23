@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Plus, Search, Star } from "lucide-react";
+import { ChevronDown, Plus, Search, Star } from "lucide-react";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import type { ChannelDraft } from "./channelDraft";
-import { acceptsModel, protocolLabels, routeFor } from "./modelProtocols";
+import { acceptsModel, protocolLabels, protocolOptions, routeFor } from "./modelProtocols";
 import type { DiscoveredModel, ModelProtocol, ModelRoute } from "./types";
 import { useModelSearch } from "./useModelSearch";
 import "./GatewayDirectory.css";
@@ -25,7 +25,8 @@ export function GatewayDirectory({ draft, onChange }: Props) {
   }
   const choices = Array.from(rows.values(), item => {
     const route = checked.get(item.id) ?? local.get(item.id) ?? routeFor(item, draft);
-    const unavailable = item.toolOnly ? "非对话" : !acceptsModel(route.protocol, item.id) ? "ID 不兼容" : "";
+    const unavailable = item.toolOnly ? "非对话" : !acceptsModel(route.protocol, item.id) ? "ID 不兼容"
+      : route.source === "directory" && !protocolOptions(route, draft).length ? "接口不兼容" : "";
     return { ...item, route, unavailable };
   });
   const filtered = onlySelected ? choices.filter(item => checked.has(item.id)) : choices;
@@ -104,6 +105,7 @@ export function GatewayDirectory({ draft, onChange }: Props) {
         const { id, owner, route, unavailable } = item;
         const selected = checked.has(id);
         const isDefault = id === modelId;
+        const options = selected && (onlySelected || !directory) ? protocolOptions(route, draft) : [];
         return <div key={id} className="gateway-row" data-default={isDefault} data-unavailable={!!unavailable}>
           <label>
             <input type="checkbox" aria-label={id} checked={selected} disabled={!selected && (!!unavailable || atLimit)}
@@ -112,18 +114,19 @@ export function GatewayDirectory({ draft, onChange }: Props) {
             {unavailable && <small>{unavailable}</small>}
             {owner && !onlySelected && <small title={owner}>{owner}</small>}
           </label>
-          {selected && (onlySelected || !directory) && (editing === id
+          {options.length === 1 && <small className="gateway-fixed-protocol">{protocolLabels[route.protocol]}</small>}
+          {options.length > 1 && (editing === id
             ? <select aria-label={id + " 接入方式"} value={route.protocol} autoFocus
               onBlur={() => setEditing("")} onChange={event => {
                 const protocol = event.target.value as ModelProtocol;
-                const updated = routeFor({ ...item, publicOnly: route.publicOnly, googleAuth: route.googleAuth || item.googleAuth }, draft, protocol);
+                const updated = routeFor({ ...item, protocols: route.protocols ?? item.protocols, publicOnly: route.publicOnly, googleAuth: route.googleAuth || item.googleAuth }, draft, protocol);
                 setLocal(new Map(local).set(id, updated));
                 update(new Map(checked).set(id, updated));
               }}>
-              {Object.entries(protocolLabels).map(([key, label]) => <option key={key} value={key} disabled={!acceptsModel(key as ModelProtocol, id)}>{label}</option>)}
+              {options.map(key => <option key={key} value={key}>{protocolLabels[key]}</option>)}
             </select>
             : <button type="button" className="gateway-protocol" aria-label={id + " 修改接入方式"}
-              onClick={() => setEditing(id)}>{protocolLabels[route.protocol]}</button>)}
+              onClick={() => setEditing(id)}>{protocolLabels[route.protocol]}<ChevronDown size={13} aria-hidden="true" /></button>)}
           {selected && <CompactIconButton icon={<Star aria-hidden="true" />} label={id + (isDefault ? " 默认模型" : " 设为默认")}
             disabled={isDefault} title={isDefault ? "渠道默认模型" : "设为渠道默认模型"} onClick={() => onChange({ ...draft, modelId: id })} />}
         </div>;
