@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "ab064c4794203a901e9a9f0b5420927ebbf6f8ab"
+      "revision": "7fa7f0b85f93dd0c2a4d2a1ec7c2033e24ded65b"
     },
     "locale": "zh-CN",
     "output": "model-routing.html",
@@ -17,25 +17,25 @@
       "id": "workbench",
       "type": "frontend",
       "label": "栖舟工作台",
-      "sublabel": "已存模型 · 同协议选模",
+      "sublabel": "激活渠道 · 兼容选模",
       "sources": [
         {
-          "path": "src/features/models/ModelQuickPicker.tsx",
-          "line": 20,
-          "end_line": 38
+          "path": "src/features/models/modelDirectory.ts",
+          "line": 45,
+          "end_line": 68
         },
         {
           "path": "src/features/models/modelDirectory.ts",
-          "line": 90,
-          "end_line": 106
+          "line": 99,
+          "end_line": 109
         },
         {
-          "path": "src/features/models/ModelSettingsPanel.tsx",
-          "line": 66,
-          "end_line": 93
+          "path": "src/features/runtime/useConversationModel.ts",
+          "line": 14,
+          "end_line": 35
         }
       ],
-      "explanation": "会话只读已保存且有凭据的模型。首轮发送后按原协议筛选。高级设置根据模型与接口展示参数，仅 Responses 读取内核元数据。"
+      "explanation": "新对话只列激活渠道已勾选的模型。切换激活渠道保留已发送会话的原路由，明确选模才换站。历史只列支持原协议的模型。"
     },
     {
       "id": "host",
@@ -102,8 +102,8 @@
         },
         {
           "path": "tests/scripts/probe-model-bridge.mjs",
-          "line": 118,
-          "end_line": 135
+          "line": 122,
+          "end_line": 141
         },
         {
           "path": "tests/scripts/bridge-routing.mjs",
@@ -118,18 +118,18 @@
       "type": "backend",
       "icon": "sync",
       "label": "xizhou-bridge",
-      "sublabel": "按协议转发 · SDK 转换",
+      "sublabel": "匹配协议 · 还原模型 ID",
       "tag": "本机回环 · 临时令牌",
       "sources": [
         {
           "path": "bridge/main.go",
-          "line": 74,
-          "end_line": 90
+          "line": 78,
+          "end_line": 110
         },
         {
           "path": "bridge/routing.go",
           "line": 23,
-          "end_line": 39
+          "end_line": 38
         },
         {
           "path": "bridge/forward.go",
@@ -137,7 +137,7 @@
           "end_line": 57
         }
       ],
-      "explanation": "按渠道和模型 ID 精确匹配。原生 Responses 透传，其他协议清除继承的推理和服务层级，只映射路由明确设置的强度。"
+      "explanation": "按完整别名匹配渠道、模型和协议。多接口模型的兼容路径不继承首选强度。Responses 透传，其他协议经 SDK 转换。"
     },
     {
       "id": "upstream",
@@ -182,16 +182,16 @@
       "dot": "cyan",
       "title": "何时走本机组件",
       "items": [
-        "未启用渠道标识的单站纯 Responses 直连。其余情况使用本机组件。",
-        "用过多渠道后，即使只剩一个，也保留来源标识。"
+        "未启用渠道标识的单站纯 Responses 直连。",
+        "多站、非 Responses 或多接口模型使用本机组件。"
       ]
     },
     {
       "dot": "emerald",
       "title": "目录与会话",
       "items": [
-        "按原始 ID 合并目录，优先采用密钥目录声明的协议。",
-        "已有会话只列同协议模型。请求失败不自动换站。"
+        "新对话用首选协议。已有对话沿用原协议。",
+        "同一 ID 只列一次。失败不换站、不改协议。"
       ]
     }
   ],
@@ -286,31 +286,32 @@
           "end_line": 321
         }
       ],
-      "detail": "仅在没有启用渠道标识且全部模型使用 Responses 时直连。保留渠道标识的单站仍经本机组件。"
+      "detail": "仅未启用渠道标识、所有模型都只使用 Responses 时直连。多接口模型即使首选 Responses 也使用本机组件。"
     },
     {
       "id": "local",
       "from": "core",
       "to": "bridge",
-      "label": "多渠道或协议转换",
+      "label": "多站、转换或多接口",
       "variant": "emphasis",
       "citations": [
         {
-          "path": "src-tauri/src/app_server/mod.rs",
-          "line": 175,
-          "end_line": 201
+          "path": "src-tauri/src/app_server/bridge.rs",
+          "line": 61,
+          "end_line": 68
+        },
+        {
+          "path": "src-tauri/src/config/gateway.rs",
+          "line": 96,
+          "end_line": 102
         },
         {
           "path": "bridge/main.go",
-          "line": 130,
-          "end_line": 138
-        },
-        {
-          "path": "bridge/main.go",
-          "line": 153,
-          "end_line": 164
+          "line": 199,
+          "end_line": 212
         }
-      ]
+      ],
+      "detail": "多渠道、任一非 Responses 模型或同一模型支持多个接口时，请求发往本机组件。"
     },
     {
       "id": "forward",
@@ -335,7 +336,7 @@
           "end_line": 128
         }
       ],
-      "detail": "Chat 和 Gemini 复用 SDK 的强度映射。Messages 在转换后写入 output_config.effort，避免自动生成思考预算。"
+      "detail": "还原原始模型 ID。仅转发至本次指定的接口，失败不自动换站或换协议。"
     },
     {
       "id": "bootstrap",
@@ -365,26 +366,26 @@
       "id": "discovery",
       "from": "host",
       "to": "upstream",
-      "label": "密钥目录 + 公开目录",
+      "label": "读取模型目录",
       "variant": "dashed",
       "citations": [
         {
-          "path": "src/features/models/ProviderChannelsPanel.tsx",
-          "line": 96,
-          "end_line": 118
-        },
-        {
-          "path": "src-tauri/src/channel_probe.rs",
-          "line": 110,
-          "end_line": 143
-        },
-        {
           "path": "src-tauri/src/channel_probe.rs",
           "line": 263,
-          "end_line": 285
+          "end_line": 282
+        },
+        {
+          "path": "src-tauri/src/channel_probe/directory.rs",
+          "line": 102,
+          "end_line": 123
+        },
+        {
+          "path": "src/features/models/modelProtocols.ts",
+          "line": 56,
+          "end_line": 75
         }
       ],
-      "detail": "密钥目录声明优先。仅在缺少协议时使用同站公开目录的协议和分类，补充失败保留原目录。"
+      "detail": "合并同一 ID 已声明的接口。密钥目录优先。目录格式只作提示，原厂范围只对已知官方地址生效。"
     },
     {
       "id": "events",
@@ -399,8 +400,8 @@
         },
         {
           "path": "tests/scripts/probe-model-bridge.mjs",
-          "line": 96,
-          "end_line": 113
+          "line": 100,
+          "end_line": 117
         }
       ]
     },

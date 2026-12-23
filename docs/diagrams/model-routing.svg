@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg data-layout-choice="%7B%22strategy%22%3A%22beside-frame-9%22%2C%22candidates%22%3A%5B%7B%22strategy%22%3A%22tiers-4-2%22%2C%22score%22%3A202.58%2C%22coverage%22%3A0.14%2C%22crossings%22%3A3%2C%22bends%22%3A13%2C%22length%22%3A3968%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22tiers-3-1%22%2C%22score%22%3A202.58%2C%22coverage%22%3A0.14%2C%22crossings%22%3A3%2C%22bends%22%3A13%2C%22length%22%3A3968%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22tiers-4-3%22%2C%22score%22%3A183.63%2C%22coverage%22%3A0.13%2C%22crossings%22%3A2%2C%22bends%22%3A13%2C%22length%22%3A4283%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22folded-tiers-0%22%2C%22score%22%3A89.75%2C%22coverage%22%3A0.16%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2384%2C%22stretch%22%3A1.05%7D%2C%7B%22strategy%22%3A%22folded-tiers-1%22%2C%22score%22%3A93.98%2C%22coverage%22%3A0.15%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2670%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-2%22%2C%22score%22%3A96.63%2C%22coverage%22%3A0.12%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2820%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-5%22%2C%22score%22%3A92.12%2C%22coverage%22%3A0.14%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2586%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-7%22%2C%22score%22%3A89.75%2C%22coverage%22%3A0.16%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2384%2C%22stretch%22%3A1.05%7D%2C%7B%22strategy%22%3A%22compact-tiers-3%22%2C%22score%22%3A86.94%2C%22coverage%22%3A0.13%2C%22crossings%22%3A0%2C%22bends%22%3A5%2C%22length%22%3A2412%2C%22stretch%22%3A1.02%7D%2C%7B%22strategy%22%3A%22compact-tiers-8%22%2C%22rejected%22%3A%22unavailable%22%7D%2C%7B%22strategy%22%3A%22compact-tiers-11%22%2C%22rejected%22%3A%22unavailable%22%7D%2C%7B%22strategy%22%3A%22beside-frame-3%22%2C%22score%22%3A87%2C%22coverage%22%3A0.18%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2542%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22beside-frame-9%22%2C%22score%22%3A86.18%2C%22coverage%22%3A0.19%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2502%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22beside-frame-5%22%2C%22score%22%3A134.57%2C%22coverage%22%3A0.13%2C%22crossings%22%3A1%2C%22bends%22%3A8%2C%22length%22%3A4218.5%2C%22stretch%22%3A1.05%7D%2C%7B%22strategy%22%3A%22beside-frame-4%22%2C%22score%22%3A118.83%2C%22coverage%22%3A0.12%2C%22crossings%22%3A1%2C%22bends%22%3A8%2C%22length%22%3A3724.5%2C%22stretch%22%3A1.06%7D%2C%7B%22strategy%22%3A%22columns%22%2C%22score%22%3A106.6%2C%22coverage%22%3A0.18%2C%22crossings%22%3A0%2C%22bends%22%3A9%2C%22length%22%3A2847%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22through-frame%22%2C%22rejected%22%3A%22unavailable%22%7D%2C%7B%22strategy%22%3A%22entry-row%22%2C%22score%22%3A97.39%2C%22coverage%22%3A0.16%2C%22crossings%22%3A1%2C%22bends%22%3A5%2C%22length%22%3A2063%2C%22stretch%22%3A1.04%7D%5D%7D" viewBox="0 0 1129 414" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="10" data-reader-primary-text="14" data-degradation-rung="1" xmlns="http://www.w3.org/2000/svg" width="1129" height="414" data-theme="light" data-archify-bake="static">
+<svg data-layout-choice="%7B%22strategy%22%3A%22beside-frame-9%22%2C%22candidates%22%3A%5B%7B%22strategy%22%3A%22tiers-4-2%22%2C%22score%22%3A173.35%2C%22coverage%22%3A0.14%2C%22crossings%22%3A2%2C%22bends%22%3A10%2C%22length%22%3A3780%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22tiers-3-1%22%2C%22score%22%3A173.35%2C%22coverage%22%3A0.14%2C%22crossings%22%3A2%2C%22bends%22%3A10%2C%22length%22%3A3780%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22tiers-4-3%22%2C%22score%22%3A180.61%2C%22coverage%22%3A0.13%2C%22crossings%22%3A2%2C%22bends%22%3A11%2C%22length%22%3A4214%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22folded-tiers-0%22%2C%22score%22%3A89.75%2C%22coverage%22%3A0.16%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2384%2C%22stretch%22%3A1.05%7D%2C%7B%22strategy%22%3A%22folded-tiers-1%22%2C%22score%22%3A93.98%2C%22coverage%22%3A0.15%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2670%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-2%22%2C%22score%22%3A96.63%2C%22coverage%22%3A0.12%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2820%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-5%22%2C%22score%22%3A92.12%2C%22coverage%22%3A0.14%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2586%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-7%22%2C%22score%22%3A89.75%2C%22coverage%22%3A0.16%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2384%2C%22stretch%22%3A1.05%7D%2C%7B%22strategy%22%3A%22compact-tiers-3%22%2C%22score%22%3A86.94%2C%22coverage%22%3A0.13%2C%22crossings%22%3A0%2C%22bends%22%3A5%2C%22length%22%3A2412%2C%22stretch%22%3A1.02%7D%2C%7B%22strategy%22%3A%22compact-tiers-8%22%2C%22rejected%22%3A%22unavailable%22%7D%2C%7B%22strategy%22%3A%22compact-tiers-11%22%2C%22rejected%22%3A%22unavailable%22%7D%2C%7B%22strategy%22%3A%22beside-frame-3%22%2C%22score%22%3A87%2C%22coverage%22%3A0.18%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2542%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22beside-frame-9%22%2C%22score%22%3A86.18%2C%22coverage%22%3A0.19%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A2502%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22beside-frame-5%22%2C%22score%22%3A134.34%2C%22coverage%22%3A0.13%2C%22crossings%22%3A1%2C%22bends%22%3A8%2C%22length%22%3A4186.5%2C%22stretch%22%3A1.05%7D%2C%7B%22strategy%22%3A%22beside-frame-4%22%2C%22score%22%3A118.06%2C%22coverage%22%3A0.13%2C%22crossings%22%3A1%2C%22bends%22%3A8%2C%22length%22%3A3626.5%2C%22stretch%22%3A1.06%7D%2C%7B%22strategy%22%3A%22columns%22%2C%22score%22%3A106.6%2C%22coverage%22%3A0.18%2C%22crossings%22%3A0%2C%22bends%22%3A9%2C%22length%22%3A2847%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22through-frame%22%2C%22rejected%22%3A%22unavailable%22%7D%2C%7B%22strategy%22%3A%22entry-row%22%2C%22score%22%3A96.97%2C%22coverage%22%3A0.17%2C%22crossings%22%3A1%2C%22bends%22%3A5%2C%22length%22%3A2030%2C%22stretch%22%3A1.04%7D%5D%7D" viewBox="0 0 1129 414" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="10" data-reader-primary-text="14" data-degradation-rung="1" xmlns="http://www.w3.org/2000/svg" width="1129" height="414" data-theme="light" data-archify-bake="static">
         <title id="archify-diagram-title">栖舟 · 渠道目录与会话路由</title>
         <desc id="archify-diagram-description">由 Archify 生成的架构图。
-direct · core → upstream · 单站 Responses 直连 — 仅在没有启用渠道标识且全部模型使用 Responses 时直连。保留渠道标识的单站仍经本机组件。
-forward · bridge → upstream · Responses 透传或转换 — Chat 和 Gemini 复用 SDK 的强度映射。Messages 在转换后写入 output_config.effort，避免自动生成思考预算。
-discovery · host → upstream · 密钥目录 + 公开目录 — 密钥目录声明优先。仅在缺少协议时使用同站公开目录的协议和分类，补充失败保留原目录。</desc>
+direct · core → upstream · 单站 Responses 直连 — 仅未启用渠道标识、所有模型都只使用 Responses 时直连。多接口模型即使首选 Responses 也使用本机组件。
+local · core → bridge · 多站、转换或多接口 — 多渠道、任一非 Responses 模型或同一模型支持多个接口时，请求发往本机组件。
+forward · bridge → upstream · Responses 透传或转换 — 还原原始模型 ID。仅转发至本次指定的接口，失败不自动换站或换协议。
+discovery · host → upstream · 读取模型目录 — 合并同一 ID 已声明的接口。密钥目录优先。目录格式只作提示，原厂范围只对已知官方地址生效。</desc>
         <style><![CDATA[
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
@@ -473,15 +474,15 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
           <path data-graph-role="automatic-crossover-underlay" d="M 668 259 L 883 259" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="core" data-edge-to="upstream" data-edge-label="单站 Responses 直连" data-edge-key="3" data-edge-detail="仅在没有启用渠道标识且全部模型使用 Responses 时直连。保留渠道标识的单站仍经本机组件。" data-edge-id="direct" data-composition-points="668,259;883,259" data-composition-crossover="halo" data-composition-independent="true" d="M 668 259 L 883 259" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-edge-from="core" data-edge-to="upstream" data-edge-label="单站 Responses 直连" data-edge-key="3" data-edge-detail="仅未启用渠道标识、所有模型都只使用 Responses 时直连。多接口模型即使首选 Responses 也使用本机组件。" data-edge-id="direct" data-composition-points="668,259;883,259" data-composition-crossover="halo" data-composition-independent="true" d="M 668 259 L 883 259" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
           <path data-graph-role="automatic-crossover-underlay" d="M 462 259 L 276 259" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="core" data-edge-to="bridge" data-edge-label="多渠道或协议转换" data-edge-key="4" data-edge-id="local" data-composition-points="462,259;276,259" data-composition-crossover="halo" data-composition-independent="true" d="M 462 259 L 276 259" class="a-emphasis" data-animate="edge" style="--step:4" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-edge-from="core" data-edge-to="bridge" data-edge-label="多站、转换或多接口" data-edge-key="4" data-edge-detail="多渠道、任一非 Responses 模型或同一模型支持多个接口时，请求发往本机组件。" data-edge-id="local" data-composition-points="462,259;276,259" data-composition-crossover="halo" data-composition-independent="true" d="M 462 259 L 276 259" class="a-emphasis" data-animate="edge" style="--step:4" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
           <path data-graph-role="automatic-crossover-underlay" d="M 262 299 L 262 323 Q 262 335 274 335 L 885 335 Q 897 335 897 323 L 897 292" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-detail="Chat 和 Gemini 复用 SDK 的强度映射。Messages 在转换后写入 output_config.effort，避免自动生成思考预算。" data-edge-id="forward" data-composition-points="262,299;262,335;897,335;897,292" data-composition-crossover="halo" data-composition-independent="true" d="M 262 299 L 262 323 Q 262 335 274 335 L 885 335 Q 897 335 897 323 L 897 292" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-detail="还原原始模型 ID。仅转发至本次指定的接口，失败不自动换站或换协议。" data-edge-id="forward" data-composition-points="262,299;262,335;897,335;897,292" data-composition-crossover="halo" data-composition-independent="true" d="M 262 299 L 262 323 Q 262 335 274 335 L 885 335 Q 897 335 897 323 L 897 292" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
           <path data-graph-role="automatic-crossover-underlay" d="M 476 135 L 476 144.88 Q 476 154 466.88 154 L 274 154 Q 262 154 262 166 L 262 219" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -489,7 +490,7 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:7">
           <path data-graph-role="automatic-crossover-underlay" d="M 654 135 L 654 144.88 Q 654 154 663.12 154 L 885 154 Q 897 154 897 166 L 897 226" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="host" data-edge-to="upstream" data-edge-label="密钥目录 + 公开目录" data-edge-key="7" data-edge-detail="密钥目录声明优先。仅在缺少协议时使用同站公开目录的协议和分类，补充失败保留原目录。" data-edge-id="discovery" data-composition-points="654,135;654,154;897,154;897,226" data-composition-crossover="halo" data-composition-independent="true" d="M 654 135 L 654 144.88 Q 654 154 663.12 154 L 885 154 Q 897 154 897 166 L 897 226" class="a-dashed" data-animate="edge" style="--step:7" stroke-width="1.5" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+          <path data-edge-from="host" data-edge-to="upstream" data-edge-label="读取模型目录" data-edge-key="7" data-edge-detail="合并同一 ID 已声明的接口。密钥目录优先。目录格式只作提示，原厂范围只对已知官方地址生效。" data-edge-id="discovery" data-composition-points="654,135;654,154;897,154;897,226" data-composition-crossover="halo" data-composition-independent="true" d="M 654 135 L 654 144.88 Q 654 154 663.12 154 L 885 154 Q 897 154 897 166 L 897 226" class="a-dashed" data-animate="edge" style="--step:7" stroke-width="1.5" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:8">
           <path data-graph-role="automatic-crossover-underlay" d="M 634 219 L 634 135" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -501,8 +502,8 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
         </g>
 
         <!-- Components -->
-        <g id="node-workbench" data-node-id="workbench" data-node-label="栖舟工作台" tabindex="0" role="button" aria-label="聚焦栖舟工作台，已存模型 · 同协议选模, 栖舟桌面端" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="已存模型 · 同协议选模" data-node-context="栖舟桌面端" data-node-card="">
-          <title>栖舟工作台 · 已存模型 · 同协议选模 · 栖舟桌面端</title>
+        <g id="node-workbench" data-node-id="workbench" data-node-label="栖舟工作台" tabindex="0" role="button" aria-label="聚焦栖舟工作台，激活渠道 · 兼容选模, 栖舟桌面端" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="激活渠道 · 兼容选模" data-node-context="栖舟桌面端" data-node-card="">
+          <title>栖舟工作台 · 激活渠道 · 兼容选模 · 栖舟桌面端</title>
           <rect x="70" y="69" width="206" height="66" rx="8" class="c-mask"/>
           <rect x="70" y="69" width="206" height="66" rx="8" class="c-frontend" data-animate="node" style="--step:0" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(82 94) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -512,7 +513,7 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="108" y="102" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">栖舟工作台</text>
-          <text data-detail="context" x="108" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">已存模型 · 同协议选模</text>
+          <text data-detail="context" x="108" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">激活渠道 · 兼容选模</text>
         </g>
 
         <g id="node-host" data-node-id="host" data-node-label="栖舟宿主" tabindex="0" role="button" aria-label="聚焦栖舟宿主，Tauri / Rust · 进程与配置, 栖舟桌面端" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Tauri / Rust · 进程与配置" data-node-context="栖舟桌面端" data-node-card="">
@@ -549,15 +550,15 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
           <text data-detail="fine" x="500" y="282.5" class="t-backend" font-size="10" text-anchor="start" data-card-width="162">唯一执行核心</text>
         </g>
 
-        <g id="node-bridge" data-node-id="bridge" data-node-label="xizhou-bridge" tabindex="0" role="button" aria-label="聚焦xizhou-bridge，按协议转发 · SDK 转换, 栖舟桌面端" aria-pressed="false" data-node-kind="backend" data-node-sublabel="按协议转发 · SDK 转换" data-node-tag="本机回环 · 临时令牌" data-node-context="栖舟桌面端" data-node-card="">
-          <title>xizhou-bridge · 按协议转发 · SDK 转换 · 栖舟桌面端 · 本机回环 · 临时令牌</title>
+        <g id="node-bridge" data-node-id="bridge" data-node-label="xizhou-bridge" tabindex="0" role="button" aria-label="聚焦xizhou-bridge，匹配协议 · 还原模型 ID, 栖舟桌面端" aria-pressed="false" data-node-kind="backend" data-node-sublabel="匹配协议 · 还原模型 ID" data-node-tag="本机回环 · 临时令牌" data-node-context="栖舟桌面端" data-node-card="">
+          <title>xizhou-bridge · 匹配协议 · 还原模型 ID · 栖舟桌面端 · 本机回环 · 临时令牌</title>
           <rect x="70" y="219" width="206" height="80" rx="8" class="c-mask"/>
           <rect x="70" y="219" width="206" height="80" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="sync" class="semantic-sigil s-backend" transform="translate(82 251) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M2 6a6.3 6.3 0 0 1 10.4-2.5L14 5m0-3.5V5h-3.5M14 10a6.3 6.3 0 0 1-10.4 2.5L2 11m0 3.5V11h3.5"/>
           </g>
           <text data-node-label="" data-detail-anchor="stack" x="108" y="251.5" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">xizhou-bridge</text>
-          <text data-detail="context" data-detail-anchor="stack" x="108" y="267.5" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">按协议转发 · SDK 转换</text>
+          <text data-detail="context" data-detail-anchor="stack" x="108" y="267.5" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">匹配协议 · 还原模型 ID</text>
           <text data-detail="fine" x="108" y="282.5" class="t-backend" font-size="10" text-anchor="start" data-card-width="162">本机回环 · 临时令牌</text>
         </g>
 
@@ -585,15 +586,15 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
           <rect x="434" y="166" width="124" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
           <text x="496" y="180" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="496" dy="0">stdio · JSON-RPC</tspan></text>
         </g>
-        <g data-detail="context" data-edge-from="core" data-edge-to="upstream" data-edge-label="单站 Responses 直连" data-edge-key="3" data-edge-detail="仅在没有启用渠道标识且全部模型使用 Responses 时直连。保留渠道标识的单站仍经本机组件。" data-edge-id="direct">
+        <g data-detail="context" data-edge-from="core" data-edge-to="upstream" data-edge-label="单站 Responses 直连" data-edge-key="3" data-edge-detail="仅未启用渠道标识、所有模型都只使用 Responses 时直连。多接口模型即使首选 Responses 也使用本机组件。" data-edge-id="direct">
           <rect x="718" y="248" width="145" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
           <text x="790.5" y="262" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="790.5" dy="0">单站 Responses 直连</tspan></text>
         </g>
-        <g data-detail="context" data-edge-from="core" data-edge-to="bridge" data-edge-label="多渠道或协议转换" data-edge-key="4" data-edge-id="local">
-          <rect x="311" y="248" width="124" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="373" y="262" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="373" dy="0">多渠道或协议转换</tspan></text>
+        <g data-detail="context" data-edge-from="core" data-edge-to="bridge" data-edge-label="多站、转换或多接口" data-edge-key="4" data-edge-detail="多渠道、任一非 Responses 模型或同一模型支持多个接口时，请求发往本机组件。" data-edge-id="local">
+          <rect x="304" y="248" width="138" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="373" y="262" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="373" dy="0">多站、转换或多接口</tspan></text>
         </g>
-        <g data-detail="context" data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-detail="Chat 和 Gemini 复用 SDK 的强度映射。Messages 在转换后写入 output_config.effort，避免自动生成思考预算。" data-edge-id="forward">
+        <g data-detail="context" data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-detail="还原原始模型 ID。仅转发至本次指定的接口，失败不自动换站或换协议。" data-edge-id="forward">
           <rect x="736" y="324" width="152" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
           <text x="812" y="338" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="812" dy="0">Responses 透传或转换</tspan></text>
         </g>
@@ -601,9 +602,9 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
           <rect x="200" y="171" width="124" height="22" rx="11" class="c-mask c-pill c-pill-dashed"/>
           <text x="262" y="185" class="t-edge-dashed" font-size="11" font-weight="500" text-anchor="middle"><tspan x="262" dy="0">管道传路由与密钥</tspan></text>
         </g>
-        <g data-detail="context" data-edge-from="host" data-edge-to="upstream" data-edge-label="密钥目录 + 公开目录" data-edge-key="7" data-edge-detail="密钥目录声明优先。仅在缺少协议时使用同站公开目录的协议和分类，补充失败保留原目录。" data-edge-id="discovery">
-          <rect x="824.5" y="174.5" width="145" height="22" rx="11" class="c-mask c-pill c-pill-dashed"/>
-          <text x="897" y="188.5" class="t-edge-dashed" font-size="11" font-weight="500" text-anchor="middle"><tspan x="897" dy="0">密钥目录 + 公开目录</tspan></text>
+        <g data-detail="context" data-edge-from="host" data-edge-to="upstream" data-edge-label="读取模型目录" data-edge-key="7" data-edge-detail="合并同一 ID 已声明的接口。密钥目录优先。目录格式只作提示，原厂范围只对已知官方地址生效。" data-edge-id="discovery">
+          <rect x="727" y="143" width="97" height="22" rx="11" class="c-mask c-pill c-pill-dashed"/>
+          <text x="775.5" y="157" class="t-edge-dashed" font-size="11" font-weight="500" text-anchor="middle"><tspan x="775.5" dy="0">读取模型目录</tspan></text>
         </g>
         <g data-detail="context" data-edge-from="core" data-edge-to="host" data-edge-label="回合事件" data-edge-key="8" data-edge-id="events">
           <rect x="599.5" y="166" width="69" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
