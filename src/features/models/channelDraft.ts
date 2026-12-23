@@ -21,11 +21,11 @@ export function refreshDirectory(draft: ChannelDraft, directory: DiscoveredModel
   const models = draft.models.map(saved => {
     const item = catalog.get(saved.id);
     if (!item || item.toolOnly) return saved;
-    const pinned = !saved.source || saved.source === "manual";
-    const next = routeFor(item, draft, pinned ? saved.protocol : undefined);
-    if (!item.protocols.length && !next.protocols && (pinned || saved.source === "directory" || saved.protocols)) {
+    if (!item.protocols.length && (saved.source === "directory" || saved.protocols)) {
       return { ...saved, publicOnly: item.publicOnly || undefined };
     }
+    const pinned = !saved.source || saved.source === "manual";
+    const next = routeFor(item, draft, pinned ? saved.protocol : undefined);
     if (pinned && !item.protocols.includes(saved.protocol) && !next.protocols) {
       // Keep an explicit override but drop any alternate endpoints withdrawn upstream.
       return { ...saved, protocols: undefined, publicOnly: item.publicOnly || undefined };

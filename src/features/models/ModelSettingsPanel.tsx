@@ -83,7 +83,7 @@ export function ModelSettingsPanel({
   }, [native, catalog, loadMetadata, saving, saveError]);
 
   const selectedModel = catalog?.models.find(model => model.model === id || model.id === id);
-  const { efforts, summary, verbosity, tiers } = modelPreferences(protocol, id, selectedModel);
+  const { efforts, summary, verbosity, tiers } = modelPreferences(protocol, id, selectedModel, channel?.baseUrl);
   const [editedEffort, setEditedEffort] = useState<string | null>();
   const savedEffort = native ? draft.reasoningEffort : route?.effort ?? null;
   const effort = editedEffort === undefined ? savedEffort : editedEffort;

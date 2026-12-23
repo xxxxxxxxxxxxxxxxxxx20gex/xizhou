@@ -197,7 +197,7 @@ describe("ModelSettingsPanel", () => {
 
   it.each([
     ["claude", "claude-sonnet-5-6", "max"], ["gemini", "models/gemini-3-flash-preview", "minimal"],
-    ["chat", "gpt-6.3-astra", "xhigh"],
+    ["chat", "gpt-6.3-astra", "xhigh"], ["chat", "glm-5.3", "max"], ["claude", "qwen4-max", "xhigh"],
   ] as const)("uses only explicit %s route effort, without loading Core", (protocol, id, level) => {
     const channel: Channel = { ...openAiChannel, catalog: { kind: "gateway", models: [{ id, protocol, effort: "low" }] },
       conversation: { ...conversation, modelId: id, reasoningEffort: null } };

@@ -92,4 +92,45 @@ describe("gateway protocol selection", () => {
     expect(refreshDirectory(refreshed, [{ id, protocols: [], toolOnly: false }]).models).toEqual(refreshed.models);
     expect(refreshDirectory(refreshed, [{ id, protocols: ["responses"], toolOnly: false }]).models).toEqual(models);
   });
+
+  it.each([
+    ["https://api.deepseek.com/anthropic/v1", "deepseek-flash", ["claude", "responses", "chat"]],
+    ["https://open.bigmodel.cn/api/paas/v4/", "glm-5.4", ["chat", "responses", "claude"]],
+    ["https://open.bigmodel.cn/api/v1", "glm-5.3", ["responses", "chat", "claude"]],
+    ["https://open.bigmodel.cn/api/anthropic", "glm-5.2", ["claude", "chat"]],
+    ["https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen4-max", ["responses", "chat", "claude"]],
+    ["https://dashscope-intl.aliyuncs.com/apps/anthropic", "qwen-plus", ["claude", "chat"]],
+    ["https://ws-test.cn-beijing.maas.aliyuncs.com/apps/anthropic/v1", "qwen3.8-omni-flash", ["responses", "chat"]],
+    ["https://ws-test.cn-hongkong.maas.aliyuncs.com/compatible-mode/v1", "qwen4-max", ["responses", "chat"]],
+    ["https://ws-test.ap-southeast-1.maas.aliyuncs.com/api/v1", "glm-5.3", ["responses", "chat", "claude"]],
+  ] as const)("maps %s and %s to the documented endpoints", (root, id, supported) => {
+    const route = select(id, [], root);
+    expect(route.protocol).toBe(supported[0]);
+    expect(route.protocols).toEqual(supported);
+  });
+
+  it("preserves a station's last declaration until an explicit change replaces it", () => {
+    const id = "qwen4-max";
+    const baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1";
+    const models = [select(id, ["chat", "claude"], baseUrl)];
+    const changed = refreshDirectory({ ...relay, baseUrl, models }, [{ id, protocols: ["chat"], toolOnly: false }]);
+    expect(changed.models).toEqual([{ id, protocol: "chat", source: "directory" }]);
+    const withoutHints = refreshDirectory(changed, [{ id, protocols: [], toolOnly: false }]);
+    expect(withoutHints.models).toEqual(changed.models);
+  });
+
+  it("keeps relay declarations separate from vendor capabilities and coding plans", () => {
+    for (const id of ["glm-5.4", "qwen4-max", "deepseek-flash"]) {
+      expect(select(id, ["chat"])).toMatchObject({ protocol: "chat", source: "directory" });
+      expect(select(id, ["chat"]).protocols).toBeUndefined();
+      expect(select(id, ["chat", "claude", "responses"]).protocols).toEqual(["responses", "chat", "claude"]);
+      expect(select(id, []).protocols).toBeUndefined();
+    }
+    for (const baseUrl of ["https://open.bigmodel.cn/api/coding/paas/v4", "https://open.bigmodel.cn.example/api/v1",
+      "https://example.test/api/anthropic", "https://relay.ws-test.cn-beijing.maas.aliyuncs.com/api/v1",
+      "https://dashscope.aliyuncs.com/proxy/compatible-mode/v1"]) {
+      expect(select("glm-5.3", [], baseUrl).protocols).toBeUndefined();
+    }
+    expect(select("qwen4-max", ["chat"], "https://dashscope.aliyuncs.com/compatible-mode/v1").protocols).toBeUndefined();
+  });
 });

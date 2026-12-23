@@ -135,8 +135,13 @@ impl Directory {
             .flatten()
             .filter_map(|v| Some((v["id"].as_u64()?, owner_label(&v["name"])?)))
             .collect();
-        let data = root.get("data");
-        let items = data.or_else(|| root.get("models"))?.as_array()?;
+        let data = root.get("data").filter(|v| v.is_array());
+        let output = root.get("output").filter(|v| v["models"].is_array());
+        let items = output
+            .map(|v| &v["models"])
+            .or(data)
+            .or_else(|| root.get("models"))?
+            .as_array()?;
         if items.len() > 1000 {
             return None;
         }
@@ -144,6 +149,8 @@ impl Directory {
         for item in items {
             let field = if public {
                 "model_name"
+            } else if output.is_some() {
+                "model"
             } else if data.is_some() {
                 "id"
             } else if item["slug"].is_string() {
@@ -160,10 +167,14 @@ impl Directory {
                 .as_u64()
                 .and_then(|v| vendors.get(&v).cloned())
                 .or_else(|| owner_label(&item["owned_by"]))
-                .or_else(|| owner_label(&item["owner_by"]));
+                .or_else(|| owner_label(&item["owner_by"]))
+                .or_else(|| owner_label(&item["provider"]));
             let mut protocols = Vec::new();
             let mut catalog_protocol = (field == "slug").then_some(Protocol::Responses);
-            let mut media = false;
+            let mut media = output.is_some()
+                && item["capabilities"].as_array().is_some_and(|caps| {
+                    !caps.is_empty() && !caps.iter().any(|value| value == "TG")
+                });
             for hint in item["supported_endpoint_types"]
                 .as_array()
                 .into_iter()
@@ -183,6 +194,8 @@ impl Directory {
                         | "audio"
                         | "video"
                         | "rerank"
+                        | "deepseek-tools-search"
+                        | "deepseek-tools-fetch"
                 ) {
                     media = true;
                 }
@@ -225,6 +238,15 @@ impl Directory {
         }
         if !valid {
             return None;
+        }
+        if let Some(output) = output {
+            let page = output["page_no"].as_u64()?;
+            let size = output["page_size"].as_u64()?;
+            let total = output["total"].as_u64()?;
+            return Some(
+                (!items.is_empty() && size > 0 && page.checked_mul(size)? < total)
+                    .then(|| (page + 1).to_string()),
+            );
         }
         let next = if root["has_more"] == true {
             Some(
@@ -315,6 +337,37 @@ mod tests {
             list.models[0].protocols,
             [Protocol::Chat, Protocol::Claude, Protocol::Gemini]
         );
+    }
+
+    #[test]
+    fn model_studio_pages_use_model_ids_not_display_names() {
+        let mut list = Directory::default();
+        assert_eq!(list.append(br#"{"success":true,"output":{"total":3,"page_no":1,"page_size":2,
+            "models":[{"model":"qwen4-max","name":"Qwen4-Max","provider":"qwen","capabilities":["TG","VU"]},
+            {"model":"art","capabilities":["IG"]}]}}"#), Some(Some("2".into())));
+        assert_eq!(
+            list.append(
+                br#"{"output":{"total":3,"page_no":2,"page_size":2,
+            "models":[{"model":"glm-5.3","provider":"zhipu-ai"}]}}"#
+            ),
+            Some(None)
+        );
+        assert_eq!(list.models[0].id, "qwen4-max");
+        assert_eq!(list.models[0].owner.as_deref(), Some("qwen"));
+        assert!(!list.models[0].tool_only);
+        assert!(list.models[1].tool_only);
+        assert!(!list.models[2].google_auth);
+        assert!(list.models[2].protocols.is_empty());
+    }
+
+    #[test]
+    fn only_tool_endpoints_cannot_be_selected_as_conversation_models() {
+        let mut list = Directory::default();
+        list.append(br#"{"data":[{"id":"deepseek-search","supported_endpoint_types":["deepseek-tools-search"]},
+            {"id":"deepseek-fetch","supported_endpoint_types":["deepseek-tools-fetch"]},
+            {"id":"deepseek-flash","supported_endpoint_types":["deepseek-tools-search","openai"]}]}"#).unwrap();
+        assert!(list.models[0].tool_only && list.models[1].tool_only);
+        assert!(!list.models[2].tool_only);
     }
 
     #[test]

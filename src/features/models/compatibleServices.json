@@ -1,0 +1,27 @@
+{
+  "bigmodel": {
+    "hosts": ["open.bigmodel.cn"],
+    "workspaceDomains": [],
+    "catalog": "/api/paas/v4",
+    "paths": {
+      "chat": "/api/paas/v4",
+      "responses": "/api/v1",
+      "claude": "/api/anthropic/v1"
+    }
+  },
+  "bailian": {
+    "hosts": ["dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com", "dashscope-us.aliyuncs.com"],
+    "workspaceDomains": [
+      "cn-beijing.maas.aliyuncs.com", "ap-southeast-1.maas.aliyuncs.com",
+      "us-east-1.maas.aliyuncs.com", "cn-hongkong.maas.aliyuncs.com",
+      "ap-northeast-1.maas.aliyuncs.com", "eu-central-1.maas.aliyuncs.com"
+    ],
+    "catalog": "/api/v1",
+    "pagedCatalog": true,
+    "paths": {
+      "chat": "/compatible-mode/v1",
+      "responses": "/compatible-mode/v1",
+      "claude": "/apps/anthropic/v1"
+    }
+  }
+}

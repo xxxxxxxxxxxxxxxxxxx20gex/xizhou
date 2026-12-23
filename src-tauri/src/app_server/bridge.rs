@@ -36,7 +36,9 @@ struct Ready {
 #[serde(rename_all = "camelCase")]
 struct Destination<'a> {
     prefix: String,
-    base_url: &'a str,
+    base_url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    protocol_paths: Option<&'static BTreeMap<String, String>>,
     key: &'a str,
     models: std::borrow::Cow<'a, [ModelRoute]>,
     verbosity: Option<&'a str>,
@@ -85,7 +87,9 @@ fn configuration<'a>(
         crate::config::gateway::validate(&models)?;
         destinations.push(Destination {
             prefix: prefix(channel, multi),
-            base_url: crate::config::gateway::openai_root(&channel.base_url),
+            base_url: crate::config::gateway::responses_root(&channel.base_url),
+            protocol_paths: crate::config::gateway::compatible_service(&channel.base_url)
+                .map(|(service, _)| &service.paths),
             key,
             models,
             verbosity: channel.conversation.verbosity.as_deref(),
@@ -211,5 +215,48 @@ mod tests {
         assert!(packet["channels"][0]["models"][0].get("effort").is_none());
         assert_eq!(packet["channels"][1]["baseUrl"], "https://other.example/v1");
         assert!(!packet.to_string().contains("orphan"));
+    }
+
+    #[test]
+    fn official_service_routes_share_one_host_and_never_rewrite_relay_paths() {
+        use crate::config::gateway::{compatible_service, responses_root};
+        for (base, expected) in [
+            (
+                "https://open.bigmodel.cn/api/anthropic",
+                "https://open.bigmodel.cn/api/v1",
+            ),
+            (
+                "https://dashscope.aliyuncs.com/apps/anthropic/v1/",
+                "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            ),
+            (
+                "https://ws-test.cn-beijing.maas.aliyuncs.com/api/v1",
+                "https://ws-test.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+            ),
+        ] {
+            assert_eq!(responses_root(base), expected);
+            let mut channels = crate::config::default_settings().channels;
+            let channel = &mut channels[0];
+            channel.base_url = base.into();
+            channel.conversation.model_id = Some("glm-5.3".into());
+            let keys = BTreeMap::from([(channel.id.clone(), "test".into())]);
+            let packet =
+                serde_json::to_value(configuration(&channels, true, &keys).unwrap().unwrap())
+                    .unwrap();
+            assert_eq!(packet["channels"][0]["baseUrl"], expected);
+            let paths = &packet["channels"][0]["protocolPaths"];
+            assert!(paths["claude"].as_str().unwrap().ends_with("/anthropic/v1"));
+            assert!(paths["chat"].as_str().unwrap().starts_with('/'));
+        }
+        for base in [
+            "https://relay.example/api/anthropic",
+            "https://open.bigmodel.cn/api/coding/paas/v4",
+            "https://open.bigmodel.cn.example/api/v1",
+            "https://coder.dashscope.aliyuncs.com/v1",
+            "https://relay.ws-test.cn-beijing.maas.aliyuncs.com/api/v1",
+        ] {
+            assert!(compatible_service(base).is_none());
+            assert_eq!(responses_root(base), base);
+        }
     }
 }

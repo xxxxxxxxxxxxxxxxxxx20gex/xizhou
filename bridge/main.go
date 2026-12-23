@@ -30,6 +30,7 @@ type route struct {
 type channel struct {
 	Prefix        string
 	BaseURL       string
+	ProtocolPaths map[string]string
 	Key           string
 	Models        []route
 	Verbosity     string

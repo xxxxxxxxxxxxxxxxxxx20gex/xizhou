@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
+use std::sync::LazyLock;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -82,15 +83,58 @@ pub fn validate(routes: &[ModelRoute]) -> Result<(), String> {
     Ok(())
 }
 
-// Catalog and OpenAI-format traffic share a root even when the user pasted
-// the official DeepSeek Messages URL. Keep the saved credential identity intact.
-pub(crate) fn openai_root(base: &str) -> &str {
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Service {
+    hosts: Vec<String>,
+    workspace_domains: Vec<String>,
+    pub catalog: String,
+    #[serde(default)]
+    pub paged_catalog: bool,
+    pub paths: BTreeMap<String, String>,
+}
+
+// Only shipped service paths can replace a base path. Keep the configured host,
+// workspace, and credential identity even when a different protocol is selected.
+pub(crate) fn compatible_service(base: &str) -> Option<(&'static Service, &str)> {
+    static SERVICES: LazyLock<BTreeMap<String, Service>> = LazyLock::new(|| {
+        serde_json::from_str(include_str!(
+            "../../../src/features/models/compatibleServices.json"
+        ))
+        .expect("invalid bundled service paths")
+    });
+    let root = base.trim_end_matches('/');
+    let authority = root.strip_prefix("https://")?.split('/').next()?;
+    let origin = &root[.."https://".len() + authority.len()];
+    let path = &root[origin.len()..];
+    let host = authority.to_ascii_lowercase();
+    let service = SERVICES.values().find(|s| {
+        s.hosts.contains(&host)
+            || host.split_once('.').is_some_and(|(workspace, domain)| {
+                !workspace.is_empty()
+                    && workspace
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                    && s.workspace_domains.iter().any(|item| item == domain)
+            })
+    })?;
+    let known = path.is_empty()
+        || path == service.catalog
+        || service.paths.values().any(|p| p == path)
+        || service.paths["claude"].strip_suffix("/v1") == Some(path);
+    known.then_some((service, origin))
+}
+
+pub(crate) fn responses_root(base: &str) -> String {
+    if let Some((service, origin)) = compatible_service(base) {
+        return format!("{origin}{}", service.paths["responses"]);
+    }
     match base.trim_end_matches('/') {
         "https://api.deepseek.com/anthropic" | "https://api.deepseek.com/anthropic/v1" => {
-            "https://api.deepseek.com"
+            "https://api.deepseek.com".into()
         }
-        "https://api.openai.com" => "https://api.openai.com/v1",
-        _ => base,
+        "https://api.openai.com" => "https://api.openai.com/v1".into(),
+        _ => base.into(),
     }
 }
 

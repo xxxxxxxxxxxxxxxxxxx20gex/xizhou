@@ -1,3 +1,4 @@
+import { compatibleProtocols } from "./compatibleServices";
 import type { Channel, DiscoveredModel, ModelProtocol, ModelRoute } from "./types";
 
 type Connection = Pick<Channel, "baseUrl" | "vendor">;
@@ -21,7 +22,7 @@ export function acceptsModel(protocol: ModelProtocol, id: string) {
 
 // Fixed service roots have known sibling endpoints. An arbitrary relay using the
 // same model names must supply its own endpoint list.
-function officialProtocols(root: string, id: string): ModelProtocol[] | undefined {
+function officialProtocols(root: string, id: string, declared: ModelProtocol[] = []): ModelProtocol[] | undefined {
   if (/^https:\/\/api\.openai\.com(\/v1)?$/i.test(root)) {
     if (/^gpt-5(?:\.\d+)?-codex(?:-|$)/i.test(id)) return ["responses"];
     return ["responses", "chat"];
@@ -33,6 +34,7 @@ function officialProtocols(root: string, id: string): ModelProtocol[] | undefine
   if (/^https:\/\/generativelanguage\.googleapis\.com(\/v1|\/v1beta(\/openai)?)?$/i.test(root)) {
     return root.endsWith("/openai") ? ["chat", "gemini"] : ["gemini", "chat"];
   }
+  return compatibleProtocols(root, id, declared);
 }
 
 function preferred(item: DiscoveredModel, connection: Connection, google: boolean): ModelProtocol {
@@ -47,6 +49,7 @@ function preferred(item: DiscoveredModel, connection: Connection, google: boolea
   if (/^deepseek([-.]|$)/.test(name) || owner === "deepseek") {
     return item.protocols.length || connection.vendor === "deepseek" ? "responses" : "chat";
   }
+  if (/^(glm[-.]|qwen(?:[0-9.-]|$))/.test(name)) return item.protocols.length ? "responses" : "chat";
   if (owner === "anthropic") return "claude";
   if (owner === "google" && item.protocols.includes("gemini")) return "gemini";
   if (owner === "openai" || connection.vendor === "openai" || connection.vendor === "deepseek") return "responses";
@@ -58,7 +61,7 @@ export function routeFor(item: DiscoveredModel, connection: Connection, override
   const root = connection.baseUrl.trim().replace(/\/+$/, "");
   const google = item.googleAuth || id.startsWith("models/") || root.endsWith("/v1beta")
     || /^https:\/\/generativelanguage\.googleapis\.com(\/|$)/i.test(root);
-  const official = officialProtocols(root, id);
+  const official = officialProtocols(root, id, protocols);
   const order = official ?? preferences[preferred(item, connection, google)];
   const declared = protocols.length ? protocols : official;
   const supported = order.filter(p => (!declared || declared.includes(p)) && acceptsModel(p, id));
@@ -75,7 +78,7 @@ export function routeFor(item: DiscoveredModel, connection: Connection, override
 export function protocolOptions(route: ModelRoute, connection: Connection): ModelProtocol[] {
   if (route.protocols) return route.protocols;
   const root = connection.baseUrl.trim().replace(/\/+$/, "");
-  const official = officialProtocols(root, route.id);
+  const official = officialProtocols(root, route.id, route.source === "directory" ? [route.protocol] : []);
   if (route.source === "directory") return !official || official.includes(route.protocol) ? [route.protocol] : [];
   const options = official ?? (Object.keys(protocolLabels) as ModelProtocol[]);
   return options.filter(p => acceptsModel(p, route.id));

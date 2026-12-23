@@ -8,13 +8,14 @@
 
 1. `supported_endpoint_types` 是模型的显式声明。`catalogProtocol` 只是目录格式提示。密钥目录已有声明时，同站公开目录不能扩大候选范围或改变该项的对话分类。
 2. 仅精确匹配原厂地址时采用下文的官方接口范围，并与显式声明取交集。GPT-5-Codex 固定 Responses。自定义站点可以提供原厂未提供的兼容接口，未声明时仅推断一个首选，不凭名字开通其他接口。
-3. 渠道保存原始 ID、首选 `protocol` 和可选的 `protocols`。兼容范围包含首选，顺序由栖舟固定。刷新保留手动首选及缺失的条目，撤回的兼容接口不再作为候选。旧版仅存一项时，重新获取模型并保存即可补齐。单接口在「只看已选」中直接展示，多接口可以改首选。未声明的中转模型可手动指定接口。
+3. 渠道保存原始 ID、首选 `protocol` 和可选的 `protocols`。兼容范围包含首选，顺序由栖舟固定。刷新保留手动首选及缺失的条目。仅缺少接口字段时保留上一次明确的声明，新声明收窄时移除撤回的兼容接口。旧版仅存一项时，重新获取模型并保存即可补齐。单接口在「只看已选」中直接展示，多接口可以改首选。未声明的中转模型可手动指定接口。
 4. 新对话从当前激活渠道选模型，走首选接口。发送过的会话以 Core 保存的路由为准，切换激活渠道不会转走会话。若用户在菜单里选择的模型支持该会话的协议，就沿用这个协议。无法确认协议时恢复原模型或新建对话。
 
 | 使用场景 | 已声明多种协议时优先次序 | 无声明时 |
 | --- | --- | --- |
 | GPT、OpenAI | Responses → Chat → Messages → Gemini | Responses |
 | DeepSeek | Responses → Chat → Messages → Gemini | 官方根地址或 DeepSeek 预设用 Responses，普通中转站用 Chat |
+| GLM、千问 | Responses → Chat → Messages → Gemini | 中转站用 Chat，官方入口按下表选择 |
 | Claude | Messages → Chat → Responses → Gemini | Messages |
 | Gemini | Gemini → Chat → Responses → Messages | Gemini |
 | 未识别的中转别名 | Chat → Responses → Messages → Gemini | Chat |
@@ -29,8 +30,19 @@
 | --- | --- |
 | OpenAI | [官方迁移指南](https://developers.openai.com/api/docs/guides/migrate-to-responses/)推荐 Responses。[GPT-5.2](https://developers.openai.com/api/docs/models/gpt-5.2) 同时支持 Chat 和 Responses，[GPT-5-Codex](https://developers.openai.com/api/docs/models/gpt-5-codex) 只支持后者。标准根地址包含 `/v1`。 |
 | DeepSeek | [Responses](https://api-docs.deepseek.com/guides/responses_api/) 无状态，每轮需带历史。另有 [Chat](https://api-docs.deepseek.com/api/create-chat-completion/) 和 [Messages](https://api-docs.deepseek.com/guides/anthropic_api/)。官方 `/anthropic` 入口用 `/anthropic/v1/messages`，查询仍用同站 [GET /models](https://api-docs.deepseek.com/api/list-models/)。其中 `api_capabilities.anthropic_messages` 描述行为差异，不能当成完整协议列表。 |
+| 智谱开放平台 | [GLM-5.3](https://docs.bigmodel.cn/cn/guide/models/text/glm-5.3) 明列三种接口。GLM-5.4 见 [Chat](https://docs.bigmodel.cn/cn/guide/develop/openai/introduction)、[Responses](https://docs.bigmodel.cn/cn/guide/develop/responses/introduction)、[Messages](https://docs.bigmodel.cn/cn/guide/develop/claude/introduction) 官方示例。GLM-5.2 只启用 Chat 与 Messages。使用 `open.bigmodel.cn` 时首选配置的接口，空根路径首选 Chat。其他未核对的型号仅用所填入口或明确声明。 |
+| 阿里云百炼 | [Chat](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)、[Responses](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-responses)、[Messages](https://help.aliyun.com/zh/model-studio/anthropic-api-messages) 分别有支持清单。`qwen4-max` 三种都支持，`qwen-plus` 支持 Chat 和 Messages，`qwen3.8-omni-flash` 支持 Chat 和 Responses。中国香港工作空间目前仅按前两份文档开放 OpenAI 兼容接口。未列出兼容协议的型号默认 Chat，账号可用性仍取决于地域和授权。 |
 | Anthropic | 首选 [Messages](https://platform.claude.com/docs/en/api/messages/create)。[OpenAI 兼容层](https://platform.claude.com/docs/en/api/openai-sdk.md)用于测试和比较，支持 Chat，不支持 Responses。只有中转站明确提供 Responses 时才可能走该兼容路径。 |
 | Google | [原生 GenerateContent](https://ai.google.dev/api/generate-content) 支持流式与非流式。[OpenAI 兼容入口](https://ai.google.dev/gemini-api/docs/openai) 的根地址为 `/v1beta/openai`，目录和 Chat 均用 Bearer。Google 推荐新应用采用 [Interactions](https://aistudio.google.com/docs/interactions-overview)，仍支持 GenerateContent。Interactions 默认在服务端存储会话，未在栖舟启用。 |
+
+[同站路径表](../src/features/models/compatibleServices.json)限定可识别的域名和前缀。[型号清单](../src/features/models/compatibleServices.ts)按精确 ID 区分兼容范围。Coding Plan、其他主机和反向代理的自定义前缀均沿用其自身契约。
+
+| 服务 | 获取目录 | Chat 根路径 | Responses 根路径 | Messages 根路径 |
+| --- | --- | --- | --- | --- |
+| 智谱开放平台 | 尝试 `/api/paas/v4/models`，未提供时手动填写模型 ID | `/api/paas/v4` | `/api/v1` | `/api/anthropic/v1` |
+| 阿里云百炼 | [GET /api/v1/models](https://help.aliyun.com/zh/model-studio/list-models)，按 `capabilities=TG` 分页读取 `output.models[].model` | `/compatible-mode/v1` | `/compatible-mode/v1` | `/apps/anthropic/v1` |
+
+百炼的 Messages 接口本身没有模型列表。工作空间和地域保持不变，获取模型单独走目录路径。Chat 和 Responses 使用同一个根路径时，能用 Responses 的型号优先使用 Responses。指定 Messages 根路径时，支持该接口的型号优先用 Messages。
 
 ## 高级设置与请求字段
 
@@ -42,7 +54,9 @@
 | [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) | `reasoning_effort` 与 `verbosity` 都在顶层。根据[推理指南](https://developers.openai.com/api/docs/guides/reasoning/)，GPT-6.3 Astra 在 Chat 支持 low、medium、high、xhigh，Responses 还支持 max。 | 只对已核对的型号提供强度。SDK 把显式选择映射为 `reasoning_effort`。不透传 Responses 摘要、详细程度或服务层级。 |
 | [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/effort) | `output_config.effort` 控制生成投入。Sonnet 5.6 和 Opus 5.6 支持 low、medium、high、xhigh、max。Opus 和 Sonnet 4.6 不支持 xhigh。 | 在转换后写入该字段并保留输出格式。让模型处理[自适应思考](https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive)，不代填 `thinking.budget_tokens`。 |
 | [Gemini GenerateContent](https://ai.google.dev/api/generate-content) | [思考等级表](https://ai.google.dev/gemini-api/docs/thinking)按型号区分。3 Pro Preview 仅 low、high，3 Flash Preview 还支持 minimal、medium。 | 通过 SDK 映射到 `generationConfig.thinkingConfig.thinkingLevel`。不将等级换算为 2.5 系列的 `thinkingBudget`，不启用 Interactions。 |
-| DeepSeek Flash、V4 Pro | [Responses 说明](https://api-docs.deepseek.com/guides/responses_api/)中摘要与详细程度不生效，服务层级不支持。[思考模式](https://api-docs.deepseek.com/guides/thinking_mode/)说明 Chat 和 Messages 的不同字段。 | 只显示强度。Chat 和 Messages 取 low、high、max。Responses 优先取 Core，缺元数据时提供 none、low、high、max。 |
+| DeepSeek Flash、V4 Pro | [Responses 说明](https://api-docs.deepseek.com/guides/responses_api/)中摘要与详细程度不生效，服务层级不支持。[思考模式](https://api-docs.deepseek.com/guides/thinking_mode/)说明 Chat 和 Messages 的不同字段。 | 只显示强度。Chat 和 Messages 取 low、high、max。Responses 优先取 Core，缺元数据时提供 none、low、high、max。百炼的 `deepseek-v4-pro` 只区分 high 和 max，Responses 另可选 none。 |
+| GLM | 智谱[思考模式](https://docs.bigmodel.cn/cn/guide/capabilities/thinking)中 GLM-5.3、5.4 及 5.3 Flash、FlashX 的 Chat 区分 low、high、max，5.2 用 none、high、max。智谱 [Responses](https://docs.bigmodel.cn/api-reference/response/创建-response) 将 low、medium 映射为 high，将 xhigh 映射为 max。 | 智谱 Responses 仅列 high、max，Messages 使用默认值。百炼 GLM-5.3 三种接口都提供 low、high、max。百炼 GLM-5.2 提供 high、max，Responses 另可选 none。 |
+| 千问 | 百炼 `qwen4-max` 的有效推理档位是 low、high、xhigh，`qwen3.8-max` 和 `qwen3.8-flash` 是 low、medium、xhigh。 | 按精确 ID 提供档位，Chat 与 Responses 另可选 none。GLM 和千问均不展示 GPT 的摘要、详细程度或服务层级控件。 |
 
 非 Responses 的强度以可选 `catalog.models[].effort` 保存在对应渠道的单条路由。选「默认」移除此覆盖。同协议刷新保留，改协议后清除。旧配置未声明时不新增请求参数。兼容接口不继承首选接口的强度。切换会话不会把 Core 上一轮的强度当作该路由的显式配置。更改路由参数需重启兼容组件，普通选模不重启。见[请求回归](../bridge/switch_test.go)与[验证边界](status/testing-release-status.md#多协议验证)。
 
@@ -71,5 +85,5 @@
 ## 更新和扩展
 
 1. [go.mod](../bridge/go.mod) 和 go.sum 锁定 SDK。升级前比较目标标签的 `sdk/translator` 和对应的 `internal/translator`，检查请求封装、工具增量、终止事件和新增的存储默认值。仅使用 SDK 的公开入口。
-2. 接入已有协议的厂商时，集中更新 [官方服务范围](../src/features/models/modelProtocols.ts)、[路径与鉴权](../bridge/protocols.go)及对应契约测试。新增推理协议时同步 [Rust 枚举](../src-tauri/src/config/gateway.rs)、[前端类型](../src/features/models/types.ts)、目录识别、偏好和 Go 协议表。核对旧客户端读取新配置的行为，避免靠改名复用旧协议 ID。
+2. 接入已有协议的厂商时，先核对模型和地域范围。同站鉴权相同、路径不同的服务只需更新[路径表](../src/features/models/compatibleServices.json)、[型号与参数](../src/features/models/compatibleServices.ts)及对应契约测试。鉴权方式不同再调整[协议表](../bridge/protocols.go)。新增推理协议时同步 [Rust 枚举](../src-tauri/src/config/gateway.rs)、[前端类型](../src/features/models/types.ts)、目录识别、偏好和 Go 协议表。核对旧客户端读取新配置的行为，避免靠改名复用旧协议 ID。
 3. 跑 `pnpm test:quality`，其中 [Go 契约](../bridge/protocols_test.go)查路径、鉴权和 SDK 注册，[真实 Core 探针](../tests/scripts/probe-model-bridge.mjs)使用本地模拟上游。验证同名模型、并发、流中断、工具结果及冷恢复。实站计费测试另行授权。对照[验收边界](status/testing-release-status.md#多协议验证)后再决定升级。失败时回退依赖和同批适配改动并重新构建。

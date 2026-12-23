@@ -95,7 +95,7 @@ pub async fn generate_thread_title(
         Some(pair) => pair,
         None => {
             let key = key_for_destination(&app, &channel.id, &channel.base_url)?;
-            (channel.base_url, key)
+            (crate::config::gateway::responses_root(&channel.base_url), key)
         }
     };
     let url = format!("{}/responses", base.trim_end_matches('/'));

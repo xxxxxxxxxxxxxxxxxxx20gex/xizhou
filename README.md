@@ -81,7 +81,9 @@
 
 **目录和权限**　部分中转站会按密钥分组返回不同的模型。栖舟会为支持的站点补充公开目录。获取目录不会发送推理请求，也无法验证每个模型的调用权限。若调用返回 403 或 404，请核对密钥分组、模型 ID 和服务地址。标为「非对话」的模型可查看，无法选为对话模型。生图等用法见[技能](#技能)。
 
-**自动选协议**　栖舟按中转站声明的接口选择。GPT 和支持 Responses 的 DeepSeek 优先走 Responses，Claude 优先用 Messages，Gemini 优先用原生接口。只提供 Chat Completions 的站点会用 Chat。详见[厂商接口与兼容地址](docs/model-protocols.md#原厂接口依据)。
+**直连智谱或百炼**　在「自定义网关」中填写官方服务地址，例如智谱 `https://open.bigmodel.cn/api/paas/v4` 或百炼工作空间的 `https://<工作空间 ID>.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`。栖舟按型号切换同站接口。智谱若未提供模型目录，可直接输入完整模型 ID。使用中转站时保留原地址。
+
+**自动选协议**　栖舟按中转站声明的接口选择。GPT、DeepSeek、GLM 和千问在中转站提供 Responses 时优先使用它，Claude 优先用 Messages，Gemini 优先用原生接口。只提供 Chat Completions 的站点会用 Chat。详见[厂商接口与兼容地址](docs/model-protocols.md#原厂接口依据)。
 
 **同一模型支持多个接口时**　新对话使用首选接口，已有对话沿用原协议。在「编辑渠道 → 只看已选」中，点协议名称可更改首选项或修正未声明协议的别名。旧配置点「获取模型」并保存，即可补齐上游声明的接口。刷新保留已选模型、默认项和手动指定的协议。
 

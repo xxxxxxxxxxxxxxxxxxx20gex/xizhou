@@ -95,6 +95,36 @@ fn compatibility_catalogs_keep_their_own_path_and_auth_scheme() {
             "/models",
         ),
         ("https://api.deepseek.com", Protocol::Responses, "/models"),
+        (
+            "https://open.bigmodel.cn/api/anthropic",
+            Protocol::Chat,
+            "/api/paas/v4/models",
+        ),
+        (
+            "https://open.bigmodel.cn/api/v1",
+            Protocol::Chat,
+            "/api/paas/v4/models",
+        ),
+        (
+            "https://open.bigmodel.cn/api/coding/paas/v4",
+            Protocol::Responses,
+            "/api/coding/paas/v4/models",
+        ),
+        (
+            "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1",
+            Protocol::Chat,
+            "/api/v1/models",
+        ),
+        (
+            "https://ws-test.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+            Protocol::Chat,
+            "/api/v1/models",
+        ),
+        (
+            "https://other.example/apps/anthropic",
+            Protocol::Responses,
+            "/apps/anthropic/models",
+        ),
         ("https://api.openai.com", Protocol::Responses, "/v1/models"),
         (
             "https://example.test/anthropic",
@@ -104,7 +134,7 @@ fn compatibility_catalogs_keep_their_own_path_and_auth_scheme() {
     ] {
         let (catalog, actual) = directory_target(root);
         assert_eq!(actual, protocol);
-        let endpoint = reqwest::Url::parse(&models_endpoint(catalog, actual).unwrap()).unwrap();
+        let endpoint = reqwest::Url::parse(&models_endpoint(&catalog, actual).unwrap()).unwrap();
         assert_eq!(endpoint.path(), path);
     }
 }

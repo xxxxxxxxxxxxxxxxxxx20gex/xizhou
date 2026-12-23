@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
+	"os"
 	"testing"
 )
 
@@ -58,6 +60,37 @@ func TestSDKAndProtocolContracts(t *testing.T) {
 		for _, key := range []string{"Authorization", "X-Api-Key", "X-Goog-Api-Key"} {
 			if (h.Get(key) != "") != (tc.header == key) {
 				t.Errorf("wrong %s header for %s", key, tc.name)
+			}
+		}
+	}
+}
+
+func TestOfficialServicePaths(t *testing.T) {
+	// Exercise the same relative paths the host sends to the bridge.
+	var services map[string]struct{ Paths map[string]string }
+	data, err := os.ReadFile("../src/features/models/compatibleServices.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &services); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, host, chat, responses, messages string }{
+		{"bigmodel", "https://open.bigmodel.cn", "/api/paas/v4/chat/completions", "/api/v1/responses", "/api/anthropic/v1/messages"},
+		{"bailian", "https://ws-test.cn-beijing.maas.aliyuncs.com", "/compatible-mode/v1/chat/completions", "/compatible-mode/v1/responses", "/apps/anthropic/v1/messages"},
+	} {
+		paths := services[tc.name].Paths
+		b, err := newBridge(config{Channels: []channel{{
+			BaseURL: tc.host + paths["responses"], ProtocolPaths: paths, Key: "fixture", Prefix: "xz-official/",
+			Models: []route{{ID: "glm-5.3", Protocol: "responses", Protocols: []string{"responses", "chat", "claude"}}},
+		}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for protocol, expected := range map[string]string{"chat": tc.chat, "responses": tc.responses, "claude": tc.messages} {
+			target := b.routes["xz-official."+protocol+"/glm-5.3"]
+			if got := protocols[protocol].endpoint(target, true); got != tc.host+expected {
+				t.Errorf("%s %s: got %s", tc.name, protocol, got)
 			}
 		}
 	}

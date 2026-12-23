@@ -1,7 +1,10 @@
 use serde::Serialize;
 use std::time::Duration;
 
-use crate::config::{gateway::Protocol, key_for_destination};
+use crate::config::{
+    gateway::{self, Protocol},
+    key_for_destination,
+};
 use directory::Directory;
 mod directory;
 #[cfg(test)]
@@ -107,21 +110,24 @@ pub async fn test_channel_connection(
 }
 
 // The catalog endpoint and the inference protocol are separate contracts.
-fn directory_target(base: &str) -> (&str, Protocol) {
+fn directory_target(base: &str) -> (String, Protocol) {
+    if let Some((service, origin)) = gateway::compatible_service(base) {
+        return (format!("{origin}{}", service.catalog), Protocol::Chat);
+    }
     match base {
-        "https://generativelanguage.googleapis.com/v1beta/openai" => (base, Protocol::Chat),
+        "https://generativelanguage.googleapis.com/v1beta/openai" => (base.into(), Protocol::Chat),
         _ if base.ends_with("/v1beta")
             || base.starts_with("https://generativelanguage.googleapis.com/")
             || base == "https://generativelanguage.googleapis.com" =>
         {
-            (base, Protocol::Gemini)
+            (base.into(), Protocol::Gemini)
         }
         _ if base.starts_with("https://api.anthropic.com/")
             || base == "https://api.anthropic.com" =>
         {
-            (base, Protocol::Claude)
+            (base.into(), Protocol::Claude)
         }
-        _ => (crate::config::gateway::openai_root(base), Protocol::Responses),
+        _ => (gateway::responses_root(base), Protocol::Responses),
     }
 }
 
@@ -132,7 +138,7 @@ async fn discover(base: &str, key: &str) -> Result<ChannelProbeReport, String> {
     let client = client()?;
     let first = fetch_directory(
         &client,
-        models_endpoint(catalog, native)?,
+        models_endpoint(&catalog, native)?,
         key,
         native,
         started,
@@ -210,6 +216,10 @@ async fn fetch_directory(
     protocol: Protocol,
     started: std::time::Instant,
 ) -> Result<ChannelProbeReport, String> {
+    let paged = endpoint
+        .strip_suffix("/models")
+        .and_then(gateway::compatible_service)
+        .is_some_and(|(service, _)| service.paged_catalog);
     let mut directory = Directory::default();
     let mut total = 0;
     let mut cursor: Option<String> = None;
@@ -219,7 +229,12 @@ async fn fetch_directory(
             .checked_sub(started.elapsed())
             .ok_or("获取模型超时，请稍后重试。")?;
         let mut url = reqwest::Url::parse(&endpoint).map_err(|_| "模型目录地址无效。")?;
-        if let Some(value) = cursor.as_deref() {
+        if paged {
+            url.query_pairs_mut()
+                .append_pair("capabilities", "TG")
+                .append_pair("page_size", "100")
+                .append_pair("page_no", cursor.as_deref().unwrap_or("1"));
+        } else if let Some(value) = cursor.as_deref() {
             let parameter = match protocol {
                 Protocol::Gemini => "pageToken",
                 Protocol::Claude => "after_id",

@@ -1,4 +1,5 @@
 import type { Model } from "../../generated/app-server/v2/Model";
+import { compatibleEfforts } from "./compatibleServices";
 import type { ModelProtocol } from "./types";
 
 // Exact upstream IDs only. A relay alias does not establish parameter support.
@@ -12,9 +13,14 @@ const gemini: Record<string, string[]> = {
   "gemini-3.1-pro-preview": standard, "gemini-3-flash-preview": flash, "gemini-3-pro-preview": ["low", "high"],
 };
 
-export function modelPreferences(protocol: ModelProtocol, id: string, model?: Model) {
+export function modelPreferences(protocol: ModelProtocol, id: string, model?: Model, root = "") {
   const deepSeek = id === "deepseek-flash" || id === "deepseek-v4-pro";
   const responses = protocol === "responses";
+  const compatible = compatibleEfforts(root, id, protocol);
+  if (compatible) {
+    const efforts = responses && model ? model.supportedReasoningEfforts.map(option => option.reasoningEffort) : compatible;
+    return { efforts, tiers: [], summary: false, verbosity: false };
+  }
   let efforts: string[] = [];
   if (responses) {
     efforts = model?.supportedReasoningEfforts.map(option => option.reasoningEffort) ?? [];

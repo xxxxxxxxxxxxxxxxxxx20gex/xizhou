@@ -39,6 +39,12 @@ func bearer(h http.Header, d destination) { h.Set("Authorization", "Bearer "+d.K
 // service roots have known sibling paths. Relay prefixes and IDs are opaque.
 func (ch *channel) destination(m route) destination {
 	root := ch.BaseURL
+	if path := ch.ProtocolPaths[m.Protocol]; path != "" {
+		// The host and credential always come from the validated channel.
+		u, _ := url.Parse(root)
+		u.Path, u.RawPath = path, ""
+		root = u.String()
+	}
 	switch root {
 	case "https://generativelanguage.googleapis.com", "https://generativelanguage.googleapis.com/v1",
 		"https://generativelanguage.googleapis.com/v1beta", "https://generativelanguage.googleapis.com/v1beta/openai":

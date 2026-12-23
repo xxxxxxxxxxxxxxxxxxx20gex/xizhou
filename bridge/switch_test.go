@@ -65,10 +65,15 @@ func TestModelSwitchScopesReasoningToResponses(t *testing.T) {
 }
 
 func TestExplicitRouteEffort(t *testing.T) {
-	for protocol, field := range map[string]string{
-		"claude": "output_config.effort", "chat": "reasoning_effort", "gemini": "generationConfig.thinkingConfig.thinkingLevel",
+	for _, tc := range []struct{ protocol, field, effort string }{
+		{"claude", "output_config.effort", "high"},
+		{"claude", "output_config.effort", "xhigh"},
+		{"chat", "reasoning_effort", "high"},
+		{"chat", "reasoning_effort", "max"},
+		{"chat", "reasoning_effort", "none"},
+		{"gemini", "generationConfig.thinkingConfig.thinkingLevel", "high"},
 	} {
-		t.Run(protocol, func(t *testing.T) {
+		t.Run(tc.protocol+"/"+tc.effort, func(t *testing.T) {
 			seen := make(chan []byte, 1)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				data, _ := io.ReadAll(r.Body)
@@ -76,7 +81,7 @@ func TestExplicitRouteEffort(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 			}))
 			defer server.Close()
-			b, err := newBridge(config{Channels: []channel{{BaseURL: server.URL + "/v1", Key: "fixture", Models: []route{{ID: "demo", Protocol: protocol, Effort: "high"}}}}})
+			b, err := newBridge(config{Channels: []channel{{BaseURL: server.URL + "/v1", Key: "fixture", Models: []route{{ID: "demo", Protocol: tc.protocol, Effort: tc.effort}}}}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -88,11 +93,11 @@ func TestExplicitRouteEffort(t *testing.T) {
 				if err := json.Unmarshal(data, &value); err != nil {
 					t.Fatal(err)
 				}
-				for _, part := range strings.Split(field, ".") {
+				for _, part := range strings.Split(tc.field, ".") {
 					object, _ := value.(map[string]any)
 					value = object[part]
 				}
-				if value != "high" || strings.Contains(string(data), "budget_tokens") || strings.Contains(string(data), "service_tier") || strings.Contains(string(data), "verbosity") {
+				if value != tc.effort || strings.Contains(string(data), "budget_tokens") || strings.Contains(string(data), "service_tier") || strings.Contains(string(data), "verbosity") {
 					t.Errorf("unexpected upstream body %s", data)
 				}
 			default:
