@@ -8,7 +8,7 @@
 
 1. `supported_endpoint_types` 是模型的显式声明。`catalogProtocol` 只是目录格式提示。密钥目录已有声明时，同站公开目录不能扩大候选范围或改变该项的对话分类。
 2. 仅精确匹配原厂地址时采用下文的官方接口范围，并与显式声明取交集。GPT-5-Codex 固定 Responses。自定义站点可以提供原厂未提供的兼容接口，未声明时仅推断一个首选，不凭名字开通其他接口。
-3. 渠道保存原始 ID、首选 `protocol` 和可选的 `protocols`。兼容范围包含首选，顺序由栖舟固定。刷新保留手动首选及缺失的条目。仅缺少接口字段时保留上一次明确的声明，新声明收窄时移除撤回的兼容接口。旧版仅存一项时，重新获取模型并保存即可补齐。在编辑页或选模页的「已选」中，单接口直接展示，多接口可用下拉框修改首选。未声明的中转模型可手动指定接口。
+3. 渠道保存原始 ID、首选 `protocol` 和可选的 `protocols`。兼容范围包含首选，顺序由栖舟固定。刷新保留手动首选及缺失的条目。仅缺少接口字段时保留上一次明确的声明，新声明收窄时移除撤回的兼容接口。若手动首选本身被撤回，见[已知的菜单限制](status/model-config-status.md#风险与验证)。旧版仅存一项时，重新获取模型并保存即可补齐。在编辑页或选模页的「已选」中，单接口直接展示，多接口可用下拉框修改首选。未声明的中转模型可手动指定接口。
 4. 新对话从当前激活渠道选模型，走首选接口。发送过的会话以 Core 保存的路由为准，切换激活渠道不会转走会话。若用户在菜单里选择的模型支持该会话的协议，就沿用这个协议。无法确认协议时恢复原模型或新建对话。
 
 | 使用场景 | 已声明多种协议时优先次序 | 无声明时 |
@@ -58,7 +58,7 @@
 | GLM | 智谱[思考模式](https://docs.bigmodel.cn/cn/guide/capabilities/thinking)中 GLM-5.3、5.4 及 5.3 Flash、FlashX 的 Chat 区分 low、high、max，5.2 用 none、high、max。智谱 [Responses](https://docs.bigmodel.cn/api-reference/response/创建-response) 将 low、medium 映射为 high，将 xhigh 映射为 max。 | 智谱 Responses 仅列 high、max，Messages 使用默认值。百炼 GLM-5.3 三种接口都提供 low、high、max。百炼 GLM-5.2 提供 high、max，Responses 另可选 none。 |
 | 千问 | 百炼 `qwen4-max` 的有效推理档位是 low、high、xhigh，`qwen3.8-max` 和 `qwen3.8-flash` 是 low、medium、xhigh。 | 按精确 ID 提供档位，Chat 与 Responses 另可选 none。GLM 和千问均不展示 GPT 的摘要、详细程度或服务层级控件。 |
 
-非 Responses 的强度以可选 `catalog.models[].effort` 保存在对应渠道的单条路由。选「默认」移除此覆盖。同协议刷新保留，改协议后清除。旧配置未声明时不新增请求参数。兼容接口不继承首选接口的强度。切换会话不会把 Core 上一轮的强度当作该路由的显式配置。更改路由参数需重启兼容组件，普通选模不重启。见[请求回归](../bridge/switch_test.go)与[验证边界](status/testing-release-status.md#多协议验证)。
+非 Responses 的强度以可选 `catalog.models[].effort` 保存在对应渠道的单条路由。选「默认」移除此覆盖。同协议刷新保留，改协议后清除。旧配置未声明时不新增请求参数。兼容接口不继承首选接口的强度。切换会话不会把 Core 上一轮的强度当作该路由的显式配置。更改路由参数需重启兼容组件，普通选模不重启。见[请求回归](../bridge/switch_test.go)与[验证边界](verification/model-routing.md)。
 
 ## 转换与传输
 
@@ -86,4 +86,4 @@
 
 1. [go.mod](../bridge/go.mod) 和 go.sum 锁定 SDK。升级前比较目标标签的 `sdk/translator` 和对应的 `internal/translator`，检查请求封装、工具增量、终止事件和新增的存储默认值。仅使用 SDK 的公开入口。
 2. 接入已有协议的厂商时，先核对模型和地域范围。同站鉴权相同、路径不同的服务只需更新[路径表](../src/features/models/compatibleServices.json)、[型号与参数](../src/features/models/compatibleServices.ts)及对应契约测试。鉴权方式不同再调整[协议表](../bridge/protocols.go)。新增推理协议时同步 [Rust 枚举](../src-tauri/src/config/gateway.rs)、[前端类型](../src/features/models/types.ts)、目录识别、偏好和 Go 协议表。核对旧客户端读取新配置的行为，避免靠改名复用旧协议 ID。
-3. 跑 `pnpm test:quality`，其中 [Go 契约](../bridge/protocols_test.go)查路径、鉴权和 SDK 注册，[真实 Core 探针](../tests/scripts/probe-model-bridge.mjs)使用本地模拟上游。验证同名模型、并发、流中断、工具结果及冷恢复。实站计费测试另行授权。对照[验收边界](status/testing-release-status.md#多协议验证)后再决定升级。失败时回退依赖和同批适配改动并重新构建。
+3. 跑 `pnpm test:quality`，其中 [Go 契约](../bridge/protocols_test.go)查路径、鉴权和 SDK 注册，[真实 Core 探针](../tests/scripts/probe-model-bridge.mjs)使用本地模拟上游。验证同名模型、并发、流中断、工具结果及冷恢复。实站计费测试另行授权。对照[验收边界](verification/model-routing.md)后再决定升级。失败时回退依赖和同批适配改动并重新构建。

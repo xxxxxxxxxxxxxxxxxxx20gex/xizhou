@@ -130,4 +130,13 @@ Debug 和 Release 默认将[仓库素材](../../../bundled/desktop-pets)按精�
 
 ## 维护与验证
 
-[入口](DesktopPet.tsx)按[插件开发规范](../../../docs/plugin-development.md)注册播放器和悬浮窗。[管理页](PetPage.tsx)由宿主按需加载。试用与工坊通过弱引用复用同一张内置基础图集；自定义帧和时序不写回共享图集。[PNG 编码](spritePng.worker.ts)在随包的同源 Worker 中执行，成功、失败或超时后释放。运行 `pnpm exec vitest run src/features/desktopPet src/plugins tests/plugins`、`pnpm rust:check` 和[浏览器桌宠检查](../../../tests/scripts/README.md)。Debug 另验主窗选图、拖放、两窗同步、单独关闭和退出后恢复显示偏好。
+按改动选择入口，运行条件和用户操作见[工坊](#桌宠工坊)及[播放与互动](#播放与互动)。
+
+| 改动 | 维护入口与不变量 |
+| --- | --- |
+| 视图与编辑 | [管理页](PetPage.tsx)按需加载[工坊](workshop/Workshop.tsx)，进入工坊暂停管理页预览。草稿和启用方案都读取成功才开放编辑。切走保留编排，暂停预览。保存或确认期间暂缓应用结果。 |
+| 动作与调度 | [调度器](workshop/useWorkflow.ts)管理已绑定手势、任务和优先级，[播放器](PetPlayer.tsx)接管未绑定的手势。动作链运行时使用启动快照。调整交互需同时复测 GIF、精灵图和工坊绑定。 |
+| 素材与轮换 | [候选](dogLife.ts)与动作说明共用双狗选图规则，[轮换](usePetRotation.ts)分离任务阶段与日常计时。重复导入无新增时不刷新悬浮窗。 |
+| 引用与分享 | [方案](workshop/plans.ts)共用引用表，启用检查参与调度的链，分享检查全部链。 |
+
+[入口](DesktopPet.tsx)按[插件开发规范](../../../docs/plugin-development.md)注册播放器和悬浮窗。[管理页](PetPage.tsx)由宿主按需加载。试用与工坊通过弱引用复用同一张内置基础图集；自定义帧和时序不写回共享图集。[PNG 编码](spritePng.worker.ts)在随包的同源 Worker 中执行，成功、失败或超时后释放。运行 `pnpm exec vitest run src/features/desktopPet src/plugins tests/plugins`、`pnpm rust:check` 和[浏览器桌宠检查](../../../tests/scripts/README.md)。Debug 另验主窗选图、拖放、两窗同步、单独关闭和退出后恢复显示偏好。 [专项覆盖与未验范围](../../../docs/verification/desktop-pet.md)。

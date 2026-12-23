@@ -28,4 +28,4 @@
 
 ## 关联状态文档
 
-[个人插件](../status/agent-capabilities-status.md#个人插件) · [协议](../status/protocol-status.md) · [验证边界](../status/testing-release-status.md#内核与技能)
+[个人插件](../status/agent-capabilities-status.md#个人插件) · [协议](../status/protocol-status.md) · [验证边界](../verification/extensions.md#原生插件安装与按需选择)

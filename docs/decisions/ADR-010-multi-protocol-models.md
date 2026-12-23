@@ -24,4 +24,4 @@ Core 已能保存每轮所用模型。沿用这一身份可以恢复历史，也
 
 ## 关联状态文档
 
-[模型配置](../status/model-config-status.md) · [运行时](../status/runtime-status.md) · [多协议验证](../status/testing-release-status.md#多协议验证)
+[模型配置](../status/model-config-status.md) · [运行时](../status/runtime-status.md) · [多协议验证](../verification/model-routing.md)

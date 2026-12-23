@@ -8,11 +8,11 @@
 - 安装、配置或恢复数据：[v0.5.0 安装版指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.5.0/README.md) · [开发版快速开始](../README.md#快速开始) · [默认路径与隔离](../README.md#默认路径与隔离) · [Windows 安装兼容](../src-tauri/installer/README.md)。
 - 换机开发、更新内核或准备发布：[从源码运行](../README.md#从源码运行) · [升级内核](../README.md#升级内核) · [发布 Windows 安装包](../README.md#发布-windows-安装包)。
 - 接手跨模块工作：[项目总状态](status/PROJECT_STATUS.md)。核对某项能力是否已交付时，分开看[全量门禁结果](status/PROJECT_STATUS.md#完整验证基线)、[专项覆盖与限制](status/testing-release-status.md#专项覆盖与边界)和[发布记录](status/testing-release-status.md#最近发布)。
-- 排查会话问题可从[输入与历史编辑](status/timeline-status.md#输入确认与历史编辑)、[定位与已读](status/timeline-status.md#历史读取与定位)、[待发队列与侧聊](status/workspace-thread-status.md#排队引导与临时侧聊)或[后台提醒](status/ui-shell-status.md#后台任务提醒)进入。复测环境见[对话能力隔离核对](status/testing-release-status.md#对话能力隔离核对)。
-- 规划对话改进：[对话候选工作单](../design-plans/conversation-experience.md)列出 23 项后续方向。
-- 调整模型接入或更新 CLIProxyAPI，先看[原厂支持矩阵与协议升级检查](model-protocols.md)，再核对[模型配置](status/model-config-status.md)和[真实内核探针](status/testing-release-status.md#多协议验证)。
+- 排查会话问题可从[输入与历史编辑](status/timeline-status.md#输入确认与历史编辑)、[定位与已读](status/timeline-status.md#历史读取与定位)、[队列与引导](status/workspace-thread-status.md#排队与引导)、[临时侧聊](status/side-chat-status.md)或[后台提醒](status/ui-shell-status.md#后台任务提醒)进入。复测环境见[对话能力隔离核对](status/testing-release-status.md#对话能力隔离核对)。
+- 规划对话改进：[对话候选工作单](../design-plans/conversation-experience.md)列出待评估的后续方向。
+- 调整模型接入或更新 CLIProxyAPI，先看[原厂支持矩阵与协议升级检查](model-protocols.md)，再核对[模型配置](status/model-config-status.md)和[真实内核探针](verification/model-routing.md)。
 - 修改界面：先读 [DESIGN.md](../DESIGN.md)，再查对应模块和[测试脚本](../tests/scripts/README.md)。设计方案不是验收记录。
-- 开发内置 UI 插件：[通用开发规范与接入示例](plugin-development.md) · [公共类型](../src/plugins/api/index.d.ts)。插件功能文档：[桌宠](../src/features/desktopPet/README.md)。
+- 扩展工作台时，带独立界面的功能看[编译期插件契约](plugin-development.md)和[公共类型](../src/plugins/api/index.d.ts)。让智能体按回合选用能力，查[个人插件](status/agent-capabilities-status.md#个人插件)和[MCP 启动规则](status/mcp-status.md#查询与启动)。
 
 ## 当前状态
 
@@ -22,11 +22,14 @@
 | RPC、事件订阅、连接重置 | [app-server 客户端](status/app-server-client-status.md) |
 | 生成类型、实验能力、兼容门禁 | [协议与生成类型](status/protocol-status.md) |
 | 激活渠道、按站选模、兼容协议、参数和凭据保存 | [模型配置](status/model-config-status.md) · [凭据安全](status/credentials-status.md) |
-| 项目分组、历史回执、队列、侧聊、文件预览 | [工作区与线程](status/workspace-thread-status.md) |
+| 项目分组、历史回执、待发队列与文件预览 | [工作区与线程](status/workspace-thread-status.md) |
+| 侧聊分叉、上下文刷新、选模和标签释放 | [临时侧聊](status/side-chat-status.md) |
 | 消息顺序、编辑、问答、附件和文件统计 | [任务时间线](status/timeline-status.md) · [Diff 与文件变更](status/diff-status.md) |
 | 权限、审批、反向请求 | [审批](status/approvals-status.md) |
-| 个人插件、斜杠命令、Skills 与 MCP | [智能体命令与扩展能力](status/agent-capabilities-status.md) |
-| 桌宠等内置 UI 插件、窗口、设置、草图 | [桌面 UI 壳](status/ui-shell-status.md) |
+| 个人插件、技能、回合引用、命令和目标 | [智能体命令与扩展能力](status/agent-capabilities-status.md) |
+| MCP 启动时机、服务分组、配置与认证 | [MCP 服务](status/mcp-status.md) |
+| 窗口、设置、后台通知、输入和草图 | [桌面 UI 壳](status/ui-shell-status.md) |
+| 内置 UI 插件接入、桌宠工坊和播放 | [宿主契约](plugin-development.md) · [桌宠](../src/features/desktopPet/README.md) |
 | 质量门禁、专项证据、未验收项、发布资产 | [测试与发布](status/testing-release-status.md) |
 
 ## 架构图
@@ -68,7 +71,11 @@
 
 ## 模块状态模板
 
-现有状态文档保持短小，并使用以下字段：
+按维护职责组织。跨模块流程在入口说明调用条件和结果，细节链接到负责实现的模块。架构决策归 ADR，插件规则归插件 README。一个主题有独立的调用方、生命周期和验证方法时再单列。
+
+专项证据按[验收范围](status/testing-release-status.md#专项覆盖与边界)归入 `verification/` 对应主题。同一场景用新结论替换旧描述，保留会影响判断的环境差异、限制和必要对照。模块状态只留定向检查入口。新增独立专题时更新直属导航。
+
+状态文档使用以下字段。
 
 ```markdown
 # <模块名>状态

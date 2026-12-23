@@ -28,7 +28,7 @@
 
 - [普通消息与计划](../../src/features/runtime/useTurnExecution.ts)通过输入校验后，时间线和底部输入框同时出现。内核连接、建会话及权限核对期间仅显示本地消息和提交状态，目标激活仍走独立路径。
 - 主会话和侧聊共用[回合合并逻辑](../../src/features/runtime/turnReconciliation.ts)。新输入以 `clientUserMessageId` 对应 Core `userMessage.clientId`，不按文本去重。创建会话只继承匹配本次 ID 的占位，确认后按 ID 原位替换，避免排到先到的工具活动之后。旧历史可没有 ID。权限不符时不发送，失败只撤回未确认占位，按[草稿归属](workspace-thread-status.md#目录与历史)回填。
-- 引导在等待连接或 `turn/steer` 时即显示“等待处理”，按实际接收顺序确认。其他用户事件不清除占位；回合结束仍未确认时标为“尚未确认接收”。失败只移除该本地占位，保留重试入口，重新加载以 Core 历史为准。排队撤回见[项目与线程](workspace-thread-status.md#排队引导与临时侧聊)。
+- 引导在等待连接或 `turn/steer` 时即显示“等待处理”，按实际接收顺序确认。其他用户事件不清除占位；回合结束仍未确认时标为“尚未确认接收”。失败只移除该本地占位，保留重试入口，重新加载以 Core 历史为准。排队撤回见[项目与线程](workspace-thread-status.md#排队与引导)。
 - 用户消息单列插件引用，复制正文不带插件地址。末回合结束且只有一条用户输入时可编辑。提交前校验正文及附件路径的字节数。[回退前](../../src/features/runtime/useThreadRevert.ts)按新回合规则复核所选插件和技能，允许重新选择上一轮按需排除的包。
 - `thread/revert` 用返回的元数据和游标刷新历史，与 `thread/reverted` 合并处理。切换、重置或新回合使旧响应失效。操作标识决定谁能释放提交状态，读取版本只决定能否应用历史。回退失败保留编辑草稿。回退成功后刷新或重发失败会清除旧编辑目标并保留草稿，此时原回合已移除。回退不撤销文件修改。
 - `AsyncQuestionCard` 允许选项或自由输入，提交时锁定，失败保留答案。经 send／steer 发送 `send_user_message_question_reply`，`questionItemId` 包含工具名、消息 ID 和问题索引。只用已确认的历史消息按 ID 恢复已答状态，不从乐观占位或旧纯文本推断。气泡展示答案而非协议封装。

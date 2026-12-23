@@ -19,7 +19,7 @@
 - 连接按进程代际隔离。发送 `initialized` 后复核进程身份与连接状态。握手期间退出则启动失败，保持停止，下次显式启动重新握手。
 - [客户端](../../src/features/runtime/appServerClient.ts)用 `RpcNotSentError` 标识排队前插件校验、执行暂停或连接未就绪导致的本地拦截。`RpcResponseError` 表示收到内核拒绝。传输超时或断开时无法判定请求是否执行。
 - 普通分叉先取元数据再分页，回退复用响应和游标并合并通知加载。旧历史例外见[协议状态](protocol-status.md)，消息 ID、占位和编辑见[时间线](timeline-status.md#输入确认与历史编辑)。
-- `xizhou-side-chat` 不加入主会话自动退订集合，但参与全局运行状态跟踪。按 Thread ID 将增量、过程与生命周期事件分发到保留的侧聊，包括隐藏侧聊。完成不刷新主历史；删除通知与 RPC 回调幂等清理。保留和释放条件见[项目与线程](workspace-thread-status.md#排队引导与临时侧聊)。
+- `xizhou-side-chat` 不加入主会话自动退订集合，但参与全局运行状态跟踪。按 Thread ID 将增量、过程与生命周期事件分发到保留的侧聊，包括隐藏侧聊。完成不刷新主历史；删除通知与 RPC 回调幂等清理。保留和释放条件见[侧聊生命周期](side-chat-status.md)。
 - 剪贴板图片经 `save_pasted_image` 存到 `CODEX_HOME/attachments`，以 `localImage` 发送，预览按需用 `fs/readFile`。恢复、读取和分页时仅重定位已迁移来源下的 `attachments/pasted-时间戳` 图片，不改项目引用或磁盘消息。托管图片保留 `fileId`，不下载到本地。
 
 ## 模型提示
@@ -29,7 +29,7 @@
 
 ## 风险与验证
 
-- 2026-12-18，模拟传输验证插件工具序列化、跨回合拒绝、取消、断开及回收；真实内核和模型编辑见[插件专项](testing-release-status.md#工作台与插件)。
+- 2026-12-18，模拟传输验证插件工具序列化、跨回合拒绝、取消、断开及回收；真实内核和模型编辑见[插件专项](../verification/extensions.md)。
 - 已知问题：没有自动重连、请求级取消和历史附件自动清理；未触发真实网关安全缓冲或重路由。
 - 下一步：优先增加断线后的可控恢复，保持 Skills 和 MCP 的薄管理边界。
 - 验证证据：2026-12-17，Vitest 校验握手身份、主会话与侧聊上下文和订阅归属；`runtime:probe-protocol` 与 `runtime:probe-upgrade` 使用隔离 Core 和模拟网关验证新身份握手、侧聊保留、队列及冷恢复，未发起真实模型请求。

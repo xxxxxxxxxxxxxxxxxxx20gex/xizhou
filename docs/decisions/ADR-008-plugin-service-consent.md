@@ -6,7 +6,7 @@
 
 ## 背景
 
-[隔离验证](../status/testing-release-status.md#内核与技能)发现，原版内核可在首条消息前启动插件服务，最后一个会话退订后也可能继续驻留。按回合过滤工具目录不能充当进程授权。
+[隔离验证](../verification/extensions.md#原生插件安装与按需选择)发现，原版内核可在首条消息前启动插件服务，最后一个会话退订后也可能继续驻留。按回合过滤工具目录不能充当进程授权。
 
 ## 决策
 
@@ -24,4 +24,4 @@
 
 ## 关联状态文档
 
-[个人插件](../status/agent-capabilities-status.md#个人插件) · [安装与选择图](../diagrams/personal-plugins.svg) · [验证边界](../status/testing-release-status.md#内核与技能)
+[个人插件](../status/agent-capabilities-status.md#个人插件) · [安装与选择图](../diagrams/personal-plugins.svg) · [验证边界](../verification/extensions.md#原生插件安装与按需选择)

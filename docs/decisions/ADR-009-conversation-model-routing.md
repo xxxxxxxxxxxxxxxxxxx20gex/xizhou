@@ -29,4 +29,4 @@
 
 ## 关联状态文档
 
-[模型配置](../status/model-config-status.md) · [运行时](../status/runtime-status.md) · [凭据安全](../status/credentials-status.md) · [多协议验证](../status/testing-release-status.md#多协议验证) · [可编辑源图](../diagrams/model-routing.architecture.json)
+[模型配置](../status/model-config-status.md) · [运行时](../status/runtime-status.md) · [凭据安全](../status/credentials-status.md) · [多协议验证](../verification/model-routing.md) · [可编辑源图](../diagrams/model-routing.architecture.json)

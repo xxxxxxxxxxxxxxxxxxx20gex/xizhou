@@ -1,24 +1,24 @@
 # 智能体命令与扩展能力状态
 
-- 模块职责：把 app-server 的 Skill、MCP、上下文压缩、目标、计划和 Review 映射为 Composer `+` 菜单与 `/` 快捷命令体验。
+- 模块职责：管理智能体命令、插件包与技能目录，协调主输入框 `@` 引用、`/` 命令、目标和计划。
 - 当前状态：工作台管理独立 Skill、用户级 MCP 和经确认安装的个人插件包，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
 - 最近变更：带正文的 `/plan` 在查询目标期间保留新编辑，切换会话后不再发送旧请求。
-- 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
-- 最后更新：2026-12-22
+- 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
+- 最后更新：2026-12-23
 
 ## 管理页刷新
 
-[刷新路径图](../diagrams/extension-refresh.svg) · [Archify 源图](../diagrams/extension-refresh.architecture.json) · [回归验证](testing-release-status.md#工作台与插件)
+[刷新路径图](../diagrams/extension-refresh.svg) · [Archify 源图](../diagrams/extension-refresh.architecture.json) · [回归验证](../verification/extensions.md)
 
 - [管理页](../../src/features/commands/SkillManagementPage.tsx)协调标签、搜索、包选择和焦点恢复。[技能读写](../../src/features/commands/useManagedSkills.ts)负责列表、安装、更新和卸载。独立技能和包内成员共用[列表与开关](../../src/features/commands/SkillRows.tsx)，启停统一通过 [useAgentCommands](../../src/features/runtime/useAgentCommands.ts) 写入。
-- [会话](../../src/features/runtime/useAgentSession.ts)分发目录和服务两类刷新信号。[个人插件操作](../../src/features/commands/PluginAssistant.tsx)提交成功时同时通知两者，当前视图只读取所需数据。MCP 通知不会重查已选技能。
+- [会话](../../src/features/runtime/useAgentSession.ts)分发目录和服务两类刷新信号。[个人插件操作](../../src/features/commands/PluginAssistant.tsx)提交成功时同时通知两者，当前视图只读取所需数据。MCP 通知不会重查已选技能。服务启动时机、环境匹配与失败恢复见[MCP 服务](mcp-status.md)。
 
 ## 个人插件
 
 - [主输入框](../../src/features/composer/ComposerMentionMenu.tsx)打开 `@` 时并行读取本地插件目录、技能目录与个人安装记录，键入后在本地检索名称、显示名、说明和别名。空查询先显示[附件入口](ui-shell-status.md#输入反馈与文件操作)，再展示至多四个插件或办公入口和四个独立技能。搜索时最多展示十二个扩展候选，可按显示名选包或直接选包内技能。文件搜索独立防抖，文件名精确匹配优先于技能说明命中。
 - [本地目录](../../src/features/runtime/extensionClient.ts)按完整插件 ID 合并，过滤未安装、未启用或被管理员禁用的记录。显式禁用优先于技能推断。目录未列出某包时，可由启用技能或托管服务记录补齐。输入真实包名可单独引用办公源包。包名完全匹配时整包排在同名技能前。
 - [候选过滤](../../src/features/commands/skillSelection.ts)只保留已启用技能，托管包按会话、项目、全局规则排除禁用项。`@` 还要求托管包有安装记录，含本机服务的包无需技能也可列出。独立 MCP 不参与引用，不查询服务状态。个人组合仍走 `/skills`。
-- [提交](../../src/features/runtime/sessionInput.ts)单个技能时使用 `skill`、原始名称和路径。[行内标签](ui-shell-status.md#输入反馈与文件操作)不追加到消息正文。选包使用 `mention` 和完整 `plugin://包名@来源`，显式选包不逐个附加技能正文。托管包在发送时复核，缺失、禁用或无法验证时拒绝提交。[历史编辑](timeline-status.md#输入确认与历史编辑)按新回合校验。[排队、引导](workspace-thread-status.md#排队引导与临时侧聊)不能临时打开本轮被排除的包。
+- [提交](../../src/features/runtime/sessionInput.ts)单个技能时使用 `skill`、原始名称和路径。[行内标签](ui-shell-status.md#输入反馈与文件操作)不追加到消息正文。选包使用 `mention` 和完整 `plugin://包名@来源`，显式选包不逐个附加技能正文。托管包在发送时复核，缺失、禁用或无法验证时拒绝提交。[历史编辑](timeline-status.md#输入确认与历史编辑)按新回合校验。[排队、引导](workspace-thread-status.md#排队与引导)不能临时打开本轮被排除的包。
 
 - [插件目录](../../src/features/commands/PluginCatalog.tsx)默认打开「系统内置」。个人标签按插件 ID 合并安装记录和内核返回的技能，也列出其他来源插件和个人组合。点击包名查看成员，托管包通过「管理插件」检查更新或卸载。刷新时按 ID 保留详情，确认卸载后回到列表。个人包目录读取失败时，详情提供重试，重新获取记录前不展示旧服务清单或管理入口。
 - 个人插件可包含技能、本机 MCP 或两者。安装和更新含服务的包必须另行确认启动。目录选择不保证进程按需启动或停止，见 [ADR-008](../decisions/ADR-008-plugin-service-consent.md)。
@@ -43,18 +43,6 @@
 - 高德支持地点分页、路线消歧、途经点、避收费及真实底图行程图，不自动核实班次、价格或房态。
 - [通用生图](../../bundled/skills/image-gen/SKILL.md)：命名渠道与默认配置独立，配置不完整不借用其他组或对话密钥。仅无新默认配置且未指定渠道时兼容旧环境变量及其型号路由。普通任务直接交付 PNG，视觉检查按需使用预览，失败不自动重发。支持范围见[调用指南](../../bundled/skills/image-gen/references/cli.md)。
 
-## MCP 配置与运行状态
-
-- 「插件 → MCP」与 `/mcp` 浮窗共用服务器状态和配置表单。MCP 启动状态、OAuth 结果及本地 MCP 配置写入只更新 `mcpRevision`。进入 MCP 标签时读取服务器，按名称过滤。切换标签保留编辑草稿及原始版本，隐藏期间暂停自动刷新状态。取消编辑时释放原始配置快照。退出管理页或切换会话不保留未提交的表单。
-- [连接表单](../../src/features/commands/McpConnectionFields.tsx)使用[配置草稿](../../src/features/extensions/mcpDraft.ts)。STDIO 编辑命令、逐项参数、固定和传递环境变量、工作目录。流式 HTTP 编辑地址、Bearer 来源、固定和引用变量的请求头。切换连接方式保留普通草稿，保存仅提交选定方式的连接字段和原有通用策略。协议版本由[内核协商](protocol-status.md)，独立配置不放宽个人插件的服务限制。
-- [状态读取](../../src/features/runtime/useAgentCommands.ts)在无会话时跳过自动探测，仅显示有效配置层中的名称、用户配置和可读取的托管包服务声明。此列表可能缺少只在运行时注册的服务。手动刷新会重新加载配置并主动发现服务。已有会话在打开面板时[按需恢复订阅](workspace-thread-status.md#目录与历史)，再用 `mcpServerStatus/list` 的 `toolsAndAuthOnly` 列表，展开时才按名称和当前环境请求 `full`，不为查看列表新建会话。
-- 无会话时，[服务行](../../src/features/commands/McpServerRow.tsx)展开只按名称查询。托管包声明没有环境，按服务名和完整插件 ID [匹配唯一注册](../../src/features/extensions/mcpConfig.ts)。列表已指定环境时必须同时匹配该环境。未匹配或结果含糊时提示刷新。OAuth 与资源读取沿用匹配到的 `environmentId`。
-- 只以 `runtimeStatus` 判断连接。未探测的声明显示配置状态，探测无运行状态显示「状态未知」。搜索可匹配服务名和所属插件名。
-- 管理页默认打开「个人」。[配置读取](../../src/features/extensions/mcpConfig.ts)复用 `config/read` 已返回的层，只为分组提取名称。「系统内置」显示 `@openai-primary-runtime` 插件注册，以及仅由有效的随包、系统或管理层声明的共享服务。项目、用户、外部插件、其他环境和来源不明确的注册在「个人」。同名时插件与环境注册独立展示，编辑操作仅绑定用户配置记录。
-- `/mcp` 浮窗合并显示全部来源。工具和资源按需展开，新增或编辑时表单替换列表。浮窗表单独立滚动，底部固定保存和取消。删除需模态确认。
-- MCP 启动提示：启动失败按 Thread、环境和服务器名隔离为 8 秒警告，同一可见失败不延长计时。非失败状态刷新面板并清除对应警告；Runtime 停止清理启动警告。OAuth 结果仍提供反馈。
-- 安全与生命周期：Token 通过系统凭据或环境变量引用，新增/替换 MCP Token 后需在任务结束后重启 Runtime；扩展变更刷新状态，不自动中断任务。凭据写入失败不撤销已写配置，须重新编辑补充 Token；删除凭据失败保留确认框供重试。资源预览累计至 100000 字符即停止拼接，但 RPC 仍先接收完整响应。非模态命令面板不限制焦点，删除确认使用原生模态 dialog。
-
 ## 目标控制
 
 - [计划与目标](../../src/features/composer/useComposerSubmission.ts)共用输入框。进入计划模式前先确认没有活动目标。等待期间若正文、附件、技能或模式变化，保留最新草稿并提示确认后重发。切换会话后忽略原查询的结果和错误。
@@ -64,5 +52,5 @@
 ## 风险与验证
 
 - 已知问题：Images 编辑与多参考图未完成真实服务验收。高德账号权限、配额与干净机器上的外部依赖也未验收。
-- 下一步：核验第三方 MCP OAuth 与系统凭据写入，验证干净 Windows 的随包技能安装。
-- 验证证据：2026-12-22，[输入框回归](../../src/features/app/useAppController.test.tsx)覆盖计划查询期间改文、移除附件、切换会话、重复提交与失败恢复。[工作台与插件](testing-release-status.md#工作台与插件)记录界面与选择器覆盖，[内核与技能](testing-release-status.md#内核与技能)记录真实内核的启停、查询与冷恢复。2026-12-16，隔离 Core 0.177.4 识别 Debug 六个随包技能。两项文档技能和凭证管理分别启停，刷新目录后互不影响。2026-12-15 的更新回归覆盖旧副本确认、本地修改保护、拒绝后重查、备份、失败回移和原路径替换后的启停状态保留。
+- 下一步：核验干净 Windows 的随包技能安装。
+- 验证证据：2026-12-22，[输入框回归](../../src/features/app/useAppController.test.tsx)覆盖计划查询期间改文、移除附件、切换会话、重复提交与失败恢复。[工作台与插件](../verification/extensions.md)记录界面与选择器覆盖，[内核与技能](../verification/extensions.md#mcp-传输与启动)记录真实内核的启停、查询与冷恢复。2026-12-16，隔离 Core 0.177.4 识别 Debug 六个随包技能。两项文档技能和凭证管理分别启停，刷新目录后互不影响。2026-12-15 的更新回归覆盖旧副本确认、本地修改保护、拒绝后重查、备份、失败回移和原路径替换后的启停状态保留。

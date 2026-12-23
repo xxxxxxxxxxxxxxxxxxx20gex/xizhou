@@ -1,23 +1,17 @@
 # 桌面 UI 壳状态
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
-- 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
+- 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
 - 最近变更：选模和渠道编辑逐层返回。高级设置用勾选和底色标记当前回答偏好，保留键盘焦点提示。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-23
 
 ## 内置 UI 插件与桌宠
 
-- 左栏「插件」内的插件、MCP 和技能共用[来源标签](../../src/features/commands/CatalogTabs.tsx)。三栏分别保留「系统内置」或「个人」的选择和搜索词。左右方向键、Home 和 End 切换标签。点[栖舟办公](agent-capabilities-status.md#技能来源与能力边界)查看成员，Esc 逐层返回并恢复焦点。MCP 的刷新和添加服务器与来源标签同行，编辑时原位显示表单。切换连接方式只展示当前方式所需的字段，参数、变量和请求头可逐行添加和移除。
+- 左栏「插件」中的插件包、技能和 MCP 各自保留[来源标签](../../src/features/commands/CatalogTabs.tsx)与搜索词，支持方向键、Home 和 End 切换。点[栖舟办公](agent-capabilities-status.md#技能来源与能力边界)查看成员，Esc 逐层返回并恢复焦点。服务表单与刷新规则见[MCP 服务](mcp-status.md)。
 - [应用注册表](../../src/pluginRegistry.tsx)将可信编译期模块按序传给[插件宿主](../../src/plugins/host.tsx)，[工作台](../../src/features/app/AgentPluginPage.tsx)负责提供模型选择与智能体调用。宿主不依赖具体插件或模型页面。主工作台和各插件平级，页面及挂件通过 Portal 挂载。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
 - [开发规范](../plugin-development.md)约定版本、挂载点、事件和原生权限。当前正式插件为[桌宠](../../src/features/desktopPet/README.md)；双插件夹具仅在测试中使用。
-- [桌宠管理页](../../src/features/desktopPet/PetPage.tsx)由宿主按需加载，播放器不直接引入编辑器。进入工坊后管理页的精灵图预览暂停绘制。宿主按插件请求保留编辑页；切到会话或插件页时继续编排，隐藏期间不接收输入或播放工坊预览，明确退出后解除保留。主窗仅在窗口内播放或管理时持有精灵图，保存中离开会先完成写入与通知。[内置精选](../../src/features/desktopPet/README.md#精选清单)与本地原版包和自定义库合并展示，重复导入无新增时不刷新悬浮窗。日常播放只接收[阶段与事件名](../plugin-development.md#工作台事件)，不请求模型或下载表情；工坊按用户要求发起[插件对话](../plugin-development.md#插件对话)。[验证范围](testing-release-status.md#工作台与插件)。
-
-### 桌宠编辑与播放边界
-
-- [工坊](../../src/features/desktopPet/workshop/Workshop.tsx)仅在两份方案读取成功后开放编辑。保存和确认期间暂缓应用编排结果；编排跟随原工作流，内容冲突时等待选择，切换会话或调整布局不中止；删除目标或替换方案后丢弃结果。时段选取按具体时段匹配，删除素材期间禁用。定时必填有效时间，非定时允许清空。分享范围及限制见[插件说明](../../src/features/desktopPet/README.md#桌宠工坊)。
-- [工坊调度器](../../src/features/desktopPet/workshop/useWorkflow.ts)统一处理手势、任务反馈和工作流优先级。[播放器](../../src/features/desktopPet/PetPlayer.tsx)负责未绑定的手势反馈。播放使用启动时的动作快照；无关素材刷新不打断当前链，移除依赖、切换方案或隐藏时停止。[复测边界](testing-release-status.md#工作台与插件)。
-- [手势候选](../../src/features/desktopPet/dogLife.ts)与动作说明共用双狗选图规则；[轮换](../../src/features/desktopPet/usePetRotation.ts)分离任务阶段和日常计时。[启用与分享](../../src/features/desktopPet/workshop/plans.ts)复用引用表，前者只检查参与调度的链，后者检查全部链。播放器仍协调多种反馈和优先显示顺序，改动时需同时复测 GIF、精灵图和工坊绑定。
+- 宿主支持插件在切换会话时保留编辑页，隐藏期间不接收输入，显式退出解除保留。插件负责暂停预览和处理在途任务。桌宠的[编排与播放](../../src/features/desktopPet/README.md#维护与验证)、[验收边界](../verification/desktop-pet.md)由插件维护。
 
 ## 窗口与设置
 
@@ -60,19 +54,16 @@
 - 任务运行且有草稿时，点击停止键左侧的时钟箭头或按 Enter 排队。悬停箭头或聚焦后按上下键可在输入框上方选择排队或立即引导。方向键跳过禁用项，Escape 或外部点击关闭。
 - 已建会话的工具栏显示上下文占比，悬停或键盘聚焦可查看用量与会话累计。空闲时点击可请求压缩，运行中与请求未完成时仅可查看。
 - [useComposerSubmission](../../src/features/composer/useComposerSubmission.ts) 协调输入、引导、斜杠命令与编辑，`useComposerDraft` 管理草稿版本。
-- 从功能区点击「侧边聊天」或按 `Ctrl+Alt+S` 聚焦侧聊输入框。准备期间输入框只读，准备完成后不重新抢焦点。已打开时再按快捷键可直接回到侧聊。
-- 显式打开侧聊时聚焦输入框，切回主会话时恢复标签但不抢焦点。[侧聊标签](../../src/features/app/SideChatPanel.tsx)用首问或空白编号区分，运行和出错显示状态点。滚轮横移标签栏，标签聚焦时用左右键切换，Home / End 到首尾。关闭选中项后优先显示右侧邻居，最后一个关闭后回到功能区。功能首页、项目文件和侧聊在窗口内分别记住宽度。
+- 功能首页、项目文件和侧聊在窗口内分别记住宽度。侧聊的快捷键、焦点与标签切换见[侧聊交互](side-chat-status.md#标签与释放)。
 - 三栏并排时主对话至少保留 440 px。右栏被窗口挤窄后，左分隔线仍能从当前位置双向拖动或用方向键每次移动 16 px。调左栏不覆盖右栏的偏好宽度。
-- 侧聊拖动上边框调高（42–120px），底部工具栏固定。支持上下方向键，拖动时按 Esc 还原；结束后恢复输入焦点。链接图标表示跟随主对话，菜单可恢复跟随。空白页区分独立对话和已继承上下文；重连提示随回合显示，长错误在提示区内滚动。
 - 输入区：目标和队列为 Composer 上方独立无框行；提示关闭、目标清除、队列操作复用紧凑图标按钮。主输入框在支持 `field-sizing` 的 WebView2 中随内容和列宽自动调整，旧版按输入测高。右上手柄和方向键可指定 64–320px 的高度，清空草稿后恢复自动调整。Escape 取消拖动并还原原先的高度模式。编辑历史消息直接显示原文。叠放布局和导航避让见 [时间线](timeline-status.md)，队列及提交生命周期见 [项目与线程](workspace-thread-status.md)。
 - 失败队列项可恢复编辑或丢弃本地副本，不提供引导。继续发送仅统计原生队列和正在提交的消息。
-- 提示规则：普通信息／弃用提示 5 秒，一般警告 8 秒，安全提示持续到关闭或解除；普通重复提示刷新计时，MCP 同一可见启动失败不延长计时。沙箱准备完成清理旧提示，设置入口使用管理员模式。MCP 启动提示与模型安全缓冲的具体生命周期分别由 [扩展能力](agent-capabilities-status.md) 和 [客户端](app-server-client-status.md) 维护。
+- 提示规则：普通信息／弃用提示 5 秒，一般警告 8 秒，安全提示持续到关闭或解除；普通重复提示刷新计时，MCP 同一可见启动失败不延长计时。沙箱准备完成清理旧提示，设置入口使用管理员模式。MCP 启动提示与模型安全缓冲的具体生命周期分别由 [MCP 服务](mcp-status.md#配置与反馈) 和 [客户端](app-server-client-status.md) 维护。
 - 右键策略：只覆盖应用 DOM，不接管 iframe 文档查看器；编辑区提供选择／复制／粘贴，选中正文提供复制，文件树使用专用菜单。带本地路径的回复链接、资源和文件变更支持复制绝对路径，相对路径基于会话项目解析。粘贴在点击时读取剪贴板，拒绝时提示 Ctrl+V，不覆盖草稿；复制降级临时文本框通过 finally 释放并恢复焦点。
 - 草图：共享图片预览支持本地图片编辑和 `/绘图` 空白画布，纯黑工作面、顶部浮动工具胶囊、左侧笔触粗细轨道和底部色板。支持添加／粘贴图片、画笔、直线、矩形、橡皮擦、颜色、大小、撤销／重做；取消指针恢复绘制前状态，保留最近 30 步。保存通过 Tauri `save_pasted_image` 生成独立 PNG 并附加到草稿，不自动发送；失败显示错误。托管 `fileId` 只读；空白画布取消关闭整个窗口，从已有图片进入则返回预览。
 
 ## 风险与验证
 
-- 已知问题：Archify 提示 `useSideChat` 和 `ThreadHistoryList` 仍有较多条件分支。文件／会话完整键盘导航、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。`App.css` 仍有部分多规则单行。
+- 已知问题：文件／会话完整键盘导航、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。
 - 下一步：补齐上述键盘与播报边界；验收真实 WebView2 手写触控、长期动画性能和跨实体显示器行为，不将浏览器夹具结果视作完整桌面验收。
-- 验证证据：[对话与输入](testing-release-status.md#对话与输入)和[工作台与插件](testing-release-status.md#工作台与插件)分别记录浏览器、隔离桌面端与未验收范围。
-- 2026-12-03，Windows UI Automation 验证真实 Debug 窗口打开技能、返回工作台、打开外观和关闭设置。
+- 验证证据：[输入、历史与预览](../verification/conversation.md)、[窗口与设置](../verification/desktop.md)及[插件管理](../verification/extensions.md)分别记录浏览器和桌面端的覆盖范围。
