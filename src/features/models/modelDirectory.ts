@@ -1,12 +1,12 @@
 import type { Model } from "../../generated/app-server/v2/Model";
 import { activeChannel, appendOpenAiBuiltinModels, defaultConversation, reconcileConversation, selectModel } from "./channels";
 import { gatewayModels } from "./gatewayModels";
-import type { Channel, ModelRoute, ModelSettings, ProviderSettings, RouteIdentity } from "./types";
+import type { Channel, ModelProtocol, ModelRoute, ModelSettings, ProviderSettings, RouteIdentity } from "./types";
 
 export interface ModelChoice extends Model {
   defaults?: ModelSettings;
+  protocol?: ModelProtocol;
   needsKey?: boolean;
-  publicOnly?: boolean;
 }
 
 export function modelLabel(settings: ModelSettings) {
@@ -33,7 +33,8 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
   const native = !multi && providers.channels[0]?.catalog.kind === "vendorDefault";
   const channels = new Map(providers.channels.map(channel => [channel.id, channel]));
   const routes = new Map<string, ModelRoute[]>();
-  const allowed = new Map<string, Set<string>>();
+  const allowed = new Map<string, Map<string, ModelProtocol>>();
+  const legacyProtocols = new Map<string, ModelProtocol | null>();
   const names = new Set<string>();
   const repeated = new Set<string>();
   for (const channel of providers.channels) {
@@ -41,7 +42,19 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
     names.add(channel.name);
     const models = channelRoutes(channel);
     routes.set(channel.id, models);
-    allowed.set(channel.id, new Set(models.map(item => item.id)));
+    allowed.set(channel.id, new Map(models.map(item => [item.id, item.protocol])));
+    if (multi) for (const { id, protocol } of models) {
+      const previous = legacyProtocols.get(id);
+      legacyProtocols.set(id, previous === undefined || previous === protocol ? protocol : null);
+    }
+  }
+
+  // An old raw ID can identify a protocol without identifying a destination.
+  function protocolFor(id: string): ModelProtocol | null {
+    if (native) return "responses";
+    if (!multi) return allowed.get(providers.channels[0]?.id)?.get(id) ?? null;
+    const alias = /^xz-([^/]+)\/(.+)$/.exec(id);
+    return alias ? allowed.get(alias[1])?.get(alias[2]) ?? null : legacyProtocols.get(id) ?? null;
   }
 
   function connected(channel: Channel) {
@@ -72,8 +85,9 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
     return bind(channel, selectModel(channel.conversation, original));
   }
 
-  function current(model: ModelSettings) {
+  function current(model: ModelSettings, protocol?: ModelProtocol | null) {
     const found = resolve(model.modelId, model.route);
+    if (protocol !== undefined && (!protocol || !found || protocolFor(found.modelId) !== protocol)) return null;
     return found ? { ...model, modelId: found.modelId, route: found.route } : null;
   }
 
@@ -90,8 +104,9 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
       return models.map((model, index) => {
         const value = selectModel(channel.conversation, model.model, model);
         const defaults = bind(channel, reconcileConversation(value, [model]) ?? value);
-        const publicOnly = !native && routes.get(channel.id)![index].publicOnly;
-        return { ...model, id: defaults.modelId, model: defaults.modelId, defaults, needsKey, publicOnly };
+        const route = native ? undefined : routes.get(channel.id)![index];
+        return { ...model, id: defaults.modelId, model: defaults.modelId, defaults, needsKey,
+          protocol: route?.protocol ?? "responses" };
       });
     });
   }
@@ -99,7 +114,7 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
   const hasAvailable = providers.channels.some(channel => connected(channel) && (native || routes.get(channel.id)!.length > 0));
   const needMetadata = providers.channels.some(channel => connected(channel) &&
     (native || routes.get(channel.id)!.some(item => item.protocol === "responses")));
-  return { defaultModel, resolve, current, choices, native, hasAvailable, needMetadata };
+  return { defaultModel, resolve, current, protocolFor, choices, native, hasAvailable, needMetadata };
 }
 
 export type ModelDirectory = ReturnType<typeof createModelDirectory>;

@@ -1,7 +1,7 @@
 import { ChevronDown, Link2 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Model } from "../../generated/app-server/v2/Model";
-import type { ModelSettings } from "./types";
+import type { ModelProtocol, ModelSettings } from "./types";
 import { modelLabel, modelTitle } from "./modelDirectory";
 import { ModelQuickPicker } from "./ModelQuickPicker";
 
@@ -10,12 +10,14 @@ interface Props {
   settings: ModelSettings;
   loadModels: () => Promise<Model[]>;
   followsMain: boolean;
+  protocol?: ModelProtocol | null;
+  canFollowMain?: boolean;
   onChange: (model: ModelSettings | null) => void;
   disabled?: boolean;
   running?: boolean;
 }
 
-export function ScopedModelPicker({ scope, settings, loadModels, followsMain, onChange, disabled, running }: Props) {
+export function ScopedModelPicker({ scope, settings, loadModels, followsMain, protocol, canFollowMain = true, onChange, disabled, running }: Props) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const model = modelLabel(settings);
@@ -30,12 +32,12 @@ export function ScopedModelPicker({ scope, settings, loadModels, followsMain, on
       <span>{model}</span>{settings.route && !followsMain && <small className="model-source">{settings.route.channelName}</small>}{settings.reasoningEffort && <small>{settings.reasoningEffort}</small>}
       <ChevronDown className="chevron-icon" aria-hidden="true" />
     </button>
-    {open && <ModelQuickPicker settings={settings} loadModels={loadModels}
+    {open && <ModelQuickPicker settings={settings} protocol={protocol} loadModels={loadModels}
       onChange={onChange} onClose={() => setOpen(false)}
-      followMain={{ scope, active: followsMain, select: () => {
+      followMain={canFollowMain ? { scope, active: followsMain, select: () => {
         onChange(null);
         setOpen(false);
         trigger.current?.focus();
-      } }} />}
+      } } : undefined} />}
   </div>;
 }

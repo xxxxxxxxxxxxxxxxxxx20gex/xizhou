@@ -2,7 +2,7 @@
 
 - 模块职责：接收 app-server 反向请求并让用户批准或拒绝 Shell、文件和权限操作。
 - 当前状态：常规对话的三类审批、工具结构化问答与 MCP elicitation 已统一进入一个 Server Interaction Queue；新启动的 UI 默认使用“完全访问”。Core 的 `request_user_input_async` 会作为带 `questions` 的异步 AgentMessage 展示为对话内问答卡片，选项或自由输入提交后沿普通消息（运行中的回合沿 steer）回传。
-- 最近变更：未加载的历史会话在[权限按钮](../../src/features/approvals/PermissionModeSelector.tsx)上显示上次保存的访问范围及对应图标。没有可识别的记录时显示「权限待确认」，不套用新对话默认值。
+- 最近变更：未加载的历史会话在[权限按钮](../../src/features/approvals/PermissionModeSelector.tsx)上显示上次保存的访问范围及对应图标。没有可识别的记录时仅显示「权限」，不套用新对话默认值。
 - 后台会话显示「其他会话待处理」。通过[系统通知](ui-shell-status.md#后台任务提醒)返回时，按会话与请求定位，未提交的问答或 MCP 表单按请求对象在内存中隔离。提交、拒绝只响应当前展示的请求，已关闭或被替换的请求不可操作。
 - [临时插件对话](app-server-client-status.md#连接和消息归属)要求只读、禁网和 `never` 回执，匹配该线程的审批及结构化交互直接拒绝，不进入主队列。插件工具调用由宿主单独路由。
 - [历史标识与恢复流程](../diagrams/conversation-history.svg)中的[本地查询](../../src-tauri/src/app_server/saved_permission.rs)只在当前内核的数据目录中按会话 ID 只读查询 `state_5.sqlite` 的 `sandbox_policy` 和 `cwd`。返回只读、工作区写入、完全访问或自定义范围。索引不提供命名档位的身份，自定义档位可能与内置档位具有相同的访问范围。该值只供按钮展示，不用于勾选菜单、设置审批人或发送执行参数。打开菜单或继续执行时仍按内核回执核对。

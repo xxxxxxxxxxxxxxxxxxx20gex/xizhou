@@ -33,6 +33,15 @@ describe("cross-channel model directory", () => {
     expect(b.conversation).not.toHaveProperty("route");
   });
 
+  it("uses the exact route protocol and never guesses ambiguous historical IDs", () => {
+    const directory = createModelDirectory(both, ["b"]);
+    expect(directory.protocolFor("xz-a/" + id)).toBe("chat");
+    expect(directory.protocolFor("xz-b/" + id)).toBe("responses");
+    expect(directory.protocolFor(id)).toBeNull();
+    expect(directory.protocolFor("gpt-6-sol")).toBe("responses");
+    expect(directory.current(directory.choices([])[2].defaults!, "chat")).toBeNull();
+  });
+
   it("does not rebind retired, unknown, ambiguous or uncredentialed historical IDs", () => {
     const onlyB = createModelDirectory({ ...both, routed: true, channels: [b], activeChannelId: "b" });
     const keylessA = createModelDirectory(both, ["b"]);

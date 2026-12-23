@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
 import type { Model } from "../../generated/app-server/v2/Model";
-import type { ModelSettings } from "./types";
+import type { ModelProtocol, ModelSettings } from "./types";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import { ModelChoices } from "./ModelChoices";
-import { chooseModel, modelTitle } from "./modelDirectory";
+import { chooseModel, modelTitle, type ModelChoice } from "./modelDirectory";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 
 interface Props {
   settings: ModelSettings;
+  protocol?: ModelProtocol | null;
   loadModels: () => Promise<Model[]>;
   onChange: (settings: ModelSettings) => void;
   onAdvanced?: () => void;
@@ -16,8 +17,10 @@ interface Props {
   onClose: () => void;
 }
 
-export function ModelQuickPicker({ settings, loadModels, onChange, onAdvanced, onClose, followMain }: Props) {
-  const [models, setModels] = useState<Model[] | null>(null);
+export function ModelQuickPicker({ settings, protocol, loadModels, onChange, onAdvanced, onClose, followMain }: Props) {
+  const [catalog, setCatalog] = useState<ModelChoice[] | null>(null);
+  const models = useMemo(() => protocol === undefined || !catalog ? catalog
+    : catalog.filter(item => item.protocol === protocol), [catalog, protocol]);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const rootRef = useDismissiblePopover<HTMLDivElement>({
@@ -27,10 +30,10 @@ export function ModelQuickPicker({ settings, loadModels, onChange, onAdvanced, o
   });
   useEffect(() => {
     let active = true;
-    setModels(null);
+    setCatalog(null);
     setFailed(false);
     void loadModels().then((items) => {
-      if (active) setModels(items.filter((model) => !model.hidden));
+      if (active) setCatalog(items.filter((model) => !model.hidden));
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [loadModels, attempt]);

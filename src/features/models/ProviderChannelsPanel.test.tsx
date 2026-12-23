@@ -131,7 +131,7 @@ describe("ProviderChannelsPanel", () => {
     click("获取模型");
     await screen.findByText("已选 0 / 5");
     click("全选");
-    expect(screen.getAllByText("权限待确认")).toHaveLength(2);
+    expect(screen.queryByText("权限待确认")).toBeNull();
     input("搜索或添加模型", "Anthropic");
     click("取消匹配");
     expect(screen.getByText("已选 3 / 5")).toBeTruthy();

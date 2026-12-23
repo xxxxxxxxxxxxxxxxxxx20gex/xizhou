@@ -50,9 +50,9 @@ export function PermissionModeSelector({ value, savedMode, reviewer, disabled, s
   const rootRef = useDismissiblePopover<HTMLDivElement>({ open, onClose: () => setOpen(false) });
   // The saved scope is a display hint only. Menu state always comes from Core.
   const display = value ?? savedMode ?? null;
-  const label = display === null ? "权限待确认" : display === "custom" ? "自定义权限" : getPermissionMode(display).label;
+  const label = display === null ? "权限" : display === "custom" ? "自定义权限" : getPermissionMode(display).label;
   const title = value !== null ? `权限模式：${label}`
-    : savedMode ? `上次保存的权限：${label}，点击核对当前权限` : "点击查看此会话的执行权限";
+    : savedMode ? `上次保存的权限：${label}` : "会话权限";
 
   useEffect(() => {
     if (!open) return;

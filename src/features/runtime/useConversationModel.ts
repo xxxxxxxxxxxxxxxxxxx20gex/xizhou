@@ -17,13 +17,17 @@ export function useConversationModel(
   const selected = pending.get(key);
   const authoritative = threadSettings && "model" in threadSettings ? threadSettings : null;
   const persisted = authoritative?.model ?? thread?.model;
+  const protocol = directory && thread ? directory.protocolFor(persisted ?? "") : undefined;
   const original = !directory || !thread ? initial : persisted ? directory.resolve(persisted) : null;
   const previous = original && authoritative ? modelSettingsFromThread(original, authoritative)
     : original && thread?.model ? { ...original, reasoningEffort: thread.reasoningEffort } : original;
-  const value = selected ? (directory ? directory.current(selected) : selected) : previous;
+  const active = selected ? (directory ? directory.current(selected, protocol) : selected) : previous;
+  const value = active && protocol && protocol !== "responses" && active.reasoningEffort
+    ? { ...active, reasoningEffort: null } : active;
   let missing = "";
   if (directory && (!value || (!value.modelId && !value.route))) {
-    if (thread || selected) missing = unavailable;
+    if (protocol === null) missing = "无法确认原会话协议，请恢复原模型或新建对话。";
+    else if (thread || selected) missing = unavailable;
     else missing = directory.hasAvailable ? "默认模型不可用，请选择其他模型。" : "请在设置中添加模型和渠道密钥。";
   }
   const target = thread && selected && value?.route;
@@ -31,6 +35,7 @@ export function useConversationModel(
     ? `下次发送时，「${target.channelName}」将收到此对话的历史。` : "");
 
   const choose = useCallback((model: ModelSettings | null) => {
+    if (directory && model && protocol !== undefined && !directory.current(model, protocol)) return;
     setPending(current => {
       const next = new Map(current);
       next.delete(key);
@@ -38,7 +43,7 @@ export function useConversationModel(
       if (next.size > 64) next.delete(next.keys().next().value!);
       return next;
     });
-  }, [key]);
+  }, [directory, key, protocol]);
 
   const discardDraft = useCallback(() => {
     setPending(current => {
@@ -62,7 +67,7 @@ export function useConversationModel(
   }, [dispatch, key, selected]);
 
   return {
-    settings: value ?? defaultConversation(), notice, missing, choose, accepted, discardDraft,
+    settings: value ?? defaultConversation(), persisted, protocol, notice, missing, choose, accepted, discardDraft,
     pending: !!selected, originalUnavailable: !!thread && !original,
   };
 }

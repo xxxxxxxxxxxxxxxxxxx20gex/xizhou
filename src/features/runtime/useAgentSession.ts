@@ -168,6 +168,7 @@ export function useAgentSession(
     clientRef,
     ensureConnected,
     mainThread: sessionState.thread,
+    mainModelId: selection.persisted,
     mainTurns: sessionState.turns,
     olderCursor: sessionState.history?.older,
     projectCwd,
@@ -640,8 +641,9 @@ export function useAgentSession(
   return {
     conversation: settings,
     selectModel: selection.choose,
-    modelNotice: !settingsReady ? "" : selection.pending && running && !modelError
-      ? "当前回合和排队消息沿用原模型。新选择在下次手动发送时生效。" : selection.notice,
+    modelProtocol: selection.protocol,
+    modelNotice: !settingsReady ? "" : selection.notice || (selection.pending && running && !modelError
+      ? "下次手动发送时生效" : ""),
     modelPending: selection.pending,
     askPluginAgent: async (request: Parameters<PluginAgent>[0], model: ModelSettings) => {
       const selected = directory ? directory.current(model) : model;

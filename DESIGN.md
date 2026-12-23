@@ -1,7 +1,7 @@
 # 栖舟 · xizhou Design Standard
 
 > Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
-> Last updated: 2026-12-22.
+> Last updated: 2026-12-23.
 
 ## Product Character
 
@@ -14,6 +14,7 @@ xizhou (栖舟) is a personal Windows AI development workstation. The interface 
 Resolve conflicts in this order: correctness and safety, accessibility and operability, clarity and efficiency, consistency, brand, then decoration. Apply Apple HIG principles where they help a Windows user complete the task; retain Windows keyboard, pointer and window conventions.
 
 - Lead with the answer, file or action the user needs. Group related items by alignment, spacing and type before adding borders. Avoid repeated headings, nested cards and decorative icon tiles.
+- Let the available choices express selection rules. Omit routine caveats and explanations of internal mechanics. Reserve inline messages for actionable states, consequences and recovery.
 - Keep frequent actions visible. Reveal secondary details on demand, but show permission, cost, data loss and irreversible consequences at the decision point, never only on hover.
 - Use the same label, icon and interaction for the same action. Give immediate feedback, distinguish pending from confirmed, and offer a recovery path on failure. Do not move the target or steal focus during updates.
 - When space is tight, collapse secondary content before shrinking text or hit targets. Keep essential actions reachable by keyboard and do not rely on color alone to explain state.

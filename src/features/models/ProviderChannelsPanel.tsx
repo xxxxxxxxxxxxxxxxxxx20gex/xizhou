@@ -280,9 +280,8 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
           <div className="channel-editor-actions">
             {status ? <span role="alert" className="form-status">{status}</span>
               : needsKey ? <span role="status">地址已更改，请重新填写 API Key。</span>
-              : probe ? <span className={`channel-probe ${probe.ok ? "ok" : "error"}`} role="status">
-                {probe.ok ? <Check aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}{probe.message}</span>
-              : <span>密钥保存在 Windows 凭据管理器中</span>}
+              : probe && <span className={`channel-probe ${probe.ok ? "ok" : "error"}`} role="status">
+                {probe.ok ? <Check aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}{probe.message}</span>}
             <button type="button" className="secondary-button" disabled={busy} onClick={() => openDraft(null)}>取消</button>
             <button type="button" className="primary-button" disabled={busy || probing || needsKey} onClick={() => void saveDraft()}>
               {busy ? "正在保存" : "保存渠道"}</button>

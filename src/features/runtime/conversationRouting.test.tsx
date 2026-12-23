@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import type { AppServerClient } from "./appServerClient";
+import { useSideChat } from "./useSideChat";
 import type { ThreadStartResponse } from "../../generated/app-server/v2/ThreadStartResponse";
 import { createModelDirectory } from "../models/modelDirectory";
 import type { Channel, ProviderSettings } from "../models/types";
@@ -20,6 +22,12 @@ const channels = ["one", "two"].map((id): Channel => ({
 const providers: ProviderSettings = { schemaVersion: 2, routed: true, activeChannelId: "one", channels };
 const initial = createModelDirectory(providers);
 const [first, second] = initial.choices([]).map(item => item.defaults!);
+
+const mixed = createModelDirectory({ ...providers, channels: [...channels, {
+  ...channels[0], id: "three", name: "three",
+  catalog: { kind: "gateway", models: [{ id: "custom", protocol: "claude" }] },
+}] });
+const claude = mixed.choices([])[2].defaults!;
 
 function setup() {
   const view = renderHook(directory => useAgentSession(directory.defaultModel, "workspace", "user", "C:/work", undefined, true, undefined, directory),
@@ -59,6 +67,74 @@ it("binds first send, preserves the running request, sends the next turn on the 
   expect(result.current.thread?.model).toBe(first.modelId);
   expect(result.current.modelPending).toBe(false);
   expect(start).toHaveBeenCalledOnce();
+});
+
+it("only changes protocol in a manually opened new conversation", async () => {
+  const { result, rerender, send, start, finish } = setup();
+  rerender(mixed);
+  expect(result.current.modelProtocol).toBeUndefined();
+  await act(async () => { await result.current.send("first"); });
+  finish();
+  expect(result.current.modelProtocol).toBe("responses");
+  act(() => result.current.selectModel(claude));
+  expect(result.current.conversation.modelId).toBe(first.modelId);
+  expect(result.current.modelPending).toBe(false);
+  expect(start).toHaveBeenCalledOnce();
+  expect(send).toHaveBeenCalledOnce();
+  act(() => result.current.startNewTask());
+  expect(result.current.modelProtocol).toBeUndefined();
+  act(() => result.current.selectModel(claude));
+  await act(async () => { await result.current.send("independent"); });
+  expect(start).toHaveBeenCalledTimes(2);
+  expect(send.mock.lastCall?.[0].model).toBe(claude.modelId);
+  expect(result.current.modelProtocol).toBe("claude");
+});
+
+it("keeps an independent side chat on its first protocol when the draft main model differs", async () => {
+  const { result, rerender, start, send } = setup();
+  rerender(mixed);
+  start.mockResolvedValueOnce({ thread: fakeThread(), ...sidePermissions } as ThreadStartResponse);
+  await act(async () => { await result.current.sideChat.openChat(); });
+  expect(result.current.sideChat.protocol).toBeUndefined();
+  act(() => result.current.sideChat.setModelOverride(claude));
+  await act(async () => { await result.current.sideChat.send("separate"); });
+  expect(send.mock.lastCall?.[0].model).toBe(claude.modelId);
+  expect(result.current.sideChat.protocol).toBe("claude");
+  expect(result.current.sideChat.canFollowMain).toBe(false);
+  act(() => result.current.sideChat.setModelOverride(null));
+  expect(result.current.sideChat.modelSettings.modelId).toBe(claude.modelId);
+});
+
+it("restricts forked history immediately, using the authoritative parent model", async () => {
+  const forkThread = vi.fn(async () => ({ thread: fakeThread(), ...sidePermissions }));
+  const client = { forkThread } as unknown as AppServerClient;
+  const { result } = renderHook(() => useSideChat({
+    clientRef: { current: client }, ensureConnected: async () => client,
+    mainThread: { ...fakeThread(), id: "parent", model: claude.modelId },
+    mainModelId: first.modelId, mainTurns: [fakeTurn("completed")], settings: first, directory: mixed,
+    markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
+  }));
+  await act(async () => { expect(await result.current.openChat()).toBe(true); });
+  expect(forkThread).toHaveBeenCalledOnce();
+  expect(result.current.protocol).toBe("responses");
+  act(() => result.current.setModelOverride(claude));
+  expect(result.current.modelSettings.modelId).toBe(first.modelId);
+  act(() => result.current.setModelOverride(second));
+  expect(result.current.modelSettings.modelId).toBe(second.modelId);
+  expect(result.current.modelNotice).toContain("two");
+});
+
+it("restores the recorded protocol and ignores inherited GPT effort on translated history", () => {
+  const { result, rerender } = renderHook((model: string) => useConversationModel(first, mixed, {
+    ...initialAgentSessionState, thread: { ...fakeThread(), model, reasoningEffort: "medium" },
+  }, vi.fn()), { initialProps: claude.modelId });
+  expect(result.current.protocol).toBe("claude");
+  expect(result.current.settings.reasoningEffort).toBeNull();
+  rerender("xz-missing/unavailable");
+  expect(result.current.protocol).toBeNull();
+  expect(result.current.missing).toContain("新建对话");
+  act(() => result.current.choose(second));
+  expect(result.current.pending).toBe(false);
 });
 
 it("does not send a retired choice or fall back to a same-named model", async () => {

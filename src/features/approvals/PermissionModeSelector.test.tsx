@@ -28,7 +28,7 @@ describe("PermissionModeSelector", () => {
     const onChange = vi.fn();
     render(<PermissionModeSelector value={null} reviewer="user" onError={vi.fn()} onChange={onChange} onReviewerChange={vi.fn()}
       loadProfiles={async () => [{ id: ":danger-full-access", allowed: true, description: null }]} />);
-    const trigger = screen.getByRole("button", { name: "权限待确认" });
+    const trigger = screen.getByRole("button", { name: "权限" });
     expect(screen.queryByText("完全访问")).toBeNull();
     await act(async () => { fireEvent.click(trigger); });
     fireEvent.click(screen.getByRole("menuitemradio", { name: /完全访问/ }));

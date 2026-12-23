@@ -76,7 +76,7 @@ function QuickHost({scope}) {
   const [settings,setSettings] = React.useState(catalog.defaultModel);
   const loadModels = React.useCallback(async () => catalog.choices([]), [catalog]);
   const onChange = next => {window.chosen = next.modelId;setSettings(next);};
-  const props = {settings,loadModels,onChange};
+  const props = {settings,loadModels,onChange,protocol:scope==="工坊"?undefined:"responses"};
   return React.createElement("div",{className:"composer-actions",style:{position:"fixed",bottom:48,right:64}},
     scope ? React.createElement(ScopedModelPicker,{...props,scope,followsMain:false})
       : React.createElement("div",{className:"model-picker-anchor"},React.createElement(ModelQuickPicker,{...props,onClose:noop})));
@@ -263,6 +263,7 @@ try {
           assert.equal(await page.locator(".gateway-row input:checked").count(),0);
           await page.getByLabel("approved-chat", {exact:true}).check();
           await page.getByLabel("unknown", {exact:true}).check();
+          assert.equal(await page.getByText("权限待确认").count(), 0);
           assert.equal(await saveChannel.innerText(),"保存渠道");
           await screenshot(page, `models-${theme}-${width}.png`);
           await page.getByLabel("只看已选").check();
@@ -407,12 +408,18 @@ try {
         const filter = page.getByLabel("搜索模型");
         const channel = page.getByLabel("筛选渠道");
         assert.equal(await channel.inputValue(), "openai-1");
+        if (scope !== "工坊") {
+          assert.equal(await page.getByText(/同协议|切换协议/).count(), 0);
+          await filter.fill("Relay-999");
+          assert.equal(await page.locator(".model-choice-name").count(),0);
+        }
         await channel.selectOption("relay-two");
-        assert.equal(await page.locator(".model-choice-name").count(),2);
+        const compatible = scope === "工坊" ? 2 : 1;
+        assert.equal(await page.locator(".model-choice-name").count(),compatible);
         assert.equal(await page.evaluate(()=>window.chosen),null);
         await channel.selectOption("");
         await filter.fill("备用中转");
-        assert.equal(await page.locator(".model-choice-name").count(),2);
+        assert.equal(await page.locator(".model-choice-name").count(),compatible);
         await filter.fill("Relay-0");
         assert.equal(await page.locator(".model-choice-name").count(),2);
         await filter.press("Enter");

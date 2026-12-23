@@ -22,7 +22,6 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .gateway-row small { max-width: 26%; }
-.gateway-row .gateway-public { color: var(--text-secondary); }
 .gateway-row[data-unavailable=true] { color: var(--text-muted); }
 .gateway-search { position: relative; min-width: 0; }
 .gateway-search svg { position: absolute; left: var(--space-3); top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }

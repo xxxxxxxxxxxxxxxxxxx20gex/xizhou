@@ -391,7 +391,7 @@ function App() {
             {session.modelNotice && !needsModelSetup && <div role="status" className="model-route-notice">
               <span>{session.modelNotice}</span>
               {session.modelPending ? <button type="button" onClick={() => session.selectModel(null)}>撤销</button>
-                : <button type="button" onClick={() => keyedChannels?.length ? setModelPickerOpen(true) : openPreferences("providers")}>
+                : session.modelProtocol !== null && <button type="button" onClick={() => keyedChannels?.length ? setModelPickerOpen(true) : openPreferences("providers")}>
                   {keyedChannels?.length ? "选择模型" : "管理渠道"}
                 </button>}
             </div>}
@@ -477,8 +477,8 @@ function App() {
                 </div>
                 <div className="composer-actions">
                   <div className="model-picker-anchor">
-                    {needsModelSetup
-                      ? <button type="button" className="model-button" onClick={() => openPreferences("providers")}>添加模型</button>
+                    {needsModelSetup || session.modelProtocol === null
+                      ? <button type="button" className="model-button" onClick={() => openPreferences("providers")}>{needsModelSetup ? "添加模型" : "管理渠道"}</button>
                       : <button type="button" className="model-button" onClick={() => setModelPickerOpen((open) => !open)}
                           aria-haspopup="dialog" aria-expanded={modelPickerOpen} disabled={session.submitting || switchingThread}
                           title={`选择模型与推理强度 · ${modelTitle(conversation)}`}>
@@ -487,7 +487,7 @@ function App() {
                           {conversation.reasoningEffort && <small>{conversation.reasoningEffort}</small>}
                           <ChevronDown className="chevron-icon" aria-hidden="true" />
                         </button>}
-                    {modelPickerOpen && <ModelQuickPicker settings={conversation} loadModels={loadModels} onChange={changeModelSettings} onAdvanced={() => { setModelPickerOpen(false); setSettingsOpen(true); }} onClose={() => setModelPickerOpen(false)} />}
+                    {modelPickerOpen && session.modelProtocol !== null && <ModelQuickPicker key={session.thread?.id} settings={conversation} protocol={session.modelProtocol} loadModels={loadModels} onChange={changeModelSettings} onAdvanced={() => { setModelPickerOpen(false); setSettingsOpen(true); }} onClose={() => setModelPickerOpen(false)} />}
                   </div>
                   <SendModeControl
                     canSteer={session.canSteer}

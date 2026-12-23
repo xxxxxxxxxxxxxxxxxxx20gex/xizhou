@@ -113,7 +113,7 @@ export function GatewayDirectory({ draft, onChange }: Props) {
             <input type="checkbox" aria-label={id} checked={selected} disabled={!selected && (!!unavailable || atLimit)}
               onChange={() => toggle(item)} />
             <span title={id}>{id}</span>
-            {unavailable ? <small>{unavailable}</small> : route.publicOnly && <small className="gateway-public">权限待确认</small>}
+            {unavailable && <small>{unavailable}</small>}
             {owner && !onlySelected && <small title={owner}>{owner}</small>}
           </label>
           {selected && (onlySelected || !directory) && (editing === id

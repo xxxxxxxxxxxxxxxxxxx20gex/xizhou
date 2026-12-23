@@ -55,7 +55,8 @@ export function ModelChoices({ items, selectedId, onChoose, children }: Props) {
           onClick={() => onChoose(item)}>
           <span className="model-choice-name">{name}</span>
           {channel && !channelId && <small>{channel}</small>}
-          {item.needsKey ? <small>缺少密钥</small> : item.publicOnly && <small>权限待确认</small>}{active && <Check size={16} aria-hidden="true" />}</button>;
+          {item.needsKey && <small>缺少密钥</small>}
+          {active && <Check size={16} aria-hidden="true" />}</button>;
       })}
       {more && <button type="button" onClick={more}>显示更多模型</button>}
     </div>

@@ -20,6 +20,7 @@ interface Props {
   clientRef: MutableRefObject<AppServerClient | null>;
   ensureConnected: () => Promise<AppServerClient>;
   mainThread: Thread | null;
+  mainModelId?: string | null;
   mainTurns: Turn[];
   olderCursor?: string | null;
   projectCwd?: string | null;
@@ -67,8 +68,19 @@ async function releaseSideThread(client: AppServerClient | null, threadId: strin
 
 const MAX_SIDE_CHATS = 10;
 
+// A blank side chat can choose its own protocol. Forked or submitted history
+// stays on its protocol even if the parent draft later chooses another model.
+function sideSelection(entry: SideChatEntry | undefined, settings: ModelSettings, directory?: ModelDirectory) {
+  const history = entry?.historyModel;
+  const protocol = history && directory?.protocolFor(history.modelId);
+  const canFollowMain = protocol === undefined || (!!protocol && directory?.protocolFor(settings.modelId) === protocol);
+  const target = entry?.modelOverride ?? (history && !canFollowMain ? history : settings);
+  const model = directory ? directory.current(target, protocol) : target;
+  return { model, protocol, canFollowMain };
+}
+
 export function useSideChat({
-  clientRef, ensureConnected, mainThread, mainTurns, olderCursor, projectCwd, settings, directory, personalization,
+  clientRef, ensureConnected, mainThread, mainModelId, mainTurns, olderCursor, projectCwd, settings, directory, personalization,
   markThreadRunning, markThreadStopped,
 }: Props) {
   const tabsRef = useRef<SideChatTabs | null>(null);
@@ -169,8 +181,10 @@ export function useSideChat({
       }
       if (!isRetained(entry)) return false;
       const target = entry.modelOverride ?? settings;
-      const model = directory ? directory.current(target) : target;
-      if (!model) throw new Error("请先选择可用模型。");
+      const parentModel = lastTurnId ? mainModelId ?? mainThread?.model : undefined;
+      const protocol = lastTurnId ? directory?.protocolFor(parentModel ?? "") : undefined;
+      const model = directory ? directory.current(target, protocol) : target;
+      if (!model) throw new Error(lastTurnId ? "请选择与主对话协议相同的可用模型。" : "请先选择可用模型。");
       const options = {
         approvalPolicy: "never", approvalsReviewer: "user", permissions: ":read-only",
         model: model.modelId, serviceTier: model.serviceTier, cwd,
@@ -198,7 +212,7 @@ export function useSideChat({
       }
       entry.client = client;
       entry.forkPoint = lastTurnId;
-      entry.historyChannelId = lastTurnId ? directory?.resolve(mainThread?.model ?? "")?.route?.channelId : undefined;
+      entry.historyModel = lastTurnId ? directory?.resolve(parentModel ?? "") ?? model : undefined;
       // Inherited parent turns are context, not messages in the side timeline.
       apply(entry, { type: "loadThread", thread: { ...response.thread, turns: [] } });
       return tabs.active(visibleParentId.current) === entry;
@@ -213,14 +227,15 @@ export function useSideChat({
       if (isRetained(entry)) entry.submitting = false;
       refresh();
     }
-  }, [apply, ensureConnected, isRetained, latestCompleted, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, release, settings, directory, tabs]);
+  }, [apply, ensureConnected, isRetained, latestCompleted, mainModelId, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, release, settings, directory, tabs]);
 
   const setModelOverride = useCallback((model: ModelSettings | null) => {
     const entry = tabs.active(parentId);
     if (!entry?.state.thread) return;
+    if (entry.historyModel && directory && !directory.current(model ?? settings, directory.protocolFor(entry.historyModel.modelId))) return;
     entry.modelOverride = model;
     refresh();
-  }, [parentId, tabs]);
+  }, [directory, parentId, settings, tabs]);
 
   const send = useCallback(async (
     text: string, mentions: FileMention[] = [], skills: ExtensionMention[] = [], images: ImageAttachment[] = [],
@@ -231,8 +246,7 @@ export function useSideChat({
     if (!entry || !threadId || (!message && mentions.length === 0 && images.length === 0) || entry.submitting || entry.running) return false;
     setOpenError(error => error?.parentId === parentId ? null : error);
     const clientId = crypto.randomUUID();
-    const target = entry.modelOverride ?? settings;
-    const model = directory ? directory.current(target) : target;
+    const { model } = sideSelection(entry, settings, directory);
     if (!model) {
       entry.error = "请重新选择可用模型。";
       refresh();
@@ -257,7 +271,7 @@ export function useSideChat({
         markThreadRunning(threadId, response.turn.id, "regular");
         entry.running = true;
       }
-      entry.historyChannelId = model.route?.channelId;
+      entry.historyModel = model;
       apply(entry, { type: "turnSubmitted", turn: response.turn, clientId, userInput: input, submittedAt });
       return true;
     } catch (error) {
@@ -374,15 +388,15 @@ export function useSideChat({
 
   const entry = tabs.active(parentId);
   const state = entry?.state ?? initialAgentSessionState;
-  const selected = entry?.modelOverride ?? settings;
-  const modelSettings = directory ? directory.current(selected) ?? defaultConversation() : selected;
+  const { model, protocol, canFollowMain } = sideSelection(entry, settings, directory);
+  const modelSettings = model ?? defaultConversation();
   const destination = modelSettings.route;
   const modelNotice = directory && !destination ? "请重新选择可用模型。"
-    : destination && (entry?.forkPoint || state.turns.length) && entry?.historyChannelId !== destination.channelId
+    : destination && (entry?.forkPoint || state.turns.length) && entry?.historyModel?.route?.channelId !== destination.channelId
       ? `下次发送时，「${destination.channelName}」将收到侧聊历史。` : "";
   return {
     thread: state.thread, turns: state.turns,
-    modelSettings, modelNotice, followsMain: !entry?.modelOverride, setModelOverride,
+    modelSettings, modelNotice, protocol, canFollowMain, followsMain: canFollowMain && !entry?.modelOverride, setModelOverride,
     inheritedContext: !!entry?.forkPoint,
     hasNewContext: !!entry?.state.thread && !!latestCompleted && entry.forkPoint !== latestCompleted,
     retryingMessage: entry?.retryingMessage ?? null,

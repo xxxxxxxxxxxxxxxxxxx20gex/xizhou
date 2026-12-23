@@ -176,7 +176,8 @@ export function SideChatPanel(props: Props) {
           readOnly={preparing || chat.submitting} rows={2} />
         <div className="side-chat-composer-footer">
           <ScopedModelPicker key={chat.thread?.id} scope="侧聊" settings={chat.modelSettings} loadModels={loadModels}
-            disabled={!chat.thread} running={chat.running} followsMain={chat.followsMain} onChange={chat.setModelOverride} />
+            protocol={chat.protocol} canFollowMain={chat.canFollowMain}
+            disabled={!chat.thread || chat.submitting} running={chat.running} followsMain={chat.followsMain} onChange={chat.setModelOverride} />
           {chat.running ? (
             <button type="button" className="stop-button" onClick={() => void chat.interrupt()} title="停止侧边聊天" aria-label="停止侧边聊天"><Square aria-hidden="true" /></button>
           ) : (
