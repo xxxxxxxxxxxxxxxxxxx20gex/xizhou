@@ -206,7 +206,7 @@ export const ConversationTurn = memo(function ConversationTurn({
   const processing = active && !turn.id.startsWith("local-turn:") && (
     <TurnWorkStatus active startedAt={turn.startedAt} durationMs={durationMs} retryingMessage={retryingMessage} />
   );
-  const generating = (active || turn.status === "inProgress") && !answerTiming && answerItems.length > 0;
+  const generating = active && !answerTiming && answerItems.length > 0;
 
   return (
     <section className="conversation-turn" data-status={turn.status}>
@@ -254,7 +254,7 @@ export const ConversationTurn = memo(function ConversationTurn({
           )}
           {blockIndex === 0 && firstUserBlockIndex === 0 && processing}
           {plan && blockIndex === firstUserBlockIndex && <TurnPlanView plan={plan} />}
-          {!active && !collapseCompletedProcess && blockIndex === firstActivityBlockIndex && (
+          {turn.status !== "inProgress" && !collapseCompletedProcess && blockIndex === firstActivityBlockIndex && (
             <TurnWorkStatus active={false} startedAt={turn.startedAt} durationMs={durationMs} />
           )}
           {block.type === "activity" && (

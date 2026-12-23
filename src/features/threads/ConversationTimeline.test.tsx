@@ -143,6 +143,15 @@ describe("conversation timing", () => {
     expect(untimed).toContain('aria-label="复制回答"');
   });
 
+  it("keeps a restored but inactive turn from reporting both finished and generating", () => {
+    const snapshot = completedTurn();
+    const reasoning: ThreadItem = { id: "reason", type: "reasoning", summary: ["过程"], content: [] };
+    const markup = renderTurn({ ...snapshot, items: [snapshot.items[0], reasoning, snapshot.items[1]],
+      status: "inProgress", completedAt: null, durationMs: null });
+    expect(markup).toContain("回答");
+    expect(markup).not.toMatch(/正在处理|已处理|生成中/);
+  });
+
   it("renders message attachments and hides the internal file path block", () => {
     const user = completedTurn().items[0];
     if (user.type !== "userMessage") throw new Error("expected user message");
