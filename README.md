@@ -416,6 +416,14 @@ if ($LASTEXITCODE -ne 0) { throw '资产验证失败，停止发布' }
 - `release:verify` 对照工作区清单验证本机构建目录 `src-tauri/target/release` 中的 Runtime 哈希，并验证安装器签名和更新清单。它不比对 Git 提交、不解包安装器，也不能替代安装升级测试。
 - 本地验证通过后，手动将安装器、同名 `.sig` 和 `latest.json` 上传到同一 GitHub Release，核对下载地址和更新清单。打包、提交或创建标签本身都不代表用户已收到更新。
 
+#### 可选的国内下载地址
+
+默认从 GitHub 检查并下载更新。若已有自管的 HTTPS 对象存储或 CDN，可在上面的 `pnpm release:package` 命令追加 `-DownloadBaseUrl "https://cdn.example.com/xizhou"`，将示例替换为实际的公开目录。地址不带凭据、查询或片段。[使用阿里云 OSS 的自定义域名](https://help.aliyun.com/zh/oss/user-guide/map-custom-domain-names-5)时，中国内地存储桶要求域名已备案。
+
+1. 先把同一份签名安装器上传到 `<目录>/vX.Y.Z/xizhou_X.Y.Z_x64-setup.exe`。用生成的 `latest.json` 中的 URL 完整下载一次，核对 SHA-256 与 `pnpm release:verify` 一致。
+2. 再把三件资产发布到 GitHub，并在发布说明中附上这个直链，方便首次安装。[Tauri 更新清单](https://v2.tauri.app/plugin/updater/#static-json-file)只改变安装器地址。已安装的客户端仍需能读取 GitHub 上的清单，并使用原公钥验签。
+3. 镜像故障时先提供 GitHub Release 原包。若需恢复自动更新，从同一版本的安装器和 `.sig` 用 `scripts/generate-updater-manifest.ps1` 重新生成清单，保留原摘要，省略 `-DownloadBaseUrl`。验证后替换该版本的 `latest.json`。
+
 ## 项目文档
 
 开发前先读 [AGENTS.md](AGENTS.md)，修改 UI 还需阅读 [DESIGN.md](DESIGN.md)。按问题查阅[文档地图](docs/README.md)，跨模块交接看[项目总状态](docs/status/PROJECT_STATUS.md)。

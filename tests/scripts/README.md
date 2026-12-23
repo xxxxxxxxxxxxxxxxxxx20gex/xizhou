@@ -89,7 +89,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 从仓库根目录用 `powershell -NoProfile -File tests/scripts/<脚本名>` 调用下列脚本，参数放在脚本名后。前三项使用临时目录，不执行实际安装。
 
 - `check-release-output.ps1`：发布目标目录保护，不签名、不打包。
-- `check-installer-name.ps1`：安装器改名、签名配对、旧签名清理、缺失产物、更新地址及当前版本发布摘要的 UTF-8 往返，不读取私钥。
+- `check-installer-name.ps1`：安装器改名、签名配对、旧签名清理、缺失产物、默认 GitHub 与自定义 HTTPS 下载地址、无效地址拒绝及当前版本发布摘要的 UTF-8 往返，不读取私钥。
 - `check-brand-shortcuts.ps1 [-Target debug|release]`：需已生成 NSIS `utils.nsh`。编译模板和迁移宏，检查桌面与开始菜单的冲突保护和旧目标迁移。
 - Windows 图标红点另行实测。在隔离目录打开栖舟并启用「后台任务提醒」，将两个主会话标为未读，再逐个标为已读。观察任务栏角标、托盘红点和悬停计数，检查切到归档、最小化、收起到托盘和恢复后数量不变。已有未读的同一会话再收到提问仍只占一颗，待处理且未读均清除后恢复原图标。
 - `check-window-icon.ps1 -ProcessId <客户端PID>`：先启动客户端。比对真实窗口大图标、EXE 和源码 ICO，默认不保存图片，指定 `-OutputDirectory` 才导出四张 PNG；可用 `-SourceIconPath` 指定 ICO。不关闭进程、不清理系统缓存，也不验证任务栏实际绘制或固定快捷方式。

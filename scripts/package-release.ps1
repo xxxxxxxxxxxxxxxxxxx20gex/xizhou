@@ -2,7 +2,8 @@ param(
     [string]$SigningKeyPath = "",
     [string]$Repository = "",
     [string]$Tag = "",
-    [string]$OutputDirectory = ""
+    [string]$OutputDirectory = "",
+    [string]$DownloadBaseUrl = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -67,7 +68,7 @@ try {
     Copy-Item -LiteralPath $installer[0].FullName -Destination $outputPath -Force
     Copy-Item -LiteralPath $signature -Destination $outputPath -Force
     $manifestPath = Join-Path $outputPath "latest.json"
-    & (Join-Path $projectRoot "scripts\generate-updater-manifest.ps1") -BundleDirectory $nsisDirectory -Repository $Repository -Tag $Tag -OutputPath $manifestPath -Notes $notes
+    & (Join-Path $projectRoot "scripts\generate-updater-manifest.ps1") -BundleDirectory $nsisDirectory -Repository $Repository -Tag $Tag -OutputPath $manifestPath -Notes $notes -DownloadBaseUrl $DownloadBaseUrl
     if ($LASTEXITCODE -ne 0) { throw "Updater manifest generation failed, exit code: $LASTEXITCODE" }
 
     Write-Output "Release assets ready: $outputPath"

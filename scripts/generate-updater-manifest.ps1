@@ -9,7 +9,8 @@ param(
     [string]$OutputPath,
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
-    [string]$Notes
+    [string]$Notes,
+    [string]$DownloadBaseUrl = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -42,6 +43,15 @@ if ($repositoryPath -match '^github\.com/') {
 if ($repositoryPath -notmatch '^[^/]+/[^/]+$') {
     throw "Repository must be OWNER/REPOSITORY."
 }
+$baseUrl = "https://github.com/$repositoryPath/releases/download"
+if ($DownloadBaseUrl) {
+    $uri = $null
+    if (-not [Uri]::TryCreate($DownloadBaseUrl, [UriKind]::Absolute, [ref]$uri) -or
+        $uri.Scheme -ne 'https' -or $uri.UserInfo -or $uri.Query -or $uri.Fragment) {
+        throw "DownloadBaseUrl must be a public HTTPS URL without credentials, query or fragment."
+    }
+    $baseUrl = $uri.AbsoluteUri.TrimEnd('/')
+}
 $signature = [IO.File]::ReadAllText($signaturePath).Trim()
 $manifest = [ordered]@{
     version = $version
@@ -50,7 +60,7 @@ $manifest = [ordered]@{
     platforms = [ordered]@{
         "windows-x86_64" = [ordered]@{
             signature = $signature
-            url = "https://github.com/$repositoryPath/releases/download/$tagValue/$($installer.Name)"
+            url = "$baseUrl/$tagValue/$($installer.Name)"
         }
     }
 }
