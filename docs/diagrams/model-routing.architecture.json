@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "b2ae95189ca8cd821d831de00c452bfcfe1678a4"
+      "revision": "f9f96db46f911bfac4af411899e2d27131e54790"
     },
     "locale": "zh-CN",
     "output": "model-routing.html",
@@ -17,25 +17,25 @@
       "id": "workbench",
       "type": "frontend",
       "label": "栖舟工作台",
-      "sublabel": "筛选渠道 · 选模型",
+      "sublabel": "会话内按同协议选模",
       "sources": [
         {
-          "path": "src/features/models/channelDraft.ts",
-          "line": 29,
-          "end_line": 55
+          "path": "src/features/models/modelProtocols.ts",
+          "line": 22,
+          "end_line": 57
         },
         {
-          "path": "src/features/models/ModelChoices.tsx",
-          "line": 14,
-          "end_line": 48
+          "path": "src/features/models/ModelQuickPicker.tsx",
+          "line": 20,
+          "end_line": 38
         },
         {
           "path": "src/features/runtime/useConversationModel.ts",
-          "line": 12,
-          "end_line": 36
+          "line": 18,
+          "end_line": 43
         }
       ],
-      "explanation": "用户勾选所需模型，栖舟按接口声明与模型族确定协议。会话中先筛选渠道，选择模型才切换，已发送消息沿用原路由。"
+      "explanation": "保存渠道时按目录声明与厂商偏好选协议。已有会话按原协议筛选后可在多个渠道中选模型，换协议时手动新建对话。"
     },
     {
       "id": "host",
@@ -102,8 +102,8 @@
         },
         {
           "path": "tests/scripts/probe-model-bridge.mjs",
-          "line": 88,
-          "end_line": 106
+          "line": 118,
+          "end_line": 135
         },
         {
           "path": "tests/scripts/bridge-routing.mjs",
@@ -118,26 +118,26 @@
       "type": "backend",
       "icon": "sync",
       "label": "xizhou-bridge",
-      "sublabel": "匹配渠道 · 还原模型 ID",
+      "sublabel": "按协议转发 · SDK 转换",
       "tag": "本机回环 · 临时令牌",
       "sources": [
         {
           "path": "bridge/main.go",
-          "line": 71,
-          "end_line": 82
+          "line": 73,
+          "end_line": 89
         },
         {
           "path": "bridge/main.go",
-          "line": 168,
-          "end_line": 182
+          "line": 173,
+          "end_line": 189
         },
         {
-          "path": "bridge/routing.go",
-          "line": 14,
-          "end_line": 28
+          "path": "bridge/protocols.go",
+          "line": 99,
+          "end_line": 109
         }
       ],
-      "explanation": "按稳定渠道 ID 和模型原名精确查找目标，只向命中的地址发请求。无法识别的模型直接报错。"
+      "explanation": "按渠道与原始 ID 精确匹配目的地。启动时核对 CLIProxyAPI 转换器，原生 Responses 透传。转换请求移除继承的顶层推理参数。"
     },
     {
       "id": "upstream",
@@ -147,14 +147,14 @@
       "sublabel": "所选渠道的模型接口",
       "sources": [
         {
-          "path": "bridge/forward.go",
-          "line": 23,
-          "end_line": 48
+          "path": "bridge/protocols.go",
+          "line": 38,
+          "end_line": 71
         },
         {
-          "path": "bridge/forward.go",
-          "line": 81,
-          "end_line": 105
+          "path": "bridge/protocols.go",
+          "line": 73,
+          "end_line": 97
         },
         {
           "path": "tests/scripts/bridge-routing.mjs",
@@ -182,16 +182,16 @@
       "dot": "cyan",
       "title": "何时走本机组件",
       "items": [
-        "普通单渠道仅用 Responses 时直连。跨渠道或切换协议时，内核统一连接本机组件。",
+        "单渠道纯 Responses 通常直连。多渠道或需要转换时，内核统一连接本机组件。",
         "用过多渠道后，即使只剩一个，也保留来源标识。"
       ]
     },
     {
       "dot": "emerald",
-      "title": "目录与权限",
+      "title": "目录与会话",
       "items": [
-        "密钥目录与公开目录按原始 ID 合并。只在公开目录出现的模型需要确认权限。",
-        "调用失败不自动换站。历史来源不明时要求重选。"
+        "按原始 ID 合并目录，优先采用密钥目录声明的协议。",
+        "已有会话只列同协议模型。请求失败不自动换站。"
       ]
     }
   ],
@@ -301,13 +301,13 @@
         },
         {
           "path": "bridge/main.go",
-          "line": 122,
-          "end_line": 130
+          "line": 129,
+          "end_line": 137
         },
         {
           "path": "bridge/main.go",
-          "line": 145,
-          "end_line": 156
+          "line": 152,
+          "end_line": 163
         }
       ]
     },
@@ -319,19 +319,19 @@
       "variant": "emphasis",
       "citations": [
         {
-          "path": "bridge/forward.go",
-          "line": 50,
-          "end_line": 78
-        },
-        {
-          "path": "bridge/forward.go",
-          "line": 81,
-          "end_line": 105
-        },
-        {
           "path": "bridge/routing.go",
           "line": 14,
-          "end_line": 28
+          "end_line": 36
+        },
+        {
+          "path": "bridge/forward.go",
+          "line": 15,
+          "end_line": 45
+        },
+        {
+          "path": "bridge/forward.go",
+          "line": 89,
+          "end_line": 117
         }
       ]
     },
@@ -373,13 +373,13 @@
         },
         {
           "path": "src-tauri/src/channel_probe.rs",
-          "line": 177,
-          "end_line": 191
+          "line": 110,
+          "end_line": 146
         },
         {
           "path": "src-tauri/src/channel_probe.rs",
-          "line": 253,
-          "end_line": 283
+          "line": 266,
+          "end_line": 288
         }
       ],
       "detail": "手动获取密钥目录。识别到接口提示后，用独立匿名请求补充同站公开目录。失败时保留密钥目录。"
@@ -397,8 +397,8 @@
         },
         {
           "path": "tests/scripts/probe-model-bridge.mjs",
-          "line": 91,
-          "end_line": 108
+          "line": 96,
+          "end_line": 113
         }
       ]
     },

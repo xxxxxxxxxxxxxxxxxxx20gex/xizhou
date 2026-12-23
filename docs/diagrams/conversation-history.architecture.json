@@ -8,7 +8,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "e6cae4a03a466517b4574231a74e9f3620bfd7a8"
+      "revision": "f9f96db46f911bfac4af411899e2d27131e54790"
     }
   },
   "layout": {
@@ -352,7 +352,7 @@
         190,
         68
       ],
-      "detail": "栖舟按会话 ID 只读查询当前数据目录的索引。未识别时显示「权限待确认」。结果仅供显示，不能用来更新权限或执行任务。",
+      "detail": "栖舟按会话 ID 只读查询当前数据目录的索引。未识别时按钮仅显示「权限」。索引结果只用于展示，不能用来更新权限或执行任务。",
       "sources": [
         {
           "path": "src-tauri/src/app_server/saved_permission.rs",
