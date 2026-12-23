@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "f9f96db46f911bfac4af411899e2d27131e54790"
+      "revision": "77723705b9028f6b219a1d69b3ffe88cac123585"
     },
     "locale": "zh-CN",
     "output": "model-routing.html",
@@ -97,8 +97,8 @@
       "sources": [
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 305,
-          "end_line": 328
+          "line": 306,
+          "end_line": 329
         },
         {
           "path": "tests/scripts/probe-model-bridge.mjs",
@@ -133,8 +133,8 @@
         },
         {
           "path": "bridge/protocols.go",
-          "line": 99,
-          "end_line": 109
+          "line": 127,
+          "end_line": 137
         }
       ],
       "explanation": "按渠道与原始 ID 精确匹配目的地。启动时核对 CLIProxyAPI 转换器，原生 Responses 透传。转换请求移除继承的顶层推理参数。"
@@ -149,12 +149,12 @@
         {
           "path": "bridge/protocols.go",
           "line": 38,
-          "end_line": 71
+          "end_line": 64
         },
         {
           "path": "bridge/protocols.go",
-          "line": 73,
-          "end_line": 97
+          "line": 66,
+          "end_line": 125
         },
         {
           "path": "tests/scripts/bridge-routing.mjs",
@@ -162,7 +162,7 @@
           "end_line": 44
         }
       ],
-      "explanation": "服务端收到自己的模型 ID 和对应协议。不同站点的同名模型可以并发使用。"
+      "explanation": "已知官方入口按所选协议定位实际路径。中转站保留配置的地址前缀和原始模型 ID。不同站点的同名模型可以并发使用。"
     }
   ],
   "boundaries": [
@@ -182,7 +182,7 @@
       "dot": "cyan",
       "title": "何时走本机组件",
       "items": [
-        "单渠道纯 Responses 通常直连。多渠道或需要转换时，内核统一连接本机组件。",
+        "未启用渠道标识的单站纯 Responses 直连。其余情况使用本机组件。",
         "用过多渠道后，即使只剩一个，也保留来源标识。"
       ]
     },
@@ -248,13 +248,13 @@
       "citations": [
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 363,
-          "end_line": 377
+          "line": 364,
+          "end_line": 378
         },
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 290,
-          "end_line": 297
+          "line": 291,
+          "end_line": 298
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
@@ -282,10 +282,11 @@
         },
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 305,
-          "end_line": 320
+          "line": 306,
+          "end_line": 321
         }
-      ]
+      ],
+      "detail": "仅在没有启用渠道标识且全部模型使用 Responses 时直连。保留渠道标识的单站仍经本机组件。"
     },
     {
       "id": "local",
@@ -374,15 +375,15 @@
         {
           "path": "src-tauri/src/channel_probe.rs",
           "line": 110,
-          "end_line": 146
+          "end_line": 143
         },
         {
           "path": "src-tauri/src/channel_probe.rs",
-          "line": 266,
-          "end_line": 288
+          "line": 263,
+          "end_line": 285
         }
       ],
-      "detail": "手动获取密钥目录。识别到接口提示后，用独立匿名请求补充同站公开目录。失败时保留密钥目录。"
+      "detail": "密钥目录声明优先。仅在缺少协议时使用同站公开目录的协议和分类，补充失败保留原目录。"
     },
     {
       "id": "events",
