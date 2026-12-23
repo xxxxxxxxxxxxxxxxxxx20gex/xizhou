@@ -172,7 +172,7 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reject(w, 400, "模型或渠道不可用，请重新选择模型或检查渠道密钥。")
 		return
 	}
-	if target.Prefix != "" {
+	if target.Prefix != "" || target.Protocol != "responses" {
 		raw, err = target.upstreamBody(raw)
 		if err != nil {
 			reject(w, 400, err.Error())

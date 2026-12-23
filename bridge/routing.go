@@ -21,6 +21,18 @@ func (d destination) upstreamBody(raw []byte) ([]byte, error) {
 			return nil, errors.New("切换渠道需要完整的对话历史，请新建对话。")
 		}
 	}
+	// Core retains the previous turn's effort when turn/start sends null.
+	// Translated routes expose no effort selector. Let the target choose its
+	// native default instead of synthesizing a provider-specific thinking budget.
+	if d.Prefix == "" && request["reasoning"] == nil {
+		return raw, nil
+	}
+	if d.Protocol != "responses" {
+		delete(request, "reasoning")
+	}
+	if d.Prefix == "" {
+		return json.Marshal(request)
+	}
 	request["model"], _ = json.Marshal(d.ID)
 	// Upstream identifiers are scoped to one credential. Codex supplies the full input.
 	delete(request, "prompt_cache_key")

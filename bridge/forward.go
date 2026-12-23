@@ -60,13 +60,6 @@ func (b *bridge) forward(w http.ResponseWriter, r *http.Request, raw []byte, tar
 	}
 	body := raw
 	if format != responses {
-		var history struct {
-			Previous string `json:"previous_response_id"`
-		}
-		if json.Unmarshal(raw, &history) != nil || history.Previous != "" {
-			reject(w, 400, "此模型需要完整对话历史，请切回原模型或新建对话。")
-			return
-		}
 		out := tr.TranslateRequestEnvelope(r.Context(), responses, format, tr.RequestEnvelope{Format: responses, Model: model, Body: raw, Stream: stream})
 		if out.Err != nil || !json.Valid(out.Body) || !tr.HasStreamResponseTransformer(responses, format) || !tr.HasNonStreamResponseTransformer(responses, format) {
 			reject(w, 400, "该请求无法转换为目标协议，请切换模型。")

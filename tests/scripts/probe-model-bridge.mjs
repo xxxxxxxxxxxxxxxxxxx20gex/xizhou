@@ -34,6 +34,11 @@ async function upstream(req, res) {
   let raw = "";
   req.setEncoding("utf8");
   for await (const part of req) raw += part;
+  const payload = JSON.parse(raw);
+  if (protocol === "responses") assert.equal(payload.reasoning?.effort, "medium");
+  if (protocol === "claude") assert.equal(payload.thinking, undefined, "inherited GPT effort on Claude");
+  if (protocol === "chat") assert.equal(payload.reasoning_effort, undefined);
+  if (protocol === "gemini") assert.equal(payload.generationConfig?.thinkingConfig, undefined);
   assert.ok(raw.includes("xz_probe"), "tool not forwarded");
   if (calls === 2) assert.ok(raw.includes("Minimal upstream SSE conversations"), "file content missing");
   if (sequence > 0) assert.ok(raw.includes("first-turn"), "history lost");
@@ -113,12 +118,13 @@ try {
   const { thread } = await rpc("thread/start", { model: "xz-fixture/" + models[0].id, cwd, sandbox: "read-only", approvalPolicy: "on-request",
     dynamicTools: [{ type: "function", name: "xz_probe", description: "Test tool", deferLoading: false,
       inputSchema: { type: "object", properties: { value: { type: "string" } }, required: ["value"], additionalProperties: false } }] });
-  for (const entry of models) {
+  for (const entry of [models[0], models[2], models[0], models[1], models[3]]) {
     protocol = entry.protocol;
     calls = executions = approvals = 0;
     finalText = "";
     const done = new Promise(resolveTurn => { complete = resolveTurn; });
     await rpc("turn/start", { model: "xz-fixture/" + entry.id, threadId: thread.id,
+      effort: protocol === "responses" ? "medium" : null,
       input: [{ type: "text", text: sequence === 0 ? "first-turn" : "continue", text_elements: [] }] });
     const turn = await timeout(Promise.race([done, failure]));
     assert.equal(turn.status, "completed", turn.error?.message);
@@ -156,7 +162,7 @@ try {
     const idleAt = performance.now();
     await new Promise(resolveIdle => setTimeout(resolveIdle, 4000));
     const idle = sample();
-    console.log("Bridge after four turns", active, "idle", idle, "CPU % of one core",
+    console.log("Bridge after five turns", active, "idle", idle, "CPU % of one core",
       ((idle.CPU - active.CPU) * 100000 / (performance.now() - idleAt)).toFixed(2));
   }
   bridge.stdin.end();
