@@ -28,6 +28,10 @@
 .timeline-scroll-button:disabled { color: var(--text-disabled); background: var(--surface-panel); cursor: default; opacity: .55; }
 .timeline-scroll-button:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
 .timeline-scroll-button svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.conversation-turn > .turn-work-status { margin-block: var(--space-3) var(--space-2); font-variant-numeric: tabular-nums; }
+.turn-work-status + :is(.agent-content, .turn-activity-stream) { margin-top: 0; }
+.turn-generating { margin-top: var(--space-2); min-height: var(--control-height-inline); display: flex; align-items: center; }
+
 .async-question-card { display: grid; min-width: 0; gap: var(--space-3); max-width: 560px; margin-top: var(--space-4); padding: var(--space-3) 0; border: 0; border-radius: var(--radius-panel); background: transparent; }
 .async-question-card svg { width: 16px; height: 16px; flex: none; stroke-width: 1.75; }
 .async-question-heading { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); }

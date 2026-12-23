@@ -11,11 +11,6 @@ import { TurnProcessEvents } from "./TurnProcessEvents";
 interface Props {
   items: ThreadItem[];
   active: boolean;
-  turnActive: boolean;
-  startedAt: number | null;
-  durationMs: number | null;
-  retryingMessage?: string | null;
-  showHeader: boolean;
   turnId: string;
   activeItemTurnIds: Record<string, string>;
   mcpProgressByItemId: Record<string, McpToolCallProgressNotification>;
@@ -25,20 +20,36 @@ interface Props {
   onOpenError?: (message: string) => void;
 }
 
-export function TurnActivityGroup({ items, active, turnActive, startedAt, durationMs, retryingMessage = null, showHeader, turnId, activeItemTurnIds, mcpProgressByItemId, processEvents = [], readFile, onOpenPath, onOpenError }: Props) {
+interface StatusProps {
+  active: boolean;
+  startedAt: number | null;
+  durationMs: number | null;
+  retryingMessage?: string | null;
+}
+
+export function TurnWorkStatus({ active, startedAt, durationMs, retryingMessage }: StatusProps) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (!showHeader || !turnActive || startedAt === null) return;
+    if (!active || startedAt === null) return;
     setNow(Date.now());
     const interval = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(interval);
-  }, [showHeader, startedAt, turnActive]);
+  }, [active, startedAt]);
 
-  if (items.length === 0 && processEvents.length === 0 && !showHeader) return null;
-  const elapsedMs = turnActive && startedAt !== null
+  const elapsedMs = active && startedAt !== null
     ? Math.max(0, now - startedAt * 1_000)
     : durationMs;
   const duration = elapsedMs === null ? "" : ` ${formatTurnDuration(elapsedMs)}`;
+  return (
+    <div className="turn-work-status" role={active ? "status" : undefined}>
+      <span className={`turn-activity-indicator${active ? " active" : ""}`} aria-hidden="true" />
+      <strong>{`${active ? "正在处理" : "已处理"}${duration}`}</strong>
+      {active && retryingMessage && <small className="turn-retry-status">{retryingMessage}</small>}
+    </div>
+  );
+}
+
+export function TurnActivityGroup({ items, active, turnId, activeItemTurnIds, mcpProgressByItemId, processEvents = [], readFile, onOpenPath, onOpenError }: Props) {
   const activeItem = [...items].reverse().find((item) => activeItemTurnIds[item.id] === turnId);
   const activeProgress = activeItem ? mcpProgressByItemId[activeItem.id]?.message : null;
   const activityBlocks: Array<ThreadItem | { type: "commandDrawer"; items: Extract<ThreadItem, { type: "commandExecution" }>[] }> = [];
@@ -59,12 +70,7 @@ export function TurnActivityGroup({ items, active, turnActive, startedAt, durati
 
   return (
     <section className="turn-activity-stream" role={active ? "status" : undefined} aria-live={active ? "polite" : undefined}>
-      {showHeader && <div className="turn-work-status">
-        <span className={`turn-activity-indicator${turnActive ? " active" : ""}`} aria-hidden="true" />
-        <strong>{`${turnActive ? "正在处理" : "已处理"}${duration}`}</strong>
-        {turnActive && retryingMessage && <small className="turn-retry-status">{retryingMessage}</small>}
-      </div>}
-      {(activityBlocks.length > 0 || processEvents.length > 0) && <div className="turn-activity-list">
+      <div className="turn-activity-list">
         {activityBlocks.map((item) => item.type === "commandDrawer" ? (
           <CommandDrawer items={item.items} key={`command-drawer:${item.items[0].id}`} />
         ) : item.type === "agentMessage" ? (
@@ -76,7 +82,7 @@ export function TurnActivityGroup({ items, active, turnActive, startedAt, durati
         ))}
         {activeProgress && <div className="turn-native-progress">{activeProgress}</div>}
         <TurnProcessEvents events={processEvents} />
-      </div>}
+      </div>
     </section>
   );
 }

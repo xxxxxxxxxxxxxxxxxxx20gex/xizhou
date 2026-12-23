@@ -7,7 +7,8 @@ import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { TurnPlanUpdatedNotification } from "../../generated/app-server/v2/TurnPlanUpdatedNotification";
 import { formatMessageTimestamp, formatTurnDuration, turnDurationMs } from "./conversationTiming";
 import { ActivityDetails } from "./ActivityDetails";
-import { TurnActivityGroup } from "./TurnActivityGroup";
+import { TurnActivityGroup, TurnWorkStatus } from "./TurnActivityGroup";
+import { TurnProcessEvents } from "./TurnProcessEvents";
 import { TurnFileChanges } from "./TurnFileChanges";
 import { TurnPlanView } from "./TurnPlanView";
 import { writeClipboardText } from "../../shared/clipboard";
@@ -203,8 +204,14 @@ export const ConversationTurn = memo(function ConversationTurn({
   const agentText = answerItems.map((item) => item.text).join("\n\n");
   const fileChangeItems = items.filter((item): item is Extract<ThreadItem, { type: "fileChange" }> => item.type === "fileChange");
 
+  const processing = active && !turn.id.startsWith("local-turn:") && (
+    <TurnWorkStatus active startedAt={turn.startedAt} durationMs={durationMs} retryingMessage={retryingMessage} />
+  );
+  const generating = (active || turn.status === "inProgress") && !answerTiming && answerItems.length > 0;
+
   return (
     <section className="conversation-turn" data-status={turn.status}>
+      {firstUserBlockIndex !== 0 && processing}
       {plan && firstUserBlockIndex < 0 && <TurnPlanView plan={plan} />}
       {blocks.map((block, blockIndex) => (
         <Fragment key={block.type === "activity" ? `activity:${block.items[0].id}` : block.item.id}>
@@ -237,7 +244,11 @@ export const ConversationTurn = memo(function ConversationTurn({
               })()}
             </div>
           )}
+          {blockIndex === 0 && firstUserBlockIndex === 0 && processing}
           {plan && blockIndex === firstUserBlockIndex && <TurnPlanView plan={plan} />}
+          {!active && !collapseCompletedProcess && blockIndex === firstActivityBlockIndex && (
+            <TurnWorkStatus active={false} startedAt={turn.startedAt} durationMs={durationMs} />
+          )}
           {block.type === "activity" && (
             collapseCompletedProcess
               ? blockIndex === firstActivityBlockIndex && (
@@ -252,11 +263,6 @@ export const ConversationTurn = memo(function ConversationTurn({
                         key={`completed-activity:${activityBlock.items[0].id}`}
                         items={activityBlock.items}
                         active={false}
-                        turnActive={false}
-                        startedAt={turn.startedAt}
-                        durationMs={durationMs}
-                        retryingMessage={retryingMessage}
-                        showHeader={false}
                         turnId={turn.id}
                         activeItemTurnIds={activeItemTurnIds}
                         mcpProgressByItemId={mcpProgressByItemId}
@@ -272,11 +278,6 @@ export const ConversationTurn = memo(function ConversationTurn({
               : <TurnActivityGroup
                 items={block.items}
                 active={active && (blockIndex === finalActivityBlockIndex || block.items.some((item) => activeItemTurnIds[item.id] === turn.id))}
-                turnActive={active}
-                startedAt={turn.startedAt}
-                durationMs={durationMs}
-                retryingMessage={retryingMessage}
-                showHeader={blockIndex === firstActivityBlockIndex}
                 turnId={turn.id}
                 activeItemTurnIds={activeItemTurnIds}
                 mcpProgressByItemId={mcpProgressByItemId}
@@ -293,16 +294,13 @@ export const ConversationTurn = memo(function ConversationTurn({
               {block.item.questions && block.item.questions.length > 0 && (
                 <AsyncQuestionCard key={block.item.id} itemId={block.item.id} questions={block.item.questions} replies={questionReplies} onSubmit={onAnswerQuestions} />
               )}
-              {block.item.id === lastAgentMessageId && (
+              {!active && block.item.id === lastAgentMessageId && (
                 <div className="message-meta">
-                  {answerTiming ? <MessageTime timestamp={answerTiming} durationMs={firstActivityBlockIndex < 0 ? durationMs : null} />
-                    : (active || turn.status === "inProgress") && <span className="message-status">生成中</span>}
-                  {!active && (
-                    <div className="message-actions">
-                      <MessageCopyButton text={agentText} label="复制回答" />
-                      {canFork && <CompactIconButton label="分叉 Session" icon={<GitFork aria-hidden="true" />} onClick={() => onFork?.(turn.id)} />}
-                    </div>
-                  )}
+                  {answerTiming && <MessageTime timestamp={answerTiming} durationMs={firstActivityBlockIndex < 0 ? durationMs : null} />}
+                  <div className="message-actions">
+                    <MessageCopyButton text={agentText} label="复制回答" />
+                    {canFork && <CompactIconButton label="分叉 Session" icon={<GitFork aria-hidden="true" />} onClick={() => onFork?.(turn.id)} />}
+                  </div>
                 </div>
               )}
             </div>
@@ -310,25 +308,9 @@ export const ConversationTurn = memo(function ConversationTurn({
         </Fragment>
       ))}
       {!active && <TurnResourceOutputs items={items} readFile={readFile} pathExists={pathExists} onOpenPath={onOpenPath} onOpenInExplorer={onOpenInExplorer} />}
-      {active && !turn.id.startsWith("local-turn:") && answerItems.length === 0 && firstActivityBlockIndex < 0 && (
-        <TurnActivityGroup
-          items={[]}
-          active
-          turnActive
-          startedAt={turn.startedAt}
-          durationMs={durationMs}
-          retryingMessage={retryingMessage}
-          showHeader
-          turnId={turn.id}
-          activeItemTurnIds={activeItemTurnIds}
-          mcpProgressByItemId={mcpProgressByItemId}
-          processEvents={processEvents}
-          readFile={readFile}
-          onOpenPath={onOpenPath}
-          onOpenError={onOpenError}
-        />
-      )}
+      {active && firstActivityBlockIndex < 0 && <TurnProcessEvents events={processEvents} />}
       {fileChangeItems.length > 0 && <TurnFileChanges items={fileChangeItems} onOpenPath={onOpenPath} onOpenInExplorer={onOpenInExplorer} />}
+      {generating && <div className="message-status turn-generating" role="status">生成中</div>}
       {turn.error && <div className="turn-error">{turn.error.message}</div>}
     </section>
   );

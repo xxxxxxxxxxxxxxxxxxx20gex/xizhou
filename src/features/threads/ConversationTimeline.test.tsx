@@ -177,6 +177,22 @@ describe("conversation timing", () => {
     expect(markup).toContain('aria-label="分叉 Session"');
   });
 
+  it("keeps progress before the first reply and generation after later commands", () => {
+    const initial = completedTurn();
+    const command: ThreadItem = {
+      type: "commandExecution", id: "active-command", pluginId: null, scriptPath: null, command: "pnpm test", cwd: "C:\\work",
+      processId: "123", source: "agent", status: "inProgress", commandActions: [],
+      aggregatedOutput: null, exitCode: null, durationMs: null,
+    };
+    const markup = renderTurn({ ...initial, items: [...initial.items, command], status: "inProgress", completedAt: null }, true);
+    const parts = ["测试", "正在处理", "回答", "正在执行命令", "生成中"];
+    const offsets = parts.map(part => markup.indexOf(part));
+    expect(offsets.every(index => index >= 0)).toBe(true);
+    expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
+    expect(markup.match(/正在处理/g)).toHaveLength(1);
+    expect(markup.match(/生成中/g)).toHaveLength(1);
+  });
+
   it("shows one unified processing state before the first visible activity", () => {
     const emptyAgent: ThreadItem = {
       type: "agentMessage",
@@ -190,7 +206,7 @@ describe("conversation timing", () => {
     const markup = renderTurn(turn, true);
 
     expect(markup).toContain("正在处理");
-    expect(markup).toContain('class="turn-activity-stream" role="status"');
+    expect(markup).toContain('class="turn-work-status" role="status"');
     expect(markup).not.toContain("正在等待模型响应");
     expect(markup).not.toContain("生成中");
     expect(markup).not.toContain('class="agent-accent"');

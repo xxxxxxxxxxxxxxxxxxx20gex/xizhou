@@ -2,47 +2,10 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
-import { TurnActivityGroup } from "./TurnActivityGroup";
+import { TurnActivityGroup, TurnWorkStatus } from "./TurnActivityGroup";
 
-const activity: ThreadItem = {
-  type: "reasoning",
-  id: "reasoning-1",
-  summary: ["正在检查"],
-  content: [],
-};
-
-function renderActivity(turnActive: boolean, startedAt: number | null, durationMs: number | null, retryingMessage: string | null = null) {
-  return render(
-    <TurnActivityGroup
-      items={[activity]}
-      active={turnActive}
-      turnActive={turnActive}
-      startedAt={startedAt}
-      durationMs={durationMs}
-      retryingMessage={retryingMessage}
-      showHeader
-      turnId="turn-1"
-      activeItemTurnIds={{}}
-      mcpProgressByItemId={{}}
-    />,
-  );
-}
-
-function renderEmptyActivity(startedAt: number) {
-  return render(
-    <TurnActivityGroup
-      items={[]}
-      active
-      turnActive
-      startedAt={startedAt}
-      durationMs={null}
-      showHeader
-      turnId="turn-1"
-      activeItemTurnIds={{}}
-      mcpProgressByItemId={{}}
-    />,
-  );
+function renderActivity(active: boolean, startedAt: number | null, durationMs: number | null, retryingMessage: string | null = null) {
+  return render(<TurnWorkStatus active={active} startedAt={startedAt} durationMs={durationMs} retryingMessage={retryingMessage} />);
 }
 
 describe("TurnActivityGroup timing", () => {
@@ -68,7 +31,7 @@ describe("TurnActivityGroup timing", () => {
     vi.setSystemTime(new Date("2026-08-14T10:00:05Z"));
     const startedAt = Date.now() / 1_000 - 5;
 
-    renderEmptyActivity(startedAt);
+    renderActivity(true, startedAt, null);
     expect(screen.getByText("正在处理 5s")).toBeTruthy();
     expect(screen.queryByText("正在等待模型响应")).toBeNull();
   });
@@ -84,18 +47,7 @@ describe("TurnActivityGroup timing", () => {
 
     expect(screen.getByText("Reconnecting... 1/5").closest(".turn-work-status")).toBeTruthy();
     view.rerender(
-      <TurnActivityGroup
-        items={[activity]}
-        active={false}
-        turnActive={false}
-        startedAt={100}
-        durationMs={8_000}
-        retryingMessage="Reconnecting... 1/5"
-        showHeader
-        turnId="turn-1"
-        activeItemTurnIds={{}}
-        mcpProgressByItemId={{}}
-      />,
+      <TurnWorkStatus active={false} startedAt={100} durationMs={8_000} retryingMessage="Reconnecting... 1/5" />,
     );
     expect(screen.queryByText("Reconnecting... 1/5")).toBeNull();
   });
@@ -112,7 +64,7 @@ describe("TurnActivityGroup timing", () => {
 
 it("reads a Core imageView file URL as a local file in the activity", async () => {
   const readFile = vi.fn(async () => "AA==");
-  const view = render(<TurnActivityGroup items={[{ type: "imageView", id: "image", path: "file:///C:/work/My%20Image.png" }]} active={false} turnActive={false} startedAt={null} durationMs={null} showHeader={false} turnId="turn-1" activeItemTurnIds={{}} mcpProgressByItemId={{}} readFile={readFile} />);
+  const view = render(<TurnActivityGroup items={[{ type: "imageView", id: "image", path: "file:///C:/work/My%20Image.png" }]} active={false} turnId="turn-1" activeItemTurnIds={{}} mcpProgressByItemId={{}} readFile={readFile} />);
 
   fireEvent.click(view.getByText("查看图片"));
   await waitFor(() => expect(readFile).toHaveBeenCalledWith("C:/work/My Image.png"));
