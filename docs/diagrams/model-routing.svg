@@ -3,6 +3,7 @@
         <title id="archify-diagram-title">栖舟 · 渠道目录与会话路由</title>
         <desc id="archify-diagram-description">由 Archify 生成的架构图。
 direct · core → upstream · 单站 Responses 直连 — 仅在没有启用渠道标识且全部模型使用 Responses 时直连。保留渠道标识的单站仍经本机组件。
+forward · bridge → upstream · Responses 透传或转换 — Chat 和 Gemini 复用 SDK 的强度映射。Messages 在转换后写入 output_config.effort，避免自动生成思考预算。
 discovery · host → upstream · 密钥目录 + 公开目录 — 密钥目录声明优先。仅在缺少协议时使用同站公开目录的协议和分类，补充失败保留原目录。</desc>
         <style><![CDATA[
 /*
@@ -480,7 +481,7 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
           <path data-graph-role="automatic-crossover-underlay" d="M 262 299 L 262 323 Q 262 335 274 335 L 885 335 Q 897 335 897 323 L 897 292" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-id="forward" data-composition-points="262,299;262,335;897,335;897,292" data-composition-crossover="halo" data-composition-independent="true" d="M 262 299 L 262 323 Q 262 335 274 335 L 885 335 Q 897 335 897 323 L 897 292" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-detail="Chat 和 Gemini 复用 SDK 的强度映射。Messages 在转换后写入 output_config.effort，避免自动生成思考预算。" data-edge-id="forward" data-composition-points="262,299;262,335;897,335;897,292" data-composition-crossover="halo" data-composition-independent="true" d="M 262 299 L 262 323 Q 262 335 274 335 L 885 335 Q 897 335 897 323 L 897 292" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
           <path data-graph-role="automatic-crossover-underlay" d="M 476 135 L 476 144.88 Q 476 154 466.88 154 L 274 154 Q 262 154 262 166 L 262 219" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -500,8 +501,8 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
         </g>
 
         <!-- Components -->
-        <g id="node-workbench" data-node-id="workbench" data-node-label="栖舟工作台" tabindex="0" role="button" aria-label="聚焦栖舟工作台，会话内按同协议选模, 栖舟桌面端" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="会话内按同协议选模" data-node-context="栖舟桌面端" data-node-card="">
-          <title>栖舟工作台 · 会话内按同协议选模 · 栖舟桌面端</title>
+        <g id="node-workbench" data-node-id="workbench" data-node-label="栖舟工作台" tabindex="0" role="button" aria-label="聚焦栖舟工作台，已存模型 · 同协议选模, 栖舟桌面端" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="已存模型 · 同协议选模" data-node-context="栖舟桌面端" data-node-card="">
+          <title>栖舟工作台 · 已存模型 · 同协议选模 · 栖舟桌面端</title>
           <rect x="70" y="69" width="206" height="66" rx="8" class="c-mask"/>
           <rect x="70" y="69" width="206" height="66" rx="8" class="c-frontend" data-animate="node" style="--step:0" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(82 94) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -511,7 +512,7 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="108" y="102" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="162">栖舟工作台</text>
-          <text data-detail="context" x="108" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">会话内按同协议选模</text>
+          <text data-detail="context" x="108" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="162">已存模型 · 同协议选模</text>
         </g>
 
         <g id="node-host" data-node-id="host" data-node-label="栖舟宿主" tabindex="0" role="button" aria-label="聚焦栖舟宿主，Tauri / Rust · 进程与配置, 栖舟桌面端" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Tauri / Rust · 进程与配置" data-node-context="栖舟桌面端" data-node-card="">
@@ -592,7 +593,7 @@ svg[data-node-ui] [data-legend] > text { font-size: 12px; }</style>
           <rect x="311" y="248" width="124" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
           <text x="373" y="262" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="373" dy="0">多渠道或协议转换</tspan></text>
         </g>
-        <g data-detail="context" data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-id="forward">
+        <g data-detail="context" data-edge-from="bridge" data-edge-to="upstream" data-edge-label="Responses 透传或转换" data-edge-key="5" data-edge-detail="Chat 和 Gemini 复用 SDK 的强度映射。Messages 在转换后写入 output_config.effort，避免自动生成思考预算。" data-edge-id="forward">
           <rect x="736" y="324" width="152" height="22" rx="11" class="c-mask c-pill c-pill-emphasis"/>
           <text x="812" y="338" class="t-edge-emphasis" font-size="11" font-weight="500" text-anchor="middle"><tspan x="812" dy="0">Responses 透传或转换</tspan></text>
         </g>

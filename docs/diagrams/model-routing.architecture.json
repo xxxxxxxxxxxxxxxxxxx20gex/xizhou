@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "77723705b9028f6b219a1d69b3ffe88cac123585"
+      "revision": "ab064c4794203a901e9a9f0b5420927ebbf6f8ab"
     },
     "locale": "zh-CN",
     "output": "model-routing.html",
@@ -17,25 +17,25 @@
       "id": "workbench",
       "type": "frontend",
       "label": "栖舟工作台",
-      "sublabel": "会话内按同协议选模",
+      "sublabel": "已存模型 · 同协议选模",
       "sources": [
-        {
-          "path": "src/features/models/modelProtocols.ts",
-          "line": 22,
-          "end_line": 57
-        },
         {
           "path": "src/features/models/ModelQuickPicker.tsx",
           "line": 20,
           "end_line": 38
         },
         {
-          "path": "src/features/runtime/useConversationModel.ts",
-          "line": 18,
-          "end_line": 43
+          "path": "src/features/models/modelDirectory.ts",
+          "line": 90,
+          "end_line": 106
+        },
+        {
+          "path": "src/features/models/ModelSettingsPanel.tsx",
+          "line": 66,
+          "end_line": 93
         }
       ],
-      "explanation": "保存渠道时按目录声明与厂商偏好选协议。已有会话按原协议筛选后可在多个渠道中选模型，换协议时手动新建对话。"
+      "explanation": "会话只读已保存且有凭据的模型。首轮发送后按原协议筛选。高级设置根据模型与接口展示参数，仅 Responses 读取内核元数据。"
     },
     {
       "id": "host",
@@ -123,21 +123,21 @@
       "sources": [
         {
           "path": "bridge/main.go",
-          "line": 73,
-          "end_line": 89
+          "line": 74,
+          "end_line": 90
         },
         {
-          "path": "bridge/main.go",
-          "line": 173,
-          "end_line": 189
+          "path": "bridge/routing.go",
+          "line": 23,
+          "end_line": 39
         },
         {
-          "path": "bridge/protocols.go",
-          "line": 127,
-          "end_line": 137
+          "path": "bridge/forward.go",
+          "line": 16,
+          "end_line": 57
         }
       ],
-      "explanation": "按渠道与原始 ID 精确匹配目的地。启动时核对 CLIProxyAPI 转换器，原生 Responses 透传。转换请求移除继承的顶层推理参数。"
+      "explanation": "按渠道和模型 ID 精确匹配。原生 Responses 透传，其他协议清除继承的推理和服务层级，只映射路由明确设置的强度。"
     },
     {
       "id": "upstream",
@@ -302,13 +302,13 @@
         },
         {
           "path": "bridge/main.go",
-          "line": 129,
-          "end_line": 137
+          "line": 130,
+          "end_line": 138
         },
         {
           "path": "bridge/main.go",
-          "line": 152,
-          "end_line": 163
+          "line": 153,
+          "end_line": 164
         }
       ]
     },
@@ -322,19 +322,20 @@
         {
           "path": "bridge/routing.go",
           "line": 14,
-          "end_line": 36
+          "end_line": 39
         },
         {
           "path": "bridge/forward.go",
-          "line": 15,
-          "end_line": 45
+          "line": 16,
+          "end_line": 56
         },
         {
           "path": "bridge/forward.go",
-          "line": 89,
-          "end_line": 117
+          "line": 100,
+          "end_line": 128
         }
-      ]
+      ],
+      "detail": "Chat 和 Gemini 复用 SDK 的强度映射。Messages 在转换后写入 output_config.effort，避免自动生成思考预算。"
     },
     {
       "id": "bootstrap",
