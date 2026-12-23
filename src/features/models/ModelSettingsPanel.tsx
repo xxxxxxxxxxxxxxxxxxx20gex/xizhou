@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, X } from "lucide-react";
 import type { Model } from "../../generated/app-server/v2/Model";
 import { useSettingsDialog } from "../../shared/useSettingsDialog";
 import { errorMessage } from "../../shared/errors";
@@ -17,6 +17,7 @@ export interface AdvancedSettings {
 
 const effortNames: Record<string, string> = {
   none: "关闭", minimal: "极低", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最大",
+  ultra: "超强", persistent: "持续",
 };
 
 function PreferenceRow<T extends string | null>({ label, value, options, onChange }: {
@@ -31,7 +32,9 @@ function PreferenceRow<T extends string | null>({ label, value, options, onChang
       {options.map(option => {
         const active = option.id === value;
         return <button key={option.id ?? "default"} aria-pressed={active} className={active ? "active" : ""}
-          title={option.description} onClick={() => onChange(option.id)}>{option.name}</button>;
+          title={option.description} onClick={() => onChange(option.id)}>
+          {active && <Check aria-hidden="true" />}{option.name}
+        </button>;
       })}
     </div>
   </div>;
@@ -119,7 +122,7 @@ export function ModelSettingsPanel({
               <button className="channel-picker-manage secondary-button" onClick={onManageChannels}>管理渠道<ArrowRight aria-hidden="true" /></button>
             </div>
             <details ref={choicesRef} className="field channel-models">
-              <summary title={modelLabel(draft)}>{modelLabel(draft)}</summary>
+              <summary title={modelLabel(draft)}><span>{modelLabel(draft)}</span><ChevronDown aria-hidden="true" /></summary>
               <ModelChoices items={models} selectedId={draft.modelId} onChoose={model => {
                 if (draft.modelId !== model.model) {
                   setDraft(model.defaults);
@@ -148,7 +151,7 @@ export function ModelSettingsPanel({
             {tiers.length > 0 && <PreferenceRow<ServiceTier> label="服务层级"
               value={tiers.some(tier => tier.id === draft.serviceTier) ? draft.serviceTier : "default"}
               options={[{ id: "default", name: "标准" }, ...tiers.map(tier => ({
-                id: tier.id as ServiceTier, name: tier.name || tier.id, description: tier.description,
+                id: tier.id as ServiceTier, name: tier.name === "Fast" ? "快速" : tier.name || tier.id, description: tier.description,
               }))]}
               onChange={serviceTier => setDraft({ ...draft, serviceTier })} />}
           </section>}

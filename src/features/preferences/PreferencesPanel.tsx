@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useSettingsDialog } from "../../shared/useSettingsDialog";
 import { errorMessage } from "../../shared/errors";
@@ -92,7 +92,11 @@ export function PreferencesPanel({
     return () => { active = false; window.removeEventListener("focus", read); };
   }, [section, draft.taskNotifications]);
   const close = () => { if (!saving) onClose(); };
-  const dialogRef = useSettingsDialog(close);
+  const channelBack = useRef<HTMLButtonElement>(null);
+  const dialogRef = useSettingsDialog(() => {
+    if (channelBack.current) channelBack.current.click();
+    else close();
+  });
   const draftPage = section === "personalization" || section === "appearance";
 
   function setSection(next: PreferencesSection) {
@@ -181,7 +185,7 @@ export function PreferencesPanel({
                 </div>
               </div>
             )}
-            {section === "providers" && <ProviderChannelsPanel settings={providerSettings} keyedChannels={keyedChannels} onSave={saveProvider} switchDisabled={providerSwitchBlocked} syncError={providerSyncError} />}
+            {section === "providers" && <ProviderChannelsPanel backRef={channelBack} settings={providerSettings} keyedChannels={keyedChannels} onSave={saveProvider} switchDisabled={providerSwitchBlocked} syncError={providerSyncError} />}
             {section === "runtime" && <RuntimePreferences
               codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} onChangeHome={onChangeHome}
               windowsSandboxReadiness={windowsSandboxReadiness} sandboxSetup={sandboxSetup} onSetupWindowsSandbox={onSetupWindowsSandbox}

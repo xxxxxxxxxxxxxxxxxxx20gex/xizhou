@@ -105,7 +105,7 @@ describe("ProviderChannelsPanel", () => {
     expect(invoke).toHaveBeenCalledWith("test_channel_connection", {
       baseUrl: "https://example.test/v1", channelId: null, secret: "test-only-key",
     });
-    expect(screen.getAllByRole("checkbox")).toHaveLength(5);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(4);
     expect(screen.getByLabelText("image").hasAttribute("disabled")).toBe(true);
     input("搜索或添加模型", "shared");
     click("全选匹配");
@@ -138,12 +138,12 @@ describe("ProviderChannelsPanel", () => {
       directory[3],
     ]);
     click("获取模型");
-    await screen.findByText("已选 0 / 5");
+    await screen.findByRole("button", { name: "全部 5" });
     click("全选");
     expect(screen.queryByText("权限待确认")).toBeNull();
     input("搜索或添加模型", "Anthropic");
     click("取消匹配");
-    expect(screen.getByText("已选 3 / 5")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "已选 3" })).toBeTruthy();
     click("全选匹配");
     click("保存渠道");
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
@@ -152,6 +152,57 @@ describe("ProviderChannelsPanel", () => {
       { id: "gemini-x", protocol: "gemini", protocols: ["gemini", "chat"], source: "directory", publicOnly: true },
       { id: "deepseek-flash", protocol: "responses", protocols: ["responses", "chat"], source: "directory" },
       { id: "Claude-x", protocol: "claude", protocols: ["claude", "chat"], source: "directory", publicOnly: true },
+    ] });
+  });
+
+  it("returns to the same editor and reopens the cached list without saving or fetching", async () => {
+    const save = panel();
+    addChannel();
+    input("名称", "我的渠道");
+    report();
+    click("获取模型");
+    fireEvent.click(await screen.findByLabelText("plain-ID"));
+    fireEvent.click(screen.getByLabelText("Claude"));
+    click("Claude 设为默认");
+    expect(screen.queryByLabelText("API Key")).toBeNull();
+    click("返回编辑");
+    expect((screen.getByLabelText("名称") as HTMLInputElement).value).toBe("我的渠道");
+    expect((screen.getByLabelText("API Key") as HTMLInputElement).value).toBe("test-only-key");
+    expect(screen.queryByLabelText("org/Shared")).toBeNull();
+    expect(screen.getByRole("button", { name: "Claude 默认模型" })).toBeTruthy();
+    click("选择模型");
+    expect(screen.getByLabelText("org/Shared")).toBeTruthy();
+    expect(invoke).toHaveBeenCalledOnce();
+    expect(save).not.toHaveBeenCalled();
+    click("返回编辑");
+    input("API Key", "changed");
+    expect(screen.queryByRole("button", { name: "选择模型" })).toBeNull();
+    click("取消");
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("ignores a late refresh after returning and keeps the cached directory for manual additions", async () => {
+    const save = panel();
+    addChannel();
+    report();
+    click("获取模型");
+    fireEvent.click(await screen.findByLabelText("plain-ID"));
+    let finish!: (value: unknown) => void;
+    vi.mocked(invoke).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    click("刷新模型");
+    click("返回编辑");
+    await act(async () => finish({ status: 200, models: [directory[1]], modelCount: 1, message: "late" }));
+    expect(screen.queryByText("late")).toBeNull();
+    input("搜索或添加模型", "image");
+    expect(screen.getByRole("button", { name: "非对话模型" }).hasAttribute("disabled")).toBe(true);
+    input("搜索或添加模型", "org/Shared");
+    click("手动添加 org/Shared");
+    click("选择模型");
+    expect(screen.getByRole("button", { name: "全部 4" })).toBeTruthy();
+    click("保存渠道");
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(savedSettings(save).channels[2].catalog).toMatchObject({ models: [
+      { id: "plain-ID" }, { id: "org/Shared", protocols: ["chat", "responses"] },
     ] });
   });
 
@@ -177,8 +228,7 @@ describe("ProviderChannelsPanel", () => {
     report([{ id: "relay-8", protocols: ["claude", "responses"], toolOnly: false }]);
     click("获取模型");
     await screen.findByText("读取完成");
-    fireEvent.click(screen.getByLabelText("只看已选"));
-    click("relay-8 修改接入方式");
+    click("已选 11");
     expect(Array.from((screen.getByLabelText("relay-8 接入方式") as HTMLSelectElement).options, o => o.value)).toEqual(["responses", "claude"]);
     input("relay-8 接入方式", "responses");
     click("保存渠道");

@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type Ref } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { AlertTriangle, Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import { VENDORS, activeChannel, createChannel, generateChannelId, vendorDescriptor } from "./channels";
@@ -16,6 +16,7 @@ interface Props {
   keyedChannels?: string[];
   switchDisabled?: boolean;
   syncError?: string;
+  backRef?: Ref<HTMLButtonElement>;
 }
 
 /** 目录可读不代表拥有模型调用权限。 */
@@ -47,10 +48,11 @@ function hostOf(baseUrl: string): string {
   }
 }
 
-export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false, syncError, keyedChannels = [] }: Props) {
+export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false, syncError, keyedChannels = [], backRef }: Props) {
   const [draft, setDraft] = useState<ChannelDraft | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const [revision, setRevision] = useState(0);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,12 +71,19 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   }
 
   function openDraft(next: ChannelDraft | null) {
-    if (busy) return;
     setApiKey("");
     resetProbe();
     setStatus("");
     setPendingDelete(null);
+    setPicking(false);
     setDraft(next);
+  }
+
+  function back() {
+    if (!picking) return openDraft(null);
+    resetProbe();
+    setStatus("");
+    setPicking(false);
   }
 
   function addChannel(vendor: VendorId) {
@@ -108,9 +117,10 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       const models = report.models;
       const noChat = ok && models && !models.some(item => !item.toolOnly);
       setProbe(noChat ? { ok: false, message: "未找到对话模型，原配置已保留。" } : { ok, message: report.message });
-      if (ok && models) {
+      if (ok && models && !noChat) {
         setDraft(current => current && refreshDirectory(current, models));
         setRevision(value => value + 1);
+        setPicking(true);
       }
     } catch (error) {
       if (request === probeRequest.current) setProbe({ ok: false, message: errorMessage(error) });
@@ -125,12 +135,10 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     setStatus("");
     try {
       await onSave(next, requiresRestart, secretChange);
-      setDraft(null);
-      setApiKey("");
+      openDraft(null);
     } catch (error) {
       if (error instanceof SettingsSyncError) {
-        setApiKey("");
-        setDraft(null);
+        openDraft(null);
       }
       setStatus(errorMessage(error));
     } finally {
@@ -192,11 +200,17 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   return (
     <div className="preferences-section preferences-providers">
       <header className="channels-heading">
-        <h3>{draft ? (draft.isNew ? "新增渠道" : "编辑渠道") : "模型渠道"}</h3>
+        <h3>{picking ? "选择模型" : draft ? (draft.isNew ? "新增渠道" : "编辑渠道") : "模型渠道"}</h3>
+        {draft && picking && <>
+          <span className="channel-picker-name">{draft.name.trim() || hostOf(draft.baseUrl)}</span>
+          <button type="button" className="secondary-button" disabled={busy || probing} onClick={() => void testConnection()}>
+            <RefreshCw aria-hidden="true" />{probing ? "正在获取…" : "刷新模型"}
+          </button>
+        </>}
         {!draft && <button className="secondary-button" type="button" disabled={busy} onClick={() => addChannel("gateway")}>
           <Plus aria-hidden="true" />新增渠道
         </button>}
-        {draft?.isNew && <label className="channel-preset">预设
+        {!picking && draft?.isNew && <label className="channel-preset">预设
           <select aria-label="渠道预设" disabled={busy} value={draft.vendor} onChange={e => addChannel(e.target.value as VendorId)}>
             {VENDORS.map(vendor => <option key={vendor.id} value={vendor.id}>{vendor.label}</option>)}
           </select>
@@ -254,7 +268,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       )}
       {draft && (
         <section className="channel-editor" inert={busy} onChange={() => setStatus("")}>
-          <div className="channel-fields">
+          {!picking && <div className="channel-fields">
             <label className="preferences-field"><span>名称</span><input value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} placeholder={draft.vendor === "gateway" ? "留空使用服务地址" : "渠道名称"} /></label>
             <label className="preferences-field"><span>Base URL</span><input value={draft.baseUrl} placeholder="https://example.com/v1" onChange={event => {
               resetProbe();
@@ -275,23 +289,29 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
                   setApiKey(event.target.value);
                   if (draft.directory) setDraft({ ...draft, directory: undefined });
                 }} placeholder={changedAddress || draft.isNew ? "填写此地址的 API Key" : "保留为空则继续使用已保存的密钥"} autoComplete="off" />
-                <button type="button" className="secondary-button" disabled={probing || needsKey} onClick={() => void testConnection()}>
-                  {probing ? "正在获取…" : draft.directory ? "刷新模型" : "获取模型"}
+                <button type="button" className="secondary-button" disabled={probing || needsKey} autoFocus={!!draft.directory}
+                  onClick={() => {
+                    if (!draft.directory) return void testConnection();
+                    setStatus("");
+                    setPicking(true);
+                  }}>
+                  {probing ? "正在获取…" : draft.directory ? "选择模型" : "获取模型"}
                 </button>
               </div>
             </div>
-          </div>
-          <GatewayDirectory key={`${draft.id}/${draft.baseUrl}/${revision}/${!!draft.directory}`} draft={draft} onChange={next => {
-            setStatus("");
-            setProbe(null);
-            setDraft(next);
-          }} />
+          </div>}
+          <GatewayDirectory key={`${draft.id}/${draft.baseUrl}/${revision}/${picking}`}
+            draft={draft} picking={picking} onChange={next => {
+              setStatus("");
+              setProbe(null);
+              setDraft(next);
+            }} />
           <div className="channel-editor-actions">
             {status ? <span role="alert" className="form-status">{status}</span>
               : needsKey ? <span role="status">地址已更改，请重新填写 API Key。</span>
               : probe && <span className={`channel-probe ${probe.ok ? "ok" : "error"}`} role="status">
                 {probe.ok ? <Check aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}{probe.message}</span>}
-            <button type="button" className="secondary-button" disabled={busy} onClick={() => openDraft(null)}>取消</button>
+            <button ref={backRef} type="button" className="secondary-button" disabled={busy} onClick={back}>{picking ? "返回编辑" : "取消"}</button>
             <button type="button" className="primary-button" disabled={busy || probing || needsKey} onClick={() => void saveDraft()}>
               {busy ? "正在保存" : "保存渠道"}</button>
           </div>

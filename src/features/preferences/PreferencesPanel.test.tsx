@@ -237,6 +237,22 @@ describe("PreferencesPanel", () => {
       expect(dispose).toHaveBeenCalledOnce();
     }
   });
+  it("takes Escape back one step even when focus leaves the channel editor", () => {
+    const props = panelProps();
+    render(<PreferencesPanel {...props} initialSection="providers" onSave={async () => undefined} />);
+    fireEvent.click(screen.getByRole("button", { name: "编辑 OpenAI 官方" }));
+    const close = screen.getByRole("button", { name: "关闭设置" });
+    close.focus();
+    fireEvent.keyDown(close, { key: "Escape", isComposing: true });
+    expect(screen.getByLabelText("名称")).toBeTruthy();
+    fireEvent.keyDown(close, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "编辑 OpenAI 官方" })).toBeTruthy();
+    fireEvent.keyDown(close, { key: "Escape", repeat: true });
+    expect(props.onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(close, { key: "Escape" });
+    expect(props.onClose).toHaveBeenCalledOnce();
+  });
+
   it("keeps the default dialog with only a close control and supports channel editing", () => {
     const props = panelProps();
     render(<PreferencesPanel {...props} initialSection="providers" onSave={async () => undefined} />);

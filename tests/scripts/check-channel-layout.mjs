@@ -59,7 +59,9 @@ function AdvancedHost({relay}) {
   const loadMetadata = React.useCallback(async () => {
     window.panelReads = (window.panelReads ?? 0) + 1;
     if (switching.current) throw new Error('运行环境正在切换，请稍后重试');
-    return [...models, {...models[0],id:"gpt-5.6-sol",model:"gpt-5.6-sol"}];
+    return [...models, {...models[0],id:"gpt-5.6-sol",model:"gpt-5.6-sol",
+      supportedReasoningEfforts:["low","medium","high","xhigh","max","ultra","persistent"].map(reasoningEffort=>({reasoningEffort,description:""})),
+      serviceTiers:[{id:"priority",name:"Fast",description:""}]}];
   }, [settings]);
   return React.createElement(ModelSettingsPanel, {
     settings: createModelDirectory(settings).defaultModel,
@@ -181,6 +183,13 @@ try {
           await dialog.getByRole("button", { name: "保存配置" }).focus();
           await page.keyboard.press("Tab");
           assert.equal(await dialog.getByRole("button", { name: "关闭高级设置" }).evaluate(el => el === document.activeElement), true);
+          await dialog.getByRole("button", { name: "持续" }).click();
+          await dialog.getByRole("button", { name: "快速" }).waitFor();
+          const levels = dialog.getByRole("group", { name: "推理强度" });
+          assert(await levels.locator("button").evaluateAll(buttons=>buttons.length===8 && buttons.every(button=>
+            button.scrollWidth<=button.clientWidth && button.getBoundingClientRect().top===buttons[0].getBoundingClientRect().top
+            && getComputedStyle(button).boxShadow==="none")));
+          await screenshot(page, `efforts-${theme}-${width}.png`);
           const manage = page.getByRole("button", { name: "管理渠道", exact: true });
           assert.equal(await manage.evaluate(el => el.closest(".channel-picker")), null);
           assert.equal((await manage.boundingBox()).height, 28);
@@ -275,21 +284,24 @@ try {
           const saveChannel = page.getByRole("button",{name:"保存渠道",exact:true});
           const saveBounds = await saveChannel.boundingBox();
           await fetchModels.click();
-          await page.getByText("已选 0 / 4").waitFor();
+          await page.getByRole("button",{name:"全部 4"}).waitFor();
           assert.equal(await page.locator(".gateway-row input:checked").count(),0);
           await page.getByLabel("approved-chat", {exact:true}).check();
           await page.getByLabel("unknown", {exact:true}).check();
           assert.equal(await page.getByText("权限待确认").count(), 0);
           assert.equal(await saveChannel.innerText(),"保存渠道");
           await screenshot(page, `models-${theme}-${width}.png`);
-          await page.getByLabel("只看已选").check();
+          await page.getByRole("button",{name:"已选 2"}).click();
           await page.getByRole("button",{name:"unknown 设为默认"}).click();
-          await page.getByRole("button",{name:"approved-chat 修改接入方式"}).click();
-          await page.getByLabel("approved-chat 接入方式").selectOption("claude");
+          const protocol = page.getByLabel("approved-chat 接入方式");
+          await protocol.selectOption("claude");
+          await protocol.focus();
           assert.equal(await page.getByRole("button",{name:"unknown 默认模型"}).isDisabled(),true);
           assert.equal(await page.locator(".gateway-list").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
           await assertSurface(kind,viewport);
           await screenshot(page, `gateway-${theme}-${width}.png`);
+          await protocol.press("Escape");
+          await page.getByRole("button",{name:"选择模型",exact:true}).click();
           await page.evaluate(() => {
             window.__TAURI_INTERNALS__.invoke = async () => {
               const models = Array.from({length:1000}, (_, i)=>({id:i ? "relay-"+i : "unknown", protocols:["chat"],toolOnly:false}));
@@ -297,7 +309,7 @@ try {
             };
           });
           await page.getByRole("button",{name:"刷新模型"}).click();
-          await page.getByText("已选 2 / 1001").waitFor();
+          await page.getByRole("button",{name:"全部 1001"}).waitFor();
           assert(await page.locator(".gateway-row").count() <= 50);
           assert.deepEqual(await saveChannel.boundingBox(),saveBounds);
           assert(await page.locator(".gateway-list").evaluate(el=>{
@@ -312,6 +324,20 @@ try {
           assert(await page.getByLabel("relay-999",{exact:true}).isChecked());
           await search.clear();
           await screenshot(page, `large-${theme}-${width}.png`);
+          await search.fill("relay-999");
+          await search.press("Escape");
+          assert.equal(await search.inputValue(), "");
+          await search.press("Escape");
+          const reopen = page.getByRole("button",{name:"选择模型", exact:true});
+          assert(await reopen.evaluate(el=>el===document.activeElement));
+          assert.equal(await page.getByLabel("API Key").inputValue(),"fixture-only");
+          assert.equal(await page.locator(".gateway-row input:checked").count(),3);
+          assert.deepEqual(await saveChannel.boundingBox(),saveBounds);
+          await screenshot(page, `returned-${theme}-${width}.png`);
+          await reopen.click();
+          await page.getByRole("button",{name:"已选 3"}).click();
+          assert(await page.getByLabel("relay-999",{exact:true}).isChecked());
+          await page.getByRole("button",{name:"返回编辑"}).click();
           await page.getByRole('button',{name:'取消',exact:true}).click();
           await page.evaluate(()=>{delete window.__TAURI_INTERNALS__;});
           await page.getByRole("button", { name: "编辑 DeepSeek 官方直连备用路由" }).click();

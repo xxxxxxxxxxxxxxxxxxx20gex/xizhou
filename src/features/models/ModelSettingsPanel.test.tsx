@@ -90,7 +90,7 @@ describe("ModelSettingsPanel", () => {
     ] });
     const { onSave } = renderPanel({ settings: directory.defaultModel, loadModels: directory.choices, switchDisabled: true });
     expect(screen.queryByLabelText("渠道选择")).toBeNull();
-    fireEvent.click(screen.getByText("custom-model", { selector: "summary" }));
+    fireEvent.click(screen.getByText("custom-model", { selector: "summary span" }));
     expect(screen.queryByText("OpenAI 官方")).toBeNull();
     expect(screen.queryByLabelText("筛选渠道")).toBeNull();
     expect(onSave).not.toHaveBeenCalled();
@@ -145,10 +145,10 @@ describe("ModelSettingsPanel", () => {
   it("saves native reasoning summary and catalog-declared service tier without restarting", async () => {
     const { onSave } = renderPanel();
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Fast" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: "快速" })).toBeTruthy());
     fireEvent.click(screen.getByTitle("high"));
     fireEvent.click(screen.getAllByRole("button", { name: "详细" })[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Fast" }));
+    fireEvent.click(screen.getByRole("button", { name: "快速" }));
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({
@@ -169,6 +169,17 @@ describe("ModelSettingsPanel", () => {
       channelId: openAiChannel.id,
       requiresRestart: true,
     }));
+  });
+
+  it("labels the extended effort levels without changing the submitted value", async () => {
+    const model = { ...(await loadModels())[0], supportedReasoningEfforts: ["ultra", "persistent"].map(reasoningEffort => ({ reasoningEffort, description: "" })) };
+    const { onSave } = renderPanel({ loadMetadata: async () => [model] });
+    expect((await screen.findByTitle("ultra")).textContent).toBe("超强");
+    fireEvent.click(screen.getByRole("button", { name: "持续" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      conversation: { ...conversation, reasoningEffort: "persistent" },
+    })));
   });
 
   it("omits the tier picker when there is no alternative or saved override", async () => {
