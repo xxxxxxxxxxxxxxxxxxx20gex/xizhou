@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <defs>
     <linearGradient id="current" gradientUnits="userSpaceOnUse" x1="27" y1="158" x2="221" y2="49">
-      <stop offset="0" stop-color="#3B64CE"/>
-      <stop offset="1" stop-color="#408DC7"/>
+      <stop offset="0" stop-color="#2371FF"/>
+      <stop offset="1" stop-color="#0090EB"/>
     </linearGradient>
     <linearGradient id="arc" gradientUnits="userSpaceOnUse" x1="44" y1="142" x2="111" y2="17">
-      <stop offset="0" stop-color="#5388D8"/>
-      <stop offset="1" stop-color="#4266C3"/>
+      <stop offset="0" stop-color="#0089FF"/>
+      <stop offset="1" stop-color="#0097B4"/>
     </linearGradient>
     <linearGradient id="return" gradientUnits="userSpaceOnUse" x1="35" y1="207" x2="229" y2="98">
-      <stop offset="0" stop-color="#408DC7"/>
-      <stop offset="1" stop-color="#3B64CE"/>
+      <stop offset="0" stop-color="#467BFF"/>
+      <stop offset="1" stop-color="#745FFF"/>
     </linearGradient>
     <linearGradient id="reflection" gradientUnits="userSpaceOnUse" x1="212" y1="114" x2="145" y2="239">
-      <stop offset="0" stop-color="#5388D8"/>
-      <stop offset="1" stop-color="#4266C3"/>
+      <stop offset="0" stop-color="#537CFF"/>
+      <stop offset="1" stop-color="#A557FF"/>
     </linearGradient>
   </defs>
   <path d="M14 152C14 56 100 0 174 20C185 23 184 36 173 38C122 48 94 68 74 97C120 75 169 89 214 44C221 37 231 43 227 53C193 132 90 83 35 160C28 169 14 166 14 152Z" fill="url(#current)"/>

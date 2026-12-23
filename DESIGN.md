@@ -186,7 +186,7 @@ Radii:
 
 - User-facing Windows product metadata, installers, uninstall entries and newly created shortcuts use “栖舟”. Legacy installation registry keys and the application identifier are compatibility identities, not display names.
 
-- The xizhou mark in `assets/branding/xizhou-app-icon.svg` pairs a boat and its reflection as two blue curves rotated 180° apart. Keep the rounded tips, open ends and rising channel recognizable in a single-color silhouette. Preserve transparency without a tile, outline, glow or embedded raster.
+- The xizhou mark in `assets/branding/xizhou-app-icon.svg` pairs a cyan-blue boat with its blue-violet reflection, rotated 180° apart. Keep the rounded tips, open ends and rising channel recognizable in a single-color silhouette. Preserve transparency without a tile, outline, glow or embedded raster.
 - Keep the brand colors identical in both appearance modes, independent of UI semantic tokens. Check the silhouette against both title-bar surfaces at 18px and at 16px and 32px for Windows.
 - The title bar and browser tab share the SVG master. Generate platform icons with `pnpm tauri icon assets/branding/xizhou-app-icon.svg` in a temporary output directory (`-o <directory>`) and refresh the top-level files in `src-tauri/icons`. Do not hand-edit individual PNG, ICO, or ICNS derivatives or maintain a second raster master.
 - Before showing a Windows window, set its taskbar large icon from the executable's Tauri-generated ICO resource; the small window icon alone does not cover the running taskbar button. Keep both native icon roles aligned with the approved master.

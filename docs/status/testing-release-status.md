@@ -148,7 +148,7 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 
 | 范围 | 验证依据 | 已验证与限制 |
 | --- | --- | --- |
-| Windows 图标 | 2026-12-19，`WindowTitleBar.test.tsx`、Chrome 构建预览、隔离 Debug、`check-window-icon.ps1` | 标题栏 5 项通过。18px 标识与标签页图标同源，双主题渲染一致，非透明实色像素最低对比度浅色 3.28、深色 3.13。16 份派生资源与重新生成结果一致（ICNS 按条目比较）。EXE 内 16、24、32、48、64、256px 六档与源 ICO 逐字节一致，窗口大图标与 EXE 及源 ICO 像素一致，小图标已核对。未验证系统固定图标、托盘实际绘制及安装包实装。 |
+| Windows 图标 | 2026-12-23，`WindowTitleBar.test.tsx`、`cargo test --lib window_icon`、Chrome 构建预览、原位 Debug、`check-window-icon.ps1` | 标题栏 5 项、原生图标 3 项通过。18px 标识与标签页同源，双主题渲染一致，实色像素最低对比度浅色 3.11、深色 3.93。16 份派生资源与 Tauri 生成结果一致。EXE 内 16、24、32、48、64、256px 六档图像与源 ICO 逐字节一致，透明度与改色前一致。窗口大图标与 EXE 及源 ICO 像素一致。实测深色任务栏、固定图标和托盘均显示新配色。未实装安装包。 |
 | Edge 兼容性 | 2026-12-13、2026-12-14 | 覆盖未读菜单、当前会话审查／问答、MCP、侧聊、Soft Notebook、草稿、设置和技能。 |
 | 截图留存 | 2026-12-15，Chrome 四尺寸 | `test:soft-notebook-layout` 默认不落盘，`test:history-projects` 指定目录重复运行覆盖同名截图。 |
 | 主题与共用界面 | 2026-12-15，`test:soft-notebook-layout` | Chrome 四尺寸深浅主题覆盖技能、详情、斜杠菜单、设置、空状态和 Portal；对比度、系统主题切换、焦点、Escape／外部点击、文字下限通过。技能列表检查更新、卸载、开关的键盘顺序及旧副本确认框的取消焦点和 Escape 返回，并在 360px 内容宽度下复查标题对齐、操作区命中及长名称。使用真实子组件与模拟 IPC，不代表 WebView2 端到端更新。 |
