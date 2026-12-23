@@ -19,7 +19,6 @@ export function AsyncQuestionCard({ itemId, questions, replies, onSubmit }: Prop
   const busyRef = useRef(false);
   const [error, setError] = useState("");
   const answers = questions.map((_, index) => replies?.get(questionReplyId(itemId, index)) ?? draft[index] ?? "");
-  const answered = submitted || questions.every((_, index) => replies?.has(questionReplyId(itemId, index)));
   const locked = pending || !onSubmit;
   const complete = answers.every((answer) => answer.trim().length > 0);
 
@@ -29,10 +28,8 @@ export function AsyncQuestionCard({ itemId, questions, replies, onSubmit }: Prop
     setPending(true);
     setError("");
     try {
-      const snapshot = answers.map((answer) => answer.trim());
-      const text = buildQuestionReply(itemId, questions, snapshot);
+      const text = buildQuestionReply(itemId, questions, answers);
       if (!await onSubmit(text)) throw new Error("回答未发送，请稍后重试");
-      setDraft(snapshot);
       setSubmitted(true);
     } catch (submitError) {
       setError(errorMessage(submitError));
@@ -47,7 +44,7 @@ export function AsyncQuestionCard({ itemId, questions, replies, onSubmit }: Prop
     setDraft((current) => questions.map((_, i) => i === index ? answer : current[i] ?? ""));
   }
 
-  if (answered) return <span className="message-status" role="status">回答已发送</span>;
+  if (submitted) return <span className="message-status" role="status">回答已发送</span>;
   return (
     <div className="async-question-card" role="group" aria-label="待回答问题" aria-busy={pending}>
       <div className="async-question-heading">
