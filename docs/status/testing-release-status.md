@@ -13,7 +13,7 @@
 - 验证证据：[完整门禁](PROJECT_STATUS.md#完整验证基线)与[专项检查](#专项覆盖与边界)分别记录。复测方法见[测试脚本](../../tests/scripts/README.md)。
 - 2026-12-22，Windows 默认并发下 MCP 资源预览曾等待超时。单独复测与限制 4 个 Vitest 工作进程均通过，原因未确认。重现方法见[并发检查](../../tests/scripts/README.md#日常检查)。
 - 2026-12-23，`pnpm test:commit` 和 `pnpm test:protocol-surface` 通过。[提交检查](../../AGENTS.md#提交与复查)只验证本地消息格式。协议调用面检查不能替代真实内核探针。
-- 2026-12-24，`pnpm desktop:build` 原位覆盖 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希和 57 个技能资源条目。WebView2 启动后核对工作台和退回托盘。选模验证见[渠道和参数](../verification/model-routing.md#渠道和参数)。Rust 检查缓存与此路径隔离。2026-12-23，`runtime:probe-tools` 在隔离 PATH 下验证随包 rg。
+- 2026-12-24，`pnpm desktop:build` 原位覆盖 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希和 57 个技能资源条目。WebView2 的工作台与快捷键验证见[窗口与设置](../verification/desktop.md#窗口与设置)。选模验证见[渠道和参数](../verification/model-routing.md#渠道和参数)。Rust 检查缓存与此路径隔离。2026-12-23，`runtime:probe-tools` 在隔离 PATH 下验证随包 rg。
 - 2026-12-20，Windows 安装器专项检查桌面及开始菜单冲突、输出目录完整性、命名、签名配对、残留签名清理、更新地址和中文摘要。命令见[Windows 与发布专项](../../tests/scripts/README.md#windows-与发布专项)，实际发布证据见[最近发布](#最近发布)。
 - 2026-12-24，`check-installer-name.ps1` 验证默认地址、带路径的镜像地址和无效地址拒绝。用本地 v0.5.0 资产通过 `pnpm release:verify`，在临时目录分别生成两种清单，核对版本、签名、摘要与已发布清单一致。未部署或实测自有 CDN。
 
