@@ -6,6 +6,7 @@ use crate::config::{
     key_for_destination,
 };
 use directory::Directory;
+mod category;
 mod directory;
 #[cfg(test)]
 mod discovery_tests;
@@ -94,7 +95,7 @@ pub(crate) fn install_crypto_provider() {
     }
 }
 
-/// 仅返回展示所需的模型标识及协议提示，不回传密钥或响应正文。
+/// 仅返回目录展示与选路所需字段，不回传密钥或响应正文。
 #[tauri::command]
 pub async fn test_channel_connection(
     app: tauri::AppHandle,
@@ -231,7 +232,6 @@ async fn fetch_directory(
         let mut url = reqwest::Url::parse(&endpoint).map_err(|_| "模型目录地址无效。")?;
         if paged {
             url.query_pairs_mut()
-                .append_pair("capabilities", "TG")
                 .append_pair("page_size", "100")
                 .append_pair("page_no", cursor.as_deref().unwrap_or("1"));
         } else if let Some(value) = cursor.as_deref() {

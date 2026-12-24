@@ -33,7 +33,9 @@ export interface ModelRoute {
   googleAuth?: boolean;
   publicOnly?: boolean;
 }
+export type ModelCategory = "language" | "image" | "video" | "audio" | "other";
 export interface DiscoveredModel {
+  category?: ModelCategory;
   id: string;
   protocols: ModelProtocol[];
   catalogProtocol?: ModelProtocol;

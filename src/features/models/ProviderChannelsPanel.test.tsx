@@ -54,10 +54,10 @@ afterEach(() => {
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const input = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
 const directory: DiscoveredModel[] = [
-  { id: "org/Shared", protocols: ["chat", "responses"], toolOnly: false },
-  { id: "plain-ID", protocols: [], toolOnly: false },
-  { id: "Claude", protocols: ["claude"], toolOnly: false },
-  { id: "image", protocols: [], toolOnly: true },
+  { id: "org/Shared", category: "language", protocols: ["chat", "responses"], toolOnly: false },
+  { id: "plain-ID", category: "language", protocols: [], toolOnly: false },
+  { id: "Claude", category: "language", protocols: ["claude"], toolOnly: false },
+  { id: "image", category: "image", protocols: [], toolOnly: true },
 ];
 function report(models: DiscoveredModel[] = directory) {
   vi.mocked(invoke).mockResolvedValueOnce({ status: 200, models, modelCount: models.length, message: "读取完成" });
@@ -105,6 +105,9 @@ describe("ProviderChannelsPanel", () => {
     expect(invoke).toHaveBeenCalledWith("test_channel_connection", {
       baseUrl: "https://example.test/v1", channelId: null, secret: "test-only-key",
     });
+    expect(screen.getByRole("button", { name: "大语言 3" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByLabelText("image")).toBeNull();
+    click("全部 4");
     expect(screen.getAllByRole("checkbox")).toHaveLength(4);
     expect(screen.getByLabelText("image").hasAttribute("disabled")).toBe(true);
     input("搜索或添加模型", "shared");
@@ -125,6 +128,90 @@ describe("ProviderChannelsPanel", () => {
     expect(saved.channels[2].conversation.modelId).toBe("org/Shared");
     expect(JSON.stringify(saved)).not.toContain("test-only-key");
     expect(onSave).toHaveBeenCalledWith(saved, true, { channelId: saved.channels[2].id, secret: "test-only-key" });
+  });
+
+  it("scopes search and batch changes to the current category while retaining the default and hidden selections", async () => {
+    const save = panel();
+    addChannel();
+    report([...directory,
+      { id: "custom", owner: "org", category: "other", protocols: [], toolOnly: false },
+      { id: "emb", owner: "org", category: "other", protocols: [], toolOnly: true },
+      { id: "clip", category: "video", protocols: [], toolOnly: true },
+      { id: "speech", category: "audio", protocols: [], toolOnly: true },
+    ]);
+    click("获取模型");
+    await screen.findByRole("button", { name: "全部 8" });
+    input("搜索或添加模型", "ORG");
+    click("全选匹配");
+    click("其他 2");
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    click("全选匹配");
+    expect((screen.getByLabelText("custom") as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText("emb") as HTMLInputElement).disabled).toBe(true);
+    click("取消匹配");
+    click("已选 1");
+    expect(screen.getByRole("button", { name: "org/Shared 默认模型" })).toBeTruthy();
+    input("搜索或添加模型", "");
+    click("视频 1");
+    expect(screen.getByLabelText("clip").hasAttribute("disabled")).toBe(true);
+    click("音频 1");
+    expect(screen.getByLabelText("speech").hasAttribute("disabled")).toBe(true);
+    click("大语言 3");
+    input("搜索或添加模型", "IMAGE");
+    expect(screen.queryByText(/手动添加/)).toBeNull();
+    click("查看全部匹配 1");
+    fireEvent.keyDown(screen.getByLabelText("搜索或添加模型"), { key: "Enter" });
+    expect(screen.getByLabelText("image").hasAttribute("disabled")).toBe(true);
+    click("保存渠道");
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    const next = savedSettings(save).channels[2];
+    expect(next.conversation.modelId).toBe("org/Shared");
+    expect(next.catalog).toMatchObject({ models: [{ id: "org/Shared", protocol: "chat", protocols: ["chat", "responses"] }] });
+    expect(JSON.stringify(next.catalog)).not.toContain("category");
+  });
+
+  it("never toggles a longer ID when manually adding its prefix and prefers an exact match on Enter", async () => {
+    panel();
+    addChannel();
+    report([
+      { id: "gpt-4o-mini", category: "language", protocols: ["chat"], toolOnly: false },
+      { id: "org/claude-sonnet-4", category: "language", protocols: ["claude"], toolOnly: false, owner: "Acme" },
+    ]);
+    click("获取模型");
+    await screen.findByLabelText("gpt-4o-mini");
+    const enter = () => fireEvent.keyDown(screen.getByLabelText("搜索或添加模型"), { key: "Enter" });
+    input("搜索或添加模型", "gpt-4o");
+    enter();
+    expect((screen.getByLabelText("gpt-4o-mini") as HTMLInputElement).checked).toBe(false);
+    click("手动添加 gpt-4o");
+    input("搜索或添加模型", "gpt-4o");
+    enter();
+    expect(screen.getByRole("button", { name: "已选 0" })).toBeTruthy();
+    input("搜索或添加模型", "Acme");
+    expect(screen.getByRole("button", { name: "手动添加 Acme" })).toBeTruthy();
+    input("搜索或添加模型", "claude-sonnet-4");
+    click("手动添加 claude-sonnet-4");
+    expect((screen.getByLabelText("claude-sonnet-4") as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText("org/claude-sonnet-4") as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("opens media-only catalogs for browsing without selecting any model or losing the list on empty refresh", async () => {
+    const save = panel();
+    addChannel();
+    report([directory[3]]);
+    click("获取模型");
+    await screen.findByRole("button", { name: "图片 1" });
+    expect(screen.queryByRole("button", { name: /大语言/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "全部 1" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "全选" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "保存渠道" }).hasAttribute("disabled")).toBe(true);
+    report([]);
+    click("刷新模型");
+    await screen.findByText("目录为空，保留上次结果。");
+    expect(screen.getByLabelText("image").hasAttribute("disabled")).toBe(true);
+    click("返回编辑");
+    click("取消");
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("selects the advertised native protocols once per ID and keeps public entries distinct", async () => {
@@ -352,7 +439,9 @@ describe("ProviderChannelsPanel", () => {
     await screen.findByText("连接超时");
     report([directory[3]]);
     click("获取模型");
-    await screen.findByText(/未找到对话模型/);
+    expect((await screen.findByLabelText("image")).hasAttribute("disabled")).toBe(true);
+    click("已选 1");
+    expect(screen.getByLabelText("gpt-test")).toBeTruthy();
     click("保存渠道");
     await waitFor(() => expect(savedSettings(onSave).channels[0]).toEqual(openAiChannel));
   });

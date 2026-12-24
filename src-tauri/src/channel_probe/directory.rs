@@ -1,3 +1,4 @@
+use super::category::{Category, Evidence, classify};
 use crate::config::gateway::{Protocol, valid_id};
 use serde::Serialize;
 use serde_json::Value;
@@ -10,6 +11,9 @@ pub struct DiscoveredModel {
     pub protocols: Vec<Protocol>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub catalog_protocol: Option<Protocol>,
+    pub category: Category,
+    #[serde(skip)]
+    evidence: Evidence,
     pub tool_only: bool,
     pub owner: Option<String>,
     pub public_only: bool,
@@ -44,45 +48,6 @@ fn endpoint(hint: &str) -> Option<Protocol> {
     }
 }
 
-fn is_specialized(item: &Value, id: &str) -> bool {
-    let lower = id.to_ascii_lowercase();
-    let name = lower.rsplit('/').next().unwrap_or(&lower);
-    let tags = item["tags"].as_str().unwrap_or_default();
-    matches!(
-        item["type"].as_str(),
-        Some("image" | "video" | "audio" | "embedding" | "rerank")
-    ) || tags.split([',', '，']).any(|tag| {
-        matches!(
-            tag.trim(),
-            "生图"
-                | "视频生成"
-                | "文本向量"
-                | "语音合成"
-                | "语音识别"
-                | "音色定制"
-                | "网络搜索"
-                | "网页提取"
-        )
-    }) || [
-        "gpt-image-",
-        "text-embedding-",
-        "dall-e-",
-        "whisper-",
-        "tts-",
-        "topaz-",
-        "happywan",
-        "kling-",
-        "magi-2",
-        "doubao-seedance-",
-        "doubao-seed-audio-",
-        "gemini-nano-banana-",
-    ]
-    .iter()
-    .any(|prefix| name.starts_with(prefix))
-        || (name.starts_with("gemini-") && name.contains("-image"))
-        || (name.starts_with("wan") && name.contains("-video"))
-}
-
 fn owner_label(value: &Value) -> Option<String> {
     value
         .as_str()
@@ -111,9 +76,18 @@ impl Directory {
         for item in public.models {
             if let Some(index) = self.indexes.get(&item.id) {
                 let existing = &mut self.models[*index];
+                // Public metadata can refine generic hints, never override the key's explicit capabilities.
+                let refine =
+                    existing.evidence <= Evidence::Name && item.evidence > existing.evidence;
+                if refine {
+                    existing.category = item.category;
+                    existing.evidence = item.evidence;
+                }
                 if existing.protocols.is_empty() {
                     existing.protocols = item.protocols;
-                    existing.tool_only |= item.tool_only;
+                    if refine {
+                        existing.tool_only |= item.tool_only;
+                    }
                 }
                 if existing.owner.is_none() {
                     existing.owner = item.owner;
@@ -171,35 +145,19 @@ impl Directory {
                 .or_else(|| owner_label(&item["provider"]));
             let mut protocols = Vec::new();
             let mut catalog_protocol = (field == "slug").then_some(Protocol::Responses);
-            let mut media = output.is_some()
-                && item["capabilities"].as_array().is_some_and(|caps| {
-                    !caps.is_empty() && !caps.iter().any(|value| value == "TG")
-                });
             for hint in item["supported_endpoint_types"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .filter_map(Value::as_str)
             {
-                if let Some(protocol) = endpoint(hint) {
-                    if !protocols.contains(&protocol) {
-                        protocols.push(protocol)
-                    }
-                } else if matches!(
-                    hint,
-                    "image-generation"
-                        | "image"
-                        | "images"
-                        | "embeddings"
-                        | "audio"
-                        | "video"
-                        | "rerank"
-                        | "deepseek-tools-search"
-                        | "deepseek-tools-fetch"
-                ) {
-                    media = true;
+                if let Some(protocol) = endpoint(hint)
+                    && !protocols.contains(&protocol)
+                {
+                    protocols.push(protocol)
                 }
             }
+            let mut non_generative = false;
             if field == "name" {
                 let methods = item["supportedGenerationMethods"].as_array();
                 if methods.is_none_or(|list| {
@@ -208,13 +166,32 @@ impl Directory {
                 }) {
                     catalog_protocol = Some(Protocol::Gemini);
                 } else {
-                    media = true
+                    non_generative = true
                 }
             }
-            let tool_only = is_specialized(item, id) || (media && protocols.is_empty());
+            let listed_capabilities = output.is_some()
+                && item["capabilities"]
+                    .as_array()
+                    .is_some_and(|caps| !caps.is_empty());
+            let (category, evidence, specialized) = classify(
+                item,
+                id,
+                !protocols.is_empty(),
+                non_generative || listed_capabilities,
+            );
+            let tool_only = specialized || (non_generative && protocols.is_empty());
             if let Some(index) = self.indexes.get(id) {
                 let known = &mut self.models[*index];
-                known.tool_only &= tool_only;
+                if evidence > known.evidence || (evidence == known.evidence && !tool_only) {
+                    known.category = category;
+                    known.evidence = evidence;
+                    known.tool_only = tool_only;
+                }
+                known.catalog_protocol = known.catalog_protocol.or(catalog_protocol);
+                known.google_auth |= field == "name";
+                if known.owner.is_none() {
+                    known.owner = owner;
+                }
                 for p in protocols {
                     if !known.protocols.contains(&p) {
                         known.protocols.push(p)
@@ -229,6 +206,8 @@ impl Directory {
                     id: id.into(),
                     protocols,
                     catalog_protocol,
+                    category,
+                    evidence,
                     tool_only,
                     owner,
                     public_only: public,
@@ -264,6 +243,110 @@ impl Directory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn separates_purpose_from_input_modalities_and_wire_protocols() {
+        use Category::*;
+        let mut list = Directory::default();
+        list.append(r#"{"data":[
+            {"id":"reader","architecture":{"input_modalities":["image","video"],"output_modalities":["text"]}},
+            {"id":"artist","output_modalities":["text","image"],"supported_endpoint_types":["openai"]},
+            {"id":"kling-custom-voice","tags":["语音合成"],"supported_endpoint_types":["openai"]},
+            {"id":"clip","tags":"视频，文生视频","supported_endpoint_types":["openai"]},
+            {"id":"org/gpt-image-2","supported_endpoint_types":["openai"]},
+            {"id":"vec","type":"embedding"}, {"id":"unknown"},
+            {"id":"audio-chat","output_modalities":["text","audio"]},
+            {"id":"relay","supported_endpoint_types":["openai-video"]},
+            {"id":"org/claude-test"}, {"id":"text-only","tags":"对话","type":"text"}
+        ]}"#.as_bytes()).unwrap();
+        let actual: Vec<_> = list
+            .models
+            .iter()
+            .map(|m| (m.category, m.tool_only))
+            .collect();
+        assert_eq!(
+            actual,
+            [
+                (Language, false),
+                (Image, false),
+                (Audio, true),
+                (Video, true),
+                (Image, true),
+                (Other, true),
+                (Other, false),
+                (Language, false),
+                (Video, true),
+                (Language, false),
+                (Language, false)
+            ]
+        );
+        let row = serde_json::to_value(&list.models[1]).unwrap();
+        assert_eq!(row["category"], "image");
+        assert!(row.get("evidence").is_none());
+        assert_eq!(list.models[1].protocols, [Protocol::Chat]);
+    }
+
+    #[test]
+    fn identifies_specialized_names_and_mixed_chat_capabilities() {
+        use Category::*;
+        let mut list = Directory::default();
+        list.append(
+            br#"{"data":[
+            {"id":"qwen3-asr-flash"}, {"id":"qwen-image-edit"}, {"id":"wan2.5-i2v-preview"},
+            {"id":"wan2.5-t2i"}, {"id":"wanx2.1-t2v-plus"}, {"id":"qwen3-embedding-x"},
+            {"id":"assistant","tags":["image","chat"]},
+            {"id":"vl-reader","tags":["image","video"],"supported_endpoint_types":["chat"]},
+            {"id":"mix","supported_endpoint_types":["image","openai"]},
+            {"id":"omni","capabilities":["TG","VU","Realtime-Omni"]}
+        ]}"#,
+        )
+        .unwrap();
+        let actual: Vec<_> = list
+            .models
+            .iter()
+            .map(|m| (m.category, m.tool_only))
+            .collect();
+        assert_eq!(
+            actual,
+            [
+                (Audio, true),
+                (Image, true),
+                (Video, true),
+                (Image, true),
+                (Video, true),
+                (Other, true),
+                (Language, false),
+                (Language, false),
+                (Image, false),
+                (Language, false)
+            ]
+        );
+    }
+
+    #[test]
+    fn merges_duplicate_category_hints_and_preserves_key_authority() {
+        let mut list = Directory::default();
+        list.append(br#"{"data":[{"id":"clip"},{"id":"multi","supported_endpoint_types":["openai"]},{"id":"reader","type":"text"}]}"#).unwrap();
+        list.append(br#"{"data":[{"id":"clip","type":"video"},{"id":"clip"}]}"#)
+            .unwrap();
+        list.supplement(
+            r#"{"success":true,"data":[
+            {"model_name":"clip","tags":"生图"},
+            {"model_name":"multi","tags":"生图","supported_endpoint_types":["gemini"]},
+            {"model_name":"reader","tags":"语音合成"}
+        ]}"#
+            .as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(list.models.len(), 3);
+        assert_eq!(list.models[0].category, Category::Video);
+        assert!(list.models[0].tool_only);
+        assert_eq!(list.models[1].category, Category::Image);
+        assert_eq!(list.models[1].protocols, [Protocol::Chat]);
+        assert!(!list.models[1].tool_only);
+        assert_eq!(list.models[2].category, Category::Language);
+        assert!(!list.models[2].tool_only);
+    }
+
     #[test]
     fn page_merge_preserves_protocols_alias_case_and_tool_boundaries() {
         let mut list = Directory::default();
@@ -301,7 +384,7 @@ mod tests {
     }
 
     #[test]
-    fn public_metadata_only_classifies_entries_without_key_protocols() {
+    fn public_metadata_cannot_revoke_key_protocols() {
         let mut list = Directory::default();
         list.append(
             br#"{"data":[{"id":"text","supported_endpoint_types":["messages"]},{"id":"art"}]}"#,
@@ -356,6 +439,8 @@ mod tests {
         assert_eq!(list.models[0].owner.as_deref(), Some("qwen"));
         assert!(!list.models[0].tool_only);
         assert!(list.models[1].tool_only);
+        assert_eq!(list.models[0].category, Category::Language);
+        assert_eq!(list.models[1].category, Category::Image);
         assert!(!list.models[2].google_auth);
         assert!(list.models[2].protocols.is_empty());
     }
@@ -375,11 +460,13 @@ mod tests {
         let mut list = Directory::default();
         list.append(br#"{"models":[{"slug":"gpt-example"}]}"#)
             .unwrap();
-        let token=list.append(br#"{"models":[{"name":"models/gemini-test","supportedGenerationMethods":["generateContent"]},{"name":"models/emb","supportedGenerationMethods":["embedContent"]}],"nextPageToken":"next"}"#);
+        let token=list.append(br#"{"models":[{"name":"models/gemini-test","supportedGenerationMethods":["generateContent"]},{"name":"models/emb","supportedGenerationMethods":["embedContent"]},{"name":"models/imagen-4","supportedGenerationMethods":["predict"]}],"nextPageToken":"next"}"#);
         assert_eq!(token, Some(Some("next".into())));
         assert_eq!(list.models[0].catalog_protocol, Some(Protocol::Responses));
         assert_eq!(list.models[1].id, "models/gemini-test");
         assert_eq!(list.models[1].catalog_protocol, Some(Protocol::Gemini));
-        assert!(list.models[2].tool_only);
+        assert!(list.models[2].tool_only && list.models[3].tool_only);
+        assert_eq!(list.models[2].category, Category::Other);
+        assert_eq!(list.models[3].category, Category::Image);
     }
 }

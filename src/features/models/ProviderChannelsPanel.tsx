@@ -115,9 +115,10 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       if (request !== probeRequest.current) return;
       const ok = report.status >= 200 && report.status < 300 && report.modelCount != null;
       const models = report.models;
-      const noChat = ok && models && !models.some(item => !item.toolOnly);
-      setProbe(noChat ? { ok: false, message: "未找到对话模型，原配置已保留。" } : { ok, message: report.message });
-      if (ok && models && !noChat) {
+      setProbe(ok && models?.length === 0
+        ? { ok: false, message: draft.directory ? "目录为空，保留上次结果。" : "目录为空，可手动添加模型。" }
+        : { ok, message: report.message });
+      if (ok && models?.length) {
         setDraft(current => current && refreshDirectory(current, models));
         setRevision(value => value + 1);
         setPicking(true);
@@ -312,7 +313,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
               : probe && <span className={`channel-probe ${probe.ok ? "ok" : "error"}`} role="status">
                 {probe.ok ? <Check aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}{probe.message}</span>}
             <button ref={backRef} type="button" className="secondary-button" disabled={busy} onClick={back}>{picking ? "返回编辑" : "取消"}</button>
-            <button type="button" className="primary-button" disabled={busy || probing || needsKey} onClick={() => void saveDraft()}>
+            <button type="button" className="primary-button" disabled={busy || probing || needsKey || (picking && !draft.models.length)} onClick={() => void saveDraft()}>
               {busy ? "正在保存" : "保存渠道"}</button>
           </div>
         </section>

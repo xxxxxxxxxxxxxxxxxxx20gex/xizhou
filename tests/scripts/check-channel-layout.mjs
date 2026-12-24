@@ -305,10 +305,12 @@ try {
             window.__TAURI_INTERNALS__ = { invoke: async (method) => {
               if (method !== "test_channel_connection") throw Error("unexpected IPC " + method);
               const models = [
-                {id:"approved-chat",protocols:["chat","claude"],toolOnly:false,owner:"Example"},
-                {id:"gateway/"+"long-alias".repeat(12),protocols:["responses"],toolOnly:false},
-                {id:"unknown",protocols:[],toolOnly:false,publicOnly:true},
-                {id:"picture",protocols:[],toolOnly:true},
+                {id:"approved-chat",category:"language",protocols:["chat","claude"],toolOnly:false,owner:"Example"},
+                {id:"gateway/"+"long-alias".repeat(12),category:"language",protocols:["responses"],toolOnly:false},
+                {id:"unknown",category:"other",protocols:[],toolOnly:false,publicOnly:true},
+                {id:"picture",category:"image",protocols:[],toolOnly:true},
+                {id:"clip",category:"video",protocols:[],toolOnly:true},
+                {id:"voice",category:"audio",protocols:[],toolOnly:true},
               ];
               return { status:200,modelCount:models.length,models,message:"已读取模型目录" };
             }};
@@ -318,10 +320,25 @@ try {
           const saveChannel = page.getByRole("button",{name:"保存渠道",exact:true});
           const saveBounds = await saveChannel.boundingBox();
           await fetchModels.click();
-          await page.getByRole("button",{name:"全部 4"}).waitFor();
+          await page.getByRole("button",{name:"全部 6"}).waitFor();
+          const view = name => page.getByRole("button",{name,exact:true});
+          assert.equal(await view("大语言 2").getAttribute("aria-pressed"), "true");
+          assert(await page.locator(".gateway-views").evaluate(el=>el.scrollWidth<=el.clientWidth));
           assert.equal(await page.locator(".gateway-row input:checked").count(),0);
           await page.getByLabel("approved-chat", {exact:true}).check();
-          await page.getByLabel("unknown", {exact:true}).check();
+          for (const [tab, id] of [["图片 1","picture"],["视频 1","clip"],["音频 1","voice"]]) {
+            await view(tab).press("Enter");
+            assert(await page.getByLabel(id, {exact:true}).isDisabled());
+            assert(await view("全选").isDisabled());
+            assert.deepEqual(await saveChannel.boundingBox(),saveBounds);
+          }
+          await view("其他 1").click();
+          await view("全选").click();
+          await view("取消本类").click();
+          assert(await view("已选 1").isVisible());
+          await view("全选").click();
+          await view("全部 6").click();
+          assert(await page.getByLabel("unknown", {exact:true}).isChecked());
           assert.equal(await page.getByText("权限待确认").count(), 0);
           assert.equal(await saveChannel.innerText(),"保存渠道");
           await screenshot(page, `models-${theme}-${width}.png`);
@@ -351,7 +368,7 @@ try {
           assert.equal(await protocol.count(), 0);
           await page.evaluate(() => {
             window.__TAURI_INTERNALS__.invoke = async () => {
-              const models = Array.from({length:1000}, (_, i)=>({id:i ? "relay-"+i : "unknown", protocols:["chat"],toolOnly:false}));
+              const models = Array.from({length:1000}, (_, i)=>({id:i ? "relay-"+i : "unknown", category:"language",protocols:["chat"],toolOnly:false}));
               return { status:200,modelCount:models.length,models,message:"连接正常，模型目录返回 1000 个模型。" };
             };
           });

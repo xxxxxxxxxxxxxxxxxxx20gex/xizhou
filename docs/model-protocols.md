@@ -6,7 +6,7 @@
 
 [目录解析](../src-tauri/src/channel_probe/directory.rs)按原始 ID 合并协议声明。[选路策略](../src/features/models/modelProtocols.ts)只在编辑渠道时执行。每个模型在菜单里只显示一次，发送时只走一个接口。失败不换站、不换协议，不探测计费接口。
 
-1. `supported_endpoint_types` 是模型的显式声明。`catalogProtocol` 只是目录格式提示。密钥目录已有声明时，同站公开目录不能扩大候选范围或改变该项的对话分类。
+1. `supported_endpoint_types` 是模型的显式声明。`catalogProtocol` 只是目录格式提示。密钥目录已声明推理协议时，同站公开目录不能扩大候选范围或改变对话资格。公开元数据可补充缺失或仅靠名称、协议推断的[展示分类](status/model-config-status.md#目录与参数)。
 2. 仅精确匹配原厂地址时采用下文的官方接口范围，并与显式声明取交集。GPT-5-Codex 固定 Responses。自定义站点可以提供原厂未提供的兼容接口，未声明时仅推断一个首选，不凭名字开通其他接口。
 3. 渠道保存原始 ID、首选 `protocol` 和可选的 `protocols`。兼容范围包含首选，顺序由栖舟固定。刷新保留缺失的条目，协议字段缺省时沿用上次明确的声明。上游撤回手动首选时，保留原值并清除旧兼容范围。可改选的协议单独存入 `replacementProtocols`，空数组表示没有兼容选项。只有用户改选并保存后，新协议才参与路由。未声明过协议的中转模型仍可手动指定接口。
 4. 新对话从当前激活渠道选模型，走首选接口。发送过的会话以 Core 保存的路由为准，切换激活渠道不会转走会话。若用户在菜单里选择的模型支持该会话的协议，就沿用这个协议。无法确认协议时恢复原模型或新建对话。
@@ -40,7 +40,7 @@
 | 服务 | 获取目录 | Chat 根路径 | Responses 根路径 | Messages 根路径 |
 | --- | --- | --- | --- | --- |
 | 智谱开放平台 | 尝试 `/api/paas/v4/models`，未提供时手动填写模型 ID | `/api/paas/v4` | `/api/v1` | `/api/anthropic/v1` |
-| 阿里云百炼 | [GET /api/v1/models](https://help.aliyun.com/zh/model-studio/list-models)，按 `capabilities=TG` 分页读取 `output.models[].model` | `/compatible-mode/v1` | `/compatible-mode/v1` | `/apps/anthropic/v1` |
+| 阿里云百炼 | [GET /api/v1/models](https://help.aliyun.com/zh/model-studio/list-models)，分页读取 `output.models[].model`，省略可选的 `capabilities` 筛选 | `/compatible-mode/v1` | `/compatible-mode/v1` | `/apps/anthropic/v1` |
 
 百炼的 Messages 接口本身没有模型列表。工作空间和地域保持不变，获取模型单独走目录路径。Chat 和 Responses 使用同一个根路径时，能用 Responses 的型号优先使用 Responses。指定 Messages 根路径时，支持该接口的型号优先用 Messages。
 

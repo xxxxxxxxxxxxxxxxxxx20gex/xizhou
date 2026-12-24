@@ -5,14 +5,15 @@
   grid-template-rows: auto minmax(0, 1fr);
   border-top: 1px solid var(--border-subtle); padding-top: var(--space-3);
 }
-.gateway-directory header, .gateway-directory label, .gateway-views, .gateway-batch, .gateway-row, .gateway-manual {
+.gateway-toolbar, .gateway-directory label, .gateway-views, .gateway-batch, .gateway-row, .gateway-manual {
   display: flex; align-items: center; gap: var(--space-2); min-width: 0;
 }
-.gateway-directory header { justify-content: space-between; flex-wrap: wrap; padding-block: var(--space-1); }
-.gateway-views { flex: none; gap: 2px; padding: 3px; background: var(--surface-input); border-radius: var(--radius-control); }
+.gateway-batch { flex: none; }
+.gateway-views { gap: 2px; padding-block: var(--space-1); overflow-x: auto; }
+.gateway-views button:last-child { margin-left: auto; }
 .gateway-views button {
-  display: inline-flex; align-items: center; gap: 6px; justify-content: center;
-  border: none; border-radius: calc(var(--radius-control) - 2px); padding: 0 var(--space-3);
+  display: inline-flex; flex: none; align-items: center; gap: 5px; justify-content: center;
+  border: none; border-radius: calc(var(--radius-control) - 2px); padding: 0 var(--space-2);
   color: var(--text-secondary); background: transparent; min-height: var(--control-height-compact);
   font: 500 var(--text-ui)/20px var(--font-ui); cursor: pointer;
 }
@@ -32,7 +33,7 @@
 }
 .gateway-row small { max-width: 26%; }
 .gateway-row[data-unavailable=true] { color: var(--text-muted); }
-.gateway-search { position: relative; min-width: 0; }
+.gateway-search { position: relative; flex: 1; min-width: 0; }
 .gateway-search svg { position: absolute; left: var(--space-3); top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
 .channel-editor .gateway-search input[type=search] { padding-left: 34px; }
 .gateway-list { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: var(--space-1); }
@@ -67,6 +68,7 @@
 .gateway-manual { color: var(--accent-info); width: 100%; }
 .gateway-note { display: block; padding: var(--space-3); line-height: 20px; text-align: center; }
 @media (forced-colors: active) {
+  .gateway-views button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
   .gateway-row input[type=checkbox] { appearance: auto; }
   .gateway-row label svg { display: none; }
   .preferences-providers .gateway-protocol select { appearance: auto; }

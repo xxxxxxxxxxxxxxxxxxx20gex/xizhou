@@ -1,0 +1,274 @@
+use serde::Serialize;
+use serde_json::Value;
+
+#[derive(Debug, Serialize, PartialEq, Eq, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+pub enum Category {
+    Language,
+    Image,
+    Video,
+    Audio,
+    Other,
+}
+
+// Only used while merging duplicate pages and the optional public catalog.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
+pub(super) enum Evidence {
+    Unknown,
+    Protocol,
+    Name,
+    Endpoint,
+    Metadata,
+    Declared,
+}
+
+fn kind(value: &str) -> Option<Category> {
+    use Category::*;
+    match value.trim().to_ascii_lowercase().as_str() {
+        "language" | "text" | "llm" | "chat" | "text-generation" | "对话" | "大语言"
+        | "文本生成" => Some(Language),
+        "image" | "图片" | "image-generation" | "text-to-image" | "image-to-image" | "生图"
+        | "图片生成" | "文生图" | "图生图" => Some(Image),
+        "video" | "视频" | "video-generation" | "text-to-video" | "image-to-video" | "视频生成"
+        | "文生视频" | "图生视频" => Some(Video),
+        "audio" | "音频" | "speech" | "tts" | "asr" | "text-to-speech" | "speech-to-text"
+        | "语音合成" | "语音识别" | "音色定制" | "音频生成" => Some(Audio),
+        "embedding" | "embeddings" | "rerank" | "reranking" | "moderation" | "文本向量"
+        | "向量" | "重排序" | "网络搜索" | "网页提取" => Some(Other),
+        _ => None,
+    }
+}
+
+fn capabilities(item: &Value) -> Option<Category> {
+    use Category::*;
+    let mut result = None;
+    for value in item["capabilities"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        match value {
+            "TG" | "Multimodal-Omni" | "Realtime-Omni" | "Realtime-Chatting" => {
+                return Some(Language);
+            }
+            "IG" => result = Some(Image),
+            "VG" => result = Some(Video),
+            "ASR"
+            | "TTS"
+            | "Realtime-Text-to-Speech"
+            | "Realtime-ASR"
+            | "Realtime-Audio-Translate" => result = Some(Audio),
+            "TR" | "ME" | "3D-generation" => result = Some(Other),
+            "VU" | "Reasoning" => {
+                result.get_or_insert(Language);
+            }
+            _ => {
+                if let Some(category) = kind(value) {
+                    result = Some(category);
+                }
+            }
+        }
+    }
+    result
+}
+
+fn by_name(id: &str) -> Option<Category> {
+    use Category::*;
+    let lower = id.rsplit('/').next()?.to_ascii_lowercase();
+    let starts = |prefixes: &[&str]| prefixes.iter().any(|p| lower.starts_with(p));
+    if starts(&[
+        "text-embedding-",
+        "embedding-",
+        "rerank-",
+        "omni-moderation-",
+        "qwen3-embedding-",
+        "qwen3-rerank-",
+        "gemini-embedding-",
+    ]) || matches!(lower.as_str(), "deepseek-search" | "deepseek-fetch")
+    {
+        Some(Other)
+    } else if starts(&[
+        "whisper-",
+        "tts-",
+        "asr-",
+        "speech-",
+        "cosyvoice",
+        "doubao-seed-audio-",
+        "kling-custom-voice",
+        "qwen-tts",
+        "qwen3-tts",
+        "qwen3-asr",
+        "qwen3-omni-flash-tts",
+        "gpt-4o-mini-tts",
+        "gpt-4o-transcribe",
+        "gpt-4o-mini-transcribe",
+    ]) {
+        Some(Audio)
+    } else if starts(&[
+        "gpt-image-",
+        "dall-e-",
+        "imagen-",
+        "qwen-image",
+        "glm-image",
+        "flux.1-",
+        "stable-diffusion-",
+        "wanx-v1",
+        "wanx-sketch",
+        "wanx-style",
+        "gemini-nano-banana-",
+        "doubao-seedream-",
+        "minimax-h3-image",
+        "topaz-bloom-",
+        "topaz-high-fidelity-",
+        "topaz-standard-",
+        "topaz-wonder-",
+    ]) || (lower.starts_with("gemini-") && lower.contains("-image"))
+        || (lower.starts_with("wan") && (lower.contains("-t2i") || lower.contains("-i2i")))
+    {
+        Some(Image)
+    } else if starts(&[
+        "kling-",
+        "magi-2",
+        "happywan",
+        "sora-",
+        "veo-",
+        "cogvideox-",
+        "doubao-seedance-",
+        "dreamina-seedance-",
+        "topaz-rhea",
+        "topaz-proteus",
+    ]) || (lower.starts_with("wan")
+        && ["-video", "-t2v", "-i2v", "-r2v"]
+            .iter()
+            .any(|s| lower.contains(s)))
+    {
+        Some(Video)
+    } else if lower.starts_with("topaz-") {
+        Some(Other)
+    } else if starts(&[
+        "gpt-",
+        "chatgpt-",
+        "claude-",
+        "gemini-",
+        "deepseek-",
+        "glm-",
+        "qwen-",
+        "qwen2",
+        "qwen3",
+        "qwen4",
+        "o1-",
+        "o3-",
+        "o4-",
+    ]) {
+        Some(Language)
+    } else {
+        None
+    }
+}
+
+pub(super) fn classify(
+    item: &Value,
+    id: &str,
+    has_chat: bool,
+    specialized: bool,
+) -> (Category, Evidence, bool) {
+    use Category::*;
+    use Evidence::*;
+
+    if let Some(category) = item["type"].as_str().and_then(kind) {
+        return (category, Declared, category != Language);
+    }
+    // Input modalities do not indicate purpose. Mixed outputs can still include text.
+    if let Some(outputs) = item
+        .get("output_modalities")
+        .or_else(|| item["architecture"].get("output_modalities"))
+        .and_then(Value::as_array)
+    {
+        let has = |name: &str| outputs.iter().any(|v| v == name);
+        let category = if has("video") {
+            Some(Video)
+        } else if has("image") {
+            Some(Image)
+        } else if has("text") {
+            Some(Language)
+        } else {
+            outputs.iter().filter_map(Value::as_str).find_map(kind)
+        };
+        if let Some(category) = category {
+            return (category, Declared, !has("text") && category != Language);
+        }
+    }
+    if let Some(category) = capabilities(item) {
+        return (category, Metadata, category != Language);
+    }
+    let tags = &item["tags"];
+    let mut tagged = None;
+    for category in tags
+        .as_str()
+        .into_iter()
+        .chain(
+            tags.as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str),
+        )
+        .flat_map(|s| s.split([',', '，']))
+        .filter_map(|tag| match tag.trim().to_ascii_lowercase().as_str() {
+            // Bare modality tags can describe inputs, unlike explicit generation tags.
+            "图片" | "视频" | "音频" | "image" | "video" | "audio" if has_chat => None,
+            _ => kind(tag),
+        })
+    {
+        if category == Language {
+            return (Language, Metadata, false);
+        }
+        tagged.get_or_insert(category);
+    }
+    if let Some(category) = tagged {
+        return (category, Metadata, true);
+    }
+
+    let endpoint = item["supported_endpoint_types"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .find_map(|s| match s.trim().to_ascii_lowercase().as_str() {
+            "image"
+            | "images"
+            | "openai-image"
+            | "image-generation"
+            | "/v1/images/generations"
+            | "/v1/images/edits" => Some(Image),
+            "video" | "openai-video" | "video-generation" | "/v1/videos" => Some(Video),
+            "audio" | "openai-audio" | "/v1/audio/speech" | "/v1/audio/transcriptions" => {
+                Some(Audio)
+            }
+            "embeddings" | "/v1/embeddings" | "rerank" => Some(Other),
+            "deepseek-tools-search" | "deepseek-tools-fetch" if !has_chat => Some(Other),
+            _ => None,
+        });
+    let name = by_name(id);
+    if let Some(category) = endpoint {
+        return (
+            category,
+            Endpoint,
+            !has_chat || name.is_some_and(|kind| kind != Language),
+        );
+    }
+    if let Some(category) = name
+        && (category != Language || !specialized)
+    {
+        return (category, Name, category != Language);
+    }
+    if specialized && !has_chat {
+        (Other, Endpoint, true)
+    } else if has_chat || item["slug"].is_string() || item["supportedGenerationMethods"].is_array()
+    {
+        (Language, Protocol, false)
+    } else {
+        // Unidentified relay aliases remain selectable.
+        (Other, Unknown, false)
+    }
+}
