@@ -5,7 +5,7 @@
 ## 从任务开始
 
 - 提交或复查改动：[提交粒度、标题与验证依据](../AGENTS.md#提交与复查) · [分支与发布](../AGENTS.md#分支与发布)。
-- 安装、配置或恢复数据：[v0.5.0 安装版指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.5.0/README.md) · [开发版快速开始](../README.md#快速开始) · [默认路径与隔离](../README.md#默认路径与隔离) · [Windows 安装兼容](../src-tauri/installer/README.md)。
+- 安装、配置或恢复数据：[快速开始](../README.md#快速开始) · [对应版本的安装说明](status/testing-release-status.md#最近发布) · [默认路径与隔离](../README.md#默认路径与隔离) · [Windows 安装兼容](../src-tauri/installer/README.md)。
 - 换机开发、更新内核或准备发布：[从源码运行](../README.md#从源码运行) · [升级内核](../README.md#升级内核) · [发布 Windows 安装包](windows-release.md) · [打包隐私检查](windows-release.md#打包隐私检查) · [排查和续发](windows-release.md#排查和续发)。
 - 接手跨模块工作：[项目总状态](status/PROJECT_STATUS.md)。核对某项能力是否已交付时，分开看[全量门禁结果](status/PROJECT_STATUS.md#完整验证基线)、[专项覆盖与限制](status/testing-release-status.md#专项覆盖与边界)和[发布记录](status/testing-release-status.md#最近发布)。
 - 排查会话问题可从[输入与历史编辑](status/timeline-status.md#输入确认与历史编辑)、[定位与已读](status/timeline-status.md#历史读取与定位)、[队列与引导](status/workspace-thread-status.md#排队与引导)、[临时侧聊](status/side-chat-status.md)或[后台提醒](status/ui-shell-status.md#后台任务提醒)进入。复测环境见[对话能力隔离核对](status/testing-release-status.md#对话能力隔离核对)。
@@ -64,6 +64,7 @@ Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxx
 
 ## 配套资料
 
+- [v0.6.0 更新说明](releases/v0.6.0.md)涵盖插件与技能引用、模型分类、历史搜索、多侧聊和后台任务提醒。
 - [v0.5.0 更新说明](releases/v0.5.0.md)：同会话换模、侧聊选模、桌宠工坊、托盘和分步更新。
 - [v0.4.0 更新说明](releases/v0.4.0.md)：内核升级、数据迁移与清理、Windows 沙箱及技能更新。
 - [v0.3.2 更新说明](releases/v0.3.2.md)：Windows 名称统一、拼音安装目录及升级边界；发布验证见测试与发布状态。

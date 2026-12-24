@@ -5,13 +5,13 @@
 
 ## 跨模块当前快照
 
-安装版与开发版可能显示相同版本号。v0.5.0 安装版左栏为「技能」，主分支已改为「插件」。判断功能以对应标签的源码和发布说明为准，实际运行的内核另查[启动来源](runtime-status.md#内核来源)。
+v0.6.0 从左栏「插件」管理插件包、技能与 MCP。v0.5.0 仍使用「技能」入口。判断已发布功能以[正式发布记录](testing-release-status.md#最近发布)、对应标签和更新说明为准，实际运行的内核另查[启动来源](runtime-status.md#内核来源)。
 
 [栖舟](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)提供 [Windows 安装包](https://xizhou.doublell.online/)。[正式版本](../windows-release.md)在本机签名，GitHub Releases 提供备用下载与客户端更新。旧客户端依赖改名前的更新地址，需保留旧路径的重定向。参见[已发布版本与更新验证](testing-release-status.md#最近发布)。
 
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
-| `main` 开发版 | 0.5.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)和[开发版指南](../../README.md)。 |
+| `main` 开发版 | 0.6.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)和[开发版指南](../../README.md)。 |
 | 最近发布 | v0.5.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.5.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
 
 | 跨模块流程 | 责任边界与接手入口 |

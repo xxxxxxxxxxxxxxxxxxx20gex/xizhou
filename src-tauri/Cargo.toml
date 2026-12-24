@@ -1,6 +1,6 @@
 [package]
 name = "xizhou"
-version = "0.5.0"
+version = "0.6.0"
 description = "栖舟（xizhou）· 基于 Codex app-server 的个人 Windows 桌面智能体工作台"
 authors = ["xizhou contributors"]
 edition = "2024"
