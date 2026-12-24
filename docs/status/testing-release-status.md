@@ -1,8 +1,8 @@
 # 测试与发布状态
 
 - 模块职责：维护质量门禁、Runtime 兼容验证、Windows 发布证据及未覆盖边界；模块行为由对应状态文档维护，历史由 Git 保留。
-- 当前状态：[最近发布](#最近发布)仅记录已上传资产。v0.5.0 支持可选自动下载，安装需要用户确认；本地 Debug 验证不代表正式发布。
-- 最近变更：[Windows 发布流程](../windows-release.md)在打包前检查随包资源，上传前核对安装器签名和更新清单。已发布版本的实测范围见[最近发布](#最近发布)。
+- 当前状态：[最近发布](#最近发布)仅记录已上传资产。v0.6.0 已在 GitHub 和下载站发布。自动下载默认关闭，安装需要用户确认。
+- 最近变更：[Windows 发布流程](../windows-release.md)已走通本机签名、GitHub 草稿校验、设为 Latest 和下载站同步。客户端构建与质量检查仍在本机执行。
 - 当前接口：[`pnpm test:quality`](../../tests/scripts/README.md#日常检查)使用已暂存的 Core。Rust 检查在独立缓存中执行。浏览器和原生界面专项单独按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择。
 - 已知问题：缺少客户端 CI、Windows Authenticode 和超长活动虚拟化。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。
 - 下一步：优先验证干净 Windows 安装升级、真实凭据与外网跨渠道对话，其余见[未覆盖范围](#未覆盖范围)。
@@ -17,9 +17,9 @@
 | 并发稳定性 | 2026-12-24，Windows 上 4 个 Vitest 工作进程曾在 MCP 同名服务的资源选择用例超时。单独复测、2 个工作进程及后续 4 个工作进程的完整门禁均通过。原因未确认，复现见[并发检查](../../tests/scripts/README.md#日常检查)。 |
 | 提交与协议 | 2026-12-24，`pnpm test:commit` 和 `pnpm test:protocol-surface` 通过。分别检查[本地提交格式](../../AGENTS.md#提交与复查)与源码调用面，真实内核另做探针。 |
 | Debug | 2026-12-24，`pnpm desktop:build` 原位更新 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希和 57 个技能资源条目。2026-12-23，`runtime:probe-tools` 隔离 PATH 核对随包 rg。实窗覆盖见[窗口与设置](../verification/desktop.md#窗口与设置)、[渠道和参数](../verification/model-routing.md#渠道和参数)。 |
-| 安装器与更新 | 2026-12-20，[Windows 专项](../../tests/scripts/README.md#windows-与发布专项)覆盖快捷方式冲突、输出目录、命名、签名配对及清理。2026-12-24，`check-installer-name.ps1` 和 `pnpm release:verify` 用本地 v0.5.0 资产核对默认和镜像地址、非法地址拒绝、版本、签名及中文摘要。未部署或实测自有 CDN。 |
-| 资源与发布流程 | 2026-12-24，Windows `pnpm test:release` 16 项通过，含模拟签名、上传中断、补传和冲突。另核对逐项清单排除两份忽略文件，Cargo 检查输出的 46 份资源摘要与源码一致，前端构建排除模拟环境变量，Rust 小样验证带空格路径的重映射。未重签或发布。 |
-| 下载页 | 2026-12-24，Chrome 本地四尺寸双主题验证连续点击、切章暂停和视频不可用时的备用链接。未部署线上。 |
+| 安装器与更新 | 2026-12-24，[Windows 专项](../../tests/scripts/README.md#windows-与发布专项)覆盖快捷方式迁移、输出目录、命名、签名配对及清理、默认和镜像下载地址、无效地址拒绝、中文摘要。未接入自定义更新 CDN。 |
+| 资源与发布流程 | 2026-12-24，`pnpm test:release` 16 项通过，覆盖模拟签名、上传中断、补传和冲突。资源清单排除两份忽略文件，前端构建排除模拟环境变量。实际产物见[最近发布](#最近发布)。 |
+| 下载页 | 2026-12-24，Chrome 本地四尺寸双主题验证连续点击、切章暂停和视频不可用时的备用链接。[分发脚本测试](../../tests/scripts/check-release-site.sh)在临时目录验证重复发布、传输中断、摘要不符、保留旧下载和回退页面。 |
 
 ## 专项覆盖与边界
 
@@ -73,12 +73,11 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 
 [发布 Windows 安装包](../windows-release.md) · [操作与排障](../windows-release.md#排查和续发)
 
-[栖舟 v0.5.0](../releases/v0.5.0.md) · 2026-12-20 · Core 0.177.4。`release/v0.5.0` 与 `v0.5.0` 均指向 `3cb8fac`。[GitHub Release](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/tag/v0.5.0) 发布时已设为 Latest，安装器 `xizhou_0.5.0_x64-setup.exe`、同名 `.sig` 与 `latest.json` 三项 SHA-256 与本地一致。安装器 128,134,276 字节，SHA-256：`8dc26409e9388602beb1396df3e7d8c03567665302d64cf3a2e829facc994472`。
+[栖舟 v0.6.0](../releases/v0.6.0.md) · 2026-12-24 · Core 0.177.4。`release/v0.6.0` 与 `v0.6.0` 指向 `e88d3f8`。[GitHub Release](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/tag/v0.6.0) 已设为 Latest，[Windows 下载站](https://xizhou.doublell.online/)已同步。
 
-打包时使用与提交清单匹配的同源四件套，104 处协议调用与订阅、生成类型及打包后清单差异检查通过。`pnpm release:verify` 校验更新签名、清单及内核文件组。在不执行安装器的情况下读取 NSIS 压缩数据，核对主程序（仅 Tauri 的 `UNK` → `NSS` 标记不同）、内嵌 72 个 GIF、6 个配套程序、36 个技能文件及 7 个许可文件。正式构建目录下 `runtime:probe-tools` 及快捷方式迁移夹具通过。
+- **客户端**　本机重新暂存与清单一致的内核及三个配套程序，112 处协议调用与订阅、生成类型和完整门禁通过。`pnpm release:publish --check` 和 `pnpm release:publish` 成功。`pnpm release:verify` 验证更新签名、清单和内核哈希。正式构建目录的 `runtime:probe-tools` 通过。
+- **安装器**　`xizhou_0.6.0_x64-setup.exe` 共 128,325,867 字节，SHA-256 为 `79e15af91f766db8e438682450aee9fa2f3fd2f3aac76346cc3563c32a7e24e6`。只读核对 NSIS 压缩数据，主程序仅有 Tauri 的安装器类型标记差异。6 个配套程序和 46 份资源逐项匹配，内嵌 72 个 GIF。主程序未检出本机用户或仓库绝对路径，未打入旧版可执行文件。
+- **客户端更新**　GitHub 三件资产的 SHA-256 与签名发布目录一致。v0.5.0 和 v0.4.0 的公开更新入口均返回本版 `latest.json`，签名文件回读一致。本机首次从 GitHub 整包下载超时，改用 Range 分 31 段回读，全部 128,325,867 字节与签名包一致。旧入口依赖仓库改名重定向，勿复用旧仓库名。
+- **下载站**　分发任务成功，包含公网断点续传、完整下载校验和归档。`pnpm release:site --check` 生成的页面与公开首页一致。从首页下载的安装器与签名原包的大小和 SHA-256 一致。Chrome 在四个桌面尺寸及 390×844 下分别模拟浅色和深色偏好，核对下载按钮可操作、版本链接和页面宽度。
 
-新旧仓库的公开更新入口都返回 v0.5.0 清单，清单与签名回读一致。安装器首次下载超时，分段补齐后逐段核对 SHA-256，覆盖全部 128,134,276 字节。v0.4.0 依赖旧仓库重定向，勿复用原仓库名。未实测干净 Windows 安装、卸载或客户端覆盖升级。安装器无 Windows Authenticode 签名。
-
-2026-12-24，[Windows 下载](https://xizhou.doublell.online/)与 GitHub Release 的 v0.5.0 安装器 SHA-256 一致。客户端更新地址未变。
-
-同日只读复核上述安装器，43 份资源与发布标签一致（文本按统一换行比较），6 个配套程序与本地正式文件逐字节一致。检查的产物和发布日志未发现常见密钥特征。旧主程序含本机构建用户的 Cargo 源码路径，新的打包前检查已能拦截。既有资产未更改，下一版仍需实测签名安装器和路径脱敏。
+未在干净 Windows 环境实测安装、卸载或客户端覆盖升级。Tauri Updater 验签通过，安装器未使用 Windows Authenticode。
