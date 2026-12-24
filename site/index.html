@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>下载栖舟 · Windows 桌面版</title>
+  <meta name="description" content="栖舟是 Windows 上的 AI 工作台。圈出要改的地方，与 AI 对话，直接查看修改后的项目文件。">
+  <link rel="icon" href="./{{tag}}/icon.svg">
+  <style>
+    * { box-sizing: border-box; }
+    html { color-scheme: dark; background: #08090b; scroll-padding-top: 32px; }
+    body { margin: 0; color: #fafafa; font: 16px/1.75 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    a { color: inherit; text-decoration: none; }
+    a:hover, summary:hover { color: #fff; text-decoration: underline; text-underline-offset: 5px; }
+    :focus-visible { outline: 3px solid #a4bafd; outline-offset: 5px; }
+    header { background: #141517; border-bottom: 1px solid #ffffff0d; }
+    nav, main, footer { width: min(1080px, 88%); margin-inline: auto; }
+    nav, nav a, footer, .actions, .info, .prompt, .frame-label { display: flex; align-items: center; }
+    nav { gap: 32px; min-height: 68px; font-size: 14px; color: #cccdd2; }
+    nav a { min-height: 44px; }
+    .brand { margin-right: auto; gap: 10px; font-size: 21px; font-weight: 600; color: #fff; }
+    .arrow { width: 15px; height: 15px; vertical-align: -2px; margin-left: 4px; }
+    section { display: grid; grid-template-columns: 1.08fr 1fr; gap: 8%; align-items: center; }
+    section > * { min-width: 0; }
+    #download { padding: clamp(52px, 7vw, 98px) 0; }
+    h1, h2, p, figure { margin: 0; }
+    h1, h2 { line-height: 1.17; letter-spacing: -.045em; }
+    h1 { font-size: clamp(48px, 5vw, 76px); }
+    h2 { font-size: clamp(32px, 3.3vw, 48px); }
+    p { color: #bfc0c6; max-width: 27em; margin-top: 22px; text-wrap: pretty; }
+    .actions, .info { flex-wrap: wrap; }
+    .actions a { white-space: nowrap; }
+    .actions { gap: 14px 24px; margin: 34px 0 16px; font-size: 15px; }
+    .primary { display: inline-flex; align-items: center; gap: 11px; padding: 14px 24px; color: #0a0b0e; background: #fff; border-radius: 40px; font-weight: 600; }
+    .primary:hover { color: #0a0b0e; background: #dfe6ff; text-decoration: none; }
+    .info { font-size: 14px; color: #aaacb4; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+    .info a { color: #d5d6dc; }
+    details { margin-top: 10px; font-size: 14px; color: #aaacb4; }
+    summary { cursor: pointer; width: fit-content; padding: 5px 0; }
+    details p { margin: 8px 0; max-width: 31em; }
+    code { display: block; user-select: all; overflow-wrap: anywhere; font-size: 13px; }
+    .scene {
+      position: relative; isolation: isolate; container-type: inline-size; aspect-ratio: 1.04;
+      overflow: hidden; border-radius: 23px; color: #191b27;
+      background: radial-gradient(85% 90% at 90% -10%, #a9dbff, transparent 79%),
+        radial-gradient(90% 90% at 10% 106%, #ffe6da, transparent 73%),
+        linear-gradient(133deg, #8584ed, #6076da 40%, #aabafa 75%, #d5c9f8);
+    }
+    .scene::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(0deg, #cbd0ff 0%, #cbd0ff00 22%);
+      box-shadow: inset 0 0 0 1px #ffffff25; border-radius: inherit;
+    }
+    .prompt, .frame { position: absolute; border: 1px solid #ffffffba; box-shadow: 0 3cqw 8cqw -2cqw #182a6640; }
+    .prompt { top: 11%; left: 7%; gap: 2.3cqw; padding: 2.8cqw 4cqw; border-radius: 4cqw;
+      font-size: 3.55cqw; font-weight: 500; background: #ffffffef; transform: rotate(-2.5deg); }
+    .prompt svg { width: 4.2cqw; color: #6051c5; }
+    .frame { top: 30%; left: 10%; width: 87%; padding: 0 1.7cqw 1.7cqw; background: #ffffffec;
+      border-radius: 4cqw; transform: rotate(3deg); }
+    .frame-label { padding: 2.3cqw 1.6cqw; gap: 1.6cqw; font-size: 2.9cqw; color: #363845; font-weight: 600; }
+    .frame-label img { width: 4.5cqw; }
+    .art { display: block; border-radius: 2.5cqw; width: 100%; }
+    #demo { border-top: 1px solid #ffffff1a; padding: clamp(52px, 6vw, 86px) 0; grid-template-columns: .84fr 1.25fr; }
+    video { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 16px; background: #15171d; }
+    footer { border-top: 1px solid #ffffff1a; padding: 24px 0; justify-content: space-between; color: #a8aab2; font-size: 14px; }
+    .player { position: relative; }
+    .play {
+      position: absolute; inset: 0; margin: auto; cursor: pointer; width: fit-content; height: fit-content;
+      padding: 11px 20px; font: inherit; font-weight: 600; font-size: 15px; color: #16171e; background: white;
+      box-shadow: 0 6px 24px #0004; border: none; border-radius: 32px;
+    }
+    .play:hover { background: #dfe6ff; }
+    .play svg { margin-right: 6px; vertical-align: -2px; }
+    @media (max-width: 1040px) {
+      section { gap: 5%; grid-template-columns: 1fr 1fr; }
+      .actions { column-gap: 16px; }
+      .primary { padding-inline: 19px; }
+    }
+    @media (max-width: 800px) {
+      nav, footer { width: 90%; }
+      nav { gap: 18px; min-height: 60px; }
+      .brand { font-size: 19px; gap: 6px; }
+      main { max-width: 530px; }
+      section, #demo { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+      #download { padding: 48px 0; }
+      .scene { order: 1; }
+      h1 { font-size: clamp(42px, 12vw, 62px); }
+      p { margin-top: 16px; }
+      .actions { margin: 25px 0 12px; }
+      .primary { padding-block: 12px; }
+    }
+    @media (max-width: 420px) {
+      #download p br { display: none; }
+      nav { gap: 14px; font-size: 13px; }
+      nav .arrow { display: none; }
+      .brand img { width: 26px; }
+      .actions { gap: 12px; font-size: 14px; }
+      .primary { padding-inline: 16px; }
+      .info, details { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="external" viewBox="0 0 16 16">
+      <path d="M3.5 12.5 12 4M4.5 4H12v7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+  <header>
+    <nav aria-label="主要导航">
+      <a class="brand" href="#download"><img src="./{{tag}}/icon.svg" width="32" height="32" alt="">栖舟</a>
+      <a href="#demo">演示</a>
+      <a href="{{repo}}/blob/{{tag}}/README.md">使用指南</a>
+      <a href="{{repo}}">GitHub<svg class="arrow" aria-hidden="true"><use href="#external"/></svg></a>
+    </nav>
+  </header>
+  <main>
+    <section id="download" aria-labelledby="title">
+      <figure class="scene" aria-hidden="true">
+        <div class="prompt">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m16 4 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20ZM13 20h7"/>
+          </svg>
+          给天空添几只海鸟，保留落日和小船。
+        </div>
+        <div class="frame">
+          <div class="frame-label"><img src="./{{tag}}/icon.svg" alt="">海报.png</div>
+          <img class="art" src="./{{tag}}/cover.svg" alt="">
+        </div>
+      </figure>
+      <div>
+        <h1 id="title">下载栖舟</h1>
+        <p>在同一个工作台里画草图、聊想法、改代码。<br>自备 API 密钥，接入 GPT、DeepSeek 或兼容网关。</p>
+        <div class="actions">
+          <a class="primary" href="./{{tag}}/{{installer}}" download>
+            <svg width="17" height="17" viewBox="0 0 17 17" fill="currentColor" aria-hidden="true"><path d="M0 0h8v8H0zm9 0h8v8H9zM0 9h8v8H0zm9 0h8v8H9z"/></svg>
+            下载 Windows 版
+          </a>
+          <a href="{{repo}}/releases/download/{{tag}}/{{installer}}">GitHub 备用下载<svg class="arrow" aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+        <div class="info">
+          <span>{{tag}}　·　x64　·　{{size}} MiB</span>
+          <a href="{{repo}}/releases/tag/{{tag}}">更新说明<svg class="arrow" aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+        <details>
+          <summary>安装与文件校验</summary>
+          <p>首次安装，双击下载的安装包，按向导操作。升级前请先备份数据，并从系统托盘退出栖舟。</p>
+          <p>Windows 可能提示未知发布者。可用 PowerShell 的 Get-FileHash 核对安装包的 SHA-256。</p>
+          <code>{{sha256}}</code>
+        </details>
+      </div>
+    </section>
+    <section id="demo" aria-labelledby="demo-title">
+      <div>
+        <h2 id="demo-title">圈出想改的地方</h2>
+        <p>在截图上画一笔，说说你的想法。主对话继续改文件，你可以在侧聊里讨论构图，再打开成图看效果。</p>
+      </div>
+      <figure class="player">
+        <video aria-label="给海报添加海鸟" controls playsinline preload="none"
+          poster="./{{tag}}/preview.webp" src="./{{tag}}/tour.mp4"></video>
+        <button class="play" type="button" hidden>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M2 1v12L13 7Z"/></svg>
+          播放演示 · 21 秒
+        </button>
+        <a hidden href="{{repo}}/blob/{{tag}}/docs/assets/tour.mp4">在 GitHub 查看演示 ↗</a>
+      </figure>
+    </section>
+  </main>
+  <footer><span>栖舟 · xizhou</span><a href="#download">返回下载 ↑</a></footer>
+  <script>
+    const video = document.querySelector("video");
+    const play = document.querySelector(".play");
+    video.controls = false;
+    play.hidden = false;
+    play.onclick = () => {
+      play.hidden = true;
+      video.controls = true;
+      video.focus();
+      video.play().catch(() => { document.querySelector(".player a").hidden = false; });
+    };
+  </script>
+</body>
+</html>

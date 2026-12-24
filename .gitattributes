@@ -1,1 +1,3 @@
 .githooks/commit-msg text eol=lf
+site/publish.sh text eol=lf
+tests/scripts/check-release-site.sh text eol=lf

@@ -416,6 +416,33 @@ if ($LASTEXITCODE -ne 0) { throw '资产验证失败，停止发布' }
 - `release:verify` 对照工作区清单验证本机构建目录 `src-tauri/target/release` 中的 Runtime 哈希，并验证安装器签名和更新清单。它不比对 Git 提交、不解包安装器，也不能替代安装升级测试。
 - 本地验证通过后，手动将安装器、同名 `.sig` 和 `latest.json` 上传到同一 GitHub Release，核对下载地址和更新清单。打包、提交或创建标签本身都不代表用户已收到更新。
 
+#### 同步静态下载站
+
+先将上述三件资产发到 GitHub 并设为 Latest，再同步静态站。两个入口使用同一个签名安装器。客户端默认仍从 GitHub 检查和下载更新。静态站供浏览器直接下载，页面无需调用 GitHub API。
+
+```powershell
+pnpm release:site                            # 本地预览 release-artifacts/site/index.html
+pnpm release:site --check                    # 额外核对 GitHub Latest 和三件资产的 SHA-256
+pnpm release:site --publish "$env:XIZHOU_SITE_HOST"  # 站点已开通后执行，自动包含上述检查
+```
+
+把环境变量 `XIZHOU_SITE_HOST` 设为发布机上的 SSH 主机别名。自定义资产目录时追加 `--assets <目录>`。发布机需要 GitHub CLI、OpenSSH 和 tar。[生成脚本](scripts/release-site.mjs)复用 `release:verify`，请保留同版构建产物。版本、大小、文件校验值和备用链接会一起更新。服务端不需要 Node、数据库、GitHub 凭证或签名私钥。
+
+- **首次开通**需要配置独立 HTTPS 域名。部署用户可写 `/srv/xizhou-download` 及其 `public/` 子目录，Web 服务只读 `public/`。接收端使用支持 `--expand-environment=no` 的 `systemd-run --user`、Bash、tar、sha256sum 和 cmp。Caddy 配置示例中的域名需替换为实际域名。
+- **发布后**从公网下载一次安装器，与 `pnpm release:verify` 的 SHA-256 比对，再核对备用链接。记录两个入口各自的结果。站点传输中断时保留 GitHub 发布和原下载页，用同一份资产重试。
+- **回退**时将站点根目录的 `previous.html` 复制到同目录临时文件，再原子替换 `public/index.html`。保留引用中的版本目录。若需撤下有问题的程序，应同时处理 GitHub 资产与站内直链，单独回退首页只改变入口。
+
+```caddyfile
+download.example.com {
+    root * /srv/xizhou-download/public
+    header / Cache-Control "no-cache"
+    header /index.html Cache-Control "no-cache"
+    @installer path *.exe
+    header @installer Content-Disposition "attachment"
+    file_server
+}
+```
+
 #### 可选的国内下载地址
 
 默认从 GitHub 检查并下载更新。若已有自管的 HTTPS 对象存储或 CDN，可在上面的 `pnpm release:package` 命令追加 `-DownloadBaseUrl "https://cdn.example.com/xizhou"`，将示例替换为实际的公开目录。地址不带凭据、查询或片段。[使用阿里云 OSS 的自定义域名](https://help.aliyun.com/zh/oss/user-guide/map-custom-domain-names-5)时，中国内地存储桶要求域名已备案。

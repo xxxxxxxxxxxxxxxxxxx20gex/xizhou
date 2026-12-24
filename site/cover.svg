@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="570" viewBox="0 0 840 570">
+  <defs>
+    <linearGradient id="sky" x2=".28" y2="1">
+      <stop stop-color="#233d8a"/>
+      <stop offset=".4" stop-color="#638cda"/>
+      <stop offset=".69" stop-color="#d4c1e1"/>
+      <stop offset=".87" stop-color="#ffbc9d"/>
+      <stop offset="1" stop-color="#ffcb83"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#fff1ae"/>
+      <stop offset=".42" stop-color="#ffd6a0" stop-opacity=".84"/>
+      <stop offset="1" stop-color="#ffd1b8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#eecee0"/>
+      <stop offset=".36" stop-color="#899fd4"/>
+      <stop offset="1" stop-color="#354c84"/>
+    </linearGradient>
+    <linearGradient id="path" x2="0" y2="1">
+      <stop stop-color="#fffada"/>
+      <stop offset="1" stop-color="#ffc58c" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".67" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <path id="bird" d="M-27-5Q-11-8 0 1Q9-12 27-12Q9-9 1 7Q-11-4-27-5" fill="#213367"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h840v378H0z"/>
+  <ellipse fill="url(#light)" cx="573" cy="282" rx="350" ry="248"/>
+  <circle fill="#fff8d0" cx="575" cy="267" r="66"/>
+  <g fill="none" stroke="#fff" stroke-linecap="round">
+    <path opacity=".3" d="M52 59H788M53 158H254"/>
+    <path opacity=".35" d="M407 109h112m25 0h38m-97 6h55m119 106h80M55 187h110"/>
+  </g>
+  <text x="49" y="134" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="62" font-weight="700" fill="#fff">向海而行</text>
+  <g font-family="Georgia,serif" fill="#fff">
+    <text x="51" y="45" font-size="15" letter-spacing="4">DRIFT / 01</text>
+    <text x="53" y="195" font-size="24" font-style="italic">A passage at dusk</text>
+  </g>
+  <use href="#bird" transform="translate(440 194) rotate(-8) scale(.86)"/>
+  <use href="#bird" transform="translate(506 165) rotate(14) scale(.58)"/>
+  <use href="#bird" transform="translate(468 219) rotate(8) scale(.44)"/>
+  <use href="#bird" transform="translate(398 228) rotate(-10) scale(.35)"/>
+  <path fill="#998cb2" d="M0 258l56 15 24-14 68 17 28-16 38 7 48-35 21 16 8-4 15 16 33 30 24-4 49 21 35 5 42 25 36-30 32 16 25-10 36 12 37-22 46-56 21 12 17-8 41 21 70-54v170H0Z"/>
+  <path fill="#687cb2" d="M0 213l21 15 28 10 86 78 46-39 31 21 17-1 41 25 54-36 18 4 32 34 44 3 49 19 55-16 56 17 110-43 26 2 13-8 9 3 50-42 54-5v135H0Z"/>
+  <path fill="#395a91" d="M0 228l42 32 69 29 16 17 29-4 48 31 30-8 55 10 76 10 36 12 94-7 76 14 31-17 61-9 38-18 48-9 30-18 24-1 37-22v116H0Z"/>
+  <path fill="#162f5b" d="M0 266l30 24 25 3 33 25 49 6 29 11 28 2 47 21 90-2 37 9 125 7 91-5 94-21 49-9 42-23 21 2 50-26v92H0Z"/>
+  <path fill="url(#lake)" d="M0 375h840v195H0z"/>
+  <path fill="url(#path)" d="M510 375h136l-87 14 61 11-45 9 84 20-69 6 90 27-129-16-40 24-73-26 118-19-94-7 86-14-50-11 42-5Z"/>
+  <path fill="none" stroke="#fff1cd" stroke-width="2" opacity=".75" d="M362 383h148m105-3h87m-163 12h64m-78 5h117m-285 6h55m-368 10h96m234-2h159m87 6h73M435 442h34m202 0h69m-374-11h65m57 17h72m-125 14h161m-154 7h43m15 13h34m51-39h72m-456-18h105"/>
+  <path fill="#1c2554" opacity=".26" d="M522 443h95l-28 8 14 3-29 1 24 10-50-4 20-7h-18l9-4Z"/>
+  <path fill="#102449" d="M520 434h105l-16 10h-72Z"/>
+  <path stroke="#162c56" stroke-width="3" d="M577 347v90"/>
+  <path fill="#fffdf2" d="M573 357q-5 41-40 72h40Z"/>
+  <path fill="#fff2cd" d="M581 363l31 66h-31Z"/>
+  <path fill="#17234c" opacity=".12" filter="url(#grain)" d="M0 0h840v570H0z"/>
+</svg>

@@ -7,7 +7,7 @@
 
 安装版与开发版可能显示相同版本号。v0.5.0 安装版左栏为「技能」，主分支已改为「插件」。判断功能以对应标签的源码和发布说明为准，实际运行的内核另查[启动来源](runtime-status.md#内核来源)。
 
-公开仓库为 [栖舟（xizhou）](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)。旧客户端仍使用改名前的更新地址，需保留旧路径的重定向，见[更新验证](testing-release-status.md#最近发布)。
+公开仓库为 [栖舟（xizhou）](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)。[正式发布与静态站同步](../../README.md#同步静态下载站)分两步核验。旧客户端仍使用改名前的更新地址，需保留旧路径的重定向，见[更新验证](testing-release-status.md#最近发布)。
 
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
@@ -38,5 +38,5 @@
 
 ## 完整验证基线
 
-- 2026-12-24，工作区以 `VITEST_MAX_WORKERS=4` 通过 `pnpm test:quality`，包含 120 个文件共 1114 项 Vitest、34 项高德离线、126 项 Rust（另 3 项按需运行）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
+- 2026-12-24，工作区以 `VITEST_MAX_WORKERS=2` 通过 `pnpm test:quality`，包含 120 个文件共 1114 项 Vitest、34 项高德离线、126 项 Rust（另 3 项按需运行）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。

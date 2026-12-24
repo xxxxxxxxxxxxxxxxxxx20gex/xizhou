@@ -6,7 +6,7 @@
 
 - `pnpm test:commit`：用 Git 的 `hook run` 对临时消息验证[提交格式](../../AGENTS.md#提交与复查)和 Git 自动生成的标题。无需启用钩子，不创建提交，不修改本地配置；独立于 `pnpm test:quality`。
 - `pnpm test:quality`：依次运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:amap`、`pnpm build`、`pnpm quality:knip`、兼容组件构建和 Go test/vet、`pnpm bridge:probe`、Rust 检查及 `git diff --check`。需 Bun、Go 和已暂存的 Core。[四协议探针](probe-model-bridge.mjs)从 `src-tauri/binaries` 启动 Core，[完整检查](run-quality-gates.ps1)不会暂存 Core 或构建桌面程序。验证候选版本前先按[升级步骤](../../README.md#升级内核)暂存。
-- 大并发下组件测试偶发超时时，先用 `pnpm test McpStatusPanel` 等命令单独复现。对照运行可在独立 PowerShell 窗口设 `$env:VITEST_MAX_WORKERS=4` 后执行 `pnpm test:quality`。记录两次结果，不放宽断言。
+- 大并发下组件测试偶发超时时，先用 `pnpm test McpStatusPanel` 等命令单独复现。对照运行可在独立 PowerShell 窗口降低并发，如设 `$env:VITEST_MAX_WORKERS=2` 后执行 `pnpm test:quality`。记录两次结果，不放宽断言。
 - `pnpm bridge:stage` 后运行 `pnpm bridge:probe`，使用随包 Core 和本机回环服务模拟四协议，临时工作区仅批准读取测试文件。绕过工作台选模入口，验证同一 ID 的 Responses 与 Chat 选路、原生推理强度保留、转换协议参数隔离、同线程换模、工具回传、冷恢复和断管退出。[双渠道探针](bridge-routing.mjs)另验同名模型、并发切站、历史与密钥隔离。设置 `XIZHOU_BRIDGE_METRICS=1` 另采样 Windows 进程工作集及短时空闲 CPU。
 - 仅在用户明确授权时运行忽略项 `cargo test --manifest-path src-tauri/Cargo.toml --lib probe_named_gateway -- --ignored --nocapture`。只设置 `XIZHOU_PROBE_CHANNEL` 为新对话默认的 HTTPS 渠道名时只读目录；另指定 `XIZHOU_PROBE_MODEL`（密钥或补充公开目录中的对话 ID，公开可见不保证有权调用）和 `XIZHOU_PROBE_PROTOCOL`（responses/chat/claude/gemini）会额外发起一次**可能计费**的短回复测试。不设置密钥环境变量、不触碰真实会话，不包含在日常检查内。
 - `pnpm rust:check`：加载 Windows C++ 编译环境，在仓库根目录的 `.codex-shell-cargo-check/` 执行 Cargo check、库测试与严格 Clippy。该目录与桌面构建隔离，不随系统临时目录变化。首次准备见[源码运行](../../README.md#从源码运行)。
@@ -85,6 +85,9 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 - `python -B -X utf8 tests/scripts/test-amap-travel-map.py`：需 Pillow 和中文字体。检查缓存、错误脱敏、路线线型与产物；合成底图不代表真实地图定位验收。
 
 ## Windows 与发布专项
+
+- 从仓库根目录在 Git Bash 或 Linux 执行 `bash tests/scripts/check-release-site.sh`。使用临时文本样本覆盖中断、摘要错误、同版本冲突、重复同步及保留旧下载和回退页。无需联网、密钥或安装器。
+- 有本地正式资产时按[静态站说明](../../README.md#同步静态下载站)运行 `pnpm release:site --check`，只读核对 GitHub 并生成本地页。打开页面，核对下载、备用链接、版本、校验值、窄屏换行和键盘播放。公网验收须在实际站点另做。
 
 从仓库根目录用 `powershell -NoProfile -File tests/scripts/<脚本名>` 调用下列脚本，参数放在脚本名后。前三项使用临时目录，不执行实际安装。
 

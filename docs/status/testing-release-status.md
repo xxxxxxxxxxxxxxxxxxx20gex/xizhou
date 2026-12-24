@@ -2,7 +2,7 @@
 
 - 模块职责：维护质量门禁、Runtime 兼容验证、Windows 发布证据及未覆盖边界；模块行为由对应状态文档维护，历史由 Git 保留。
 - 当前状态：[最近发布](#最近发布)仅记录已上传资产。v0.5.0 支持可选自动下载，安装需要用户确认；本地 Debug 验证不代表正式发布。
-- 最近变更：发布脚本支持[指定安装器的 HTTPS 下载目录](../../README.md#可选的国内下载地址)。线上 v0.5.0 的清单和安装器仍由 GitHub 提供。
+- 最近变更：[静态下载站](../../README.md#同步静态下载站)可在 GitHub Latest 发布后同步同一份安装器。站点尚未开通公网。更新清单默认使用 GitHub，仍可[另选安装器地址](../../README.md#可选的国内下载地址)。
 - 当前接口：[`pnpm test:quality`](../../tests/scripts/README.md#日常检查)使用已暂存的 Core。Rust 检查在独立缓存中执行。浏览器和原生界面专项单独按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择。
 - 已知问题：缺少 CI、Windows Authenticode 和超长活动虚拟化。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。
 - 下一步：优先验证干净 Windows 安装升级、真实凭据与外网跨渠道对话，其余见[未覆盖范围](#未覆盖范围)。
@@ -11,11 +11,12 @@
 ## 当前验证基线
 
 - 验证证据：[完整门禁](PROJECT_STATUS.md#完整验证基线)与[专项检查](#专项覆盖与边界)分别记录。复测方法见[测试脚本](../../tests/scripts/README.md)。
-- 2026-12-22，Windows 默认并发下 MCP 资源预览曾等待超时。单独复测与限制 4 个 Vitest 工作进程均通过，原因未确认。重现方法见[并发检查](../../tests/scripts/README.md#日常检查)。
+- 2026-12-24，Windows 上 4 个 Vitest 工作进程时，MCP 同名服务的资源选择用例等待超时。单独复测及 2 个工作进程的完整门禁均通过，原因未确认。重现方法见[并发检查](../../tests/scripts/README.md#日常检查)。
 - 2026-12-23，`pnpm test:commit` 和 `pnpm test:protocol-surface` 通过。[提交检查](../../AGENTS.md#提交与复查)只验证本地消息格式。协议调用面检查不能替代真实内核探针。
 - 2026-12-24，`pnpm desktop:build` 原位覆盖 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希和 57 个技能资源条目。WebView2 的工作台与快捷键验证见[窗口与设置](../verification/desktop.md#窗口与设置)。选模验证见[渠道和参数](../verification/model-routing.md#渠道和参数)。Rust 检查缓存与此路径隔离。2026-12-23，`runtime:probe-tools` 在隔离 PATH 下验证随包 rg。
 - 2026-12-20，Windows 安装器专项检查桌面及开始菜单冲突、输出目录完整性、命名、签名配对、残留签名清理、更新地址和中文摘要。命令见[Windows 与发布专项](../../tests/scripts/README.md#windows-与发布专项)，实际发布证据见[最近发布](#最近发布)。
 - 2026-12-24，`check-installer-name.ps1` 验证默认地址、带路径的镜像地址和无效地址拒绝。用本地 v0.5.0 资产通过 `pnpm release:verify`，在临时目录分别生成两种清单，核对版本、签名、摘要与已发布清单一致。未部署或实测自有 CDN。
+- 2026-12-24，`pnpm release:site --check` 核对 v0.5.0 的签名与 GitHub 三项摘要。Windows tar 和本地 Git Bash 模拟上传、重试、冲突及中断。Chrome 检查 320–1440px 的下载页、键盘操作及演示视频。回环 HTTP 下载的完整包与 GitHub 摘要一致。未实测服务器切换、外网下载或安装。
 
 ## 专项覆盖与边界
 
