@@ -86,6 +86,8 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 
 ## Windows 与发布专项
 
+- `pnpm test:release` 在临时目录模拟外部命令，覆盖环境配置缺失、版本及引用冲突、摘要不一致、上传中断后补传、发布前引用变化、站点失败后单独重试。不会打包、联网或写入真实 Git 仓库。
+- 正式发布机可在干净的 `main` 执行 `pnpm release:publish --check`，只读检查远端。工作流的真实公网验收与[重试步骤](../../README.md#排查和续发)分开记录。
 - 从仓库根目录在 Git Bash 或 Linux 执行 `bash tests/scripts/check-release-site.sh`。使用临时文本样本覆盖中断、摘要错误、同版本冲突、重复同步及保留旧下载和回退页。无需联网、密钥或安装器。
 - 有本地正式资产时按[静态站说明](../../README.md#同步静态下载站)运行 `pnpm release:site --check`，只读核对 GitHub 并生成本地页。打开页面，核对下载、备用链接、版本、校验值、窄屏换行和键盘播放。公网验收须在实际站点另做。
 

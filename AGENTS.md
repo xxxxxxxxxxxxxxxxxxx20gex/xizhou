@@ -131,7 +131,7 @@ fix(desktop-pet): 防止迟到的编排结果覆盖手动编辑
 - 一个用户要求的改动完成并通过对应验证后，默认直接提交并推送当前分支，不再等待额外的 push 确认；用户明确要求只保留本地改动时除外。
 - 分支职责固定为：`main` 是个人项目的唯一开发与稳定主线；每个公开版本建立对应的 `release/vX.Y.Z` 分支，并与同名 tag 指向同一个发布提交。发布分支创建后只接受该版本的必要修复，不把未验证的开发改动直接推入。
 - 日常改动直接在 `main` 完成并通过质量门禁；发布时从 `main` 创建 `release/vX.Y.Z`，打同名 tag 并上传 Release。发布后的修复应回合并 `main`，避免稳定线和发布维护线信息漂移。
-- 个人生产发布默认使用本机 `pnpm release:package`：暂存并校验同源 Runtime，生成签名 NSIS 安装器、`.sig` 和 `latest.json`，将三项作为同一版本的正式 GitHub Release 资产手动上传并设为 Latest，再用同一份安装器[同步静态下载站](README.md#同步静态下载站)。分别核验两个入口，未开通或同步失败时明确报告。不得把 Runtime 或私钥提交到仓库。
+- 仅在用户明确要求发布时运行本机 [`pnpm release:publish`](README.md#发布-windows-安装包)。本机暂存并校验同源 Runtime、打包并签名，核对三件 GitHub 草稿资产后发布为 Latest，再触发私库 Actions 同步下载站。普通推送不发布。已正式发布的版本只用 `--sync-only` 重试站点，分别报告两个入口的结果。不得将 Runtime、私库配置或私钥提交到公开仓库，签名私钥不进入 Actions 或源站。
 - 日常开发、调试和回归默认只运行本地 Debug 构建（如 `pnpm desktop:build` 或 `pnpm tauri dev`），不签名、不生成生产 Release 资产、不操作版本 tag；只有用户明确要求“发布”时，才执行生产打包、Updater 签名和 Release 上传准备流程。
 - 本地 Debug 交付只用 `pnpm desktop:build` 原位更新 `src-tauri/target/debug/xizhou.exe`。构建前核对占用进程路径，本仓库 Debug 实例及其配套进程可直接退出，无需逐次确认；遇到数据迁移、清理或无关进程占用时先等待操作完成。不得停止正式版、独立 Codex 或其他项目进程，不得在检查缓存、临时目录或版本目录另建可运行副本。
 - Tauri Updater 私钥是发布根凭证，必须保存在受控的本机安全位置并单独备份；签名密码可选，但无密码 key 时文件本身即最高敏感级别凭证。更换公钥前必须设计过渡版本，否则已安装版本会拒绝后续更新。

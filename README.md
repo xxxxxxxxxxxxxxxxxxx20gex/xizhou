@@ -396,7 +396,37 @@ Tauri 开发与构建会准备并校验 `rg.exe`，无需修改系统 PATH。网
 
 ### 发布 Windows 安装包
 
-仅在明确发布时执行。同步 `package.json`、`src-tauri/Cargo.toml` 和 `src-tauri/tauri.conf.json` 的版本，运行 `cargo check --manifest-path src-tauri/Cargo.toml` 后核对并一并提交 `src-tauri/Cargo.lock` 中的应用版本变更。核对授权与[随包许可](licenses/README.md)，按[分支与发布规则](AGENTS.md#git-交付约定)准备对应发布提交。普通 `pnpm desktop:package` 只准备 Tauri 安装包，不能替代签名更新流程。
+默认走[本机发布命令](scripts/publish-release.mjs)。日常推送不会发版。Windows 发布机负责打包和签名，GitHub Release 存放安装器、同名 `.sig` 和 `latest.json`，私库 Actions 负责[同步下载站](#同步静态下载站)。签名私钥只留在发布机。
+
+**首次配置**　用 GitHub CLI 登录能维护这两个仓库的账号。私库的 `release-site.yml` 需支持手动触发，`production` 环境只允许 `main` 分支，并配置独立部署密钥 `SITE_DEPLOY_KEY` 和 SSH 主机公钥记录 `SITE_KNOWN_HOSTS`。将占位符替换为实际私库名，只在本机运行一次，也可用环境变量 `XIZHOU_SITE_REPOSITORY` 指定。
+
+```powershell
+git config --local xizhou.siteRepository "<OWNER>/<PRIVATE_REPO>"
+```
+
+**每次发布**　同步 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` 的版本。运行 `cargo check --manifest-path src-tauri/Cargo.toml` 后核对 `src-tauri/Cargo.lock`。准备 `docs/releases/vX.Y.Z.md`，核对[随包许可](licenses/README.md)，通过[质量门禁](tests/scripts/README.md#日常检查)后将候选提交推送到 `main`，保持工作区干净。
+
+```powershell
+pnpm release:publish --check     # 可选预检，只读远端并记本地日志
+pnpm release:publish             # 仅在确认发布新版本后执行
+```
+
+命令比对版本、发布说明和生产环境配置。新版本须高于 Latest，远端 `main` 须与本机提交一致。本机打包、验签并确认 Runtime 清单无变化后，一次推送 `release/vX.Y.Z` 与同名标签 `vX.Y.Z`。先向草稿上传三件资产，逐一核对 GitHub 返回的 SHA-256，再发布为 Latest，触发私库工作流并跟踪本次运行。预检不执行打包或签名。
+
+#### 排查和续发
+
+每次运行在 `release-artifacts/publish/vX.Y.Z/` 留下独立的 `.jsonl`。从最后一个事件查失败阶段、提交和运行链接。`prepared.json` 绑定验签后的本地提交与三件资产摘要。保留该目录和同版本产物，日志只在本机查阅。
+
+| 停在哪一步 | 如何继续 |
+| --- | --- |
+| 预检或打包 | 核对版本、说明、GitHub 权限和工作区。若 Runtime 清单有差异，按下方说明重新确认候选提交。 |
+| 已生成 `prepared.json`，尚未正式发布 | 在原提交运行 `pnpm release:publish --resume`，核对本地资产后只补传草稿缺失项。分支、标签或已有资产冲突时先查明原因，禁止覆盖。 |
+| 发布请求中断，结果未知 | 先用 `gh release view vX.Y.Z` 和 `gh release view` 核对草稿及 Latest，确认公开状态后再选择续发或同步。 |
+| 已成为 Latest，下载站未完成 | 从运行链接查步骤，或用 `gh run view <运行编号> --repo <私库> --log-failed`。确认没有在途任务后，在版本与 Latest 一致的工作区运行 `pnpm release:publish --sync-only`。该命令仅重跑站点，不会重新打包、签名或上传发布资产。 |
+
+#### 单独打包与手工恢复
+
+仅在检查本机打包或手工恢复时使用以下步骤。普通 `pnpm desktop:package` 只准备 Tauri 安装包。
 
 ```powershell
 # 在工作区干净、HEAD 为候选发布提交时执行
@@ -414,11 +444,15 @@ if ($LASTEXITCODE -ne 0) { throw '资产验证失败，停止发布' }
 - 默认输出到 `release-artifacts/vX.Y.Z/`。自定义 `-OutputDirectory` 请使用新空目录，只有同版本三件资产齐全的专用目录允许复用。验证自定义目录时将其作为 `pnpm release:verify` 的参数。
 - **上传前核对版本**：上面的 `git diff` 比对打包后的清单和候选提交。若有差异，先核实[内核来源](docs/status/runtime-status.md#内核来源)；若采用新内核，完成[升级回归](#升级内核)并提交新清单，再从新的候选提交重新打包。不要只还原清单或沿用旧产物。发布分支和标签必须指向通过验证的提交。
 - `release:verify` 对照工作区清单验证本机构建目录 `src-tauri/target/release` 中的 Runtime 哈希，并验证安装器签名和更新清单。它不比对 Git 提交、不解包安装器，也不能替代安装升级测试。
-- 本地验证通过后，手动将安装器、同名 `.sig` 和 `latest.json` 上传到同一 GitHub Release，核对下载地址和更新清单。打包、提交或创建标签本身都不代表用户已收到更新。
+- 手工发版时，本地验证通过后将安装器、同名 `.sig` 和 `latest.json` 上传到同一 GitHub Release，核对下载地址和更新清单，设为 Latest 后用 `--sync-only` 同步下载站。打包、提交或创建标签本身都不代表用户已收到更新。
 
 #### 同步静态下载站
 
-先将上述三件资产发到 GitHub 并设为 Latest，再同步[静态下载站](https://xizhou.doublell.online/)。两个入口使用同一个签名安装器。客户端默认仍从 GitHub 检查和下载更新。静态站供浏览器直接下载，页面无需调用 GitHub API。
+[静态下载站](https://xizhou.doublell.online/)供浏览器直接下载。客户端默认仍通过 GitHub 检查和下载更新。两个入口使用同一个签名安装器。
+
+私库工作流与源站各自核对 GitHub Latest、发布分支、标签、资产摘要和安装器签名。部署请求只携带版本和站点清单摘要。核对一致后源站原子替换首页，同版本同内容直接复用。工作流从公网检查 HTTPS、断点续传和六个文件的完整摘要，再把页面、媒体、来源提交及 `RELEASE.json` 归档到私库。公网验证或归档失败时首页可能已经切换，先检查现网，再按[排查和续发](#排查和续发)处理。
+
+下面的命令用于本地预览、首次开通或手工恢复。手工同步前先确认自动任务已停止，使用与发布版本匹配的代码和产物。
 
 ```powershell
 pnpm release:site                            # 本地预览 release-artifacts/site/index.html
@@ -426,7 +460,7 @@ pnpm release:site --check                    # 额外核对 GitHub Latest 和三
 pnpm release:site --publish "$env:XIZHOU_SITE_HOST"  # 服务器目录就绪后执行，自动包含上述检查
 ```
 
-把环境变量 `XIZHOU_SITE_HOST` 设为发布机上的 SSH 主机别名。自定义资产目录时追加 `--assets <目录>`。发布机需要 GitHub CLI、OpenSSH 和 tar。[生成脚本](scripts/release-site.mjs)复用 `release:verify`，请保留同版构建产物。版本、大小、文件校验值和备用链接会一起更新。服务端不需要 Node、数据库、GitHub 凭证或签名私钥。
+把环境变量 `XIZHOU_SITE_HOST` 设为发布机上的 SSH 主机别名。自定义资产目录时追加 `--assets <目录>`。发布机需要 GitHub CLI、OpenSSH 和 tar。[生成脚本](scripts/release-site.mjs)复用 `release:verify`，请保留同版构建产物。版本、大小、文件校验值和备用链接会一起更新。手工传输只需服务端的系统工具。自动部署另需受限的 Node 接收程序，两种方式都无需在源站保存 GitHub 凭证或签名私钥。
 
 - **首次开通**需要配置独立 HTTPS 域名。部署用户可写 `/srv/xizhou-download` 及其 `public/` 子目录，Web 服务只读 `public/`。接收端使用支持 `--expand-environment=no` 的 `systemd-run --user`、Bash、tar、sha256sum 和 cmp。Caddy 配置示例中的域名需替换为实际域名。
 - **发布后**核对公网 DNS、HTTPS 证书、首页版本和 GitHub 备用链接，检查断点续传并完整下载一次安装器，与 `pnpm release:verify` 的 SHA-256 比对。验收通过后再公布入口。单独归档站点源码提交、页面、媒体和文件摘要，安装器可从对应 Release 恢复。站点传输中断时保留 GitHub 发布和原下载页，用同一份资产重试。

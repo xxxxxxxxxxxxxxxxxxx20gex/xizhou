@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { fileDigest, renderPage } from "../site/release.mjs";
 import { once } from "node:events";
-import { copyFileSync, createReadStream, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { parseArgs } from "node:util";
@@ -30,11 +30,7 @@ assert.match(version, /^\d+\.\d+\.\d+$/);
 assert.equal(installer, "xizhou_" + version + "_x64-setup.exe");
 const tag = "v" + version;
 const file = join(folder, installer);
-async function digest(path) {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
-  return hash.digest("hex");
-}
+const digest = async path => (await fileDigest(path)).toString("hex");
 
 if (values.check || values.publish) {
   const proxy = run("git", ["config", "--local", "--default", "", "--get", "http.proxy"]);
@@ -50,12 +46,8 @@ if (values.check || values.publish) {
   console.log("Verified GitHub Latest and all three assets:", tag);
 }
 
-const size = (statSync(file).size / 1048576).toFixed(1);
-const fields = { repo, tag, installer, sha256, size };
-const html = readFileSync(join(root, "site/index.html"), "utf8").replace(/{{(\w+)}}/g, (_, key) => {
-  assert(Object.hasOwn(fields, key), "Unknown site field: " + key);
-  return fields[key];
-});
+const bytes = statSync(file).size;
+const html = renderPage(readFileSync(join(root, "site/index.html"), "utf8"), { repo, tag, installer, sha256, bytes });
 const assets = new Map([
   [installer, file],
   ["icon.svg", join(root, "assets/branding/xizhou-app-icon.svg")],
@@ -68,7 +60,7 @@ for (const [name, source] of assets) copyFileSync(source, join(output, tag, name
 assert.equal(await digest(join(output, tag, installer)), sha256, "Installer changed during staging");
 writeFileSync(join(output, "index.html.tmp"), html);
 renameSync(join(output, "index.html.tmp"), join(output, "index.html"));
-console.log(join(output, "index.html"), tag, size + " MiB");
+console.log(join(output, "index.html"), tag, bytes + " bytes");
 
 if (values.publish) {
   // Only send the files generated above. Never serve the build tree or older working files.

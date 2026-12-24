@@ -1,0 +1,179 @@
+import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { test } from "node:test";
+import { checkRefs, matchAssets, newer } from "../../scripts/publish-release.mjs";
+
+const root = resolve(import.meta.dirname, "../..");
+const head = "a".repeat(40);
+const tag = "v1.0.0";
+const main = head + "\trefs/heads/main";
+const pushed = main + "\n" + head + "\trefs/heads/release/" + tag + "\n" + head + "\trefs/tags/" + tag;
+
+test("Publishing cannot move an existing tag or branch, resume requires both exact refs", () => {
+  assert(!checkRefs(main, tag, head, false));
+  assert(checkRefs(pushed, tag, head, true));
+  assert.throws(() => checkRefs(pushed, tag, head, false));
+  assert.throws(() => checkRefs(pushed.replaceAll(head, "b".repeat(40)), tag, head, true));
+  assert.throws(() => checkRefs(pushed.split("\n").slice(0, 2).join("\n"), tag, head, true));
+  assert(newer("v0.10.0", "v0.9.8"));
+  assert(!newer(tag, tag));
+  assert(!newer("v0.9.8", "v0.10.0"));
+  assert.throws(() => newer(tag + "-beta", tag));
+});
+
+test("Only absent draft assets can be filled in", () => {
+  const expected = { "latest.json": "abc", "app.exe": "xyz" };
+  const assets = [{ name: "latest.json", digest: "sha256:abc" }];
+  assert.deepEqual(matchAssets(assets, expected, true), ["app.exe"]);
+  assert.throws(() => matchAssets(assets, expected));
+  assert.throws(() => matchAssets([{ name: "latest.json", digest: "sha256:wrong" }], expected, true));
+  assert.throws(() => matchAssets([...assets, { name: "other" }], expected, true));
+});
+
+// Execute an isolated copy with a fake process boundary. No Git, signing, upload or SSH.
+async function scenario(t) {
+  const directory = mkdtempSync(join(tmpdir(), "xizhou-publish-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const put = (name, data) => {
+    const file = join(directory, name);
+    mkdirSync(resolve(file, ".."), { recursive: true });
+    writeFileSync(file, data);
+  };
+  const json = data => JSON.stringify(data);
+  const entry = join(directory, "scripts/publish-release.mjs");
+  const source = readFileSync(join(root, "scripts/publish-release.mjs"), "utf8");
+  put("scripts/publish-release.mjs", source.replace('from "node:child_process"', 'from "./mock.mjs"'));
+  put("scripts/mock.mjs", "export const execFileSync = (...args) => globalThis.releaseStub(...args);");
+  put("site/release.mjs", readFileSync(join(root, "site/release.mjs")));
+  put("src-tauri/tauri.conf.json", json({ version: "1.0.0", plugins: { updater: {
+    endpoints: ["https://github.com/example/client/releases/latest/download/latest.json"],
+  } } }));
+  put("package.json", json({ version: "1.0.0" }));
+  put("src-tauri/Cargo.toml", 'version = "1.0.0"');
+  put("src-tauri/Cargo.lock", 'name = "xizhou"\nversion = "1.0.0"');
+  const installer = "xizhou_1.0.0_x64-setup.exe";
+  const files = [installer, installer + ".sig", "latest.json"];
+  const sha = text => createHash("sha256").update(text).digest("hex");
+  const assets = files.map(name => ({ name, digest: "sha256:" + sha(name) }));
+  const calls = [];
+  const state = { draft: false, published: false, refs: false, site: true, assets, calls, put };
+  state.secretNames = ["SITE_DEPLOY_KEY", "SITE_KNOWN_HOSTS"];
+  globalThis.releaseStub = (program, args, options) => {
+    const cmd = args.join(" ");
+    calls.push(cmd);
+    if (program === "git") {
+      if (args[0] === "config") return args.at(-1) === "xizhou.siteRepository" ? "example/site" : "";
+      if (args[0] === "rev-parse") return head;
+      if (args[0] === "branch") return "main";
+      if (args[0] === "status") return "";
+      if (args.includes("ls-remote")) {
+        if (state.draft && state.lostRefs) return main;
+        return state.refs ? pushed : main;
+      }
+      if (args.includes("push")) {
+        assert(args.includes("--atomic"));
+        state.refs = true;
+        return "";
+      }
+    }
+    if (program === "powershell.exe") {
+      if (cmd.includes("package-release.ps1")) for (const name of files) put("release-artifacts/" + tag + "/" + name, name);
+      return "";
+    }
+    if (program === process.execPath) return json({ installer, sha256: sha(installer) });
+    assert.equal(program, "gh");
+    if (args[0] === "api") {
+      if (args[1].endsWith("/dispatches")) {
+        assert(state.published);
+        assert.deepEqual(JSON.parse(options.input), { ref: "main", inputs: { tag }, return_run_details: true });
+        return json({ workflow_run_id: 456, html_url: "https://github.com/example/site/actions/runs/456" });
+      }
+      if (args[1].endsWith("release-site.yml")) return json({ state: "active" });
+      if (args[1].endsWith("/deployment-branch-policies")) return json({ branch_policies: [{ name: "main", type: "branch" }] });
+      if (args[1].endsWith("/secrets")) return json({ secrets: state.secretNames.map(name => ({ name })) });
+      if (args[1].endsWith("/runs/456")) return json({ conclusion: state.site ? "success" : "failure" });
+      return json({ private: true, permissions: { push: true }, default_branch: "main" });
+    }
+    if (cmd.startsWith("release view ")) {
+      if (args[2] !== tag && !state.published) return json({ tagName: "v0.9.0" });
+      return json({ tagName: tag, isDraft: state.draft, assets: state.assets });
+    }
+    if (cmd.startsWith("release list ")) return json(state.draft ? [{ tagName: tag, isDraft: true }] : []);
+    if (cmd.startsWith("release create ")) {
+      assert(state.refs && args.includes("--draft") && args.includes("--verify-tag"));
+      state.draft = true;
+      if (state.interrupt) {
+        state.assets = assets.slice(0, 1);
+        throw new Error("Interrupted upload");
+      }
+      return "";
+    }
+    if (cmd.startsWith("release upload ")) {
+      assert(!args.includes("--clobber"));
+      assert(!args.some(arg => arg.endsWith(".exe")));
+      state.assets = assets;
+      return "";
+    }
+    if (cmd.startsWith("release edit ")) {
+      assert(state.draft && args.includes("--draft=false") && args.includes("--latest"));
+      state.published = true;
+      state.draft = false;
+      return "";
+    }
+    if (cmd.startsWith("run watch 456 ")) return "";
+    throw new Error("Unexpected command " + cmd);
+  };
+  t.after(() => { delete globalThis.releaseStub; });
+  const { publish } = await import(pathToFileURL(entry).href);
+  return { publish, state, events: () => {
+    const dir = join(directory, "release-artifacts/publish/" + tag);
+    return readdirSync(dir).filter(name => name.endsWith(".jsonl")).flatMap(name =>
+      readFileSync(join(dir, name), "utf8").trim().split("\n").map(line => JSON.parse(line)));
+  } };
+}
+
+test("Missing production configuration stops before packaging or publishing", async t => {
+  const { publish, state } = await scenario(t);
+  state.secretNames.pop();
+  await assert.rejects(publish([]), /Missing production secret SITE_KNOWN_HOSTS/);
+  assert(!state.refs && !state.published && !state.calls.some(c => c.includes("package-release.ps1")));
+});
+
+test("Dry check has no side effects, a failed site can retry without signing or publishing again", async t => {
+  const { publish, state, events } = await scenario(t);
+  await publish(["--check"]);
+  assert(!state.refs && !state.published && !state.calls.some(c => c.includes("package-release.ps1")));
+  state.site = false;
+  await assert.rejects(publish([]), /site deployment/);
+  assert(state.published && events().some(e => e.event === "failed" && e.step === "watch_site"));
+  state.site = true;
+  await publish(["--sync-only"]);
+  assert.equal(state.calls.filter(c => c.includes("package-release.ps1")).length, 1);
+  assert.equal(state.calls.filter(c => c.startsWith("release edit ")).length, 1);
+  assert(events().some(e => e.event === "complete" && e.id === 456));
+});
+
+test("Disappearing refs during upload stop publication and leave a diagnostic", async t => {
+  const { publish, state, events } = await scenario(t);
+  state.lostRefs = true;
+  await assert.rejects(publish([]), /Release refs disappeared/);
+  assert(state.draft && !state.published);
+  assert(events().some(e => e.step === "verify_draft" && e.reason.includes("refs disappeared")));
+});
+
+test("Interrupted drafts resume with matching local receipt and only missing files", async t => {
+  const { publish, state } = await scenario(t);
+  state.interrupt = true;
+  await assert.rejects(publish([]), /Interrupted/);
+  state.put("release-artifacts/v1.0.0/latest.json", "different");
+  await assert.rejects(publish(["--resume"]), /Prepared assets/);
+  state.put("release-artifacts/v1.0.0/latest.json", "latest.json");
+  await publish(["--resume"]);
+  assert(state.published);
+  assert.equal(state.calls.filter(c => c.includes("package-release.ps1")).length, 1);
+  assert.equal(state.calls.filter(c => c.startsWith("release upload ")).length, 1);
+});
