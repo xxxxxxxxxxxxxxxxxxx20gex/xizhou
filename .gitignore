@@ -13,6 +13,20 @@ dist
 dist-ssr
 *.local
 
+# Personal credentials and signing material
+.env
+.env.*
+!.env.example
+*.key
+*.p12
+*.pfx
+*.pem
+*.ppk
+id_rsa
+id_ed25519
+credentials.toml
+auth.json
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

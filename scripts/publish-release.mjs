@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { fileDigest } from "../site/release.mjs";
+import { checkContent } from "./check-release-inputs.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const read = path => readFileSync(join(root, path), "utf8");
@@ -82,6 +83,7 @@ export async function publish(argv) {
   console.log("Release log", log);
   try {
     record("preflight", { mode: Object.keys(values)[0] ?? "publish" });
+    if (!values["sync-only"]) run(process.execPath, ["scripts/check-release-inputs.mjs"]);
     const workflow = site + "/actions/workflows/release-site.yml";
     const target = api(site);
     assert(target.private && target.permissions.push && target.default_branch === "main", "Expected a writable private site repository");
@@ -108,7 +110,7 @@ export async function publish(argv) {
       const clean = () => {
         assert.equal(git("branch", "--show-current"), "main");
         assert.equal(git("rev-parse", "HEAD"), head);
-        assert.equal(git("status", "--porcelain"), "", "Release requires a clean checkout, including the runtime manifest");
+        assert(!git("status", "--porcelain"), "Release requires a clean checkout, including the runtime manifest");
       };
       clean();
       if (values.check && latest.tagName === tag) {
@@ -137,6 +139,9 @@ export async function publish(argv) {
       }
       clean();
       record("verify_local");
+      for (const name of ["xizhou_" + version + "_x64-setup.exe.sig", "latest.json"]) {
+        checkContent(name, readFileSync(join(root, folder, name)));
+      }
       const { installer, sha256 } = JSON.parse(run(process.execPath, ["tests/scripts/verify-release-assets.mjs", folder]));
       const digests = { [installer]: sha256 };
       for (const name of [installer + ".sig", "latest.json"]) {

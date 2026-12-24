@@ -413,9 +413,15 @@ pnpm release:publish             # 仅在确认发布新版本后执行
 
 命令比对版本、发布说明和生产环境配置。新版本须高于 Latest，远端 `main` 须与本机提交一致。本机打包、验签并确认 Runtime 清单无变化后，一次推送 `release/vX.Y.Z` 与同名标签 `vX.Y.Z`。先向草稿上传三件资产，逐一核对 GitHub 返回的 SHA-256，再发布为 Latest，触发私库工作流并跟踪本次运行。预检不执行打包或签名。
 
+#### 打包隐私检查
+
+- 发布前可离线运行 `node scripts/check-release-inputs.mjs`，检查完整发布说明和[随包资源](src-tauri/tauri.conf.json)。预检和正式发布会自动执行。新增内置技能或插件时在 `bundle.resources` 逐文件登记并运行 `pnpm test:release`。
+- 使用上述发布命令或 `pnpm desktop:package`。[构建脚本](scripts/build-installer.ps1)临时移除签名、GitHub 及常用模型密钥变量，重映射 Rust 构建路径。前端生产构建不自动复制 `public/`，也不注入本机 `VITE_*`。生成安装器前检查资源、前端产物和主程序。自动发布与续传在上传前检查签名文件和更新清单。普通打包不签名，正式签名只向签名进程提供仓库外的私钥路径。
+- 检查覆盖常见私钥格式、令牌和带账号密码的网址。仍需人工核对自定义凭据、图片和视频内容。命中时先移除来源并重新构建。已公开的真实凭据应立即撤销或轮换。Updater 密钥轮换需按[发布约定](AGENTS.md#分支与发布)处理旧版信任关系。
+
 #### 排查和续发
 
-每次运行在 `release-artifacts/publish/vX.Y.Z/` 留下独立的 `.jsonl`。从最后一个事件查失败阶段、提交和运行链接。`prepared.json` 绑定验签后的本地提交与三件资产摘要。保留该目录和同版本产物，日志只在本机查阅。
+每次运行在 `release-artifacts/publish/vX.Y.Z/` 留下独立的 `.jsonl`。从失败事件查阶段和提交，从 `watch_site` 事件查运行链接。`prepared.json` 绑定验签后的本地提交与三件资产摘要。保留该目录和同版本产物，日志只在本机查阅。
 
 | 停在哪一步 | 如何继续 |
 | --- | --- |

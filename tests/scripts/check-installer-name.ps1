@@ -28,6 +28,13 @@ try {
     $asset = "$tag/$([IO.Path]::GetFileName($expected))"
     if ($manifest.platforms.'windows-x86_64'.url -cne "https://github.com/test/repository/releases/download/$asset") { throw 'Unexpected default URL' }
 
+    foreach ($repo in 'https://user:dummy@github.com/test/repo', 'test/repository?token=dummy', 'token@github.com/repo') {
+        $params.Repository = $repo
+        $rejected = $false
+        try { & $generate @params | Out-Null } catch { $rejected = $_.Exception.Message -like 'Repository must*' }
+        if (-not $rejected) { throw 'Credential-bearing repository accepted' }
+    }
+    $params.Repository = 'test/repository'
     foreach ($base in 'https://cdn.example.com/apps', 'https://cdn.example.com/apps/') {
         & $generate @params -DownloadBaseUrl $base | Out-Null
         $mirror = Get-Content -Raw -Encoding UTF8 $params.OutputPath | ConvertFrom-Json

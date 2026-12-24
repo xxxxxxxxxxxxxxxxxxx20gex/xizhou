@@ -1,3 +1,4 @@
+import "./check-package-privacy.mjs";
 import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -49,6 +50,7 @@ async function scenario(t) {
   put("scripts/publish-release.mjs", source.replace('from "node:child_process"', 'from "./mock.mjs"'));
   put("scripts/mock.mjs", "export const execFileSync = (...args) => globalThis.releaseStub(...args);");
   put("site/release.mjs", readFileSync(join(root, "site/release.mjs")));
+  put("scripts/check-release-inputs.mjs", readFileSync(join(root, "scripts/check-release-inputs.mjs")));
   put("src-tauri/tauri.conf.json", json({ version: "1.0.0", plugins: { updater: {
     endpoints: ["https://github.com/example/client/releases/latest/download/latest.json"],
   } } }));
@@ -81,7 +83,9 @@ async function scenario(t) {
       }
     }
     if (program === "powershell.exe") {
-      if (cmd.includes("package-release.ps1")) for (const name of files) put("release-artifacts/" + tag + "/" + name, name);
+      if (cmd.includes("package-release.ps1")) {
+        for (const name of files) put("release-artifacts/" + tag + "/" + name, state.inject?.[name] ?? name);
+      }
       return "";
     }
     if (program === process.execPath) return json({ installer, sha256: sha(installer) });
@@ -163,6 +167,15 @@ test("Disappearing refs during upload stop publication and leave a diagnostic", 
   await assert.rejects(publish([]), /Release refs disappeared/);
   assert(state.draft && !state.published);
   assert(events().some(e => e.step === "verify_draft" && e.reason.includes("refs disappeared")));
+});
+
+test("Credential markers in release metadata stop before pushing refs or writing sensitive errors", async t => {
+  const { publish, state, events } = await scenario(t);
+  const value = "ghp_" + "Y".repeat(36);
+  state.inject = { "latest.json": JSON.stringify({ notes: value }) };
+  await assert.rejects(publish([]), error => error.message.includes("latest.json") && !error.message.includes(value));
+  assert(!state.refs && !state.published);
+  assert(!JSON.stringify(events()).includes(value));
 });
 
 test("Interrupted drafts resume with matching local receipt and only missing files", async t => {

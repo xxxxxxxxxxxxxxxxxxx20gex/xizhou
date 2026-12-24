@@ -134,7 +134,8 @@ fix(desktop-pet): 防止迟到的编排结果覆盖手动编辑
 - 仅在用户明确要求发布时运行本机 [`pnpm release:publish`](README.md#发布-windows-安装包)。本机暂存并校验同源 Runtime、打包并签名，核对三件 GitHub 草稿资产后发布为 Latest，再触发私库 Actions 同步下载站。普通推送不发布。已正式发布的版本只用 `--sync-only` 重试站点，分别报告两个入口的结果。不得将 Runtime、私库配置或私钥提交到公开仓库，签名私钥不进入 Actions 或源站。
 - 日常开发、调试和回归默认只运行本地 Debug 构建（如 `pnpm desktop:build` 或 `pnpm tauri dev`），不签名、不生成生产 Release 资产、不操作版本 tag；只有用户明确要求“发布”时，才执行生产打包、Updater 签名和 Release 上传准备流程。
 - 本地 Debug 交付只用 `pnpm desktop:build` 原位更新 `src-tauri/target/debug/xizhou.exe`。构建前核对占用进程路径，本仓库 Debug 实例及其配套进程可直接退出，无需逐次确认；遇到数据迁移、清理或无关进程占用时先等待操作完成。不得停止正式版、独立 Codex 或其他项目进程，不得在检查缓存、临时目录或版本目录另建可运行副本。
-- Tauri Updater 私钥是发布根凭证，必须保存在受控的本机安全位置并单独备份；签名密码可选，但无密码 key 时文件本身即最高敏感级别凭证。更换公钥前必须设计过渡版本，否则已安装版本会拒绝后续更新。
+- 随包技能和插件按 [Tauri 资源清单](src-tauri/tauri.conf.json)逐文件列出，增删时同步清单并运行 `pnpm test:release`。不得将含本机数据的目录、通配符或链接作为随包资源。
+- Tauri Updater 私钥是发布根凭证，必须保存在仓库外受控的本机安全位置并单独备份；签名密码可选，但无密码 key 时文件本身即最高敏感级别凭证。更换公钥前必须设计过渡版本，否则已安装版本会拒绝后续更新。
 - GitHub HTTPS 认证使用 GitHub CLI 的非交互凭据助手，不触发 Git Credential Manager 图形窗口；凭据只保存在用户级安全存储中，不得写入仓库、脚本、文档、提交信息或远端 URL。
 - 本机网络访问 GitHub 时使用 `http://127.0.0.1:7897` 代理；只把代理作为本仓库 Git 配置，不将代理环境注入应用运行时。
 - 推送失败时先报告可复现的认证、网络或远端拒绝原因，不得在命令输出或日志中打印 PAT。

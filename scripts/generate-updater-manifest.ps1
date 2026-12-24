@@ -22,6 +22,7 @@ if (-not (Test-Path -LiteralPath $bundlePath -PathType Container)) {
 
 $tagValue = $Tag.Trim()
 if ($tagValue -notmatch '^v') { $tagValue = "v$tagValue" }
+if ($tagValue -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Expected a stable release tag." }
 $version = $tagValue.Substring(1)
 $installers = @(Get-ChildItem -LiteralPath $bundlePath -Filter "*$version*-setup.exe" -File -Recurse)
 if ($installers.Count -ne 1) {
@@ -40,7 +41,7 @@ if ($repositoryPath -match '^https://github\.com/') {
 if ($repositoryPath -match '^github\.com/') {
     $repositoryPath = $repositoryPath.Substring('github.com/'.Length)
 }
-if ($repositoryPath -notmatch '^[^/]+/[^/]+$') {
+if ($repositoryPath -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
     throw "Repository must be OWNER/REPOSITORY."
 }
 $baseUrl = "https://github.com/$repositoryPath/releases/download"

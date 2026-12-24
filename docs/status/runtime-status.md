@@ -4,7 +4,7 @@
 - 当前状态：开发版暂存版本和四个文件的 SHA-256 以 [Runtime 清单](../../bundled/runtime-manifest.json) 为准。二进制不进入 Git；公开包版本见[最近发布](testing-release-status.md#最近发布)。
 - 最近变更：宿主将智谱与百炼的[同站接口路径](../model-protocols.md#原厂接口依据)传入兼容组件。直连、兼容转发和智能命名共用 Responses 根地址解析，保留渠道凭据归属。
 - 退出与更新：主窗口独占更新下载，可取消；验签后暂存在匿名临时文件，安装前核对摘要，不把路径或安装包交给前端。主窗口收起不停止执行核心。主动退出与[更新安装](../../src-tauri/src/application_update.rs)在工作线程先终止并等待子进程退出，`RunEvent::Exit` 仅兜底。启动核心、修改数据目录、清理和退出互斥；退出遇忙时提示重试，不等待迁移完成。安装器启动失败会尝试恢复主窗并允许重新连接。
-- 最后更新：2026-12-23
+- 最后更新：2026-12-24
 
 ## 内核来源
 
@@ -16,7 +16,7 @@
 [升级内核](../../README.md#升级内核)时要区分暂存和实际启动。四协议探针使用已暂存的 Core，应用启动时可由 `CODEX_SHELL_RUNTIME` 覆盖，且不会对覆盖路径重跑协议门禁。排查时先核对运行进程的实际路径，再对照清单。使用官方安装目录中的二进制不会复用其登录状态或数据目录。
 
 - 暂存要求三个配套程序来自同一文件组，支持同目录和 `codex-resources` 布局。检查现有生成文件及源码调用／订阅，允许新增协议，不自动重新生成类型。变更生成基线见[协议状态](protocol-status.md)。
-- `pnpm desktop:build` 不自动暂存 Core。[构建脚本](../../src-tauri/build.rs)跟踪整个 `bundled/skills` 目录，使新增技能触发资源复制。构建后核对 Core、配套程序和[随包技能](../../scripts/sync-debug-skills.mjs)的哈希，仅清理 Debug 技能资源中的多余项。`pnpm release:package` 会重新暂存，需再次核实来源。操作见[升级内核](../../README.md#升级内核)和[发布说明](../../README.md#发布-windows-安装包)。
+- `pnpm desktop:build` 不自动暂存 Core。Tauri 只复制[清单](../../src-tauri/tauri.conf.json)内逐项登记的技能与插件资源，新增文件需同步清单。Debug 构建后核对 Core、配套程序和[随包技能](../../scripts/sync-debug-skills.mjs)的哈希，仅清理 Debug 技能资源中的多余项。`pnpm release:package` 会重新暂存，需再次核实来源。操作见[升级内核](../../README.md#升级内核)和[发布说明](../../README.md#发布-windows-安装包)。
 - Tauri 开发和构建前单独准备并校验 `rg.exe`。启动时只将应用目录前置到子进程 PATH，缺少工具时报错。仅随包内核清除继承的 `CODEX_WINDOWS_REGISTERED_CORE` 选择标记。
 
 ## 启动与目录

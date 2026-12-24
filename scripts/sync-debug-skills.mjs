@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, realpathSync, rmdirSync, unlinkSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { resourceFile } from "./check-release-inputs.mjs";
 
 // Tauri copies changed resources but leaves deleted files in incremental Debug builds.
 const root = realpathSync.native(resolve(import.meta.dirname, ".."));
-const source = join(root, "bundled", "skills");
 const output = join(root, "src-tauri", "target", "debug", "_up_", "bundled", "skills");
 
 function inventory(directory) {
@@ -27,7 +27,16 @@ function inventory(directory) {
   return entries;
 }
 
-const expected = inventory(source);
+// Match the Tauri allowlist even when local files exist next to the source.
+const { bundle } = JSON.parse(readFileSync(join(root, "src-tauri", "tauri.conf.json"), "utf8"));
+const prefix = "../bundled/skills/";
+const expected = new Map();
+const skills = bundle.resources.filter(path => path.startsWith(prefix));
+for (const path of skills) {
+  const name = join(path.slice(prefix.length));
+  expected.set(name, createHash("sha256").update(readFileSync(resourceFile(root, path))).digest("hex"));
+  for (let dir = dirname(name); dir !== "."; dir = dirname(dir)) expected.set(dir, null);
+}
 const actual = inventory(output);
 if (!expected.size) throw new Error("Missing source skills");
 for (const [name, hash] of expected) {

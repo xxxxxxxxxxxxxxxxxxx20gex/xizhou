@@ -1,4 +1,7 @@
 {
+  "build": {
+    "beforeBundleCommand": "node scripts/check-release-inputs.mjs --built"
+  },
   "bundle": {
     "createUpdaterArtifacts": false
   }

@@ -5,7 +5,9 @@ import react from "@vitejs/plugin-react";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
-export default defineConfig(async () => ({
+export default defineConfig(async ({ command }) => ({
+  // Desktop assets are imported explicitly. Keep local public/ and VITE_* out of the executable.
+  ...(command === "build" && { publicDir: false, envDir: false, envPrefix: [] }),
   plugins: [react()],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
