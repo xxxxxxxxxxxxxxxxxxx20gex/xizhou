@@ -4,7 +4,7 @@
 
 打开一个项目，圈出截图上想改的地方，让 AI 动手。主任务还在跑？在旁边问一句，回来直接看改了哪些文件。
 
-[下载 Windows x64](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/latest)　·　[首次配置](#快速开始)　·　[从源码运行](#从源码运行)　·　[文档地图](docs/README.md)
+[下载 Windows x64](https://xizhou.doublell.online/)　·　[GitHub 备用下载](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/latest)　·　[首次配置](#快速开始)　·　[从源码运行](#从源码运行)　·　[文档地图](docs/README.md)
 
 <a href="docs/assets/tour.mp4?raw=true">
   <picture>
@@ -61,7 +61,7 @@
 
 ### 下载 Windows 安装包
 
-从上方下载页选择 `xizhou_<版本>_x64-setup.exe`，按向导安装。Windows 中显示为“栖舟”，程序名是 `xizhou.exe`。新安装默认位于 `%LOCALAPPDATA%\xizhou`，升级复用已有安装目录。任务栏若仍显示旧名称，取消固定后从新的“栖舟”快捷方式重新固定。详见[安装兼容说明](src-tauri/installer/README.md)。
+在[栖舟下载站](https://xizhou.doublell.online/)点击「下载 Windows 版」，运行 `xizhou_<版本>_x64-setup.exe` 并按向导安装。Windows 中显示为“栖舟”，程序名是 `xizhou.exe`。新安装默认位于 `%LOCALAPPDATA%\xizhou`，升级复用已有安装目录。任务栏若仍显示旧名称，取消固定后从新的“栖舟”快捷方式重新固定。详见[安装兼容说明](src-tauri/installer/README.md)。
 
 升级或首次切换到新内核前，结束任务，关闭共用同一数据目录的实例，备份完整的 [CODEX_HOME](#默认路径与隔离)。品牌改名不要求手工搬迁数据；Core 可能在后台迁移旧会话格式。降级安装器不会还原数据。
 
@@ -418,7 +418,7 @@ if ($LASTEXITCODE -ne 0) { throw '资产验证失败，停止发布' }
 
 #### 同步静态下载站
 
-先将上述三件资产发到 GitHub 并设为 Latest，再同步静态站。两个入口使用同一个签名安装器。客户端默认仍从 GitHub 检查和下载更新。静态站供浏览器直接下载，页面无需调用 GitHub API。
+先将上述三件资产发到 GitHub 并设为 Latest，再同步[静态下载站](https://xizhou.doublell.online/)。两个入口使用同一个签名安装器。客户端默认仍从 GitHub 检查和下载更新。静态站供浏览器直接下载，页面无需调用 GitHub API。
 
 ```powershell
 pnpm release:site                            # 本地预览 release-artifacts/site/index.html

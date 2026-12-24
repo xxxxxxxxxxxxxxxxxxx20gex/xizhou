@@ -7,7 +7,7 @@
 
 安装版与开发版可能显示相同版本号。v0.5.0 安装版左栏为「技能」，主分支已改为「插件」。判断功能以对应标签的源码和发布说明为准，实际运行的内核另查[启动来源](runtime-status.md#内核来源)。
 
-公开仓库为 [栖舟（xizhou）](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)。[正式发布与静态站同步](../../README.md#同步静态下载站)分两步核验。当前公开下载入口为 GitHub Release。旧客户端仍使用改名前的更新地址，需保留旧路径的重定向。参见[静态站接入与更新验证](testing-release-status.md#最近发布)。
+公开仓库为 [栖舟（xizhou）](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)。[正式发布与静态站同步](../../README.md#同步静态下载站)分两步核验。[下载站](https://xizhou.doublell.online/)提供 Windows 安装器，GitHub Release 保留备用下载和客户端更新。旧客户端仍使用改名前的更新地址，需保留旧路径的重定向。参见[静态站接入与更新验证](testing-release-status.md#最近发布)。
 
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
