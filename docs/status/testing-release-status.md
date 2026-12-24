@@ -69,6 +69,8 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 
 ## 最近发布
 
+[查看发布流程图](../diagrams/release-pipeline.svg) · [操作与排障](../../README.md#排查和续发)
+
 [栖舟 v0.5.0](../releases/v0.5.0.md) · 2026-12-20 · Core 0.177.4。`release/v0.5.0` 与 `v0.5.0` 均指向 `3cb8fac`。[GitHub Release](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/tag/v0.5.0) 发布时已设为 Latest，安装器 `xizhou_0.5.0_x64-setup.exe`、同名 `.sig` 与 `latest.json` 三项 SHA-256 与本地一致。安装器 128,134,276 字节，SHA-256：`8dc26409e9388602beb1396df3e7d8c03567665302d64cf3a2e829facc994472`。
 
 打包时使用与提交清单匹配的同源四件套，104 处协议调用与订阅、生成类型及打包后清单差异检查通过。`pnpm release:verify` 校验更新签名、清单及内核文件组。在不执行安装器的情况下读取 NSIS 压缩数据，核对主程序（仅 Tauri 的 `UNK` → `NSS` 标记不同）、内嵌 72 个 GIF、6 个配套程序、36 个技能文件及 7 个许可文件。正式构建目录下 `runtime:probe-tools` 及快捷方式迁移夹具通过。
