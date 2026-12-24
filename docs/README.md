@@ -6,7 +6,7 @@
 
 - 提交或复查改动：[提交粒度、标题与验证依据](../AGENTS.md#提交与复查) · [分支与发布](../AGENTS.md#分支与发布)。
 - 安装、配置或恢复数据：[v0.5.0 安装版指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.5.0/README.md) · [开发版快速开始](../README.md#快速开始) · [默认路径与隔离](../README.md#默认路径与隔离) · [Windows 安装兼容](../src-tauri/installer/README.md)。
-- 换机开发、更新内核或准备发布：[从源码运行](../README.md#从源码运行) · [升级内核](../README.md#升级内核) · [发布 Windows 安装包](../README.md#发布-windows-安装包) · [打包隐私检查](../README.md#打包隐私检查) · [排查和续发](../README.md#排查和续发) · [同步静态下载站](../README.md#同步静态下载站)。
+- 换机开发、更新内核或准备发布：[从源码运行](../README.md#从源码运行) · [升级内核](../README.md#升级内核) · [发布 Windows 安装包](windows-release.md) · [打包隐私检查](windows-release.md#打包隐私检查) · [排查和续发](windows-release.md#排查和续发)。
 - 接手跨模块工作：[项目总状态](status/PROJECT_STATUS.md)。核对某项能力是否已交付时，分开看[全量门禁结果](status/PROJECT_STATUS.md#完整验证基线)、[专项覆盖与限制](status/testing-release-status.md#专项覆盖与边界)和[发布记录](status/testing-release-status.md#最近发布)。
 - 排查会话问题可从[输入与历史编辑](status/timeline-status.md#输入确认与历史编辑)、[定位与已读](status/timeline-status.md#历史读取与定位)、[队列与引导](status/workspace-thread-status.md#排队与引导)、[临时侧聊](status/side-chat-status.md)或[后台提醒](status/ui-shell-status.md#后台任务提醒)进入。复测环境见[对话能力隔离核对](status/testing-release-status.md#对话能力隔离核对)。
 - 规划对话改进：[对话候选工作单](../design-plans/conversation-experience.md)列出待评估的后续方向。
@@ -34,6 +34,10 @@
 
 ## 架构图
 
+[工作台 3D 依赖图](../README.md#项目结构) · [静态大图](assets/workbench-atlas-still.webp)
+
+Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/tree/987429c5acc5c54a0218a8d5701aa2161cba0780/src)，按三级目录聚合 `src/` 下的 TypeScript 和 TSX，排除生成类型、声明、测试和测试夹具。图中只标主要模块，依赖包含类型导入。前端模块边界变化时，重新采集同一视角的动图和静态图，并更新来源提交。跨进程调用见下表。
+
 | 主题 | 预览 | 可编辑源图 | 设计依据 |
 | --- | --- | --- | --- |
 | 激活渠道、[原厂接口](model-protocols.md#原厂接口依据)、多协议路由与[参数](model-protocols.md#高级设置与请求字段) | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-009](decisions/ADR-009-conversation-model-routing.md) · [ADR-010](decisions/ADR-010-multi-protocol-models.md) |
@@ -42,7 +46,6 @@
 | 首次发送的即时显示、权限核对与草稿恢复 | [SVG](diagrams/first-send.svg) | [Archify JSON](diagrams/first-send.architecture.json) | [输入确认与历史编辑](status/timeline-status.md#输入确认与历史编辑) |
 | 本地阅读、权限标识、原文定位与按需恢复会话 | [SVG](diagrams/conversation-history.svg) | [Archify JSON](diagrams/conversation-history.architecture.json) | [历史读取与定位](status/timeline-status.md#历史读取与定位) · [目录与历史](status/workspace-thread-status.md#目录与历史) · [权限回显](status/approvals-status.md) |
 | 会话红点、应用内待办、后台通知和返回原窗口 | [SVG](diagrams/task-return.svg) | [Archify JSON](diagrams/task-return.architecture.json) | [后台任务提醒](status/ui-shell-status.md#后台任务提醒) |
-| Windows 本机签名、GitHub 发布、下载站验收与旧版清理 | [SVG](diagrams/release-pipeline.svg) | [Archify JSON](diagrams/release-pipeline.architecture.json) | [发布与续发](../README.md#发布-windows-安装包) · [版本保留](../README.md#同步静态下载站) · [实测范围](status/testing-release-status.md#最近发布) |
 
 [图文件目录](diagrams/) · [维护约定](../AGENTS.md#动态更新触发矩阵) · [Archify 图库](https://archify.si/zh/gallery)
 

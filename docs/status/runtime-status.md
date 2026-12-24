@@ -16,7 +16,7 @@
 [升级内核](../../README.md#升级内核)时要区分暂存和实际启动。四协议探针使用已暂存的 Core，应用启动时可由 `CODEX_SHELL_RUNTIME` 覆盖，且不会对覆盖路径重跑协议门禁。排查时先核对运行进程的实际路径，再对照清单。使用官方安装目录中的二进制不会复用其登录状态或数据目录。
 
 - 暂存要求三个配套程序来自同一文件组，支持同目录和 `codex-resources` 布局。检查现有生成文件及源码调用／订阅，允许新增协议，不自动重新生成类型。变更生成基线见[协议状态](protocol-status.md)。
-- `pnpm desktop:build` 不自动暂存 Core。Tauri 只复制[清单](../../src-tauri/tauri.conf.json)内逐项登记的技能与插件资源，新增文件需同步清单。Debug 构建后核对 Core、配套程序和[随包技能](../../scripts/sync-debug-skills.mjs)的哈希，仅清理 Debug 技能资源中的多余项。`pnpm release:package` 会重新暂存，需再次核实来源。操作见[升级内核](../../README.md#升级内核)和[发布说明](../../README.md#发布-windows-安装包)。
+- `pnpm desktop:build` 不自动暂存 Core。Tauri 只复制[清单](../../src-tauri/tauri.conf.json)内逐项登记的技能与插件资源，新增文件需同步清单。Debug 构建后核对 Core、配套程序和[随包技能](../../scripts/sync-debug-skills.mjs)的哈希，仅清理 Debug 技能资源中的多余项。`pnpm release:package` 会重新暂存，需再次核实来源。操作见[升级内核](../../README.md#升级内核)和[发布说明](../windows-release.md)。
 - Tauri 开发和构建前单独准备并校验 `rg.exe`。启动时只将应用目录前置到子进程 PATH，缺少工具时报错。仅随包内核清除继承的 `CODEX_WINDOWS_REGISTERED_CORE` 选择标记。
 
 ## 启动与目录

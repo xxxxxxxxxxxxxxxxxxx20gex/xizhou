@@ -86,11 +86,9 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 
 ## Windows 与发布专项
 
-- `pnpm test:release` 只读比对 Git 索引和 Tauri 清单，验证链接、模拟凭据、发布说明、前端产物、上传前的更新清单、路径脱敏、Debug 残留清理及 Windows 环境恢复。在临时目录模拟签名和发布命令，覆盖环境配置缺失、版本及引用冲突、摘要不一致、上传中断后补传、发布前引用变化、站点失败后单独重试。不会打包、联网或写入真实 Git 仓库。
-- `node scripts/check-release-inputs.mjs` 离线核对资源和发布说明。已有本地正式构建时加 `--built`，核对资源、`dist/` 和主程序，详见[打包隐私检查](../../README.md#打包隐私检查)。不会启动安装器。
-- 正式发布机可在干净的 `main` 执行 `pnpm release:publish --check`，只读检查远端。工作流的真实公网验收与[重试步骤](../../README.md#排查和续发)分开记录。
-- 从仓库根目录在 Git Bash 或 Linux 执行 `bash tests/scripts/check-release-site.sh`。使用临时文本样本覆盖中断、摘要错误、同版本冲突、重复同步及保留旧下载和回退页。无需联网、密钥或安装器。
-- 有本地正式资产时按[静态站说明](../../README.md#同步静态下载站)运行 `pnpm release:site --check`，只读核对 GitHub 并生成本地页。检查主下载、备用链接、版本和主按钮的 `data-sha256`。用键盘进入功能演示，切换四个章节，检查截图放大、按渠道切换示例模型、视频播放及关闭后焦点恢复。复测窄屏与深浅主题。公网验收须在实际站点另做。
+- `pnpm test:release` 只读比对 Git 索引和 Tauri 清单，验证链接、模拟凭据、发布说明、前端产物、上传前的更新清单、路径脱敏、Debug 残留清理及 Windows 环境恢复。在临时目录模拟签名和发布命令，覆盖环境配置缺失、版本及引用冲突、摘要不一致、上传中断后补传、发布前引用变化、发布后的独立重试。不会打包、联网或写入真实 Git 仓库。
+- `node scripts/check-release-inputs.mjs` 离线核对资源和发布说明。已有本地正式构建时加 `--built`，核对资源、`dist/` 和主程序，详见[打包隐私检查](../../docs/windows-release.md#打包隐私检查)。不会启动安装器。
+- 正式发布机可在干净的 `main` 执行 `pnpm release:publish --check`，只读检查远端。失败后按[发布阶段](../../docs/windows-release.md#排查和续发)选择恢复方式。
 
 从仓库根目录用 `powershell -NoProfile -File tests/scripts/<脚本名>` 调用下列脚本，参数放在脚本名后。前三项使用临时目录，不执行实际安装。
 
@@ -100,4 +98,4 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 - Windows 图标红点另行实测。在隔离目录打开栖舟并启用「后台任务提醒」，将两个主会话标为未读，再逐个标为已读。观察任务栏角标、托盘红点和悬停计数，检查切到归档、最小化、收起到托盘和恢复后数量不变。已有未读的同一会话再收到提问仍只占一颗，待处理且未读均清除后恢复原图标。
 - `check-window-icon.ps1 -ProcessId <客户端PID>`：先启动客户端。比对真实窗口大图标、EXE 和源码 ICO，默认不保存图片，指定 `-OutputDirectory` 才导出四张 PNG；可用 `-SourceIconPath` 指定 ICO。不关闭进程、不清理系统缓存，也不验证任务栏实际绘制或固定快捷方式。
 
-`pnpm release:verify [资产目录]` 单独核验安装器 minisign 签名、可信注释、更新清单与 release 目录中 Core 和三个配套文件的 SHA-256，不读取私钥。构建与上传见[发布 Windows 安装包](../../README.md#发布-windows-安装包)。
+`pnpm release:verify [资产目录]` 单独核验安装器 minisign 签名、可信注释、更新清单与 release 目录中 Core 和三个配套文件的 SHA-256，不读取私钥。构建与上传见[发布 Windows 安装包](../../docs/windows-release.md)。

@@ -7,7 +7,7 @@
 
 安装版与开发版可能显示相同版本号。v0.5.0 安装版左栏为「技能」，主分支已改为「插件」。判断功能以对应标签的源码和发布说明为准，实际运行的内核另查[启动来源](runtime-status.md#内核来源)。
 
-公开仓库为 [栖舟（xizhou）](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)。[正式发布](../../README.md#发布-windows-安装包)由 Windows 发布机签名并上传 GitHub，私库 Actions 接力同步、验收和归档下载站。[下载站](https://xizhou.doublell.online/)提供 Windows 安装器，GitHub Release 保留备用下载和客户端更新。旧客户端仍使用改名前的更新地址，需保留旧路径的重定向。参见[静态站接入与更新验证](testing-release-status.md#最近发布)。
+[栖舟](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)提供 [Windows 安装包](https://xizhou.doublell.online/)。[正式版本](../windows-release.md)在本机签名，GitHub Releases 提供备用下载与客户端更新。旧客户端依赖改名前的更新地址，需保留旧路径的重定向。参见[已发布版本与更新验证](testing-release-status.md#最近发布)。
 
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
@@ -28,7 +28,7 @@
 - [客户端](app-server-client-status.md)隔离旧进程事件，但不会自动恢复崩溃时的任务。渠道配置和系统凭据跨存储写入只有失败补偿，不能保证崩溃原子性。
 - 2026-12-23，Archify 在 TypeScript 扩展和运行时之间发现双向依赖，扩展侧从运行时导入的 [AppServerClient](../../src/features/extensions/pluginPackages.ts) 仅用于类型。未启用分层检查，不能据此判断运行时循环。修改[服务刷新](mcp-status.md#查询与启动)、[回合与队列](workspace-thread-status.md#风险与验证)时复查迟到回执与失败恢复。Rust 目录解析和插件检查、Go 转发和协议转换的主要风险是分支组合，回归入口见[专项检查](testing-release-status.md#专项覆盖与边界)。
 - 文件大小未知或检查后变大时，预览仍可能完整传输；超长活动、大型变更及完整 WebView2 操作仍需验证。浏览器专项不等于真实桌面验收。
-- Runtime 二进制不进入 Git。打包会重新暂存，`release:verify` 不比对 Git 提交；上传前须按[发布步骤](../../README.md#发布-windows-安装包)核对候选提交的清单。客户端构建和质量门禁仍在本机执行。Updater 验签不能替代 Windows Authenticode。
+- Runtime 二进制不进入 Git。打包会重新暂存，`release:verify` 不比对 Git 提交；上传前须按[发布步骤](../windows-release.md)核对候选提交的清单。客户端构建和质量门禁仍在本机执行。Updater 验签不能替代 Windows Authenticode。
 
 ## 下一里程碑
 

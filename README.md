@@ -1,10 +1,10 @@
 # 栖舟 · xizhou
 
-**在 Windows 上，把草图、对话和代码放进同一个工作台。**
+**原版 Codex 内核驱动的 Windows AI 工作台。**
 
-打开一个项目，圈出截图上想改的地方，让 AI 动手。主任务还在跑？在旁边问一句，回来直接看改了哪些文件。
+在截图上圈出要改的地方，交给 AI 修改项目、运行测试。等结果时，开一个侧聊推敲细节，或者让桌宠提醒你回来查看改动。
 
-[下载 Windows x64](https://xizhou.doublell.online/)　·　[GitHub 备用下载](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/latest)　·　[首次配置](#快速开始)　·　[从源码运行](#从源码运行)　·　[文档地图](docs/README.md)
+[下载 Windows x64](https://xizhou.doublell.online/)　·　[GitHub 备用下载](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/latest)　·　[快速开始](#快速开始)　·　[项目结构](#项目结构)　·　[从源码运行](#从源码运行)
 
 <a href="docs/assets/tour.mp4?raw=true">
   <picture>
@@ -15,9 +15,9 @@
 
 [21 秒演示 · 下载 1080p 视频](docs/assets/tour.mp4?raw=true) · [看静态截图](#从一张草图到一次改动) · 界面取自栖舟，使用示例项目和模拟回复，操作经过剪辑。
 
-栖舟复用原版 `codex app-server`。自备 GPT、DeepSeek 或兼容网关的 API Key，无需登录 ChatGPT。对话渠道密钥保存在 Windows 凭据管理器，会话与官方 Codex 分开存放。[请求会发送哪些数据？](#隐私与数据传输)
+用自己的 API Key 接入 OpenAI、DeepSeek 或兼容网关，无需登录 ChatGPT。对话渠道密钥保存在 Windows 凭据管理器，会话与官方 Codex 分开存放。[请求会发送哪些数据？](#隐私与数据传输)
 
-> 本页介绍 `main` 开发版。**v0.5.0 安装版**请看[对应版本的使用指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.5.0/README.md)和[更新说明](docs/releases/v0.5.0.md)。两版目前都显示 0.5.0。开发版增加了插件分栏、历史正文定位和后台任务提醒，也调整了历史编辑前的校验。升级前请备份[数据目录](#默认路径与隔离)。点 × 会收起到托盘，彻底退出请右键托盘图标选择「退出栖舟」。
+> 本页介绍 `main` 开发版。安装版请看 [v0.5.0 使用指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.5.0/README.md)和[更新说明](docs/releases/v0.5.0.md)。两版目前都显示 0.5.0，插件分栏、历史正文定位和后台任务提醒仅在开发版提供。
 
 ## 从一张草图到一次改动
 
@@ -57,11 +57,26 @@
 
 ![桌宠工坊的陪伴工作画布，执行中触发持续循环，在工作和思考之间切换](docs/assets/workshop.webp)
 
+## 项目结构
+
+发送消息后，[React 界面](src/App.tsx)通过 [Tauri 宿主](src-tauri/src/app_server/mod.rs)与原版 `codex app-server` 通信。内核在本机管理会话、调用工具并处理审批。需要转换协议时，[本地兼容组件](bridge/)把请求转给选定的模型服务。
+
+<a href="docs/assets/workbench-atlas-still.webp">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/workbench-atlas-still.webp">
+    <img alt="栖舟前端模块的 3D 依赖图。上层是应用入口与布局，中间是输入框、对话和运行时，底部是插件宿主与共享工具。" src="docs/assets/workbench-atlas.webp" width="100%">
+  </picture>
+</a>
+
+这张 Archify Atlas 3D 图展示了[前端模块](src/)之间的依赖。每簇光点代表一个文件，连线表示代码依赖，高度表示依赖层级。
+
+[放大看静态图](docs/assets/workbench-atlas-still.webp) · [模型请求如何路由](docs/diagrams/model-routing.svg) · [更多架构图](docs/README.md#架构图)
+
 ## 快速开始
 
 ### 下载 Windows 安装包
 
-在[栖舟下载站](https://xizhou.doublell.online/)点击「下载 Windows 版」，运行 `xizhou_<版本>_x64-setup.exe` 并按向导安装。Windows 中显示为“栖舟”，程序名是 `xizhou.exe`。新安装默认位于 `%LOCALAPPDATA%\xizhou`，升级复用已有安装目录。任务栏若仍显示旧名称，取消固定后从新的“栖舟”快捷方式重新固定。详见[安装兼容说明](src-tauri/installer/README.md)。
+[下载 Windows 版](https://xizhou.doublell.online/)后，运行 `xizhou_<版本>_x64-setup.exe` 并按向导安装。Windows 中显示为“栖舟”，程序名是 `xizhou.exe`。新安装默认位于 `%LOCALAPPDATA%\xizhou`，升级复用已有安装目录。任务栏若仍显示旧名称，取消固定后从新的“栖舟”快捷方式重新固定。详见[安装兼容说明](src-tauri/installer/README.md)。
 
 升级或首次切换到新内核前，结束任务，关闭共用同一数据目录的实例，备份完整的 [CODEX_HOME](#默认路径与隔离)。品牌改名不要求手工搬迁数据；Core 可能在后台迁移旧会话格式。降级安装器不会还原数据。
 
@@ -186,17 +201,7 @@
 
 ## 核心工作方式
 
-```text
-栖舟对话界面（Tauri + React）
-        │  stdio JSON-RPC
-        ▼
-原版 codex app-server
-        │
-        ▼
-你选择的模型网关 / 模型服务
-```
-
-智能体执行、工具调用、审批和会话持久化由原版 `codex app-server` 负责。[智能命名](#会话命名)是桌面端的独立文本请求，不运行工具，也不增加对话回合。
+工作台通过标准输入输出与内核交换 JSON-RPC 消息。对话、工具执行和扩展共用同一个内核。[智能命名](#会话命名)由桌面端单独请求，不运行工具，也不增加对话回合。
 
 ### 管理扩展
 
@@ -395,105 +400,6 @@ Tauri 开发与构建会准备并校验 `rg.exe`，无需修改系统 PATH。网
 ```
 
 暂存时检查[协议兼容性](docs/status/protocol-status.md)并记录版本和哈希。探针使用隔离目录和本机模拟网关，旧版参数用于验证[历史迁移](docs/decisions/ADR-005-native-history-migration.md)。失败时停止升级。需要回退开发环境时，恢复与旧版匹配的源码和生成类型，再从保留的旧版完整文件组重新暂存。更换程序不会还原已迁移的用户数据。
-
-### 发布 Windows 安装包
-
-默认走[本机发布命令](scripts/publish-release.mjs)。日常推送不会发版。Windows 发布机负责打包和签名，GitHub Release 存放安装器、同名 `.sig` 和 `latest.json`，私库 Actions 负责[同步下载站](#同步静态下载站)。签名私钥只留在发布机。
-
-**首次配置**　用 GitHub CLI 登录能维护这两个仓库的账号。私库的 `release-site.yml` 需支持手动触发，`production` 环境只允许 `main` 分支，并配置独立部署密钥 `SITE_DEPLOY_KEY` 和 SSH 主机公钥记录 `SITE_KNOWN_HOSTS`。将占位符替换为实际私库名，只在本机运行一次，也可用环境变量 `XIZHOU_SITE_REPOSITORY` 指定。
-
-```powershell
-git config --local xizhou.siteRepository "<OWNER>/<PRIVATE_REPO>"
-```
-
-**每次发布**　同步 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` 的版本。运行 `cargo check --manifest-path src-tauri/Cargo.toml` 后核对 `src-tauri/Cargo.lock`。准备 `docs/releases/vX.Y.Z.md`，核对[随包许可](licenses/README.md)，通过[质量门禁](tests/scripts/README.md#日常检查)后将候选提交推送到 `main`，保持工作区干净。
-
-```powershell
-pnpm release:publish --check     # 可选预检，只读远端并记本地日志
-pnpm release:publish             # 仅在确认发布新版本后执行
-```
-
-命令比对版本、发布说明和生产环境配置。新版本须高于 Latest，远端 `main` 须与本机提交一致。本机打包、验签并确认 Runtime 清单无变化后，一次推送 `release/vX.Y.Z` 与同名标签 `vX.Y.Z`。先向草稿上传三件资产，逐一核对 GitHub 返回的 SHA-256，再发布为 Latest，触发私库工作流并跟踪本次运行。预检不执行打包或签名。
-
-#### 打包隐私检查
-
-- 发布前可离线运行 `node scripts/check-release-inputs.mjs`，检查完整发布说明和[随包资源](src-tauri/tauri.conf.json)。预检和正式发布会自动执行。新增内置技能或插件时在 `bundle.resources` 逐文件登记并运行 `pnpm test:release`。
-- 使用上述发布命令或 `pnpm desktop:package`。[构建脚本](scripts/build-installer.ps1)临时移除签名、GitHub 及常用模型密钥变量，重映射 Rust 构建路径。前端生产构建不自动复制 `public/`，也不注入本机 `VITE_*`。生成安装器前检查资源、前端产物和主程序。自动发布与续传在上传前检查签名文件和更新清单。普通打包不签名，正式签名只向签名进程提供仓库外的私钥路径。
-- 检查覆盖常见私钥格式、令牌和带账号密码的网址。仍需人工核对自定义凭据、图片和视频内容。命中时先移除来源并重新构建。已公开的真实凭据应立即撤销或轮换。Updater 密钥轮换需按[发布约定](AGENTS.md#分支与发布)处理旧版信任关系。
-
-#### 排查和续发
-
-每次运行在 `release-artifacts/publish/vX.Y.Z/` 留下独立的 `.jsonl`。从失败事件查阶段和提交，从 `watch_site` 事件查运行链接。`prepared.json` 绑定验签后的本地提交与三件资产摘要。保留该目录和同版本产物，日志只在本机查阅。
-
-| 停在哪一步 | 如何继续 |
-| --- | --- |
-| 预检或打包 | 核对版本、说明、GitHub 权限和工作区。若 Runtime 清单有差异，按下方说明重新确认候选提交。 |
-| 已生成 `prepared.json`，尚未正式发布 | 在原提交运行 `pnpm release:publish --resume`，核对本地资产后只补传草稿缺失项。分支、标签或已有资产冲突时先查明原因，禁止覆盖。 |
-| 发布请求中断，结果未知 | 先用 `gh release view vX.Y.Z` 和 `gh release view` 核对草稿及 Latest，确认公开状态后再选择续发或同步。 |
-| 已成为 Latest，下载站未完成 | 从运行链接查步骤，或用 `gh run view <运行编号> --repo <私库> --log-failed`。确认没有在途任务后，在版本与 Latest 一致的工作区运行 `pnpm release:publish --sync-only`。该命令仅重跑站点，不会重新打包、签名或上传发布资产。 |
-
-#### 单独打包与手工恢复
-
-仅在检查本机打包或手工恢复时使用以下步骤。普通 `pnpm desktop:package` 只准备 Tauri 安装包。
-
-```powershell
-# 在工作区干净、HEAD 为候选发布提交时执行
-$releaseCommit = git rev-parse --verify HEAD
-if ($LASTEXITCODE -ne 0) { throw '无法确定候选发布提交' }
-pnpm release:package -Repository "xxxxxxxxxxxxxxxxxxx20gex/xizhou"
-if ($LASTEXITCODE -ne 0) { throw '打包失败，停止发布' }
-git diff --exit-code $releaseCommit -- bundled/runtime-manifest.json
-if ($LASTEXITCODE -ne 0) { throw '无法确认 Runtime 与候选提交一致，停止发布' }
-pnpm release:verify
-if ($LASTEXITCODE -ne 0) { throw '资产验证失败，停止发布' }
-```
-
-- `release:package` 会重新暂存 Runtime，按 Tauri 配置推导 `vX.Y.Z`；显式 `-Tag` 必须匹配。请先准备 UTF-8 的 `docs/releases/vX.Y.Z.md`：一级标题以版本标签结尾，升级注意事项放在首个二级标题之前，第一节用 `- ` 列出主要变化。注意事项与前三条变化会写入 `latest.json` 的纯文本摘要，总长不超过 1200 字符。缺少说明或格式不符会停止打包。签名文件按 `-SigningKeyPath`、`TAURI_SIGNING_PRIVATE_KEY_PATH`、`%USERPROFILE%\.tauri\codex-shell.key` 的顺序定位。脚本使用无密码签名，私钥须受控保管并独立备份，不得提交或上传。
-- 默认输出到 `release-artifacts/vX.Y.Z/`。自定义 `-OutputDirectory` 请使用新空目录，只有同版本三件资产齐全的专用目录允许复用。验证自定义目录时将其作为 `pnpm release:verify` 的参数。
-- **上传前核对版本**：上面的 `git diff` 比对打包后的清单和候选提交。若有差异，先核实[内核来源](docs/status/runtime-status.md#内核来源)；若采用新内核，完成[升级回归](#升级内核)并提交新清单，再从新的候选提交重新打包。不要只还原清单或沿用旧产物。发布分支和标签必须指向通过验证的提交。
-- `release:verify` 对照工作区清单验证本机构建目录 `src-tauri/target/release` 中的 Runtime 哈希，并验证安装器签名和更新清单。它不比对 Git 提交、不解包安装器，也不能替代安装升级测试。
-- 手工发版时，本地验证通过后将安装器、同名 `.sig` 和 `latest.json` 上传到同一 GitHub Release，核对下载地址和更新清单，设为 Latest 后用 `--sync-only` 同步下载站。打包、提交或创建标签本身都不代表用户已收到更新。
-
-#### 同步静态下载站
-
-[静态下载站](https://xizhou.doublell.online/)供浏览器直接下载。客户端默认仍通过 GitHub 检查和下载更新。两个入口使用同一个签名安装器。
-
-私库工作流与源站各自核对 GitHub Latest、发布分支、标签、资产摘要和安装器签名。源站先检查磁盘余量，核对版本和站点清单摘要后原子替换首页，同版本同内容直接复用。工作流从公网检查 HTTPS、断点续传和六个文件的完整摘要，再把页面、媒体、来源提交及 `RELEASE.json` 归档到私库。公网验证或归档失败时首页可能已经切换，先检查现网，再按[排查和续发](#排查和续发)处理。
-
-**历史版本**　公网验收和归档成功后，下载站按正式发布时间保留最近 3 个已同步版本，始终保护首页及回退页引用的版本。历史安装包可从 [GitHub Releases](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases) 获取。手工同步不清理旧版本。
-
-下面的命令用于本地预览、首次开通或手工恢复。手工同步前先确认自动任务已停止，使用与发布版本匹配的代码和产物。
-
-```powershell
-pnpm release:site                            # 本地预览 release-artifacts/site/index.html
-pnpm release:site --check                    # 额外核对 GitHub Latest 和三件资产的 SHA-256
-pnpm release:site --publish "$env:XIZHOU_SITE_HOST"  # 服务器目录就绪后执行，自动包含上述检查
-```
-
-把环境变量 `XIZHOU_SITE_HOST` 设为发布机上的 SSH 主机别名。自定义资产目录时追加 `--assets <目录>`。发布机需要 GitHub CLI、OpenSSH 和 tar。[生成脚本](scripts/release-site.mjs)复用 `release:verify`，请保留同版构建产物。版本、大小、文件校验值和备用链接会一起更新。手工传输只需服务端的系统工具。自动部署另需受限的 Node 接收程序，两种方式都无需在源站保存 GitHub 凭证或签名私钥。
-
-- **首次开通**需要配置独立 HTTPS 域名。部署用户可写 `/srv/xizhou-download` 及其 `public/` 子目录，Web 服务只读 `public/`。接收端使用支持 `--expand-environment=no` 的 `systemd-run --user`、Bash、tar、sha256sum 和 cmp。Caddy 配置示例中的域名需替换为实际域名。
-- **发布后**核对公网 DNS、HTTPS 证书、首页版本和 GitHub 备用链接，检查断点续传并完整下载一次安装器，与 `pnpm release:verify` 的 SHA-256 比对。验收通过后再公布入口。单独归档站点源码提交、页面、媒体和文件摘要，安装器可从对应 Release 恢复。站点传输中断时保留 GitHub 发布和原下载页，用同一份资产重试。
-- **回退**时将站点根目录的 `previous.html` 复制到同目录临时文件，再原子替换 `public/index.html`。保留引用中的版本目录。若需撤下有问题的程序，应同时处理 GitHub 资产与站内直链，单独回退首页只改变入口。
-
-```caddyfile
-download.example.com {
-    root * /srv/xizhou-download/public
-    header / Cache-Control "no-cache"
-    header /index.html Cache-Control "no-cache"
-    @installer path *.exe
-    header @installer Content-Disposition "attachment"
-    file_server
-}
-```
-
-#### 可选的国内下载地址
-
-默认从 GitHub 检查并下载更新。若已有自管的 HTTPS 对象存储或 CDN，可在上面的 `pnpm release:package` 命令追加 `-DownloadBaseUrl "https://cdn.example.com/xizhou"`，将示例替换为实际的公开目录。地址不带凭据、查询或片段。[使用阿里云 OSS 的自定义域名](https://help.aliyun.com/zh/oss/user-guide/map-custom-domain-names-5)时，中国内地存储桶要求域名已备案。
-
-1. 先把同一份签名安装器上传到 `<目录>/vX.Y.Z/xizhou_X.Y.Z_x64-setup.exe`。用生成的 `latest.json` 中的 URL 完整下载一次，核对 SHA-256 与 `pnpm release:verify` 一致。
-2. 再把三件资产发布到 GitHub，并在发布说明中附上这个直链，方便首次安装。[Tauri 更新清单](https://v2.tauri.app/plugin/updater/#static-json-file)只改变安装器地址。已安装的客户端仍需能读取 GitHub 上的清单，并使用原公钥验签。
-3. 镜像故障时先提供 GitHub Release 原包。若需恢复自动更新，从同一版本的安装器和 `.sig` 用 `scripts/generate-updater-manifest.ps1` 重新生成清单，保留原摘要，省略 `-DownloadBaseUrl`。验证后替换该版本的 `latest.json`。
 
 ## 项目文档
 
