@@ -2,7 +2,7 @@
 
 - 模块职责：维护质量门禁、Runtime 兼容验证、Windows 发布证据及未覆盖边界；模块行为由对应状态文档维护，历史由 Git 保留。
 - 当前状态：[最近发布](#最近发布)仅记录已上传资产。v0.5.0 支持可选自动下载，安装需要用户确认；本地 Debug 验证不代表正式发布。
-- 最近变更：[静态下载站](../../README.md#同步静态下载站)可在 GitHub Latest 发布后同步同一份安装器。站点尚未开通公网。更新清单默认使用 GitHub，仍可[另选安装器地址](../../README.md#可选的国内下载地址)。
+- 最近变更：[静态下载站](../../README.md#同步静态下载站)已完成首版服务器同步，公网接入状态见[最近发布](#最近发布)。更新清单默认使用 GitHub，仍可[另选安装器地址](../../README.md#可选的国内下载地址)。
 - 当前接口：[`pnpm test:quality`](../../tests/scripts/README.md#日常检查)使用已暂存的 Core。Rust 检查在独立缓存中执行。浏览器和原生界面专项单独按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择。
 - 已知问题：缺少 CI、Windows Authenticode 和超长活动虚拟化。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。
 - 下一步：优先验证干净 Windows 安装升级、真实凭据与外网跨渠道对话，其余见[未覆盖范围](#未覆盖范围)。
@@ -16,7 +16,7 @@
 - 2026-12-24，`pnpm desktop:build` 原位覆盖 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希和 57 个技能资源条目。WebView2 的工作台与快捷键验证见[窗口与设置](../verification/desktop.md#窗口与设置)。选模验证见[渠道和参数](../verification/model-routing.md#渠道和参数)。Rust 检查缓存与此路径隔离。2026-12-23，`runtime:probe-tools` 在隔离 PATH 下验证随包 rg。
 - 2026-12-20，Windows 安装器专项检查桌面及开始菜单冲突、输出目录完整性、命名、签名配对、残留签名清理、更新地址和中文摘要。命令见[Windows 与发布专项](../../tests/scripts/README.md#windows-与发布专项)，实际发布证据见[最近发布](#最近发布)。
 - 2026-12-24，`check-installer-name.ps1` 验证默认地址、带路径的镜像地址和无效地址拒绝。用本地 v0.5.0 资产通过 `pnpm release:verify`，在临时目录分别生成两种清单，核对版本、签名、摘要与已发布清单一致。未部署或实测自有 CDN。
-- 2026-12-24，`pnpm release:site --check` 核对 v0.5.0 的签名与 GitHub 三项摘要。Windows tar 和本地 Git Bash 模拟上传、重试、冲突及中断。Chrome 检查 320–1440px 的下载页、键盘操作及演示视频。回环 HTTP 下载的完整包与 GitHub 摘要一致。未实测服务器切换、外网下载或安装。
+- 2026-12-24，`pnpm release:site --check` 核对 v0.5.0 的签名与 GitHub 三项摘要。Windows tar 和本地 Git Bash 模拟上传、重试、冲突及中断。Chrome 检查 320–1440px 的下载页、键盘操作及演示视频。服务器首次同步与下载验证见[最近发布](#最近发布)。
 
 ## 专项覆盖与边界
 
@@ -73,3 +73,5 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 打包时使用与提交清单匹配的同源四件套，104 处协议调用与订阅、生成类型及打包后清单差异检查通过。`pnpm release:verify` 校验更新签名、清单及内核文件组。在不执行安装器的情况下读取 NSIS 压缩数据，核对主程序（仅 Tauri 的 `UNK` → `NSS` 标记不同）、内嵌 72 个 GIF、6 个配套程序、36 个技能文件及 7 个许可文件。正式构建目录下 `runtime:probe-tools` 及快捷方式迁移夹具通过。
 
 新旧仓库的公开更新入口都返回 v0.5.0 清单，清单与签名回读一致。安装器首次下载超时，分段补齐后逐段核对 SHA-256，覆盖全部 128,134,276 字节。v0.4.0 依赖旧仓库重定向，勿复用原仓库名。未实测干净 Windows 安装、卸载或客户端覆盖升级。安装器无 Windows Authenticode 签名。
+
+2026-12-24，`pnpm release:site --publish <主机别名>` 将同一份 v0.5.0 安装器和下载页同步到服务器。Caddy 配置校验通过。服务器回环实测首页、演示资源、分段下载（206）和完整安装器，SHA-256 与上方一致。公共 DNS 尚未解析，生产路由未启用，公网 HTTPS 和外网下载待验收。

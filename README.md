@@ -423,13 +423,13 @@ if ($LASTEXITCODE -ne 0) { throw '资产验证失败，停止发布' }
 ```powershell
 pnpm release:site                            # 本地预览 release-artifacts/site/index.html
 pnpm release:site --check                    # 额外核对 GitHub Latest 和三件资产的 SHA-256
-pnpm release:site --publish "$env:XIZHOU_SITE_HOST"  # 站点已开通后执行，自动包含上述检查
+pnpm release:site --publish "$env:XIZHOU_SITE_HOST"  # 服务器目录就绪后执行，自动包含上述检查
 ```
 
 把环境变量 `XIZHOU_SITE_HOST` 设为发布机上的 SSH 主机别名。自定义资产目录时追加 `--assets <目录>`。发布机需要 GitHub CLI、OpenSSH 和 tar。[生成脚本](scripts/release-site.mjs)复用 `release:verify`，请保留同版构建产物。版本、大小、文件校验值和备用链接会一起更新。服务端不需要 Node、数据库、GitHub 凭证或签名私钥。
 
 - **首次开通**需要配置独立 HTTPS 域名。部署用户可写 `/srv/xizhou-download` 及其 `public/` 子目录，Web 服务只读 `public/`。接收端使用支持 `--expand-environment=no` 的 `systemd-run --user`、Bash、tar、sha256sum 和 cmp。Caddy 配置示例中的域名需替换为实际域名。
-- **发布后**从公网下载一次安装器，与 `pnpm release:verify` 的 SHA-256 比对，再核对备用链接。记录两个入口各自的结果。站点传输中断时保留 GitHub 发布和原下载页，用同一份资产重试。
+- **发布后**核对公网 DNS、HTTPS 证书、首页版本和 GitHub 备用链接，检查断点续传并完整下载一次安装器，与 `pnpm release:verify` 的 SHA-256 比对。验收通过后再公布入口。单独归档站点源码提交、页面、媒体和文件摘要，安装器可从对应 Release 恢复。站点传输中断时保留 GitHub 发布和原下载页，用同一份资产重试。
 - **回退**时将站点根目录的 `previous.html` 复制到同目录临时文件，再原子替换 `public/index.html`。保留引用中的版本目录。若需撤下有问题的程序，应同时处理 GitHub 资产与站内直链，单独回退首页只改变入口。
 
 ```caddyfile
