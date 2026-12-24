@@ -46,10 +46,13 @@ export function GatewayDirectory({ draft, picking, onChange }: Props) {
     item => view === "all" || (onlySelected ? checked.has(item.id) : item.category === view),
   );
   const needle = query.trim();
-  const elsewhere = needle && !matches.length && totalMatches > 0;
-  const exact = matches.find(item => item.id === needle)
-    ?? (matches.length === 1 && matches[0].id.toLowerCase() === needle.toLowerCase() ? matches[0] : undefined);
-  const manual = needle && !onlySelected && !elsewhere && !exact && !rows.has(needle);
+  const hasExactId = rows.has(needle);
+  let exact = hasExactId ? matches.find(item => item.id === needle) : undefined;
+  if (!hasExactId && !catalog.has(needle) && matches.length === 1 && matches[0].id.toLowerCase() === needle.toLowerCase()) {
+    exact = matches[0];
+  }
+  const elsewhere = needle && totalMatches > 0 && (!matches.length || (hasExactId && !exact));
+  const manual = needle && !onlySelected && !elsewhere && !exact;
   const known = manual && !picking ? catalog.get(needle) : undefined;
   const canSelect = picking && !onlySelected ? matches.filter(item => !item.unavailable && !checked.has(item.id)) : [];
   const canClear = picking && matches.some(item => checked.has(item.id));

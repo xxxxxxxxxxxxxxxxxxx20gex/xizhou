@@ -1,4 +1,4 @@
-use super::category::{Category, Evidence, classify};
+use super::category::{Category, Evidence, classify, endpoint_tool_only};
 use crate::config::gateway::{Protocol, valid_id};
 use serde::Serialize;
 use serde_json::Value;
@@ -197,6 +197,10 @@ impl Directory {
                         known.protocols.push(p)
                     }
                 }
+                // Split endpoint rows describe the same capabilities as a single list.
+                if known.evidence == Evidence::Endpoint {
+                    known.tool_only = endpoint_tool_only(id, !known.protocols.is_empty());
+                }
             } else {
                 if self.models.len() >= 1000 {
                     return None;
@@ -320,6 +324,66 @@ mod tests {
                 (Language, false)
             ]
         );
+    }
+
+    #[test]
+    fn split_endpoints_match_one_row_regardless_of_page_order() {
+        for id in ["mixed", "gpt-image-2"] {
+            let mut combined = Directory::default();
+            let row = |endpoints: &[&str]| {
+                serde_json::json!({"data":[{"id":id,"supported_endpoint_types":endpoints}]})
+                    .to_string()
+            };
+            combined
+                .append(row(&["image", "openai"]).as_bytes())
+                .unwrap();
+            for pages in [["image", "openai"], ["openai", "image"]] {
+                let mut list = Directory::default();
+                for endpoint in pages {
+                    list.append(row(&[endpoint]).as_bytes()).unwrap();
+                }
+                assert_eq!(list.models, combined.models);
+            }
+        }
+    }
+
+    #[test]
+    fn chat_capabilities_do_not_depend_on_modality_order() {
+        let mut list = Directory::default();
+        list.append(
+            br#"{"data":[
+            {"id":"reader","capabilities":["chat","image"]},
+            {"id":"reader-2","capabilities":["image","chat"]},
+            {"id":"writer","capabilities":["text-generation","video"]},
+            {"id":"generator","capabilities":["IG","VU"]}
+        ]}"#,
+        )
+        .unwrap();
+        for item in &list.models[..3] {
+            assert_eq!(item.category, Category::Language);
+            assert!(!item.tool_only);
+        }
+        assert!(list.models[3].tool_only);
+    }
+
+    #[test]
+    fn modality_hints_do_not_disable_advertised_chat() {
+        let mut list = Directory::default();
+        list.append(br#"{"models":[
+            {"name":"models/reader","supportedGenerationMethods":["generateContent"],"tags":["image"]},
+            {"slug":"writer","tags":["audio"]},
+            {"name":"models/embed","supportedGenerationMethods":["embedContent"],"tags":["image"]},
+            {"name":"models/artist","supported_endpoint_types":["image"]}
+        ]}"#).unwrap();
+        list.append(
+            br#"{"data":[
+            {"id":"vision","supported_endpoint_types":["chat"],"capabilities":["image"]},
+            {"id":"art","supported_endpoint_types":["chat"],"capabilities":["image-generation"]}
+        ]}"#,
+        )
+        .unwrap();
+        let tool_only: Vec<_> = list.models.iter().map(|model| model.tool_only).collect();
+        assert_eq!(tool_only, [false, false, true, true, false, true]);
     }
 
     #[test]

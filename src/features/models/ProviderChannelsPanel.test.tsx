@@ -170,6 +170,24 @@ describe("ProviderChannelsPanel", () => {
     expect(JSON.stringify(next.catalog)).not.toContain("category");
   });
 
+  it("reveals the exact ID in another category before toggling a case variant", async () => {
+    panel();
+    addChannel();
+    report([
+      { id: "Demo", category: "language", protocols: ["chat"], toolOnly: false },
+      { id: "demo", category: "other", protocols: ["responses"], toolOnly: false },
+    ]);
+    click("获取模型");
+    await screen.findByLabelText("Demo");
+    input("搜索或添加模型", "demo");
+    const enter = () => fireEvent.keyDown(screen.getByLabelText("搜索或添加模型"), { key: "Enter" });
+    enter();
+    expect((screen.getByLabelText("Demo") as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole("button", { name: "全部 2" }).getAttribute("aria-pressed")).toBe("true");
+    enter();
+    expect((screen.getByLabelText("demo") as HTMLInputElement).checked).toBe(true);
+  });
+
   it("never toggles a longer ID when manually adding its prefix and prefers an exact match on Enter", async () => {
     panel();
     addChannel();

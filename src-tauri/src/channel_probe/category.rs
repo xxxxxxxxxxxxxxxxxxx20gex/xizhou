@@ -39,7 +39,15 @@ fn kind(value: &str) -> Option<Category> {
     }
 }
 
-fn capabilities(item: &Value) -> Option<Category> {
+// Bare modality hints can describe inputs, unlike explicit generation capabilities.
+fn hint_kind(value: &str, has_chat: bool) -> Option<Category> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "图片" | "视频" | "音频" | "image" | "video" | "audio" if has_chat => None,
+        _ => kind(value),
+    }
+}
+
+fn capabilities(item: &Value, has_chat: bool) -> Option<Category> {
     use Category::*;
     let mut result = None;
     for value in item["capabilities"]
@@ -63,11 +71,11 @@ fn capabilities(item: &Value) -> Option<Category> {
             "VU" | "Reasoning" => {
                 result.get_or_insert(Language);
             }
-            _ => {
-                if let Some(category) = kind(value) {
-                    result = Some(category);
-                }
-            }
+            _ => match hint_kind(value, has_chat) {
+                Some(Language) => return Some(Language),
+                Some(category) => result = Some(category),
+                None => {}
+            },
         }
     }
     result
@@ -167,6 +175,10 @@ fn by_name(id: &str) -> Option<Category> {
     }
 }
 
+pub(super) fn endpoint_tool_only(id: &str, has_chat: bool) -> bool {
+    !has_chat || by_name(id).is_some_and(|kind| kind != Category::Language)
+}
+
 pub(super) fn classify(
     item: &Value,
     id: &str,
@@ -199,7 +211,10 @@ pub(super) fn classify(
             return (category, Declared, !has("text") && category != Language);
         }
     }
-    if let Some(category) = capabilities(item) {
+    let chat_hint = has_chat
+        || item["slug"].is_string()
+        || (!specialized && item["supportedGenerationMethods"].is_array());
+    if let Some(category) = capabilities(item, chat_hint) {
         return (category, Metadata, category != Language);
     }
     let tags = &item["tags"];
@@ -214,11 +229,7 @@ pub(super) fn classify(
                 .filter_map(Value::as_str),
         )
         .flat_map(|s| s.split([',', '，']))
-        .filter_map(|tag| match tag.trim().to_ascii_lowercase().as_str() {
-            // Bare modality tags can describe inputs, unlike explicit generation tags.
-            "图片" | "视频" | "音频" | "image" | "video" | "audio" if has_chat => None,
-            _ => kind(tag),
-        })
+        .filter_map(|tag| hint_kind(tag, chat_hint))
     {
         if category == Language {
             return (Language, Metadata, false);
@@ -249,23 +260,17 @@ pub(super) fn classify(
             "deepseek-tools-search" | "deepseek-tools-fetch" if !has_chat => Some(Other),
             _ => None,
         });
-    let name = by_name(id);
     if let Some(category) = endpoint {
-        return (
-            category,
-            Endpoint,
-            !has_chat || name.is_some_and(|kind| kind != Language),
-        );
+        return (category, Endpoint, endpoint_tool_only(id, has_chat));
     }
-    if let Some(category) = name
+    if let Some(category) = by_name(id)
         && (category != Language || !specialized)
     {
         return (category, Name, category != Language);
     }
     if specialized && !has_chat {
         (Other, Endpoint, true)
-    } else if has_chat || item["slug"].is_string() || item["supportedGenerationMethods"].is_array()
-    {
+    } else if chat_hint {
         (Language, Protocol, false)
     } else {
         // Unidentified relay aliases remain selectable.
