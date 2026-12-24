@@ -11,12 +11,15 @@
 ## 当前验证基线
 
 - 验证证据：[完整门禁](PROJECT_STATUS.md#完整验证基线)与[专项检查](#专项覆盖与边界)分别记录。复测方法见[测试脚本](../../tests/scripts/README.md)。
-- 2026-12-24，Windows 上 4 个 Vitest 工作进程时，MCP 同名服务的资源选择用例等待超时。单独复测及 2 个工作进程的完整门禁均通过，原因未确认。重现方法见[并发检查](../../tests/scripts/README.md#日常检查)。
-- 2026-12-23，`pnpm test:commit` 和 `pnpm test:protocol-surface` 通过。[提交检查](../../AGENTS.md#提交与复查)只验证本地消息格式。协议调用面检查不能替代真实内核探针。
-- 2026-12-24，`pnpm desktop:build` 原位覆盖 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希和 57 个技能资源条目。WebView2 的工作台与快捷键验证见[窗口与设置](../verification/desktop.md#窗口与设置)。选模验证见[渠道和参数](../verification/model-routing.md#渠道和参数)。Rust 检查缓存与此路径隔离。2026-12-23，`runtime:probe-tools` 在隔离 PATH 下验证随包 rg。
-- 2026-12-20，Windows 安装器专项检查桌面及开始菜单冲突、输出目录完整性、命名、签名配对、残留签名清理、更新地址和中文摘要。命令见[Windows 与发布专项](../../tests/scripts/README.md#windows-与发布专项)，实际发布证据见[最近发布](#最近发布)。
-- 2026-12-24，`check-installer-name.ps1` 验证默认地址、带路径的镜像地址和无效地址拒绝。用本地 v0.5.0 资产通过 `pnpm release:verify`，在临时目录分别生成两种清单，核对版本、签名、摘要与已发布清单一致。未部署或实测自有 CDN。
-- 2026-12-24，Windows 上 `pnpm test:release` 16 项通过。下载页演示区分播放中断和视频不可用。Chrome 本地四尺寸双主题复核连续点击、切章暂停及 404 备用链接，未部署线上。用 Tauri 资源枚举器验证旧目录会收进两个忽略文件，切换为逐项清单后均排除。Cargo 检查输出的 46 份资源与源码摘要一致。前端生产构建排除了模拟环境变量，Rust 小样验证带空格的用户路径重映射。模拟签名、上传中断、补传和拒绝冲突，未重签或实发新版本。
+
+| 专项 | 最近验证与边界 |
+| --- | --- |
+| 并发稳定性 | 2026-12-24，Windows 上 4 个 Vitest 工作进程曾在 MCP 同名服务的资源选择用例超时。单独复测、2 个工作进程及后续 4 个工作进程的完整门禁均通过。原因未确认，复现见[并发检查](../../tests/scripts/README.md#日常检查)。 |
+| 提交与协议 | 2026-12-24，`pnpm test:commit` 和 `pnpm test:protocol-surface` 通过。分别检查[本地提交格式](../../AGENTS.md#提交与复查)与源码调用面，真实内核另做探针。 |
+| Debug | 2026-12-24，`pnpm desktop:build` 原位更新 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希和 57 个技能资源条目。2026-12-23，`runtime:probe-tools` 隔离 PATH 核对随包 rg。实窗覆盖见[窗口与设置](../verification/desktop.md#窗口与设置)、[渠道和参数](../verification/model-routing.md#渠道和参数)。 |
+| 安装器与更新 | 2026-12-20，[Windows 专项](../../tests/scripts/README.md#windows-与发布专项)覆盖快捷方式冲突、输出目录、命名、签名配对及清理。2026-12-24，`check-installer-name.ps1` 和 `pnpm release:verify` 用本地 v0.5.0 资产核对默认和镜像地址、非法地址拒绝、版本、签名及中文摘要。未部署或实测自有 CDN。 |
+| 资源与发布流程 | 2026-12-24，Windows `pnpm test:release` 16 项通过，含模拟签名、上传中断、补传和冲突。另核对逐项清单排除两份忽略文件，Cargo 检查输出的 46 份资源摘要与源码一致，前端构建排除模拟环境变量，Rust 小样验证带空格路径的重映射。未重签或发布。 |
+| 下载页 | 2026-12-24，Chrome 本地四尺寸双主题验证连续点击、切章暂停和视频不可用时的备用链接。未部署线上。 |
 
 ## 专项覆盖与边界
 

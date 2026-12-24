@@ -9,7 +9,7 @@
 - 换机开发、更新内核或准备发布：[从源码运行](../README.md#从源码运行) · [升级内核](../README.md#升级内核) · [发布 Windows 安装包](windows-release.md) · [打包隐私检查](windows-release.md#打包隐私检查) · [排查和续发](windows-release.md#排查和续发)。
 - 接手跨模块工作：[项目总状态](status/PROJECT_STATUS.md)。核对某项能力是否已交付时，分开看[全量门禁结果](status/PROJECT_STATUS.md#完整验证基线)、[专项覆盖与限制](status/testing-release-status.md#专项覆盖与边界)和[发布记录](status/testing-release-status.md#最近发布)。
 - 排查会话问题可从[输入与历史编辑](status/timeline-status.md#输入确认与历史编辑)、[定位与已读](status/timeline-status.md#历史读取与定位)、[队列与引导](status/workspace-thread-status.md#排队与引导)、[临时侧聊](status/side-chat-status.md)或[后台提醒](status/ui-shell-status.md#后台任务提醒)进入。复测环境见[对话能力隔离核对](status/testing-release-status.md#对话能力隔离核对)。
-- 规划对话改进：[对话候选工作单](../design-plans/conversation-experience.md)列出待评估的后续方向。
+- 评估未排期功能时，查看[对话体验候选项](../design-plans/conversation-experience.md)和[模型渠道后续目标](../design-plans/model-channels-v1.md)。
 - 调整模型接入或更新 CLIProxyAPI，先看[原厂支持矩阵与协议升级检查](model-protocols.md)，再核对[模型配置](status/model-config-status.md)和[真实内核探针](verification/model-routing.md)。
 - 修改界面：先读 [DESIGN.md](../DESIGN.md)，再查对应模块和[测试脚本](../tests/scripts/README.md)。设计方案不是验收记录。
 - 扩展工作台时，带独立界面的功能看[编译期插件契约](plugin-development.md)和[公共类型](../src/plugins/api/index.d.ts)。让智能体按回合选用能力，查[个人插件](status/agent-capabilities-status.md#个人插件)和[MCP 启动规则](status/mcp-status.md#查询与启动)。
@@ -70,14 +70,13 @@ Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxx
 - [v0.3.1 更新说明](releases/v0.3.1.md)：关于页、低频更新提醒和升级说明。
 - [v0.3.0 更新说明](releases/v0.3.0.md)：栖舟品牌、Studio Notebook 和安装兼容边界。
 - [随包许可证说明](../licenses/README.md)：Runtime、companion 和 ripgrep 的许可归属。
-- [模型渠道后续目标](../design-plans/model-channels-v1.md)：尚未实施范围，不表示已完成能力。
 - 随包 Skill：[栖舟文档](../bundled/skills/cs-docs/SKILL.md) · [项目文档管理](../bundled/skills/project-management-docs/SKILL.md) · [项目文档质量治理规范](../bundled/skills/project-doc-audit/SKILL.md) · [凭证管理](../bundled/skills/local-credential-memory/SKILL.md) · [生图](../bundled/skills/image-gen/SKILL.md) · [高德地图](../bundled/skills/amap/SKILL.md)。[安装与更新](../README.md#技能)不依赖官方 Codex 的技能目录。
 
 ## 模块状态模板
 
 按维护职责组织。跨模块流程在入口说明调用条件和结果，细节链接到负责实现的模块。架构决策归 ADR，插件规则归插件 README。一个主题有独立的调用方、生命周期和验证方法时再单列。
 
-专项证据按[验收范围](status/testing-release-status.md#专项覆盖与边界)归入 `verification/` 对应主题。同一场景用新结论替换旧描述，保留会影响判断的环境差异、限制和必要对照。模块状态只留定向检查入口。新增独立专题时更新直属导航。
+同一场景用新结论替换旧描述，保留影响判断的环境差异、限制和必要对照。已有[专项验证](status/testing-release-status.md#专项覆盖与边界)时，模块状态直接链接到对应小节。新增专题时更新直属导航。
 
 状态文档使用以下字段。
 
@@ -90,7 +89,7 @@ Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxx
 - 当前接口：关键入口、数据流或对外约束。
 - 已知问题：当前仍成立且可行动的问题；没有则写“无已知阻塞”。
 - 下一步：最接近当前状态的 1-3 项，不写愿望清单。
-- 验证证据：YYYY-MM-DD；本模块的命令或探针、结果和限制。全量统计链接到项目总状态，不复制数字。
+- 验证证据：专项链接，或本模块独有的验证日期（YYYY-MM-DD）、环境、方法、结果和限制。全量统计只放项目总状态。
 - 相关决策：可选，只链接直接相关 ADR。
 - 最后更新：YYYY-MM-DD
 ```

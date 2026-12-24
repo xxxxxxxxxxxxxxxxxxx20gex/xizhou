@@ -3,30 +3,42 @@
 - 模块职责：管理项目目录、历史列表、主会话生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
 - 最近变更：对话链接按 Markdown 标题定位，跳过代码示例。Windows 路径中的父目录大小写不同也会展开并高亮目标。
-- 打开未加载的历史时并行读取本地消息与[上次保存的权限标识](approvals-status.md)，正文不等待标识。打开权限菜单、访问会话 MCP 或继续执行时才[恢复订阅](../../src/features/runtime/useThreadSubscriptions.ts)。正在运行或已订阅的会话保持实时同步。
-- 打开时核对目标 ID、主会话来源和通知跳转的可见范围，失败保留原会话和草稿。切换成功后在后台退订上一空闲会话，切回时只等待目标自己的退订。退订和队列同步失败单独记录。
-- [侧栏历史](../../src/features/app/WorkspaceHistory.tsx)只在列表、操作和任务状态等相关输入变化时刷新。后台目标单独变化会刷新会话状态，重复通知不触发重绘。项目区收起时，跳过隐藏分组的行构建。切换时保持悬停行的标题宽度，置顶和归档按钮锁定时不触发逐行变色。
 - 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
 - 最后更新：2026-12-24
 
 ## 目录与历史
 
-- 点击未读会话时优先显示最新内容，打开失败仍保留原位置。已读回执按版本合并，较早的写入不再拦住新一轮已读。
+### 创建与切换数据目录
+
 - `thread/start.cwd` 优先取自选项目，未选时用[普通对话工作目录](../../README.md#默认路径与隔离)下的日期文件夹。启动和点击“新建对话”时重新解析日期，切换目录后忽略迟到的读取。路径未就绪时不以进程目录创建会话。已有会话以 Core 返回的 `cwd` 为准，项目变更事件通过 `thread/read` 同步。文件树、附件与相对路径共用该根目录。
 - 新主会话、独立侧聊和侧聊分叉通过 `developerInstructions` 拼接[宿主说明](../../src/features/runtime/hostInstructions.ts)与用户个性化指令，不覆盖 Core 基础提示。恢复不重写指令，普通分叉沿用父会话指令。显式调用技能时还会载入[已安装副本](agent-capabilities-status.md#技能来源与能力边界)的内容。
 - 切换数据目录后清空旧列表、回执、归档视图和分页游标；离线切换在下次连接后加载首页。普通内核重启保留列表和会话恢复逻辑。
+
+### 列表与命名
+
 - 主列表、搜索、通知返回及订阅共用[来源判定](../../src/features/runtime/threadSource.ts)，保留普通分叉，排除临时、附属、子智能体和插件会话。侧栏只展示用户可见项目。
 - 历史按活跃时间每页 30 条。标题优先 Core 名称，否则取首条预览的 Markdown 纯文本，再回退到“未命名会话”。显示上限 60 个字素，不截断写回。标题与提示复用同一行的解析结果，改名或预览变化后重算，随会话对象释放。分叉缩进共用组内索引，最多两级。改名、分组、运行和已读通知只更新命中的列表。分页尚未返回时暂存变更，收到结果再合并并排除已删除行。
 - [历史列表](../../src/features/runtime/useThreadHistory.ts)在查看归档时保留活跃行及其已读回执，归档不参与[图标计数](ui-shell-status.md#后台任务提醒)。刷新活跃首页仍有下一页时，除当前会话和分叉祖先外，最多保留 128 个已加载的页外未读或活动会话。归档、删除或切换数据目录时清理对应状态。
 - [智能命名](../../src/features/runtime/firstTurnTitles.ts)：仅在创建主会话且有首条文本时登记，首轮成功后最多触发一次[轻量请求](model-config-status.md#目录与参数)，不追加对话回合。写入前用 `thread/read` 复核名称，复用 `thread/name/set` 和 `thread/name/updated`。失败、中断、编辑重发或恢复不补跑。手动改名、回退、归档、删除及内核停止会使待处理结果失效。
+
+### 打开与订阅
+
+- 打开时核对目标 ID、主会话来源和通知跳转的可见范围，失败保留原会话、草稿和阅读位置。切换成功后在后台退订上一空闲会话，切回时只等待目标自己的退订。退订和队列同步失败单独记录。
+- [历史行](../../src/features/threads/ThreadHistoryList.tsx)立即标记 `aria-busy`，切换期间拦截重复打开和排序，保留手形指针与键盘焦点。超过 200 ms 才在原操作区显示「打开中」，完成或失败时取消提示。
+- 打开未加载的历史时并行读取本地消息与[上次保存的权限标识](approvals-status.md)，正文不等待标识。打开权限菜单、访问会话 MCP 或继续执行时才[恢复订阅](../../src/features/runtime/useThreadSubscriptions.ts)。运行中或已订阅的会话保持同步。
+- [打开会话](../../src/features/runtime/useThreadController.ts)时，对未订阅且未运行的目标用 `thread/read(includeTurns: false)` 取最新状态。若为 `notLoaded`，直接按[存储格式读取最近 16 轮](timeline-status.md)，队列和目标按 ID 读取。检查耗时时先区分读取元数据、分页和界面绘制。纯阅读不应触发 `thread/resume`。
+- 已加载的会话用 `thread/resume` 同步权限和 `initialTurnsPage`。从阅读转到执行时只恢复元数据和权限，同一会话的并发操作共用一次请求，不替换历史页和待确认消息。切走后释放迟到的空闲订阅，重置时丢弃旧连接结果。普通分叉仍用 `thread/fork(lastTurnId, excludeTurns: true)` 再分页读取，不能假定[后台迁移](../decisions/ADR-005-native-history-migration.md)已经完成。
+- 活动目标在回合之间保留订阅，结束后再释放后台空闲会话。恢复时先收到完成事件也不提前退订。退订失败保留订阅记录，日志不含会话正文或服务端原始错误。
+- [实时回合](../../src/features/runtime/liveTurns.ts)为最近 12 个主会话各保留一轮增量，恢复时与回执按 ID 合并。进程重置后清空，不据磁盘未完成标记开放停止或引导。断线时保留草稿并提示重新连接核对。审批只处理[当前展示的请求](approvals-status.md)。
+
+### 草稿与提交
+
 - 主会话提交普通消息或计划正文时，同一版本的草稿只提交一次。进入发送流程后即可继续输入，获得会话 ID 后才允许排队。`/plan` 发送前的查询见[目标控制](agent-capabilities-status.md#目标控制)。
 - 草稿、模式和附件按数据目录与会话隔离。切换目录或退出后不恢复。新建会话接手原草稿所属的输入框。[提交](../../src/features/composer/useComposerSubmission.ts)失败时撤销[本地占位](timeline-status.md#输入确认与历史编辑)，原文和附件回填到对应草稿。若已继续输入，原文追加在新内容之后。提交结果不明时先核对历史，客户端不会自动重发。
 - [主会话操作](../../src/features/runtime/useThreadController.ts)共用一个操作标识。打开、发送、引导、审查、回退、队列撤回与列表操作只释放自己占用的位置。重置时废弃原标识。迟到的删除回执不能关闭重置后的侧聊。
-- 活动目标在回合之间保留订阅，结束后再释放后台空闲会话。恢复时先收到完成事件也不提前退订。退订失败保留订阅记录，日志不含会话正文或服务端原始错误。
-- [实时回合](../../src/features/runtime/liveTurns.ts)为最近 12 个主会话各保留一轮增量，恢复时与回执按 ID 合并。进程重置后清空，不据磁盘未完成标记开放停止或引导。断线时保留草稿并提示重新连接核对。审批只处理[当前展示的请求](approvals-status.md)。
-- [历史行](../../src/features/threads/ThreadHistoryList.tsx)立即标记 `aria-busy`，切换期间拦截重复打开和排序，保留手形指针与键盘焦点。超过 200 ms 才在原操作区显示「打开中」，完成或失败时取消提示。
-- [打开会话](../../src/features/runtime/useThreadController.ts)时，对未订阅且未运行的目标用 `thread/read(includeTurns: false)` 取最新状态。若为 `notLoaded`，直接按[存储格式读取最近 16 轮](timeline-status.md)，队列和目标按 ID 读取。检查耗时时先区分读取元数据、分页和界面绘制。纯阅读不应触发 `thread/resume`。
-- 已加载的会话用 `thread/resume` 同步权限和 `initialTurnsPage`。从阅读转到执行时只恢复元数据和权限，同一会话的并发操作共用一次请求，不替换历史页和待确认消息。切走后释放迟到的空闲订阅，重置时丢弃旧连接结果。普通分叉仍用 `thread/fork(lastTurnId, excludeTurns: true)` 再分页读取，不能假定[后台迁移](../decisions/ADR-005-native-history-migration.md)已经完成。
+
+### 搜索与已读
+
 - [历史搜索](../../src/features/threads/HistorySearch.tsx)沿用活跃或归档范围。每页先查 20 条标题，再查正文。原文预览只读对应回合摘要，不拉取工具输出。整页不可见时仍可继续。归档只读预览。
 - 搜索原文用命中游标、回合和消息 ID 核对，正文不可用时保留标题。预览不打开会话、不写已读。打开正文后[历史窗口](timeline-status.md)暂存位置，回到最新后才恢复自动已读。
 - `thread/list.readStates`、打开时已有的 `thread/read.readState` 和 `thread/readState/changed` 共用一份已读状态。读写响应只替换请求开始时的版本。写入带 `expectedRevision`，同一版本去重，冲突后刷新。无回执或归档时不提供手动操作。
@@ -35,6 +47,7 @@
 
 ## 侧栏收录与排序
 
+- [侧栏历史](../../src/features/app/WorkspaceHistory.tsx)只在列表、操作和任务状态等相关输入变化时刷新。后台目标单独变化会刷新会话状态，重复通知不触发重绘。项目区收起时，跳过隐藏分组的行构建。切换时保持悬停行的标题宽度，置顶和归档按钮锁定时不触发逐行变色。
 - [会话分区](../../src/features/threads/historyGroups.ts)按置顶、项目、最近排列。置顶会话只出现在置顶区。「最近」按 Core 的活跃顺序合并普通对话与收起项目的会话，保留普通对话之间的手动顺序。展开项目即移出对应的最近条目。共享同一会话 ID、状态与打开操作，不额外读历史。归档不生成快捷入口。
 - 只把系统默认和已选过的根目录直接下属的 `YYYY-MM-DD` 文件夹识别为普通对话，根目录本身和更深的子项目仍可独立分组。[侧栏和插件的路径键](../../src/shared/projectPath.ts)沿用相同的大小写、分隔符与扩展前缀规则，同名项目显示路径。项目折叠只影响显示，切换数据目录、归档视图或重启后不保留。
 - 首页选择与侧栏添加共用 `useSidebarProjects`，均可恢复移除的项目。前者同时指定下一条对话的目录；后者只登记项目，不创建会话或加载旧页。空项目只在活跃历史显示。清除输入区选择不移除项目。
@@ -67,7 +80,6 @@
 
 - 已知问题：断线后不能自动恢复任务。大型目录监听、源端分段读取和真实桌面文件定位仍缺完整验收。
 - 下一步：用真实长会话和允许通知的 Windows 环境复查后台切回，另验证大项目文件浏览。
-- [会话控制](../../src/features/runtime/useThreadController.ts)、[订阅管理](../../src/features/runtime/useThreadSubscriptions.ts)和[待发队列](../../src/features/runtime/useNativeQueue.ts)分支较多。调整订阅与状态切换时，一起复测[断线、迟到响应和编辑期间出队](testing-release-status.md#对话能力隔离核对)。
-- 验证证据：2026-12-24，[已读回执与分页](../verification/conversation.md#历史与阅读)覆盖通知和写入先后顺序。2026-12-22，[历史阅读](../../src/features/runtime/threadReading.test.tsx)覆盖未加载会话、权限索引不可用、首次发送与队列恢复、并发激活及失败重试。[生命周期](../../src/features/runtime/threadLifecycle.test.tsx)覆盖来源与 ID 不匹配、重置、退订和迟到响应。2026-12-19，预览回归覆盖中文和四字节字符跨截断点。
-- [命名和文件预览](../verification/conversation.md)与[目录迁移和排序](../verification/desktop.md#工作目录与会话列表)各自记录验证环境、日期和限制。
+- 验证证据：2026-12-22，[历史阅读](../../src/features/runtime/threadReading.test.tsx)与[生命周期](../../src/features/runtime/threadLifecycle.test.tsx)覆盖身份不匹配、并发激活、重置、退订和迟到响应。改动订阅或队列时复测[断线与编辑期间出队](testing-release-status.md#对话能力隔离核对)。
+- 2026-12-19，预览回归覆盖中文和四字节字符跨截断点。另见[文件预览](../verification/conversation.md#侧聊与预览)、[已读回执](../verification/conversation.md#历史与阅读)和[目录迁移与排序](../verification/desktop.md#工作目录与会话列表)。
 - 相关决策：[运行数据隔离](../decisions/ADR-002-isolated-runtime-data.md)。

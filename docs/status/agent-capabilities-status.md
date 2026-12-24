@@ -15,10 +15,14 @@
 
 ## 个人插件
 
+### 输入框候选与引用
+
 - [主输入框](../../src/features/composer/ComposerMentionMenu.tsx)打开 `@` 时并行读取本地插件目录、技能目录与个人安装记录，键入后在本地检索名称、显示名、说明和别名。空查询先显示[附件入口](ui-shell-status.md#输入反馈与文件操作)，再展示至多四个插件或办公入口和四个独立技能。搜索时最多展示十二个扩展候选，可按显示名选包或直接选包内技能。文件搜索独立防抖，文件名精确匹配优先于技能说明命中。
 - [本地目录](../../src/features/runtime/extensionClient.ts)按完整插件 ID 合并，过滤未安装、未启用或被管理员禁用的记录。显式禁用优先于技能推断。目录未列出某包时，可由启用技能或托管服务记录补齐。输入真实包名可单独引用办公源包。包名完全匹配时整包排在同名技能前。
 - [候选过滤](../../src/features/commands/skillSelection.ts)只保留已启用技能，托管包按会话、项目、全局规则排除禁用项。`@` 还要求托管包有安装记录，含本机服务的包无需技能也可列出。独立 MCP 不参与引用，不查询服务状态。个人组合仍走 `/skills`。
 - [提交](../../src/features/runtime/sessionInput.ts)单个技能时使用 `skill`、原始名称和路径。[行内标签](ui-shell-status.md#输入反馈与文件操作)不追加到消息正文。选包使用 `mention` 和完整 `plugin://包名@来源`，显式选包不逐个附加技能正文。托管包在发送时复核，缺失、禁用或无法验证时拒绝提交。[历史编辑](timeline-status.md#输入确认与历史编辑)按新回合校验。[排队、引导](workspace-thread-status.md#排队与引导)不能临时打开本轮被排除的包。
+
+### 安装与选择规则
 
 - [插件目录](../../src/features/commands/PluginCatalog.tsx)默认打开「系统内置」。个人标签按插件 ID 合并安装记录和内核返回的技能，也列出其他来源插件和个人组合。点击包名查看成员，托管包通过「管理插件」检查更新或卸载。刷新时按 ID 保留详情，确认卸载后回到列表。个人包目录读取失败时，详情提供重试，重新获取记录前不展示旧服务清单或管理入口。
 - 个人插件可包含技能、本机 MCP 或两者。安装和更新含服务的包必须另行确认启动。目录选择不保证进程按需启动或停止，见 [ADR-008](../decisions/ADR-008-plugin-service-consent.md)。
@@ -36,9 +40,15 @@
 - 独立技能装卸、更新和 `skills/changed` 通知更新 `skillsRevision`，用于刷新当前的插件或技能视图、选择器以及复核已选技能。随包技能新装后请求默认关闭；启停写入 `skills/config/write`，以 `effectiveEnabled` 为准。管理页另查内置别名，选择器仅列启用项，提交使用 Core 返回的名称与路径。
 - `builtin_skill_updates` 仅在「插件 → 技能」视图检查当前数据目录下、列入随包清单的用户副本。新装和更新时在目录内记录 `.xizhou-builtin.sha256`，用相对路径和内容判定变化。没有基线且内容不同须确认；本地已修改或校验失败不提供覆盖。`update_builtin_skill` 暂存随包副本，核对数据目录和两侧指纹，备份后复核，再原位替换；失败尝试回移，恢复失败提示备份路径。断电可能中断两次移动，恢复见[技能说明](../../README.md#技能)。不修改官方系统技能或其他目录。
 - [技能目录](../../src/features/commands/skillCatalog.ts)默认打开「系统内置」，先按固定顺序展示随包项，再列系统和管理员技能。「个人」列其他用户技能和项目技能。包内成员只在所属包中展示。随包副本按当前用户技能目录的直接子目录名识别，显示副本名称与说明，支持按随包名称搜索旧副本。导入成功时定位对应来源并清空搜索，失败或取消保留原筛选。项目、系统与管理员技能不提供卸载。
+
+### 栖舟办公
+
 - [栖舟办公](../../bundled/builtin-plugins/plugins/xizhou-office/plugin.json)使用 Agent Plugins 1.0 根清单，ID 为 `xizhou-office@xizhou-builtin`。包内只有[办公协作](../../bundled/builtin-plugins/plugins/xizhou-office/skills/office/SKILL.md)。管理页在同一详情展示 `skills/list` 返回且插件 ID 与技能名均匹配的六项 `openai-primary-runtime` 技能，Excel 两项共用一个来源包。管理页与 `/skills` 共用中文名称和搜索别名。五个来源包保留原安装与权限边界，开关只写单个技能路径，不迁移文件或新增整包授权。其他来源同名技能沿用原管理规则。
 - 有可选来源技能时显示 `@办公`。首次引用经确认后，[安装逻辑](../../src/features/extensions/installOffice.ts)使用[随包本地索引](../../bundled/builtin-plugins/.agents/plugins/marketplace.json)读取清单，核对身份和能力，调用 `plugin/install`，刷新技能列表。已安装的同 ID 包不会被覆盖。安装成功后校验失败且仍在同一运行环境时尝试卸载。关闭办公协作后入口只选单项，不自动启用。技能目录刷新时，办公协作或所有来源技能失效则移除草稿中的办公引用。
 - 办公包引用只向模型提示本包能力，不保证模型一定读取协作指南或调用具体技能。必须指定某项时单选该技能。个人包安装器仍按原有清单与权限规则检查，随包入口不接受外部路径。
+
+### 随包技能的职责
+
 - `cs-docs` 区分安装版与源码。`project-management-docs` 侧重导航与交接；`project-doc-audit` 侧重核实已有记录，未要求修改时只读。两者均为技能指令，不改变会话权限。`local-credential-memory` 的授权边界见[凭据安全](credentials-status.md)。
 - 高德支持地点分页、路线消歧、途经点、避收费及真实底图行程图，不自动核实班次、价格或房态。
 - [通用生图](../../bundled/skills/image-gen/SKILL.md)：命名渠道与默认配置独立，配置不完整不借用其他组或对话密钥。仅无新默认配置且未指定渠道时兼容旧环境变量及其型号路由。普通任务直接交付 PNG，视觉检查按需使用预览，失败不自动重发。支持范围见[调用指南](../../bundled/skills/image-gen/references/cli.md)。
@@ -53,4 +63,4 @@
 
 - 已知问题：Images 编辑与多参考图未完成真实服务验收。高德账号权限、配额与干净机器上的外部依赖也未验收。
 - 下一步：核验干净 Windows 的随包技能安装。
-- 验证证据：2026-12-22，[输入框回归](../../src/features/app/useAppController.test.tsx)覆盖计划查询期间改文、移除附件、切换会话、重复提交与失败恢复。[工作台与插件](../verification/extensions.md)记录界面与选择器覆盖，[内核与技能](../verification/extensions.md#mcp-传输与启动)记录真实内核的启停、查询与冷恢复。2026-12-16，隔离 Core 0.177.4 识别 Debug 六个随包技能。两项文档技能和凭证管理分别启停，刷新目录后互不影响。2026-12-15 的更新回归覆盖旧副本确认、本地修改保护、拒绝后重查、备份、失败回移和原路径替换后的启停状态保留。
+- 验证证据：2026-12-22，[输入框回归](../../src/features/app/useAppController.test.tsx)覆盖 `/plan` 查询期间改文、移除附件、切换会话、重复提交与失败恢复。另见[管理页与引用](../verification/extensions.md#管理页和回合引用)、[插件安装与选用](../verification/extensions.md#原生插件安装与按需选择)、[MCP 启动](../verification/extensions.md#mcp-传输与启动)和[随包技能更新](../verification/extensions.md#随包技能)。

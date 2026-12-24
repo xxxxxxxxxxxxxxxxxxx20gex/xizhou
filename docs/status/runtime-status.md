@@ -21,17 +21,26 @@
 
 ## 启动与目录
 
-- 当前接口：[进程入口](../../src-tauri/src/app_server/mod.rs)的 `app_server_start` / `app_server_stop` 按代际管理唯一 Core 和可选兼容组件。`app_server_arguments` 保持 `codex_shell_gateway` 和 Responses。无可用渠道时不启动。仅在 `routed` 关闭且全部模型使用 Responses 时直接连接，Core 使用渠道密钥。曾启用渠道标识的配置即使只剩一站也经过本机组件。启用组件时只给 Core 临时令牌。保存与失败恢复见[模型配置](model-config-status.md)。
-- [兼容组件](../../src-tauri/src/app_server/bridge.rs)用于多渠道来源区分、非 Responses 协议或同一模型的多接口选路。仅从应用同目录启动，5 秒内通过管道接收有密钥的渠道和路由表，在 IPv4 回环随机端口握手。停机、重启、启动失败和对应代际的 Core 输出关闭时回收。宿主退出后 stdin 断开自退。失败不切换渠道。
-- [转发](../../bridge/forward.go)使用已匹配的目标。[协议契约](../model-protocols.md#转换与传输)定义鉴权、终止条件和 SDK 边界。转换前移除继承的 `reasoning` 和 `service_tier`。仅显式配置的[强度](../model-protocols.md#高级设置与请求字段)参与转换。Chat 和 Gemini 复用 SDK 映射，Messages 转换后仅写原生强度，Responses 保留原参数。401、403 和 404 提示检查渠道权限或模型地址，不回显上游错误正文。最多并发 8 个请求，单请求和响应各限 32 MiB，单个转换事件限 4 MiB。非 Responses 不支持远程压缩。
-- 显式模型清单或回环组件会关闭 Core 的 `api_key_model_discovery`，避免恢复历史等待第三方目录。回环模式还关闭请求和流重试。[路由处理](../../bridge/routing.go)将渠道与协议限定的别名还原为原始 ID。多渠道另剥离上游会话状态，仅向原渠道还原可复用的加密内容。遇到无法转移的压缩历史、仅靠上游状态续接的请求时停止发送。见[路由决策](../decisions/ADR-009-conversation-model-routing.md)。
+### 连接与转发
+
+- 当前接口：[进程入口](../../src-tauri/src/app_server/mod.rs)的 `app_server_start` / `app_server_stop` 按代际管理唯一 Core 和可选兼容组件。`app_server_arguments` 保持 `codex_shell_gateway` 和 Responses。无可用渠道时不启动。
+- 仅当 `routed` 关闭且所有模型都只走 Responses 时，Core 使用渠道密钥直连。保留渠道标识的配置即使只剩一站，也要经过本机组件。启用组件时只给 Core 临时令牌。[保存与失败恢复](model-config-status.md#保存与切换)
+- [兼容组件](../../src-tauri/src/app_server/bridge.rs)仅从应用同目录启动，5 秒内通过管道接收有密钥的渠道和路由表，在 IPv4 回环随机端口握手。停机、重启、启动失败和对应代际的 Core 输出关闭时回收。宿主退出后 stdin 断开自退。失败不切换渠道。
+- [转发](../../bridge/forward.go)最多并发 8 个请求，单请求和响应各限 32 MiB，单个转换事件限 4 MiB。401、403 和 404 提示检查渠道权限或模型地址，不回显上游错误正文。鉴权、参数映射和流结束条件见[协议契约](../model-protocols.md#转换与传输)。
+- 显式模型清单或本机组件会关闭 Core 的 `api_key_model_discovery`，避免恢复历史时等待第三方目录。启用组件还会关闭请求和流重试。非 Responses 不支持远程压缩。跨渠道恢复的限制见[模型切换](model-config-status.md#保存与切换)和[路由决策](../decisions/ADR-009-conversation-model-routing.md)。
 - [目录准备](../../src-tauri/src/catalog.rs)在只有 DeepSeek 时使用随包目录。与其他厂商共用内核时，以 `debug models --bundled` 读取 Core 本机目录，合并 DeepSeek 元数据再注入 `model_catalog_json`。单站 DeepSeek 在启动参数中禁用 `web_search`，多渠道仅对 DeepSeek 路由过滤该工具。
+
+### 沙箱与内核数据目录
+
 - Windows 启动参数 `-c features.prefer_mxc=true` 仅表达偏好，实际选择和回退由 Core 决定，不改写 `windows.sandbox` 或会话权限。每次连接检查 `windowsSandbox/readiness`，忽略切库前的迟到结果。仅在未配置或需要更新时提供 `elevated` 配置入口；MXC 不是配置 RPC 的模式。
 - [目录解析](../../src-tauri/src/codex_home/mod.rs)：默认 `%USERPROFILE%\.codex-shell`，不能与官方 `.codex` 重叠。`storage_info` 统计当前目录并检查清理资格。`set_codex_home` 在执行核心停止期间独占切换，原子替换 `runtime-settings.json`。读取失败仍可仅切换，不合并；已连接时重连失败尝试切回，离线切换不启动 Core，见[历史重置](workspace-thread-status.md#目录与历史)。
 - [可选清理](../../src-tauri/src/codex_home/cleanup.rs)：Windows `cleanup_storage` 与切库共用文件锁。来源取自应用设置，旧版仅接受默认目录，另核对当前目录和迁移记录。只处理 `sessions`、`archived_sessions` 的 `rollout-*.jsonl` 和 `attachments` 的粘贴图片。预览不删除，确认时重算两端 SHA-256 和批次指纹；不同则整批停止。每批最多 1,024 对，保持句柄锁定，按句柄永久删除旧文件，失败单独计数，已删除项不回滚。保留索引、配置、技能及其他文件，清理后不能依靠切回原目录恢复完整历史。
 - [迁移](../../src-tauri/src/codex_home/storage.rs)：空目录下新建 `Xizhou`，保留原目录。跳过沙箱、临时文件夹、运行锁及 SQLite 共享内存，复制 WAL，拒绝链接；逐文件 SHA-256 校验，复查目录快照。未完成标记清除前禁止启用。扫描限制为 20 万项、64 层，统计超时显示部分结果。
 - [索引定位](../../src-tauri/src/codex_home/index.rs)：0.177.4 列表路径正确不代表恢复会写新位置。仅在副本事务中重定位 `state_5.sqlite` 的 `threads.rollout_path` 并执行 `quick_check`，未知版本或越界路径阻止迁移。此处不转换历史格式、不改 JSONL；升级 Core 时重跑跨盘探针。历史粘贴图片见[客户端](app-server-client-status.md)。
 - 从旧应用本地数据目录的 `codex-home` 迁移到默认目录使用同卷 `rename`，两边都有数据时拒绝合并。此操作与 Core 迁移历史格式是两件事。
+
+### 普通对话工作目录
+
 - [普通对话工作目录](../../src-tauri/src/workspace/mod.rs)默认使用系统文档目录下的 `Codex-Shell/YYYY-MM-DD`。选用本机文件夹或恢复默认时，验证当天目录后在同一存储锁下更新 `runtime-settings.json` 的 `workspaces` 字段，保留数据存储和清理来源。最多记录 256 个不同的自定义根，用于[历史分组](workspace-thread-status.md#侧栏收录与排序)。工作目录与内核数据目录双向检查重叠。
 - 当天文件夹不可用时，返回原根路径和错误，不切回默认；内核可用进程专属临时目录启动以访问其他会话，临时目录随内核会话释放，不作为新对话目录。
 

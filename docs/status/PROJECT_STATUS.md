@@ -26,7 +26,6 @@
 - [多协议验证](../verification/model-routing.md)区分本机模拟和真实服务。跨渠道提交会把所需历史交给新上游。来源不明时仅在协议明确时可重选渠道，否则需恢复原模型或新建对话。不可移交的压缩内容会阻止发送。工具、图片与长上下文能力不保证等价。v0.5.0 整包增量见[资源开销](../verification/model-routing.md#资源开销)。
 - Core 可能后台迁移旧会话。升级前备份完整 `CODEX_HOME`，降级不保证能读取已迁移数据。隔离探针不能代表大型旧库、忙文件或损坏数据，见 [ADR-005](../decisions/ADR-005-native-history-migration.md)。
 - [客户端](app-server-client-status.md)隔离旧进程事件，但不会自动恢复崩溃时的任务。渠道配置和系统凭据跨存储写入只有失败补偿，不能保证崩溃原子性。
-- 2026-12-23，Archify 在 TypeScript 扩展和运行时之间发现双向依赖，扩展侧从运行时导入的 [AppServerClient](../../src/features/extensions/pluginPackages.ts) 仅用于类型。未启用分层检查，不能据此判断运行时循环。修改[服务刷新](mcp-status.md#查询与启动)、[回合与队列](workspace-thread-status.md#风险与验证)时复查迟到回执与失败恢复。Rust 目录解析和插件检查、Go 转发和协议转换的主要风险是分支组合，回归入口见[专项检查](testing-release-status.md#专项覆盖与边界)。
 - 文件大小未知或检查后变大时，预览仍可能完整传输；超长活动、大型变更及完整 WebView2 操作仍需验证。浏览器专项不等于真实桌面验收。
 - Runtime 二进制不进入 Git。打包会重新暂存，`release:verify` 不比对 Git 提交；上传前须按[发布步骤](../windows-release.md)核对候选提交的清单。客户端构建和质量门禁仍在本机执行。Updater 验签不能替代 Windows Authenticode。
 

@@ -78,7 +78,7 @@
 | `claude` | `/messages` · x-api-key、anthropic-version，空根路径补 `/v1` | `content` | `message_stop` |
 | `gemini` | `/v1beta/models/{id}:generateContent`，流式用 `:streamGenerateContent?alt=sse` · 原生 x-goog-api-key，中转按路由使用 Bearer 或 Google 鉴权 | `candidates` | `finishReason` |
 
-- [路由](../bridge/routing.go)隔离来源及上游状态，移除转换请求继承的顶层推理设置。原生 Responses 保持参数和压缩能力。
+- [路由](../bridge/routing.go)隔离来源及上游状态，对需要转换的请求移除继承的 `reasoning` 和 `service_tier`，只应用当前路由显式配置的[推理强度](#高级设置与请求字段)。原生 Responses 保持参数和压缩能力。
 - [转发](../bridge/forward.go)调用 CLIProxyAPI 的 `TranslateRequestEnvelope`、`TranslateNonStream`。[事件处理](../bridge/stream.go)按完整 SSE 事件调用 `TranslateStream`，状态随请求释放。结束依据缺失时不能仅凭连接关闭或 `[DONE]` 宣告成功。
 - 栖舟只引入 [SDK 转换器](https://github.com/router-for-me/CLIProxyAPI/tree/v8.1.31/sdk/translator)和内置注册。启动时检查配置用到的请求、流式回复与非流式回复转换器。原生 Responses 无需转换。智能体、审批、工具执行和历史仍归 Codex。
 

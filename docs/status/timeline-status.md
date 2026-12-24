@@ -53,4 +53,4 @@
 
 - 已知问题：MCP／动态工具结果以截断 JSON 显示；单个超长命令日志尚未虚拟化。
 - 下一步：验证长活动性能、WebView2 剪贴板与真实模型下的编辑重发链路。
-- 验证证据：2026-12-24，`pnpm test ConversationTimeline TurnActivityGroup` 覆盖先回复后执行命令、计时刷新、重连和只恢复历史的未结束回合。2026-12-22，[回退测试](../../src/features/runtime/useThreadRevert.test.tsx)覆盖新回合使读取失效、重置与同会话重开。[分页、命令输出和定位专项](testing-release-status.md#对话能力隔离核对)记录 240 轮对照与真实桌面验收范围。2026-12-19，时间线测试覆盖增量合并、延迟增高与手动滚动、历史回调、附件释放、时间缺失、生成中、完成态、隐藏与阻止。2026-12-14，会话状态测试覆盖首条输入迟到确认、有无客户端 ID 的轮前压缩和引导顺序。消息操作、历史回退、问答与附件专项见[测试与发布](testing-release-status.md#专项覆盖与边界)。
+- 验证证据：2026-12-24，`pnpm test ConversationTimeline TurnActivityGroup` 覆盖先回复后执行命令、计时刷新、重连和未结束的历史回合。[回退测试](../../src/features/runtime/useThreadRevert.test.tsx)检查迟到读取、重置与重开。渲染、链接、附件和交互见[历史与阅读](../verification/conversation.md#历史与阅读)，长会话分页和命令回读见[隔离核对](testing-release-status.md#对话能力隔离核对)。
