@@ -83,6 +83,20 @@ describe("WorkspaceExplorer", () => {
     expect(screen.getByText("第二行")).toBeTruthy();
   });
 
+  it("locates actual Markdown headings instead of examples in code blocks", async () => {
+    const path = "C:/work/guide.md";
+    const props = {
+      rootPath: "C:/work", maximized: false, onToggleMaximize: vi.fn(), onClose: vi.fn(),
+      readDirectory: async () => [], watchPath: async () => () => {},
+      readFile: async () => btoa("```sh\n# Install\n```\n\n## [Install](start.md)\n\nInstall\n---\n"),
+    };
+    const view = render(<WorkspaceExplorer {...props} initialFile={{ path, anchor: "install" }} />);
+    const current = () => view.container.querySelector('[aria-current="location"] code')?.textContent;
+    await waitFor(() => expect(current()).toBe("## [Install](start.md)"));
+    view.rerender(<WorkspaceExplorer {...props} initialFile={{ path, anchor: "install-1" }} />);
+    await waitFor(() => expect(current()).toBe("Install"));
+  });
+
   it("ignores a delayed folder lookup when another file is requested", async () => {
     let resolve!: (entries: FsReadDirectoryEntry[]) => void;
     const props = {
@@ -106,13 +120,13 @@ describe("WorkspaceExplorer", () => {
     expect(readFile).toHaveBeenCalledWith("C:/skills/amap/SKILL.md");
     expect(readDirectory.mock.calls).toEqual([["C:/work"]]);
   });
-  it("highlights and reveals the current file across Windows path separator differences", async () => {
+  it("highlights and reveals the current file across Windows case and separator differences", async () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
     const readDirectory = vi.fn(async (path: string) => path === "C:\\work"
       ? [{ fileName: "images", isDirectory: true, isFile: false }]
       : [{ fileName: "map.png", isDirectory: false, isFile: true }]);
-    render(<WorkspaceExplorer rootPath={"C:\\work"} initialFile={{ path: "C:/work/images/map.png" }} maximized={false} onToggleMaximize={() => {}} onClose={() => {}}
+    render(<WorkspaceExplorer rootPath={"C:\\work"} initialFile={{ path: "C:/work/IMAGES/map.png" }} maximized={false} onToggleMaximize={() => {}} onClose={() => {}}
       readDirectory={readDirectory} readFile={async () => "AA=="} watchPath={async () => () => {}} />);
     const row = await screen.findByRole("button", { name: "map.png" });
     expect(row.getAttribute("aria-current")).toBe("page");

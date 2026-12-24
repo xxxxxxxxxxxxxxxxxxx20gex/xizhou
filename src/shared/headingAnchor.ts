@@ -1,3 +1,5 @@
+import { type MarkdownNode, labelText, parseMarkdown } from "./markdownText";
+
 /** Resolve a Markdown fragment within one message or file, including repeated headings. */
 export function headingIndex(headings: string[], fragment: string) {
   const seen = new Map<string, number>();
@@ -12,4 +14,15 @@ export function headingIndex(headings: string[], fragment: string) {
     seen.set(id, 0);
     return id === wanted;
   });
+}
+
+export function headingLine(source: string, fragment: string) {
+  const headings: MarkdownNode[] = [];
+  function visit(node: MarkdownNode) {
+    if (node.type === "heading") headings.push(node);
+    else if ("children" in node) node.children.forEach(visit);
+  }
+  parseMarkdown(source).children.forEach(visit);
+  const index = headingIndex(headings.map(labelText), fragment);
+  return (headings[index]?.position?.start.line ?? 0) - 1;
 }

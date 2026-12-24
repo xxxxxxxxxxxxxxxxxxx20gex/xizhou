@@ -1,4 +1,4 @@
-import { headingIndex } from "../../shared/headingAnchor";
+import { headingLine } from "../../shared/headingAnchor";
 import { PdfPreview } from "./PdfPreview";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
@@ -156,10 +156,9 @@ export function WorkspaceExplorer({ rootPath, initialFile, onClose, readDirector
       const content = decodeFilePreview(path, dataBase64);
       setPreview(content);
       if (content.kind === "text" && anchor) {
-        const lines = content.content.split("\n");
         const line = /^L(\d+)(?:C\d+)?(?:-L?\d+)?$/i.exec(anchor);
-        const index = line ? Number(line[1]) - 1 : headingIndex(lines.map(value => /^#{1,6}\s+(.+)$/.exec(value)?.[1] ?? ""), anchor);
-        if (index >= 0 && index < lines.length) setActiveLine(index);
+        const index = line ? Number(line[1]) - 1 : headingLine(content.content, anchor);
+        if (index >= 0 && index < content.content.split("\n").length) setActiveLine(index);
         else setActionError("预览中未找到指定位置");
       }
     } catch (error) {
@@ -241,9 +240,10 @@ export function WorkspaceExplorer({ rootPath, initialFile, onClose, readDirector
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
 
+  const expandedPaths = new Map(Array.from(expanded, path => [normalizedPath(path), path]));
+
   function toggleDirectory(path: string) {
-    const isExpanded = expanded.has(path);
-    if (!isExpanded) {
+    if (!expandedPaths.has(normalizedPath(path))) {
       setExpanded(current => new Set(current).add(path));
       void loadDirectory(path);
       return;
@@ -337,14 +337,15 @@ export function WorkspaceExplorer({ rootPath, initialFile, onClose, readDirector
         && !entry.fileName.toLocaleLowerCase().includes(normalizedFilter)) return null;
       const path = joinProjectPath(directory, entry.fileName);
       if (entry.isDirectory) {
-        const isExpanded = expanded.has(path);
+        const expandedPath = expandedPaths.get(normalizedPath(path));
+        const isExpanded = expandedPath !== undefined;
         const current = !selectedPath && initialFile && normalizedPath(initialFile.path) === normalizedPath(path);
         return (
           <div key={path}>
             <button {...contextHandlers(path, true)} aria-current={current ? "page" : undefined} className={`explorer-tree-row directory ${current || menu?.path === path ? "selected" : ""}`} style={{ paddingLeft: 10 + depth * 16 }} onClick={() => toggleDirectory(path)} title={path}>
               <i>{isExpanded ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}</i><span className="tree-folder">{isExpanded ? <FolderOpen aria-hidden="true" /> : <Folder aria-hidden="true" />}</span><span>{entry.fileName}</span>
             </button>
-            {isExpanded && renderDirectory(path, depth + 1)}
+            {isExpanded && renderDirectory(expandedPath, depth + 1)}
           </div>
         );
       }
@@ -361,7 +362,7 @@ export function WorkspaceExplorer({ rootPath, initialFile, onClose, readDirector
   const previewLines = preview?.kind === "text" ? preview.content.split("\n") : [];
   const menuActions: ContextMenuAction[] = [];
   if (menu) {
-    if (menu.directory) menuActions.push({ label: expanded.has(menu.path) ? "折叠文件夹" : "展开文件夹", icon: <FolderOpen />, run: () => toggleDirectory(menu.path) });
+    if (menu.directory) menuActions.push({ label: expandedPaths.has(normalizedPath(menu.path)) ? "折叠文件夹" : "展开文件夹", icon: <FolderOpen />, run: () => toggleDirectory(menu.path) });
     else {
       if (preview && selectedPath === menu.path && preview.kind !== "binary") menuActions.push({
         label: preview.kind === "image" ? "预览与批注" : "在栖舟中预览", icon: <Eye />,

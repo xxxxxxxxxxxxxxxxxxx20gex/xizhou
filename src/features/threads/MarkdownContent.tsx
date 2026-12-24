@@ -1,6 +1,6 @@
 import { normalizeFileCitations } from "./fileCitations";
 import { ConversationLink } from "./ConversationLink";
-import { type LinkActions, protectBareUrls, remarkConversationLinks } from "./conversationLinks";
+import { type LinkActions, protectBareLinks, remarkConversationLinks } from "./conversationLinks";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -32,7 +32,7 @@ export function MarkdownContent({ children, className, ...actions }: Props) {
             <ConversationLink href={href} title={title} id={id} {...actions}>{label}</ConversationLink>,
         }}
       >
-        {protectBareUrls(normalizeFileCitations(children))}
+        {protectBareLinks(normalizeFileCitations(children))}
       </ReactMarkdown>
     </div>
   );

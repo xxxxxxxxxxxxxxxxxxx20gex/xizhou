@@ -1,10 +1,9 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { File } from "lucide-react";
 import { type ReactNode, createContext, useContext } from "react";
-import { unified } from "unified";
-import remarkParse from "remark-parse";
 import { errorMessage } from "../../shared/errors";
 import { headingIndex } from "../../shared/headingAnchor";
+import { labelText, parseMarkdown } from "../../shared/markdownText";
 import { type LinkActions, inlineHref, markdownLinkTarget, textLinks, type TextLink } from "./conversationLinks";
 
 export const ConversationLinkContext = createContext<LinkActions>({});
@@ -57,22 +56,15 @@ export function ConversationLink({ href, children, title, id, ...actions }: Link
   </a>;
 }
 
-const parser = unified().use(remarkParse);
-
 // Keep plain user messages intact except for explicit references. Never turn code blocks into links.
 function plainLinks(text: string) {
   if (!/\]\(|`|\]\[|^ {0,3}~~~|^ {4}\S/m.test(text)) return textLinks(text);
   const links: TextLink[] = [];
-  const tree = parser.parse(text);
+  const tree = parseMarkdown(text);
   const definitions = new Map(tree.children.flatMap(n => n.type === "definition" ? [[n.identifier, n.url] as const] : []));
   let cursor = 0;
   function scan(end: number) {
     for (const link of textLinks(text.slice(cursor, end))) links.push({ ...link, start: cursor + link.start, end: cursor + link.end });
-  }
-  function labelText(node: typeof tree.children[number]): string {
-    if ("value" in node) return node.value;
-    if ("alt" in node) return node.alt ?? "";
-    return "children" in node ? node.children.map(labelText).join("") : "";
   }
   function visit(node: typeof tree.children[number]) {
     if (node.type === "code" || node.type === "inlineCode" || node.type === "link" || node.type === "linkReference" || node.type === "definition" || node.type === "image" || node.type === "imageReference") {

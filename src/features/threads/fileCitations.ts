@@ -1,7 +1,4 @@
-import { unified } from "unified";
-import remarkParse from "remark-parse";
-
-const parser = unified().use(remarkParse);
+import { parseMarkdown } from "../../shared/markdownText";
 
 export function protectedMarkdownRanges(markdown: string) {
   const protectedRanges: [number, number][] = [];
@@ -15,7 +12,7 @@ export function protectedMarkdownRanges(markdown: string) {
     }
     node.children?.forEach(visit);
   }
-  visit(parser.parse(markdown));
+  visit(parseMarkdown(markdown));
   return protectedRanges;
 }
 

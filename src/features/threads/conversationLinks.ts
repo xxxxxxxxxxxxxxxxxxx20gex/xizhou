@@ -43,7 +43,7 @@ export function markdownLinkTarget(href: string): LinkTarget | null {
   path = decode(path).replace(/^\/([a-zA-Z]:[\\/])/, "$1");
   if (path.startsWith("//")) path = path.replace(/\//g, "\\");
   const location = /:(\d+)(?::\d+)?$/.exec(path);
-  if (location && (fileName.test(path) || /[\\/]/.test(path))) {
+  if (location && /[.\\/]/.test(path)) {
     path = path.slice(0, location.index);
     anchor ||= "L" + location[1];
   }
@@ -62,11 +62,12 @@ const host = /(?:www\.[\w.-]+|(?:[\w-]+\.)+(?:com|org|net|edu|gov|io|dev|app|cn|
 const webHost = new RegExp("^" + host.source, "i");
 const fileName = /\.(?:md|mdx|markdown|txt|pdf|csv|ods|jsonl?|ya?ml|toml|xml|xlsx?|docx?|pptx?|log|rs|tsx?|jsx?|mjs|cjs|py|ipynb|parquet|java|go|rb|php|cs|cpp|c|h|html?|css|scss|vue|svelte|ps1|sh|sql|avif|bmp|png|webp|jpe?g|gif|svg|mov|mp[34]|wav|webm|zip)(?:$|:\d|#)/i;
 const address = /(?:https?|file|codex|xizhou):\/\/|mailto:|tel:|\/?[a-z]:[\\/]|\.{1,2}[\\/]|\\\\/;
-const tail = /[^\s<>"`，。！？、；：（）【】“”‘’]/;
+const tail = /(?:(?![,;](?:https?|file|codex|xizhou):\/\/)[^\s<>"`，。！？、；：（）【】“”‘’])/;
 const email = /[\w.+-]+@[\w.-]+\.[a-z]{2,}/;
 const relative = /(?:[\w.@-]+|(?<!\p{L})\p{Script=Han}+)(?:[\\/][\p{L}\d_.@-]+)*(?:\.\w+(?::\d+(?::\d+)?)?|[\\/](?![\p{L}\d_.@-]))/u;
 const reference = new RegExp(
   String.raw`(?<![\w@./\\-])(?:` + [
+    String.raw`(?<=["“])(?<quoted>(?:[a-z]:[\\/]|\.{1,2}[\\/]|\\\\)[^"“”\r\n<>|?*]+)(?=["”])`,
     "(?:" + address.source + ")" + tail.source + "+",
     "(?<mail>" + email.source + ")",
     "(?:" + host.source + ")(?::\\d+)?(?:[/?#]" + tail.source + "*)?",
@@ -77,10 +78,22 @@ const reference = new RegExp(
 
 export interface TextLink { start: number; end: number; href: string; label: string }
 
+// In a typed Windows path the hash can be part of the filename, as in C:\photos\A#1.png.
+function literalHref(label: string) {
+  const hash = label.indexOf("#");
+  if (hash < 0 || !/^(?:[a-z]:[\\/]|\\\\)/i.test(label) || fileName.test(label.slice(0, hash))) return label;
+  return fileName.test(label.slice(hash + 1)) ? label.replace("#", "%23") : label;
+}
+
 export function* textLinks(text: string): Generator<TextLink> {
   if (!/[.:\\/]/.test(text)) return;
   for (const match of text.matchAll(reference)) {
     let start = match.index!;
+    if (match.groups?.quoted) {
+      const label = match[0];
+      yield { start, end: start + label.length, href: literalHref(label), label };
+      continue;
+    }
     let label = match[0].replace(/[.,;:!?']+$/, "");
     const emphasis = label.match(/(\*{1,3}|~{1,2})$/)?.[0];
     if (emphasis && text.slice(start - emphasis.length, start) === emphasis) label = label.slice(0, -emphasis.length);
@@ -99,31 +112,38 @@ export function* textLinks(text: string): Generator<TextLink> {
         label = label.slice(verb[0].length);
       }
     }
-    yield { start, end: start + label.length, href: match.groups?.mail ? "mailto:" + label : label, label };
+    yield { start, end: start + label.length, href: match.groups?.mail ? "mailto:" + label : literalHref(label), label };
   }
 }
 
 export function inlineHref(text: string) {
   if (/^[\p{Script=Han}][^\\/\r\n]*$/u.test(text) && fileName.test(text)) return text;
   const match = textLinks(text).next().value;
-  if (match && match.start === 0 && match.end === text.length) return match.href;
+  if (match?.start === 0) {
+    if (match.end === text.length) return match.href;
+    if (fileName.test(match.label) && /\s/.test(text[match.end])) return;
+  }
   // Inline code delimits Windows paths containing spaces and directories without extensions.
   if (/\s-{1,2}\w|[<>"|?*\r\n]/.test(text)) return;
-  if (/^(?:[a-z]:[\\/]|file:\/\/|\.{1,2}[\\/]|\\\\)/i.test(text)) return text;
+  if (/^(?:[a-z]:[\\/]|file:\/\/|\.{1,2}[\\/]|\\\\)/i.test(text)) return literalHref(text);
   if (/^[\w.-]+[\\/]/.test(text) && (fileName.test(text) || /[\\/]$/.test(text))) return text;
 }
 
-// Protect literal URLs such as /_name_/ before Markdown splits them into emphasis nodes.
-export function protectBareUrls(markdown: string) {
-  if (!markdown.includes("://") || !/[_~*]/.test(markdown)) return markdown;
+// Preserve literal Windows separators and URL emphasis characters before Markdown consumes them.
+export function protectBareLinks(markdown: string) {
+  const escapedPath = /\\[\\.!#()[\]_-]/;
+  if (!escapedPath.test(markdown) && !(markdown.includes("://") && /[_~*]/.test(markdown))) return markdown;
   let ranges: [number, number][] | undefined;
   let result = "";
   let cursor = 0;
   for (const { start, end, label } of textLinks(markdown)) {
-    if (!/^https?:\/\//i.test(label) || !/[_~*].*[_~*]/.test(label)) continue;
+    let replacement: string;
+    if (/^https?:\/\//i.test(label) && /[_~*].*[_~*]/.test(label)) replacement = "<" + label + ">";
+    else if (escapedPath.test(label)) replacement = label.replace(/\\/g, "\\\\");
+    else continue;
     ranges ??= protectedMarkdownRanges(markdown);
     if (ranges.some(([from, to]) => start < to && end > from)) continue;
-    result += markdown.slice(cursor, start) + "<" + label + ">";
+    result += markdown.slice(cursor, start) + replacement;
     cursor = end;
   }
   return cursor ? result + markdown.slice(cursor) : markdown;

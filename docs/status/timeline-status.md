@@ -2,7 +2,7 @@
 
 - 模块职责：将主会话和侧聊的消息、计划、工具、命令与错误组织为多轮时间线。
 - 当前状态：[时间线](../../src/features/threads/ConversationTimeline.tsx)按需加载历史、回复与命令输出，浏览旧页时可返回最新。
-- 最近变更：主对话和侧聊的提问、回复、计划及过程说明共用链接跳转，回复附件可点文件名打开。
+- 最近变更：主对话与侧聊可完整打开双引号内带空格的 Windows 路径，保留共享路径和隐藏目录的反斜杠。逗号或分号相隔的完整网址可分别打开。
 - 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`ConversationLink`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
 - 最后更新：2026-12-24
 
@@ -37,6 +37,7 @@
 
 - 首个活动组全部为上下文压缩且紧接用户消息时，先展示用户消息，不依赖 `clientId` 判断。推理、工具和中途引导保持原顺序。
 - 主会话和侧聊共用 [Core 展示判定](../../src/features/threads/agentMessagePresentation.ts)。`show` 允许正文；`hide`、`block` 或已标记但无展示指令时，界面显示替代文案。此规则收到结构化标记后才生效，不是流式预审。
+- 提问、回复、计划及过程说明共用链接跳转，回复附件可点文件名打开。
 - [识别规则](../../src/features/threads/conversationLinks.ts)覆盖 Markdown、普通文字中的网址和常见文件名，以及单独放在行内代码里的地址或路径。命令和围栏代码保留原文，展开的命令输出及工具结果只为显式地址添加跳转。用户消息只替换链接的显示，复制、编辑和历史仍使用原始内容。
 - [链接跳转](../../src/features/threads/ConversationLink.tsx)将网页、邮件和电话交给系统，`#标题` 在本条回复内定位。`codex://threads/<id>` 和 `xizhou://threads/<id>` 复用主会话返回入口，沿用项目可见范围。文件和目录按[工作区规则](workspace-thread-status.md#项目文件与工作台事件)打开。
 - `normalizeFileCitations` 将合法的 `:codex-file-citation{path="绝对路径" purpose="output|source"}` 转为链接，不改历史、代码块、行内代码或既有链接。无效指令保留文字，非法协议不打开。图片语法显示文字链接，不让浏览器直接加载磁盘路径。

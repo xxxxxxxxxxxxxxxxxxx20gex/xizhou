@@ -11,6 +11,32 @@ vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 afterEach(cleanup);
 
 describe("MarkdownContent links", () => {
+  it.each([["user", ConversationText], ["assistant", MarkdownContent]] as const)("keeps quoted paths and adjacent URLs intact in %s messages", (_, Content) => {
+    const text = String.raw`打开 "C:\My Repo\docs\guide.md"、“D:\资料 目录\计划.md” 和 \\server\share\notes.md，参考 https://a.org/one,https://b.org/two;x=1,2。`;
+    const view = render(<Content>{text}</Content>);
+    expect(view.container.textContent).toBe(text);
+    expect(view.getAllByRole("link").map(link => link.dataset.localPath ?? link.getAttribute("href"))).toEqual([
+      String.raw`C:\My Repo\docs\guide.md`, String.raw`D:\资料 目录\计划.md`, String.raw`\\server\share\notes.md`,
+      "https://a.org/one", "https://b.org/two;x=1,2",
+    ]);
+  });
+
+  it("keeps Windows separators before Markdown punctuation, without changing code or explicit links", () => {
+    const path = String.raw`C:\repo\.github\workflows\ci.yml`;
+    const view = render(<MarkdownContent>{[
+      path, "用 [配置](docs/setup.md) 查看。", "```", path, "```",
+    ].join("\n")}</MarkdownContent>);
+    expect(view.getAllByRole("link").map(link => link.getAttribute("data-local-path"))).toEqual([path, "docs/setup.md"]);
+    expect(view.container.querySelector("pre code")?.textContent).toContain(path);
+  });
+
+  it("opens dotfiles and explicit source links at a line without linking commands with arguments", () => {
+    const onOpenPath = vi.fn();
+    const view = render(<MarkdownContent onOpenPath={onOpenPath}>{"[组件](View.kt:20) [.gitignore](.gitignore:18) `./build.ps1 test`"}</MarkdownContent>);
+    view.getAllByRole("link").forEach(link => fireEvent.click(link));
+    expect(onOpenPath.mock.calls).toEqual([["View.kt", "L20"], [".gitignore", "L18"]]);
+  });
+
   it("separates Chinese punctuation, bare addresses and adjacent Markdown", async () => {
     const view = render(<MarkdownContent>{"请看https://example.com/a_b?x=1&y=2，详情见[说明](#说明)。\n\n## 说明\n\nwww.example.org、邮箱 hi@example.net 和 localhost:5173/preview。"}</MarkdownContent>);
     const links = view.getAllByRole("link");
@@ -82,6 +108,13 @@ describe("MarkdownContent links", () => {
     ].join("\n")}</ConversationText>);
     expect(view.container.textContent).toContain("**原文** 指南");
     expect(view.getAllByRole("link").map(a => a.getAttribute("href"))).toEqual(["docs/help.md", "src/main.ts", "https://example.net/test(foo)"]);
+  });
+
+  it("preserves a literal hash in Windows filenames and keeps document anchors", () => {
+    const onOpenPath = vi.fn();
+    const view = render(<MarkdownContent onOpenPath={onOpenPath}>{"`C:\\Photos\\A#1.png` 与 D:\\Notes\\guide.md#安装"}</MarkdownContent>);
+    view.getAllByRole("link").forEach(link => fireEvent.click(link));
+    expect(onOpenPath.mock.calls).toEqual([["C:\\Photos\\A#1.png"], ["D:\\Notes\\guide.md", "安装"]]);
   });
 
   it("decodes file names separately from anchors and rejects unregistered schemes", () => {
