@@ -4,6 +4,16 @@ import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+export const downloadOrigin = "https://xizhou-releases-1384503688.cos.ap-shanghai.myqcloud.com";
+
+export function releaseRepository(config) {
+  const [primary, fallback] = config.plugins.updater.endpoints;
+  assert.equal(primary, downloadOrigin + "/latest.json", "Download site and updater mirror differ");
+  const match = fallback?.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/latest\/download\/latest\.json$/);
+  assert(match, "Expected the GitHub updater fallback");
+  return match[1];
+}
+
 export async function fileDigest(file, algorithm = "sha256") {
   const hash = createHash(algorithm);
   for await (const chunk of createReadStream(file)) hash.update(chunk);
@@ -49,7 +59,8 @@ export const pageArtwork = {
 };
 
 export function renderPage(template, { repo, tag, installer, sha256, bytes }, readArtwork) {
-  const fields = { repo, tag, installer, sha256, size: (bytes / 1048576).toFixed(1) };
+  const download = downloadOrigin + "/" + tag + "/" + installer;
+  const fields = { repo, tag, installer, download, sha256, size: (bytes / 1048576).toFixed(1) };
   return template.replace(/{{(\w+)}}/g, (_, key) => {
     if (Object.hasOwn(pageArtwork, key)) {
       return "data:image/webp;base64," + readArtwork(pageArtwork[key]).toString("base64");

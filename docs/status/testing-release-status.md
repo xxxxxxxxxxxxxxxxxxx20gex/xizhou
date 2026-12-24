@@ -2,11 +2,11 @@
 
 - 模块职责：维护质量门禁、Runtime 兼容验证、Windows 发布证据及未覆盖边界；模块行为由对应状态文档维护，历史由 Git 保留。
 - 当前状态：[最近发布](#最近发布)仅记录已上传资产。v0.6.0 已在 GitHub 和下载站发布。自动下载默认关闭，安装需要用户确认。
-- 最近变更：[Windows 发布流程](../windows-release.md)已走通本机签名、GitHub 草稿校验、设为 Latest 和下载站同步。客户端构建与质量检查仍在本机执行。
+- 最近变更：[Windows 发布流程](../windows-release.md)在 GitHub 发布后增加国内镜像校验，通过后再同步下载站。客户端构建与质量检查仍在本机执行。
 - 当前接口：[`pnpm test:quality`](../../tests/scripts/README.md#日常检查)使用已暂存的 Core。Rust 检查在独立缓存中执行。浏览器和原生界面专项单独按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择。
 - 已知问题：缺少客户端 CI、Windows Authenticode 和超长活动虚拟化。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。
 - 下一步：优先验证干净 Windows 安装升级、真实凭据与外网跨渠道对话，其余见[未覆盖范围](#未覆盖范围)。
-- 最后更新：2026-12-24
+- 最后更新：2026-12-25
 
 ## 当前验证基线
 
@@ -16,8 +16,8 @@
 | --- | --- |
 | 并发稳定性 | 2026-12-24，Windows 上 4 个 Vitest 工作进程曾在 MCP 同名服务的资源选择用例超时。单独复测、2 个工作进程及后续 4 个工作进程的完整门禁均通过。原因未确认，复现见[并发检查](../../tests/scripts/README.md#日常检查)。 |
 | 提交与协议 | 2026-12-24，`pnpm test:commit` 和 `pnpm test:protocol-surface` 通过。分别检查[本地提交格式](../../AGENTS.md#提交与复查)与源码调用面，真实内核另做探针。 |
-| Debug | 2026-12-24，`pnpm desktop:build` 原位更新 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希和 57 个技能资源条目。2026-12-23，`runtime:probe-tools` 隔离 PATH 核对随包 rg。实窗覆盖见[窗口与设置](../verification/desktop.md#窗口与设置)、[渠道和参数](../verification/model-routing.md#渠道和参数)。 |
-| 安装器与更新 | 2026-12-24，[Windows 专项](../../tests/scripts/README.md#windows-与发布专项)覆盖快捷方式迁移、输出目录、命名、签名配对及清理、默认和镜像下载地址、无效地址拒绝、中文摘要。未接入自定义更新 CDN。 |
+| Debug | 2026-12-25，`pnpm desktop:build` 原位更新 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希和 57 个技能资源条目。2026-12-23，`runtime:probe-tools` 隔离 PATH 核对随包 rg。实窗覆盖见[窗口与设置](../verification/desktop.md#窗口与设置)、[渠道和参数](../verification/model-routing.md#渠道和参数)。 |
+| 安装器与更新 | 2026-12-24，[Windows 专项](../../tests/scripts/README.md#windows-与发布专项)覆盖快捷方式迁移、输出目录、命名、签名配对及清理、默认和镜像下载地址、无效地址拒绝、中文摘要。2026-12-25，`pnpm test:release` 覆盖镜像预检、上传失败后阻止首页切换和独立续发。偏好设置测试核对国内与 GitHub 的端点顺序和网络失败提示。 |
 | 资源与发布流程 | 2026-12-24，`pnpm test:release` 16 项通过，覆盖模拟签名、上传中断、补传和冲突。资源清单排除两份忽略文件，前端构建排除模拟环境变量。实际产物见[最近发布](#最近发布)。 |
 | 下载页 | 2026-12-24，Chrome 本地四尺寸双主题验证连续点击、切章暂停和视频不可用时的备用链接。[分发脚本测试](../../tests/scripts/check-release-site.sh)在临时目录验证重复发布、传输中断、摘要不符、保留旧下载和回退页面。 |
 
@@ -77,6 +77,7 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 
 - **客户端**　本机重新暂存与清单一致的内核及三个配套程序，112 处协议调用与订阅、生成类型和完整门禁通过。`pnpm release:publish --check` 和 `pnpm release:publish` 成功。`pnpm release:verify` 验证更新签名、清单和内核哈希。正式构建目录的 `runtime:probe-tools` 通过。
 - **安装器**　`xizhou_0.6.0_x64-setup.exe` 共 128,325,867 字节，SHA-256 为 `79e15af91f766db8e438682450aee9fa2f3fd2f3aac76346cc3563c32a7e24e6`。只读核对 NSIS 压缩数据，主程序仅有 Tauri 的安装器类型标记差异。6 个配套程序和 46 份资源逐项匹配，内嵌 72 个 GIF。主程序未检出本机用户或仓库绝对路径，未打入旧版可执行文件。
+- **国内镜像**　2026-12-25，上海 COS 匿名整包下载与上述 SHA-256 一致，分段下载返回 206，国内清单保留原签名，仅变更下载地址。已发布客户端仍使用原 GitHub 清单。
 - **客户端更新**　GitHub 三件资产的 SHA-256 与签名发布目录一致。v0.5.0 和 v0.4.0 的公开更新入口均返回本版 `latest.json`，签名文件回读一致。本机首次从 GitHub 整包下载超时，改用 Range 分 31 段回读，全部 128,325,867 字节与签名包一致。旧入口依赖仓库改名重定向，勿复用旧仓库名。
 - **下载站**　分发任务成功，包含公网断点续传、完整下载校验和归档。`pnpm release:site --check` 生成的页面与公开首页一致。从首页下载的安装器与签名原包的大小和 SHA-256 一致。Chrome 在四个桌面尺寸及 390×844 下分别模拟浅色和深色偏好，核对下载按钮可操作、版本链接和页面宽度。
 

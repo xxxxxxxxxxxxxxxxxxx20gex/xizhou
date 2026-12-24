@@ -286,7 +286,7 @@
       <h1>栖舟 <span>AI</span> 工作台</h1>
       <p class="subtitle">从多个渠道选模型，改代码、跑测试。<br>画草图说清需求，让桌宠提醒你看结果。</p>
       <div class="row actions">
-        <a class="cta" href="./{{tag}}/{{installer}}" download data-sha256="{{sha256}}">
+        <a class="cta" href="{{download}}" download data-sha256="{{sha256}}">
           <svg aria-hidden="true"><use href="#windows"/></svg>下载 Windows 版
         </a>
         <a class="watch" href="#features" data-tour>
@@ -295,7 +295,8 @@
       </div>
       <div class="row meta">
         <span>{{tag}} · x64 · {{size}} MiB</span>
-        <a href="{{repo}}/releases/download/{{tag}}/{{installer}}">GitHub 备用下载<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a href="./{{tag}}/{{installer}}" download>备用下载</a>
+        <a href="{{repo}}/releases/download/{{tag}}/{{installer}}" aria-label="GitHub 备用下载">GitHub<svg aria-hidden="true"><use href="#arrow"/></svg></a>
       </div>
     </div>
   </header>
@@ -366,7 +367,7 @@
         <h2>在栖舟，打开你的项目</h2>
         <p>Windows x64 · 自备模型 API 密钥</p>
       </div>
-      <a class="cta" href="./{{tag}}/{{installer}}" download><svg aria-hidden="true"><use href="#windows"/></svg>下载 Windows 版</a>
+      <a class="cta" href="{{download}}" download><svg aria-hidden="true"><use href="#windows"/></svg>下载 Windows 版</a>
     </section>
   </main>
   <footer>

@@ -145,7 +145,10 @@ describe("PreferencesPanel", () => {
     const repository = "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou";
     await waitFor(() => expect(openUrl).toHaveBeenCalledWith(repository));
     expect(screen.getByRole("link", { name: "项目仓库" }).getAttribute("href")).toBe(repository);
-    expect(bundleConfig.plugins.updater.endpoints).toEqual([`${repository}/releases/latest/download/latest.json`]);
+    expect(bundleConfig.plugins.updater.endpoints).toEqual([
+      "https://xizhou-releases-1384503688.cos.ap-shanghai.myqcloud.com/latest.json",
+      `${repository}/releases/latest/download/latest.json`,
+    ]);
   });
 
   it("shows a quiet update notice and clears it when a manual check finds no update", async () => {
@@ -164,6 +167,7 @@ describe("PreferencesPanel", () => {
   });
   it.each([
     ['error sending request for url (https://github.com/example/latest.json)', true],
+    ['error sending request for url (https://example.cos.ap-shanghai.myqcloud.com/latest.json)', true],
     [new Error('operation timed out'), true],
     ['dns error: failed to lookup address', true],
     ['Signature verification failed', false],
@@ -174,7 +178,7 @@ describe("PreferencesPanel", () => {
     render(<PreferencesPanel {...panelProps()} initialSection="about" onSave={async () => undefined} />);
     fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent?.includes("代理/VPN")).toBe(network);
+    expect(alert.textContent?.includes("请检查网络后重试")).toBe(network);
     if (!network) expect(alert.textContent).toBe(String(error));
     vi.mocked(check).mockResolvedValueOnce(null);
     fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
@@ -190,7 +194,7 @@ describe("PreferencesPanel", () => {
     render(<PreferencesPanel {...panelProps()} initialSection="about" onSave={vi.fn()} />);
     fireEvent.click(screen.getByText("检查更新"));
     fireEvent.click(await screen.findByText("下载更新"));
-    expect((await screen.findByRole("alert")).textContent).toContain("代理/VPN");
+    expect((await screen.findByRole("alert")).textContent).toContain("请检查网络后重试");
     expect(invoke).toHaveBeenCalledWith("download_update", { rid: 4, onProgress: expect.anything() });
     expect(close).toHaveBeenCalledTimes(2);
     expect((screen.getByRole("button", { name: "检查更新" }) as HTMLButtonElement).disabled).toBe(false);

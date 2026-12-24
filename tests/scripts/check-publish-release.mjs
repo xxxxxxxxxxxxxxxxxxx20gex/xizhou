@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { Window } from "happy-dom";
 import { checkRefs, matchAssets, newer } from "../../scripts/publish-release.mjs";
-import { renderPage } from "../../site/release.mjs";
+import { downloadOrigin, releaseRepository, renderPage } from "../../site/release.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const head = "a".repeat(40);
@@ -28,12 +28,18 @@ test("The download page embeds its artwork but keeps downloads and demo media ve
     return bytes;
   });
   assert(!html.includes("{{"));
+  const config = JSON.parse(readFileSync(join(root, "src-tauri/tauri.conf.json")));
+  assert.equal(config.plugins.updater.endpoints[0], downloadOrigin + "/latest.json");
+  assert.equal(html.split('class="cta" href="' + downloadOrigin + "/" + tag + "/" + installer + '" download').length, 3);
   assert(html.includes('href="./' + tag + "/" + installer + '" download'));
   assert(html.includes(repo + "/releases/download/" + tag + "/" + installer));
   assert(html.includes('src="./' + tag + '/tour.mp4"'));
   assert(html.includes('data-sha256="' + sha256 + '"'));
   assert(!html.includes("Get-FileHash"));
   assert.throws(() => renderPage("{{unexpected}}", {}), /Unknown site field/);
+  assert.equal(releaseRepository(config), "xxxxxxxxxxxxxxxxxxx20gex/xizhou");
+  config.plugins.updater.endpoints.reverse();
+  assert.throws(() => releaseRepository(config), /mirror differ/);
 });
 
 test("The tour ignores interrupted playback but offers a fallback for an unavailable video", async (t) => {
@@ -97,10 +103,12 @@ async function scenario(t) {
   const source = readFileSync(join(root, "scripts/publish-release.mjs"), "utf8");
   put("scripts/publish-release.mjs", source.replace('from "node:child_process"', 'from "./mock.mjs"'));
   put("scripts/mock.mjs", "export const execFileSync = (...args) => globalThis.releaseStub(...args);");
+  const publisher = join(directory, "publisher.mjs");
+  put("publisher.mjs", "");
   put("site/release.mjs", readFileSync(join(root, "site/release.mjs")));
   put("scripts/check-release-inputs.mjs", readFileSync(join(root, "scripts/check-release-inputs.mjs")));
   put("src-tauri/tauri.conf.json", json({ version: "1.0.0", plugins: { updater: {
-    endpoints: ["https://github.com/example/client/releases/latest/download/latest.json"],
+    endpoints: [downloadOrigin + "/latest.json", "https://github.com/example/client/releases/latest/download/latest.json"],
   } } }));
   put("package.json", json({ version: "1.0.0" }));
   put("src-tauri/Cargo.toml", 'version = "1.0.0"');
@@ -116,7 +124,10 @@ async function scenario(t) {
     const cmd = args.join(" ");
     calls.push(cmd);
     if (program === "git") {
-      if (args[0] === "config") return args.at(-1) === "xizhou.siteRepository" ? "example/site" : "";
+      if (args[0] === "config") {
+        if (args.at(-1) === "xizhou.mirrorPublisher") return publisher;
+        return args.at(-1) === "xizhou.siteRepository" ? "example/site" : "";
+      }
       if (args[0] === "rev-parse") return head;
       if (args[0] === "branch") return "main";
       if (args[0] === "status") return "";
@@ -136,11 +147,27 @@ async function scenario(t) {
       }
       return "";
     }
+    if (args[0] === publisher) {
+      const request = JSON.parse(options.input);
+      assert.equal(request.tag, tag);
+      assert.equal(request.origin, downloadOrigin);
+      if (args[1] === "check") {
+        assert.equal(request.assets, undefined);
+        if (state.noAccess) throw new Error("Mirror disabled");
+        return "";
+      }
+      assert.equal(args[1], "sync");
+      assert(state.published);
+      assert.deepEqual(request.assets, assets);
+      if (state.mirrorFailure) throw new Error("Mirror upload failed");
+      state.mirrored = true;
+      return "";
+    }
     if (program === process.execPath) return json({ installer, sha256: sha(installer) });
     assert.equal(program, "gh");
     if (args[0] === "api") {
       if (args[1].endsWith("/dispatches")) {
-        assert(state.published);
+        assert(state.published && state.mirrored);
         assert.deepEqual(JSON.parse(options.input), { ref: "main", inputs: { tag }, return_run_details: true });
         return json({ workflow_run_id: 456, html_url: "https://github.com/example/site/actions/runs/456" });
       }
@@ -193,6 +220,23 @@ test("Missing production configuration stops before packaging or publishing", as
   state.secretNames.pop();
   await assert.rejects(publish([]), /Missing production secret SITE_KNOWN_HOSTS/);
   assert(!state.refs && !state.published && !state.calls.some(c => c.includes("package-release.ps1")));
+});
+
+test("Mirror preflight is read-only and a mirror failure can resume before the site switches", async t => {
+  const { publish, state, events } = await scenario(t);
+  state.noAccess = true;
+  await assert.rejects(publish([]), /Mirror disabled/);
+  assert(!state.refs && !state.published && !state.calls.some(c => c.includes("package-release.ps1")));
+  state.noAccess = false;
+  state.mirrorFailure = true;
+  await assert.rejects(publish([]), /Mirror upload failed/);
+  assert(state.published && !state.mirrored && !state.calls.some(c => c.includes("/dispatches")));
+  assert(events().some(e => e.step === "sync_mirror"));
+  state.mirrorFailure = false;
+  await publish(["--sync-only"]);
+  assert(state.mirrored);
+  assert.equal(state.calls.filter(c => c.startsWith("release edit ")).length, 1);
+  assert.equal(state.calls.filter(c => c.includes("package-release.ps1")).length, 1);
 });
 
 test("Dry check has no side effects, a failed site can retry without signing or publishing again", async t => {

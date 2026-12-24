@@ -30,7 +30,7 @@ function updateError(error: unknown) {
   const message = errorMessage(error);
   const network = /error sending request|\b(?:connection (?:refused|reset|closed)|dns error|failed to lookup address|network is unreachable|network request failed|failed to fetch|timed?\s*out|timeout)\b/i.test(message);
   return network
-    ? "无法连接 GitHub 更新服务或下载超时，请检查网络。如当前网络无法访问 GitHub，可开启代理/VPN 后重试。"
+    ? "更新连接失败或超时，请检查网络后重试。"
     : message || "更新失败，请重试。";
 }
 

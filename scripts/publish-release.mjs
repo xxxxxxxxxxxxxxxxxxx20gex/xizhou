@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
-import { fileDigest } from "../site/release.mjs";
+import { downloadOrigin, fileDigest, releaseRepository } from "../site/release.mjs";
 import { checkContent } from "./check-release-inputs.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -56,12 +56,17 @@ export async function publish(argv) {
   const version = config.version;
   assert.match(version, /^\d+\.\d+\.\d+$/);
   const tag = "v" + version;
-  const [, repo] = config.plugins.updater.endpoints[0].match(
-    /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/latest\/download\/latest\.json$/) ?? [];
-  assert(repo, "Expected the GitHub updater endpoint");
+  const repo = releaseRepository(config);
   const local = name => git("config", "--local", "--default", "", "--get", name);
   const site = process.env.XIZHOU_SITE_REPOSITORY || local("xizhou.siteRepository");
   assert(/^[\w.-]+\/[\w.-]+$/.test(site), "Set xizhou.siteRepository in the local Git config first");
+  const publisher = local("xizhou.mirrorPublisher");
+  assert(isAbsolute(publisher) && existsSync(publisher), "Set xizhou.mirrorPublisher to the local mirror publisher");
+  // The release host owns cloud access. Only public release metadata crosses this boundary.
+  const mirror = assets => run(process.execPath, [publisher, assets ? "sync" : "check"], {
+    input: JSON.stringify({ repo, tag, origin: downloadOrigin, assets: assets?.map(({ name, digest }) => ({ name, digest })) }),
+    timeout: assets ? 900000 : 45000, stdio: ["pipe", "inherit", "inherit"],
+  });
   const proxy = local("http.proxy");
   const env = { ...process.env, GH_PROMPT_DISABLED: "1", GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "Never",
     ...(proxy ? { HTTPS_PROXY: proxy } : {}) };
@@ -98,6 +103,8 @@ export async function publish(argv) {
     const releaseInfo = (...args) => JSON.parse(gh(["release", "view", ...args, "--repo", repo,
       "--json", "tagName,isDraft,isPrerelease,assets,url"]));
     const latest = releaseInfo();
+    if (!values["sync-only"]) mirror();
+    let release = latest;
     if (values["sync-only"]) {
       assert.equal(latest.tagName, tag, "Only the current Latest can be synchronized");
       record("reuse_latest", { url: latest.url });
@@ -180,11 +187,14 @@ export async function publish(argv) {
       assert(newer(tag, releaseInfo().tagName), "Latest changed during preparation");
       record("publish_verified_draft", { url: draft.url });
       gh(["release", "edit", tag, "--repo", repo, "--verify-tag", "--draft=false", "--latest"]);
-      const current = releaseInfo();
-      assert.equal(current.tagName, tag);
-      matchAssets(current.assets, digests);
-      record("published", { url: current.url });
+      release = releaseInfo();
+      assert.equal(release.tagName, tag);
+      matchAssets(release.assets, digests);
+      record("published", { url: release.url });
     }
+    record("sync_mirror");
+    mirror(release.assets);
+    record("mirror_verified", { origin: downloadOrigin });
     record("dispatch_site");
     const { workflow_run_id: id, html_url: url } = api(workflow + "/dispatches",
       { ref: "main", inputs: { tag }, return_run_details: true });

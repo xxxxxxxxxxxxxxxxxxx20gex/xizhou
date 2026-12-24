@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { fileDigest, renderPage } from "../site/release.mjs";
+import { fileDigest, releaseRepository, renderPage } from "../site/release.mjs";
 import { once } from "node:events";
 import { copyFileSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -14,9 +14,7 @@ const { values } = parseArgs({ options: {
 assert(!(values.check && values.publish), "Choose either --check or --publish");
 if (values.publish != null) assert.match(values.publish, /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/, "Expected an SSH host alias");
 const config = JSON.parse(readFileSync(join(root, "src-tauri/tauri.conf.json"), "utf8"));
-const endpoint = config.plugins.updater.endpoints[0];
-const [, project] = endpoint.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/latest\/download\/latest\.json$/) ?? [];
-assert(project, "Expected the GitHub updater endpoint");
+const project = releaseRepository(config);
 const repo = "https://github.com/" + project;
 const folder = resolve(values.assets ?? join(root, "release-artifacts/v" + config.version));
 const output = join(root, "release-artifacts/site");
