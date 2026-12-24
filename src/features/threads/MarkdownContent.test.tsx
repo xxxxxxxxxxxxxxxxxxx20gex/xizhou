@@ -1,12 +1,98 @@
 // @vitest-environment happy-dom
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { fireEvent, render, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { MarkdownContent, markdownLinkTarget } from "./MarkdownContent";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ConversationText } from "./ConversationLink";
+import { MarkdownContent } from "./MarkdownContent";
+import { markdownLinkTarget } from "./conversationLinks";
 
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 
+afterEach(cleanup);
+
 describe("MarkdownContent links", () => {
+  it("separates Chinese punctuation, bare addresses and adjacent Markdown", async () => {
+    const view = render(<MarkdownContent>{"请看https://example.com/a_b?x=1&y=2，详情见[说明](#说明)。\n\n## 说明\n\nwww.example.org、邮箱 hi@example.net 和 localhost:5173/preview。"}</MarkdownContent>);
+    const links = view.getAllByRole("link");
+    expect(links.map(link => link.getAttribute("href"))).toEqual([
+      "https://example.com/a_b?x=1&y=2", "#%E8%AF%B4%E6%98%8E", "https://www.example.org", "mailto:hi@example.net", "http://localhost:5173/preview",
+    ]);
+    fireEvent.click(links[0]);
+    await waitFor(() => expect(openUrl).toHaveBeenCalledWith("https://example.com/a_b?x=1&y=2"));
+  });
+
+  it("opens line references and standalone inline paths without linkifying commands or fenced code", () => {
+    const onOpenPath = vi.fn();
+    const view = render(<MarkdownContent onOpenPath={onOpenPath}>{[
+      "src/main.ts:12:3 、 `C:\\demo\\测试 文档.md#使用说明` ，`README.md:8`，`cat src/main.ts`。",
+      "```sh", "https://example.org/file.js", "```",
+    ].join("\n")}</MarkdownContent>);
+    expect(view.container.querySelector("pre a")).toBeNull();
+    view.getAllByRole("link").forEach(link => fireEvent.click(link));
+    expect(onOpenPath.mock.calls).toEqual([["src/main.ts", "L12"], ["C:\\demo\\测试 文档.md", "使用说明"], ["README.md", "L8"]]);
+  });
+
+  it("keeps markup characters inside addresses without changing commands or explicit links", () => {
+    const view = render(<MarkdownContent>{[
+      "https://example.org/path/_foo_/a，链接 https://example.org/a~b~c。",
+      "请看src/App.tsx:23，目录：docs/ 或 `docs/api/`，参考example.com、邮箱hi@example.org。",
+      "`1/2` `text/html` `feat/links` `./tools/test.exe --help`",
+      "[文档](https://example.org/_title_/)",
+      "```", "https://example.org/_fenced_/", "```",
+    ].join("\n")}</MarkdownContent>);
+    expect(view.getAllByRole("link").map(a => a.getAttribute("href"))).toEqual([
+      "https://example.org/path/_foo_/a", "https://example.org/a~b~c", "src/App.tsx:23", "docs/", "docs/api/",
+      "https://example.com", "mailto:hi@example.org", "https://example.org/_title_/",
+    ]);
+    expect(view.container.querySelector("pre code")?.textContent).toContain("https://example.org/_fenced_/");
+  });
+
+  it("keeps surrounding emphasis and Chinese instructions outside the target", () => {
+    const text = "**https://example.org**、~~https://example.org/~user~~，打开说明.md 或 `打开说明.md`。";
+    const view = render(<ConversationText>{text}</ConversationText>);
+    expect(view.container.textContent).toBe(text);
+    expect(view.getAllByRole("link").map(a => a.getAttribute("href"))).toEqual([
+      "https://example.org", "https://example.org/~user", "说明.md", "打开说明.md",
+    ]);
+  });
+
+  it("links addresses in tool output verbatim, leaving the command syntax and filenames alone", () => {
+    const text = 'log: [open](http://localhost:5173) {"target":"https://example.org/data"} src/code.ts';
+    const view = render(<pre><ConversationText verbatim>{text}</ConversationText></pre>);
+    expect(view.container.textContent).toBe(text);
+    expect(view.getAllByRole("link").map(a => a.getAttribute("href"))).toEqual(["http://localhost:5173", "https://example.org/data"]);
+  });
+
+  it("scopes headings and duplicate slugs to the current reply and reports missing links", async () => {
+    const onOpenError = vi.fn();
+    const view = render(<MarkdownContent onOpenError={onOpenError}>{"[下一节](#安装-1) · [失效](#无此标题)\n\n## 安装\n\n## 安装"}</MarkdownContent>);
+    const second = view.getAllByRole("heading")[1];
+    second.scrollIntoView = vi.fn();
+    fireEvent.click(view.getByText("下一节"));
+    expect(document.activeElement).toBe(second);
+    expect(second.scrollIntoView).toHaveBeenCalledWith({ block: "center" });
+    fireEvent.click(view.getByText("失效"));
+    await waitFor(() => expect(onOpenError).toHaveBeenCalledWith("没有找到对应的章节"));
+  });
+
+  it("keeps user text literal around links and excludes pasted commands and code blocks", () => {
+    const view = render(<ConversationText>{[
+      "**原文** [**指南**](docs/help.md) 参考 `src/main.ts`, `echo https://example.com`",
+      "~~~", "https://example.org", "~~~", "查看https://example.net/test(foo)。",
+    ].join("\n")}</ConversationText>);
+    expect(view.container.textContent).toContain("**原文** 指南");
+    expect(view.getAllByRole("link").map(a => a.getAttribute("href"))).toEqual(["docs/help.md", "src/main.ts", "https://example.net/test(foo)"]);
+  });
+
+  it("decodes file names separately from anchors and rejects unregistered schemes", () => {
+    expect(markdownLinkTarget("file://server/share/test%23file.pdf")).toEqual({ type: "localPath", value: "\\\\server\\share\\test#file.pdf" });
+    expect(markdownLinkTarget("xizhou://threads/abc-123")).toEqual({ type: "thread", value: "abc-123" });
+    expect(markdownLinkTarget("tel:+123")).toEqual({ type: "external", value: "tel:+123" });
+    for (const value of ["javascript:123", "javascript:alert(1)", "data:text/html,test", "unknown://host", "codex://settings"]) {
+      expect(markdownLinkTarget(value)).toBeNull();
+    }
+  });
+
   it("renders local image syntax as a file link without loading a browser image", async () => {
     const onOpenPath = vi.fn();
     const view = render(<MarkdownContent onOpenPath={onOpenPath}>{"![沙滩写实人物](/D:/output/image-1.png)"}</MarkdownContent>);
@@ -54,7 +140,7 @@ describe("MarkdownContent links", () => {
     fireEvent.click(view.getByRole("link", { name: "App" }));
     fireEvent.click(view.getByRole("link", { name: "Readme" }));
 
-    await waitFor(() => expect(onOpenPath).toHaveBeenNthCalledWith(1, "C:/work/src/App.tsx"));
+    await waitFor(() => expect(onOpenPath).toHaveBeenNthCalledWith(1, "C:/work/src/App.tsx", "L12"));
     expect(onOpenPath).toHaveBeenNthCalledWith(2, "docs/README.md");
   });
 
@@ -63,7 +149,7 @@ describe("MarkdownContent links", () => {
     expect(markdownLinkTarget("javascript:alert(1)")).toBeNull();
     expect(markdownLinkTarget("file:///C:/work/My%20File.md#L8")).toEqual({
       type: "localPath",
-      value: "C:/work/My File.md",
+      value: "C:/work/My File.md", anchor: "L8",
     });
   });
 

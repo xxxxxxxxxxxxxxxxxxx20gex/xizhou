@@ -2,8 +2,8 @@
 
 - 模块职责：将主会话和侧聊的消息、计划、工具、命令与错误组织为多轮时间线。
 - 当前状态：[时间线](../../src/features/threads/ConversationTimeline.tsx)按需加载历史、回复与命令输出，浏览旧页时可返回最新。
-- 最近变更：主对话与侧聊在本轮开头显示处理计时，末尾显示生成状态。异步问题确认后合并为一条右侧问答气泡。
-- 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
+- 最近变更：主对话和侧聊的提问、回复、计划及过程说明共用链接跳转，回复附件可点文件名打开。
+- 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`ConversationLink`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
 - 最后更新：2026-12-24
 
 ## 历史读取与定位
@@ -37,9 +37,11 @@
 
 - 首个活动组全部为上下文压缩且紧接用户消息时，先展示用户消息，不依赖 `clientId` 判断。推理、工具和中途引导保持原顺序。
 - 主会话和侧聊共用 [Core 展示判定](../../src/features/threads/agentMessagePresentation.ts)。`show` 允许正文；`hide`、`block` 或已标记但无展示指令时，界面显示替代文案。此规则收到结构化标记后才生效，不是流式预审。
+- [识别规则](../../src/features/threads/conversationLinks.ts)覆盖 Markdown、普通文字中的网址和常见文件名，以及单独放在行内代码里的地址或路径。命令和围栏代码保留原文，展开的命令输出及工具结果只为显式地址添加跳转。用户消息只替换链接的显示，复制、编辑和历史仍使用原始内容。
+- [链接跳转](../../src/features/threads/ConversationLink.tsx)将网页、邮件和电话交给系统，`#标题` 在本条回复内定位。`codex://threads/<id>` 和 `xizhou://threads/<id>` 复用主会话返回入口，沿用项目可见范围。文件和目录按[工作区规则](workspace-thread-status.md#项目文件与工作台事件)打开。
 - `normalizeFileCitations` 将合法的 `:codex-file-citation{path="绝对路径" purpose="output|source"}` 转为链接，不改历史、代码块、行内代码或既有链接。无效指令保留文字，非法协议不打开。图片语法显示文字链接，不让浏览器直接加载磁盘路径。
-- [回复附件](../../src/features/threads/TurnResourceOutputs.tsx)先处理文件引用指令。无链接标记时跳过额外的 Markdown 解析，仍识别行内代码里的 Markdown 路径并去掉行列号。
-- 完成回合的本地图片、Markdown、PDF 和表格经 `fs/getMetadata` 核实后进入回复附件。按规范化路径跨回复和过程去重，不合并不同路径的原图与预览。时间线内同一路径只共享在途请求；本地缩略图靠近视口才读取，远离后释放预览，过程资源折叠为文件行。本地 Markdown 在文件面板查看，外部 URL 交给浏览器。另见[文件变更摘要](diff-status.md)。
+- [回复附件](../../src/features/threads/TurnResourceOutputs.tsx)先处理文件引用指令。没有方括号或尖括号时跳过附件收集的额外 Markdown 解析，仍识别行内代码里的 Markdown 路径并去掉行列号。
+- 完成回合的本地图片、Markdown、PDF 和表格经 `fs/getMetadata` 核实后进入回复附件。按规范化路径跨回复和过程去重，不合并不同路径的原图与预览。时间线内同一路径只共享在途请求；本地缩略图靠近视口才读取，远离后释放预览，过程资源折叠为文件行。另见[文件变更摘要](diff-status.md)。
 - 主会话和侧聊共用[消息组件](../../src/features/threads/ConversationTurn.tsx)。鼠标移入提问或回复时，只显示该条消息的时间和操作，移出后隐藏并保留行高。操作获得键盘焦点时显示。无悬停能力的设备直接显示。生成中、等待处理和尚未确认接收等状态始终可见。计时独立于命令组，后续命令不会把「正在处理」移到正文下方。「生成中」位于命令和文件变更之后。若仅恢复到未结束的历史记录，尚未确认任务运行，保留正文，暂不显示处理结果或生成状态。
 - 日期、分钟和操作同排，悬停时间可看秒数。有过程时只在过程区显示回合耗时，无过程时随回答时间显示。折叠摘要保留实际执行动作，没有动作和计时数据时显示“查看过程”。消息和表格复制均在原位反馈，失败可重试。
 - [文件变更摘要](diff-status.md)直接统计结构化变更，沿用当前文件打开和定位入口。

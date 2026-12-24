@@ -1,12 +1,14 @@
+import { ConversationLinkContext } from "./ConversationLink";
+import { errorMessage } from "../../shared/errors";
 import { normalizeFileCitations } from "./fileCitations";
 import { FileSearch, FileSpreadsheet, FileText, FolderOpen, Image as ImageIcon } from "lucide-react";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import { ImageAttachmentPreview } from "../attachments/AttachmentGallery";
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
-import { localResourcePath, markdownLinkTarget } from "./MarkdownContent";
+import { localResourcePath, markdownLinkTarget, remarkConversationLinks } from "./conversationLinks";
 
 interface Props {
   items: ThreadItem[];
@@ -40,7 +42,7 @@ function resourceKind(path: string): "image" | "pdf" | "spreadsheet" | "document
   return null;
 }
 
-const parser = unified().use(remarkParse).use(remarkGfm);
+const parser = unified().use(remarkParse).use(remarkGfm).use(remarkConversationLinks);
 
 function replyPaths(items: ThreadItem[]) {
   const result: string[] = [];
@@ -111,6 +113,11 @@ export function TurnResourceOutputs(props: Props) {
 }
 
 function ResourceList({ resources, title, compact = false, readFile, onOpenPath, onOpenInExplorer }: Omit<Props, "items"> & { resources: string[]; title: string; compact?: boolean }) {
+  const { onOpenError } = useContext(ConversationLinkContext);
+  async function open(path: string, action: Props["onOpenPath"]) {
+    try { await action?.(path); }
+    catch (error) { onOpenError?.(errorMessage(error)); }
+  }
   const images: string[] = [];
   const files: string[] = [];
   resources.forEach((path) => {
@@ -123,14 +130,18 @@ function ResourceList({ resources, title, compact = false, readFile, onOpenPath,
     {images.length > 0 && <div className="turn-resource-images">
       {images.map((path) => readFile && /^(?:[a-z]:[\\/]|\\\\|\/)/i.test(path)
         ? <ImageAttachmentPreview key={path} path={path} name={baseName(path)} readFile={readFile} onOpenPath={onOpenPath} onOpenInExplorer={onOpenInExplorer} />
-        : <button type="button" className="attachment-file-preview" data-local-path={path} key={path} onClick={() => void onOpenPath?.(path)} disabled={!onOpenPath}><ImageIcon aria-hidden="true" />{baseName(path)}</button>)}
+        : <button type="button" className="attachment-file-preview" data-local-path={path} key={path} onClick={() => void open(path, onOpenPath)} disabled={!onOpenPath}><ImageIcon aria-hidden="true" />{baseName(path)}</button>)}
     </div>}
     {files.length > 0 && <ul className="turn-resource-files">
       {files.map((path) => <li key={path} data-local-path={path}>
-        {isImagePath(path) ? <ImageIcon aria-hidden="true" /> : resourceKind(path) === "spreadsheet" ? <FileSpreadsheet aria-hidden="true" /> : <FileText aria-hidden="true" />}<code title={path}>{baseName(path)}</code><small title={path}>{path}</small>
+        {isImagePath(path) ? <ImageIcon aria-hidden="true" /> : resourceKind(path) === "spreadsheet" ? <FileSpreadsheet aria-hidden="true" /> : <FileText aria-hidden="true" />}
+        <code title={path}>{onOpenPath
+          ? <a className="conversation-link" href="#" onClick={event => { event.preventDefault(); void open(path, onOpenPath); }}>{baseName(path)}</a>
+          : baseName(path)}</code>
+        <small title={path}>{path}</small>
         {(onOpenPath || onOpenInExplorer) && <div className="turn-resource-file-actions">
-          {onOpenPath && <button type="button" onClick={() => void onOpenPath(path)} title="打开文件" aria-label={`打开 ${path}`}><FileSearch aria-hidden="true" /></button>}
-          {onOpenInExplorer && <button type="button" onClick={() => void onOpenInExplorer(path)} title="在资源管理器中显示" aria-label={`在资源管理器中显示 ${path}`}><FolderOpen aria-hidden="true" /></button>}
+          {onOpenPath && <button type="button" onClick={() => void open(path, onOpenPath)} title="打开文件" aria-label={`打开 ${path}`}><FileSearch aria-hidden="true" /></button>}
+          {onOpenInExplorer && <button type="button" onClick={() => void open(path, onOpenInExplorer)} title="在资源管理器中显示" aria-label={`在资源管理器中显示 ${path}`}><FolderOpen aria-hidden="true" /></button>}
         </div>}
       </li>)}
     </ul>}

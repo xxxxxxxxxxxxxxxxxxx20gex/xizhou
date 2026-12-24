@@ -17,7 +17,7 @@ export function useTaskReturn(options: Options) {
   const latest = useRef(options);
   latest.current = options;
 
-  const open = useCallback(async (threadId: string, { requestId, markAsRead }: { requestId?: JsonRpcId; markAsRead?: boolean } = {}) => {
+  const open = useCallback(async (threadId: string, { requestId, markAsRead, reportFailure = true }: { requestId?: JsonRpcId; markAsRead?: boolean; reportFailure?: boolean } = {}) => {
     const { session, positions, report, showConversation } = latest.current;
     const home = session.codexHome;
     if (!home) return false;
@@ -31,7 +31,7 @@ export function useTaskReturn(options: Options) {
     });
     if (home !== latest.current.session.codexHome) return false;
     if (!opened) {
-      report("无法返回该任务，请检查会话是否可见，或稍后从历史记录打开。");
+      if (reportFailure) report("无法返回该任务，请检查会话是否可见，或稍后从历史记录打开。");
       return false;
     }
     if (session.historyArchived) session.showArchivedHistory(false);

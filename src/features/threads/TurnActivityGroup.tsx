@@ -16,8 +16,6 @@ interface Props {
   mcpProgressByItemId: Record<string, McpToolCallProgressNotification>;
   processEvents?: ThreadProcessEvent[];
   readFile?: (path: string) => Promise<string>;
-  onOpenPath?: (path: string) => void | Promise<void>;
-  onOpenError?: (message: string) => void;
 }
 
 interface StatusProps {
@@ -49,7 +47,7 @@ export function TurnWorkStatus({ active, startedAt, durationMs, retryingMessage 
   );
 }
 
-export function TurnActivityGroup({ items, active, turnId, activeItemTurnIds, mcpProgressByItemId, processEvents = [], readFile, onOpenPath, onOpenError }: Props) {
+export function TurnActivityGroup({ items, active, turnId, activeItemTurnIds, mcpProgressByItemId, processEvents = [], readFile }: Props) {
   const activeItem = [...items].reverse().find((item) => activeItemTurnIds[item.id] === turnId);
   const activeProgress = activeItem ? mcpProgressByItemId[activeItem.id]?.message : null;
   const activityBlocks: Array<ThreadItem | { type: "commandDrawer"; items: Extract<ThreadItem, { type: "commandExecution" }>[] }> = [];
@@ -75,7 +73,7 @@ export function TurnActivityGroup({ items, active, turnId, activeItemTurnIds, mc
           <CommandDrawer items={item.items} key={`command-drawer:${item.items[0].id}`} />
         ) : item.type === "agentMessage" ? (
           <div key={item.id} data-message-id={item.id}>
-            <MarkdownContent className="turn-commentary" onOpenPath={onOpenPath} onOpenError={onOpenError}>{item.text}</MarkdownContent>
+            <MarkdownContent className="turn-commentary">{item.text}</MarkdownContent>
           </div>
         ) : (
           <TurnActivityItem item={item} key={item.id} readFile={readFile} />

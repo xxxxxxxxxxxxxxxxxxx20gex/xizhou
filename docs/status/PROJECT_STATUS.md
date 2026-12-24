@@ -18,7 +18,7 @@
 | --- | --- |
 | 执行与连接 | React 经 Tauri 的 stdio JSON-RPC 连接唯一核心 `codex app-server`。[收起和再启动](ui-shell-status.md#窗口与设置)保留原进程。主动退出和更新安装共用[清理流程](runtime-status.md)。 |
 | 模型与渠道 | [激活渠道](model-config-status.md)提供候选，[协议适配](../model-protocols.md)决定请求路径和参数。已发送会话沿用原协议，跨协议手动新建。切换渠道或模型不重置[权限](approvals-status.md)。 |
-| 主会话与侧聊 | [项目与线程](workspace-thread-status.md)负责本地阅读、按需恢复和队列。[时间线](timeline-status.md)处理消息、审批与[变更](diff-status.md)。[侧聊](side-chat-status.md)独立保留临时上下文。[后台提醒](ui-shell-status.md#后台任务提醒)按会话定位。 |
+| 主会话与侧聊 | [项目与线程](workspace-thread-status.md)负责本地阅读、按需恢复和队列。[时间线](timeline-status.md)处理消息、链接跳转、审批与[变更](diff-status.md)。[侧聊](side-chat-status.md)独立保留临时上下文。[后台提醒](ui-shell-status.md#后台任务提醒)按会话定位。 |
 | 数据与扩展 | [数据目录](runtime-status.md)独立于官方 Codex，[凭据](credentials-status.md)与普通配置分开。[插件包与技能](agent-capabilities-status.md)按回合选择，[服务启动与授权](mcp-status.md)单独管理。[内置 UI 插件](../plugin-development.md)随应用编译，宿主提供智能体连接，业务工具由插件定义。 |
 
 ## 项目级风险
@@ -38,5 +38,5 @@
 
 ## 完整验证基线
 
-- 2026-12-24，工作区以 `VITEST_MAX_WORKERS=2` 通过 `pnpm test:quality`，包含 120 个文件共 1114 项 Vitest、34 项高德离线、126 项 Rust（另 3 项按需运行）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
+- 2026-12-24，工作区以 `VITEST_MAX_WORKERS=4` 通过 `pnpm test:quality`，包含 120 个文件共 1130 项 Vitest、34 项高德离线、129 项 Rust（另 3 项按需运行）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。

@@ -39,6 +39,27 @@ function fakeChat(overrides: Partial<SideChat> = {}) {
 }
 
 describe("SideChatPanel", () => {
+  it("opens references from either speaker and keeps link errors and drafts in the side chat", async () => {
+    const turn = fakeTurn("completed");
+    turn.items.push(
+      { type: "userMessage", id: "u", clientId: null, content: [{ type: "text", text: "查看 docs/index.md:2", text_elements: [] }] },
+      { type: "agentMessage", id: "a", text: "[代码](src/app.ts#L3) · [会话](codex://threads/abc-123)", phase: "final_answer", moderation: null, memoryCitation: null, delivery: null, questions: null },
+    );
+    const chat = fakeChat({ draft: "未发送", turns: [turn] });
+    const onOpenPath = vi.fn();
+    const onOpenThread = vi.fn(async () => false);
+    render(<SideChatPanel chat={chat} loadModels={loadModels} maximized onToggleMaximize={vi.fn()} onClose={vi.fn()}
+      onOpenPath={onOpenPath} onOpenThread={onOpenThread} />);
+    fireEvent.click(screen.getByRole("link", { name: "docs/index.md:2" }));
+    fireEvent.click(screen.getByRole("link", { name: "代码" }));
+    expect(onOpenPath.mock.calls).toEqual([["docs/index.md", "L2"], ["src/app.ts", "L3"]]);
+    fireEvent.click(screen.getByRole("link", { name: "会话" }));
+    expect(onOpenThread).toHaveBeenCalledWith("abc-123");
+    expect((await screen.findByRole("alert")).textContent).toContain("无法打开该会话");
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("未发送");
+    expect(chat.sendDraft).not.toHaveBeenCalled();
+  });
+
   it("selects a local model or follows the main chat without submitting a draft", async () => {
     const chat = fakeChat({ draft: "保留这条" });
     render(<SideChatPanel chat={chat} loadModels={loadModels} maximized={false} onToggleMaximize={vi.fn()} onClose={vi.fn()} />);

@@ -1,3 +1,4 @@
+import { headingIndex } from "../../shared/headingAnchor";
 import { PdfPreview } from "./PdfPreview";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
@@ -32,7 +33,7 @@ import { AttachmentPreviewDialog } from "../attachments/AttachmentGallery";
 
 interface Props {
   rootPath: string;
-  initialFilePath?: string | null;
+  initialFile?: { path: string; anchor?: string } | null;
   onClose: () => void;
   readDirectory: (path: string) => Promise<FsReadDirectoryEntry[]>;
   readFile: (path: string) => Promise<string>;
@@ -65,7 +66,7 @@ function pathsAffectFile(changedPaths: string[], filePath: string) {
   });
 }
 
-export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, readDirectory, readFile, watchPath, maximized, onToggleMaximize, onAddToConversation, onRevealPath }: Props) {
+export function WorkspaceExplorer({ rootPath, initialFile, onClose, readDirectory, readFile, watchPath, maximized, onToggleMaximize, onAddToConversation, onRevealPath }: Props) {
   const [menu, setMenu] = useState<{ path: string; directory: boolean; x: number; y: number; anchor: HTMLElement } | null>(null);
   const [actionError, setActionError] = useState("");
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -102,6 +103,9 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
   const [previewError, setPreviewError] = useState("");
   const [watchError, setWatchError] = useState("");
   const treeScrollRef = useRef<HTMLDivElement>(null);
+  const targetLine = useRef<HTMLSpanElement>(null);
+  const [activeLine, setActiveLine] = useState<number | null>(null);
+  useEffect(() => { targetLine.current?.scrollIntoView({ block: "center" }); }, [activeLine, preview]);
   const [treeWidth, setTreeWidth] = useState(220);
   const treeResizingRef = useRef(false);
   const treeResizeBoundsRef = useRef<DOMRect | null>(null);
@@ -128,6 +132,7 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
       entries.sort((left, right) => Number(right.isDirectory) - Number(left.isDirectory)
         || left.fileName.localeCompare(right.fileName));
       setDirectories((current) => ({ ...current, [path]: { entries, loading: false, error: "" } }));
+      return entries;
     } catch (error) {
       if (requests.get(path) !== request) return;
       setDirectories((current) => ({
@@ -139,14 +144,24 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
     }
   }, [readDirectory]);
 
-  const loadPreview = useCallback(async (path: string) => {
+  const loadPreview = useCallback(async (path: string, anchor?: string) => {
     const requestId = ++previewRequestRef.current;
+    setActiveLine(null);
     setPreview(null);
     setPreviewLoading(true);
     setPreviewError("");
     try {
       const dataBase64 = await readFile(path);
-      if (previewRequestRef.current === requestId) setPreview(decodeFilePreview(path, dataBase64));
+      if (previewRequestRef.current !== requestId) return;
+      const content = decodeFilePreview(path, dataBase64);
+      setPreview(content);
+      if (content.kind === "text" && anchor) {
+        const lines = content.content.split("\n");
+        const line = /^L(\d+)(?:C\d+)?(?:-L?\d+)?$/i.exec(anchor);
+        const index = line ? Number(line[1]) - 1 : headingIndex(lines.map(value => /^#{1,6}\s+(.+)$/.exec(value)?.[1] ?? ""), anchor);
+        if (index >= 0 && index < lines.length) setActiveLine(index);
+        else setActionError("预览中未找到指定位置");
+      }
     } catch (error) {
       if (previewRequestRef.current === requestId) setPreviewError(errorMessage(error));
     } finally {
@@ -154,10 +169,11 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
     }
   }, [readFile]);
 
-  const selectFile = useCallback((path: string) => {
+  const selectFile = useCallback((path: string, anchor?: string) => {
     selectedPathRef.current = path;
     setSelectedPath(path);
-    void loadPreview(path);
+    setActionError("");
+    void loadPreview(path, anchor);
   }, [loadPreview]);
 
   useEffect(() => {
@@ -168,12 +184,14 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
     setDirectories({});
     setFilter("");
     setSelectedPath(null);
+    setActiveLine(null);
     setPreview(null);
     setPreviewLoading(false);
     setPreviewError("");
     setWatchError("");
     setMenu(null);
     setActionError("");
+    const initialFilePath = initialFile?.path;
     const relativeParts = initialFilePath && isPathWithinRoot(rootPath, initialFilePath)
       ? projectRelativePath(rootPath, initialFilePath).split(/[\\/]/).filter(Boolean)
       : [];
@@ -181,22 +199,38 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
       paths.push(joinProjectPath(paths[paths.length - 1] ?? rootPath, part));
       return paths;
     }, []);
-    setExpanded(new Set([rootPath, ...parentDirectories]));
-    void Promise.all([rootPath, ...parentDirectories].map(loadDirectory));
-    if (initialFilePath) selectFile(initialFilePath);
+    const folders = [rootPath, ...parentDirectories];
+    setExpanded(new Set(folders));
+    const reads = folders.map(loadDirectory);
+    if (initialFilePath && normalizedPath(initialFilePath) !== normalizedPath(rootPath)) {
+      // Reuse the parent listing already requested for the tree. Do not read a directory as a file.
+      if (relativeParts.length && !initialFile?.anchor) {
+        const request = previewRequestRef.current;
+        void reads[reads.length - 1].then(entries => {
+          if (previewRequestRef.current !== request) return;
+          const name = relativeParts[relativeParts.length - 1].toLowerCase();
+          const folder = entries?.find(entry => entry.isDirectory && entry.fileName.toLowerCase() === name);
+          if (!folder) return selectFile(initialFilePath);
+          const path = joinProjectPath(folders[folders.length - 1], folder.fileName);
+          setExpanded(current => new Set(current).add(path));
+          void loadDirectory(path);
+        });
+      } else selectFile(initialFilePath, initialFile?.anchor);
+    }
     const requests = loadingDirectoriesRef.current;
     return () => { requests.clear(); previewRequestRef.current += 1; };
-  }, [initialFilePath, loadDirectory, rootPath, selectFile]);
+  }, [initialFile, loadDirectory, rootPath, selectFile]);
 
   useEffect(() => {
-    if (!selectedPath) return;
-    const normalized = normalizedPath(selectedPath);
+    const target = selectedPath ?? initialFile?.path;
+    if (!target) return;
+    const normalized = normalizedPath(target);
     if (revealedPathRef.current === normalized) return;
     const row = treeScrollRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!row) return;
     row.scrollIntoView({ block: "nearest" });
     revealedPathRef.current = normalized;
-  }, [directories, selectedPath]);
+  }, [directories, selectedPath, initialFile]);
 
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
@@ -304,9 +338,10 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
       const path = joinProjectPath(directory, entry.fileName);
       if (entry.isDirectory) {
         const isExpanded = expanded.has(path);
+        const current = !selectedPath && initialFile && normalizedPath(initialFile.path) === normalizedPath(path);
         return (
           <div key={path}>
-            <button {...contextHandlers(path, true)} className={`explorer-tree-row directory ${menu?.path === path ? "selected" : ""}`} style={{ paddingLeft: 10 + depth * 16 }} onClick={() => toggleDirectory(path)} title={path}>
+            <button {...contextHandlers(path, true)} aria-current={current ? "page" : undefined} className={`explorer-tree-row directory ${current || menu?.path === path ? "selected" : ""}`} style={{ paddingLeft: 10 + depth * 16 }} onClick={() => toggleDirectory(path)} title={path}>
               <i>{isExpanded ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}</i><span className="tree-folder">{isExpanded ? <FolderOpen aria-hidden="true" /> : <Folder aria-hidden="true" />}</span><span>{entry.fileName}</span>
             </button>
             {isExpanded && renderDirectory(path, depth + 1)}
@@ -375,7 +410,7 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
             {preview?.kind === "pdf" && <PdfPreview key={selectedPath} dataUrl={preview.dataUrl} name={fileName(selectedPath ?? "PDF")} />}
             {preview?.kind === "text" && <div className="explorer-code-preview">
               {preview.truncated && <div className="preview-truncated">文件较大，仅显示前 200 KB / 4000 行。</div>}
-              <pre>{previewLines.map((line, index) => <span className="preview-line" key={index}><i>{index + 1}</i><code>{line || " "}</code></span>)}</pre>
+              <pre>{previewLines.map((line, index) => <span className="preview-line" key={index} ref={index === activeLine ? targetLine : undefined} aria-current={index === activeLine ? "location" : undefined}><i>{index + 1}</i><code>{line || " "}</code></span>)}</pre>
             </div>}
           </main>
         </div>

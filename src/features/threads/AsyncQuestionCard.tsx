@@ -1,3 +1,4 @@
+import { ConversationText } from "./ConversationLink";
 import { useRef, useState } from "react";
 import { ArrowUp, Check, Circle, MessageCircleQuestion } from "lucide-react";
 import type { AsyncUserInputQuestion } from "../../generated/app-server/v2/AsyncUserInputQuestion";
@@ -54,7 +55,7 @@ export function AsyncQuestionCard({ itemId, questions, replies, onSubmit }: Prop
       </div>
       {questions.map((question, index) => (
         <fieldset key={index} className="async-question" disabled={locked}>
-          <legend>{question.title}</legend>
+          <legend><ConversationText>{question.title}</ConversationText></legend>
           {question.options?.map((option, optionIndex) => (
             <button type="button" key={optionIndex} aria-pressed={answers[index] === option}
               onClick={() => changeAnswer(index, option)}>

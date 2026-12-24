@@ -52,6 +52,9 @@ describe("workspace paths", () => {
   });
 
   it("resolves linked files without allowing relative traversal", () => {
+    expect(resolveLinkedProjectPath("", "src/App.tsx")).toBeNull();
+    expect(resolveLinkedProjectPath("", "D:/work/file.md")).toBe("D:/work/file.md");
+    expect(resolveLinkedProjectPath("C:\\work", ".")).toBe("C:\\work");
     expect(resolveLinkedProjectPath("C:\\work", "src/App.tsx")).toBe("C:\\work\\src\\App.tsx");
     expect(resolveLinkedProjectPath("C:\\work", "D:/shared/readme.md")).toBe("D:/shared/readme.md");
     expect(resolveLinkedProjectPath("C:\\work", "../secret.txt")).toBeNull();

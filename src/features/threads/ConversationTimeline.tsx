@@ -1,4 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from "react";
+import { ConversationLinkContext } from "./ConversationLink";
+import type { LinkActions } from "./conversationLinks";
 import { TimelineNavigation } from "./TimelineNavigation";
 import type { McpToolCallProgressNotification } from "../../generated/app-server/v2/McpToolCallProgressNotification";
 import type { Turn } from "../../generated/app-server/v2/Turn";
@@ -12,7 +14,7 @@ import { useSummaryFrame } from "./useSummaryFrame";
 import { confirmedAnswers } from "../runtime/asyncQuestionReply";
 import "./ConversationTimeline.css";
 
-interface Props {
+interface Props extends LinkActions {
   turns: Turn[];
   historyWindow?: HistoryWindow;
   positions?: Map<string, { id: string; offset: number }>;
@@ -33,9 +35,7 @@ interface Props {
   processEventsByTurnId?: Record<string, ThreadProcessEvent[]>;
   readFile?: (path: string) => Promise<string>;
   pathExists?: (path: string) => Promise<boolean>;
-  onOpenPath?: (path: string) => void | Promise<void>;
   onOpenInExplorer?: (path: string) => void | Promise<void>;
-  onOpenError?: (message: string) => void;
 }
 
 const AT_BOTTOM_THRESHOLD = 8;
@@ -72,15 +72,19 @@ function isAtBottom(scroller: HTMLElement): boolean {
   return scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= AT_BOTTOM_THRESHOLD;
 }
 
-export function ConversationTimeline(props: Props) {
+export function ConversationTimeline({ onOpenThread, onOpenError, ...props }: Props) {
   const edit = useTimelineAction(props.onEditMessage, undefined);
   const answer = useTimelineAction(props.onAnswerQuestions, false);
   const fork = useTimelineAction(props.onFork, undefined);
   const open = useTimelineAction(props.onOpenPath, undefined);
   const reveal = useTimelineAction(props.onOpenInExplorer, undefined);
-  const openError = useTimelineAction(props.onOpenError, undefined);
-  return <Timeline {...props} onEditMessage={edit} onAnswerQuestions={answer} onFork={fork}
-    onOpenPath={open} onOpenInExplorer={reveal} onOpenError={openError} />;
+  const openError = useTimelineAction(onOpenError, undefined);
+  const openThread = useTimelineAction(onOpenThread, undefined);
+  const links = useMemo(() => ({ onOpenPath: open, onOpenThread: openThread, onOpenError: openError }), [open, openThread, openError]);
+  return <ConversationLinkContext.Provider value={links}>
+    <Timeline {...props} onEditMessage={edit} onAnswerQuestions={answer} onFork={fork}
+      onOpenPath={open} onOpenInExplorer={reveal} />
+  </ConversationLinkContext.Provider>;
 }
 
 const Timeline = memo(function Timeline({
@@ -104,7 +108,6 @@ const Timeline = memo(function Timeline({
   pathExists,
   onOpenPath: open,
   onOpenInExplorer: reveal,
-  onOpenError: openError,
 }: Props) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const followLatestRef = useRef(true);
@@ -470,7 +473,6 @@ const Timeline = memo(function Timeline({
               pathExists={checkAttachment}
               onOpenPath={open}
               onOpenInExplorer={reveal}
-              onOpenError={openError}
             />
             {historyWindow?.issue(turn) && <div className="history-detail-error" role="alert">
               {historyWindow.issue(turn)}

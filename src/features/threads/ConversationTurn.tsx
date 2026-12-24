@@ -12,6 +12,7 @@ import { TurnProcessEvents } from "./TurnProcessEvents";
 import { TurnFileChanges } from "./TurnFileChanges";
 import { TurnPlanView } from "./TurnPlanView";
 import { writeClipboardText } from "../../shared/clipboard";
+import { ConversationText } from "./ConversationLink";
 import { MarkdownContent } from "./MarkdownContent";
 import { AttachmentGallery } from "../attachments/AttachmentGallery";
 import { userMessagePresentation } from "../runtime/userMessagePresentation";
@@ -38,7 +39,6 @@ interface Props {
   pathExists?: (path: string) => Promise<boolean>;
   onOpenPath?: (path: string) => void | Promise<void>;
   onOpenInExplorer?: (path: string) => void | Promise<void>;
-  onOpenError?: (message: string) => void;
 }
 
 type UserMessageItem = Extract<ThreadItem, { type: "userMessage" }>;
@@ -147,7 +147,7 @@ function MessageCopyButton({ text, label }: { text: string; label: string }) {
 
 const AnswerMarkdown = memo(MarkdownContent);
 
-function Answer({ text, active, onOpenPath, onOpenError }: Pick<Props, "active" | "onOpenPath" | "onOpenError"> & { text: string }) {
+function Answer({ text, active }: { text: string; active: boolean }) {
   const [shown, setShown] = useState(text);
   // Only coalesce appends. Completion, moderation and replacements must be
   // visible in the same commit; a continuous stream must not defer forever.
@@ -160,7 +160,7 @@ function Answer({ text, active, onOpenPath, onOpenError }: Pick<Props, "active" 
     return () => window.clearTimeout(timer);
   }, [pending, shown]);
   if (!pending && text !== shown) setShown(text);
-  return <AnswerMarkdown className="agent-response" onOpenPath={onOpenPath} onOpenError={onOpenError}>
+  return <AnswerMarkdown className="agent-response">
     {pending ? shown : text}
   </AnswerMarkdown>;
 }
@@ -183,7 +183,6 @@ export const ConversationTurn = memo(function ConversationTurn({
   pathExists,
   onOpenPath,
   onOpenInExplorer,
-  onOpenError,
 }: Props) {
   const items = useMemo(() => turn.items.map(item => presentedTurnItem(item, questionReplies)), [turn.items, questionReplies]);
   const blocks = orderedTurnBlocks(items);
@@ -229,11 +228,11 @@ export const ConversationTurn = memo(function ConversationTurn({
                   {message.replies ? (
                     <dl className="user-message user-question-reply">
                       {message.replies.map((reply, index) => <div key={index}>
-                        <dt>{reply.question}</dt>
-                        <dd>{reply.answer}</dd>
+                        <dt><ConversationText>{reply.question}</ConversationText></dt>
+                        <dd><ConversationText>{reply.answer}</ConversationText></dd>
                       </div>)}
                     </dl>
-                  ) : message.text && <div className="user-message">{message.text}</div>}
+                  ) : message.text && <div className="user-message"><ConversationText>{message.text}</ConversationText></div>}
                   {(message.text || block.item.id.startsWith("local-user:steer:") || sentTiming) && (
                     <div className="message-meta">
                       {block.item.id.startsWith("local-user:steer:") && <span className="message-status" role="status">{active ? "等待处理" : "尚未确认接收"}</span>}
@@ -276,8 +275,6 @@ export const ConversationTurn = memo(function ConversationTurn({
                         mcpProgressByItemId={mcpProgressByItemId}
                         processEvents={activityBlock === activityBlocks[0] ? processEvents : []}
                         readFile={readFile}
-                        onOpenPath={onOpenPath}
-                        onOpenError={onOpenError}
                       />
                     ))}
                   </div>
@@ -291,14 +288,11 @@ export const ConversationTurn = memo(function ConversationTurn({
                 mcpProgressByItemId={mcpProgressByItemId}
                 processEvents={blockIndex === firstActivityBlockIndex ? processEvents : []}
                 readFile={readFile}
-                onOpenPath={onOpenPath}
-                onOpenError={onOpenError}
               />
           )}
           {block.type === "answer" && (
             <div className="agent-content" data-message-id={block.item.id}>
-              {block.item.text && <Answer text={block.item.text} active={active && block.item.id === lastAgentMessageId && !block.item.moderation && !block.item.questions?.length}
-                onOpenPath={onOpenPath} onOpenError={onOpenError} />}
+              {block.item.text && <Answer text={block.item.text} active={active && block.item.id === lastAgentMessageId && !block.item.moderation && !block.item.questions?.length} />}
               {block.item.questions && block.item.questions.length > 0 && (
                 <AsyncQuestionCard key={block.item.id} itemId={block.item.id} questions={block.item.questions} replies={questionReplies} onSubmit={onAnswerQuestions} />
               )}
@@ -319,7 +313,7 @@ export const ConversationTurn = memo(function ConversationTurn({
       {active && firstActivityBlockIndex < 0 && <TurnProcessEvents events={processEvents} />}
       {fileChangeItems.length > 0 && <TurnFileChanges items={fileChangeItems} onOpenPath={onOpenPath} onOpenInExplorer={onOpenInExplorer} />}
       {generating && <div className="message-status turn-generating" role="status">生成中</div>}
-      {turn.error && <div className="turn-error">{turn.error.message}</div>}
+      {turn.error && <div className="turn-error"><ConversationText>{turn.error.message}</ConversationText></div>}
     </section>
   );
 });

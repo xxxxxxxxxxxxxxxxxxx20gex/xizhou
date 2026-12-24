@@ -52,10 +52,55 @@ describe("WorkspaceExplorer", () => {
     expect(screen.queryByText("stale.txt")).toBeNull();
     expect(screen.getByText("fresh.txt")).toBeTruthy();
   });
+  it("opens a linked folder and reveals it without attempting to preview its bytes", async () => {
+    const readDirectory = vi.fn(async (path: string) => path === "C:/work"
+      ? [{ fileName: "docs", isDirectory: true, isFile: false }]
+      : [{ fileName: "guide.md", isDirectory: false, isFile: true }]);
+    const readFile = vi.fn();
+    render(<WorkspaceExplorer rootPath="C:/work" initialFile={{ path: "C:/work/docs" }} maximized={false}
+      onToggleMaximize={vi.fn()} onClose={vi.fn()} readDirectory={readDirectory} readFile={readFile} watchPath={async () => () => {}} />);
+    await screen.findByText("guide.md");
+    expect(screen.getByRole("button", { name: "docs" }).getAttribute("aria-current")).toBe("page");
+    expect(readDirectory.mock.calls).toEqual([["C:/work"], ["C:/work/docs"]]);
+    expect(readFile).not.toHaveBeenCalled();
+  });
+
+  it("follows a line, a Markdown heading and an unavailable anchor in the same file", async () => {
+    const path = "C:/work/guide.md";
+    const props = {
+      rootPath: "C:/work", maximized: false, onToggleMaximize: vi.fn(), onClose: vi.fn(),
+      readDirectory: async () => [], watchPath: async () => () => {},
+      readFile: async () => btoa(String.fromCharCode(...new TextEncoder().encode("# 文档\n第二行\n## 使用说明\n内容"))),
+    };
+    const view = render(<WorkspaceExplorer {...props} initialFile={{ path, anchor: "L2" }} />);
+    const current = () => view.container.querySelector('[aria-current="location"] code')?.textContent;
+    await waitFor(() => expect(current()).toBe("第二行"));
+    view.rerender(<WorkspaceExplorer {...props} initialFile={{ path, anchor: "使用说明" }} />);
+    await waitFor(() => expect(current()).toBe("## 使用说明"));
+    view.rerender(<WorkspaceExplorer {...props} initialFile={{ path, anchor: "L900" }} />);
+    expect((await screen.findByRole("alert")).textContent).toBe("预览中未找到指定位置");
+    expect(current()).toBeUndefined();
+    expect(screen.getByText("第二行")).toBeTruthy();
+  });
+
+  it("ignores a delayed folder lookup when another file is requested", async () => {
+    let resolve!: (entries: FsReadDirectoryEntry[]) => void;
+    const props = {
+      rootPath: "C:/work", maximized: false, onToggleMaximize: vi.fn(), onClose: vi.fn(), watchPath: async () => () => {},
+      readDirectory: vi.fn<() => Promise<FsReadDirectoryEntry[]>>().mockImplementationOnce(() => new Promise(done => { resolve = done; })).mockResolvedValue([]),
+      readFile: vi.fn(async () => btoa("new file")),
+    };
+    const view = render(<WorkspaceExplorer {...props} initialFile={{ path: "C:/work/old" }} />);
+    view.rerender(<WorkspaceExplorer {...props} initialFile={{ path: "C:/work/new.md", anchor: "L1" }} />);
+    await screen.findByText("new file");
+    await act(async () => resolve([]));
+    expect(props.readFile.mock.calls).toEqual([["C:/work/new.md"]]);
+  });
+
   it("previews a Markdown file outside the project without loading fictitious project folders", async () => {
     const readDirectory = vi.fn(async () => []);
     const readFile = vi.fn(async () => btoa("# External skill"));
-    render(<WorkspaceExplorer rootPath="C:/work" initialFilePath="C:/skills/amap/SKILL.md" maximized={false} onToggleMaximize={() => {}} onClose={() => {}}
+    render(<WorkspaceExplorer rootPath="C:/work" initialFile={{ path: "C:/skills/amap/SKILL.md" }} maximized={false} onToggleMaximize={() => {}} onClose={() => {}}
       readDirectory={readDirectory} readFile={readFile} watchPath={async () => () => {}} />);
     await screen.findByText("# External skill");
     expect(readFile).toHaveBeenCalledWith("C:/skills/amap/SKILL.md");
@@ -67,7 +112,7 @@ describe("WorkspaceExplorer", () => {
     const readDirectory = vi.fn(async (path: string) => path === "C:\\work"
       ? [{ fileName: "images", isDirectory: true, isFile: false }]
       : [{ fileName: "map.png", isDirectory: false, isFile: true }]);
-    render(<WorkspaceExplorer rootPath={"C:\\work"} initialFilePath="C:/work/images/map.png" maximized={false} onToggleMaximize={() => {}} onClose={() => {}}
+    render(<WorkspaceExplorer rootPath={"C:\\work"} initialFile={{ path: "C:/work/images/map.png" }} maximized={false} onToggleMaximize={() => {}} onClose={() => {}}
       readDirectory={readDirectory} readFile={async () => "AA=="} watchPath={async () => () => {}} />);
     const row = await screen.findByRole("button", { name: "map.png" });
     expect(row.getAttribute("aria-current")).toBe("page");

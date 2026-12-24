@@ -1,8 +1,10 @@
 import { ArrowUp, ChevronLeft, MessageCirclePlus, Plus, RefreshCw, Square, X } from "lucide-react";
-import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import type { ModelDirectory } from "../models/modelDirectory";
 import { ComposerResizeHandle } from "../composer/ComposerResizeHandle";
 import { ScopedModelPicker } from "../models/ScopedModelPicker";
+import { TransientNotice } from "../../shared/TransientNotice";
+import type { LinkActions } from "../threads/conversationLinks";
 import { ConversationTimeline } from "../threads/ConversationTimeline";
 import { PanelExpandIcon, SidebarIcon } from "../../shared/PanelIcons";
 import { threadButtonState } from "../../shared/threadButtonState";
@@ -10,7 +12,7 @@ import { CompactIconButton } from "../../shared/CompactIconButton";
 import type { SideChat } from "../runtime/useSideChat";
 import "./SideChatPanel.css";
 
-interface Props {
+interface Props extends Pick<LinkActions, "onOpenPath" | "onOpenThread"> {
   chat: SideChat;
   loadModels: ModelDirectory["choices"];
   maximized: boolean;
@@ -120,6 +122,7 @@ function SideChatHeader({
 export function SideChatPanel(props: Props) {
   const { chat, loadModels } = props;
   const draft = chat.draft;
+  const [linkError, setLinkError] = useState("");
   const localInput = useRef<HTMLTextAreaElement>(null);
   const inputRef = props.inputRef ?? localInput;
   const preparing = !chat.thread;
@@ -149,6 +152,9 @@ export function SideChatPanel(props: Props) {
         {chat.turns.length > 0 ? (
           <ConversationTimeline key={chat.thread?.id}
             turns={chat.turns}
+            onOpenPath={props.onOpenPath}
+            onOpenThread={props.onOpenThread}
+            onOpenError={setLinkError}
             running={chat.running}
             retryingMessage={chat.retryingMessage}
             threadId={chat.thread?.id}
@@ -170,6 +176,7 @@ export function SideChatPanel(props: Props) {
       </div>
       <form className="side-chat-composer" onSubmit={submit}>
         <ComposerResizeHandle inputRef={inputRef} variant="edge" />
+        <TransientNotice key={chat.activeTabId} message={linkError} onDismiss={() => setLinkError("")} />
         {chat.modelNotice && <div role="status" className="model-route-notice">{chat.modelNotice}</div>}
         <textarea ref={inputRef} aria-label="侧聊消息" value={draft} onChange={(event) => chat.setDraft(event.target.value)} onKeyDown={handleKeyDown}
           placeholder={!chat.thread ? "正在准备侧聊…" : chat.running ? "可先起草，回复后再发送…" : "输入侧聊消息…"}

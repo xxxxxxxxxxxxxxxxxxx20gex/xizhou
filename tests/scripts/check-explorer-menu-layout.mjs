@@ -29,7 +29,7 @@ try {
     React.createElement(Draft),
     React.createElement('div',{id:'editable',contentEditable:true,suppressContentEditableWarning:true},'可编辑'),
     React.createElement(WorkspaceExplorer,{
-      rootPath:'C:/work',initialFilePath:'C:\\\\work\\\\audio.m4s',maximized:false,onToggleMaximize:()=>{},onClose:()=>{window.closedExplorer=true},
+      rootPath:'C:/work',initialFile:{path:'C:\\\\work\\\\audio.m4s'},maximized:false,onToggleMaximize:()=>{},onClose:()=>{window.closedExplorer=true},
       readDirectory:async()=>[{fileName:'audio.m4s',isFile:true,isDirectory:false}],
       readFile:async()=> 'AA==',watchPath:async()=>()=>{},
       onAddToConversation:()=>{},onRevealPath:async()=>{}

@@ -7,7 +7,6 @@ import {
   MessageCircle,
   Boxes,
 } from "lucide-react";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { PermissionModeSelector } from "./features/approvals/PermissionModeSelector";
@@ -114,7 +113,7 @@ function App() {
     sidebarProjects,
     defaultProjectDirectory,
     applyWorkspace,
-    workspaceExplorerInitialPath,
+    workspaceExplorerInitialFile,
     mentions,
     setMentions,
     images,
@@ -218,11 +217,13 @@ function App() {
     void session.sideChat.openChat();
   }
 
-  async function openConversationPath(path: string) {
-    const resolvedPath = currentProjectPath
-      ? resolveLinkedProjectPath(currentProjectPath, path)
-      : null;
-    if (!resolvedPath) throw new Error("相对文件路径需要先选择项目");
+  function openLinkedThread(id: string) {
+    return returnToTask(id, { reportFailure: false });
+  }
+
+  async function openConversationPath(path: string, anchor?: string) {
+    const resolvedPath = resolveLinkedProjectPath(currentProjectPath ?? "", path);
+    if (!resolvedPath) throw new Error("无法解析文件路径，请检查项目目录和链接");
     if (/\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(resolvedPath)) {
       setConversationImage(resolvedPath);
       return;
@@ -230,16 +231,14 @@ function App() {
     if (currentProjectPath && (isPathWithinRoot(currentProjectPath, resolvedPath) || /\.(md|markdown)$/i.test(resolvedPath))) {
       setInspectorOpen(true);
       setInspectorView("files");
-      openWorkspaceExplorer(resolvedPath);
+      openWorkspaceExplorer({ path: resolvedPath, anchor });
       return;
     }
-    await revealItemInDir(resolvedPath);
+    await openResourceInExplorer(resolvedPath);
   }
 
   async function openResourceInExplorer(path: string) {
-    const resolvedPath = currentProjectPath
-      ? resolveLinkedProjectPath(currentProjectPath, path)
-      : /^(?:[a-zA-Z]:[\\/]|\\\\)/.test(path) && !path.split(/[\\/]/).some((part) => part === "..") ? path : null;
+    const resolvedPath = resolveLinkedProjectPath(currentProjectPath ?? "", path);
     if (!resolvedPath) throw new Error("相对文件路径需要先选择项目");
     await invoke("reveal_path_in_explorer", { path: resolvedPath });
   }
@@ -391,6 +390,7 @@ function App() {
               onOpenPath={openConversationPath}
               onOpenInExplorer={openResourceInExplorer}
               onOpenError={setUiError}
+              onOpenThread={openLinkedThread}
             />
           ) : (
             <div className="timeline"><EmptyWorkspace intent={composerIntent} disabled={session.running} onSelect={!session.thread ? setComposerIntent : undefined} /></div>
@@ -549,7 +549,7 @@ function App() {
                 if (currentProjectPath) {
                   setInspectorOpen(true);
                   setInspectorView("files");
-                  openWorkspaceExplorer();
+                  openWorkspaceExplorer(null);
                 } else {
                   setInspectorView("files");
                 }
@@ -566,7 +566,7 @@ function App() {
             </div>
           </>}
           {inspectorView === "files" && currentProjectPath ? (
-            <WorkspaceExplorer rootPath={currentProjectPath} initialFilePath={workspaceExplorerInitialPath} maximized={sideChatMaximized} onToggleMaximize={() => toggleInspectorMaximized("files")} onClose={() => { setSideChatMaximized(false); setInspectorView("home"); }} readDirectory={session.readWorkspaceDirectory} readFile={session.readWorkspaceFile} watchPath={session.watchWorkspacePath}
+            <WorkspaceExplorer rootPath={currentProjectPath} initialFile={workspaceExplorerInitialFile} maximized={sideChatMaximized} onToggleMaximize={() => toggleInspectorMaximized("files")} onClose={() => { setSideChatMaximized(false); setInspectorView("home"); }} readDirectory={session.readWorkspaceDirectory} readFile={session.readWorkspaceFile} watchPath={session.watchWorkspacePath}
               onRevealPath={(path) => openResourceInExplorer(path)}
               onAddToConversation={(path) => { addDroppedPaths([path]); setMainView("conversation"); setSideChatMaximized(false); setCommandNotice("文件已加入草稿，请确认后发送。"); }}
             />
@@ -576,6 +576,7 @@ function App() {
           </>}
           {inspectorView === "chat" && <SideChatPanel
             key={session.thread?.id ?? "new"}
+            onOpenPath={openConversationPath} onOpenThread={openLinkedThread}
             chat={session.sideChat} inputRef={sideChatInput} loadModels={loadModels} maximized={sideChatMaximized}
             onToggleMaximize={toggleInspectorMaximized}
             onHide={() => { setSideChatMaximized(false); setInspectorOpen(false); }}

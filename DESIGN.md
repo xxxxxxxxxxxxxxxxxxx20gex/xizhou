@@ -284,7 +284,7 @@ Radii:
 
 - Reply attachments share one section: image thumbnails followed by compact document rows (Markdown, PDF and spreadsheets). Process resources are collapsed by default and expand to compact file rows, including images, without a second heading or thumbnail gallery. Deduplicate by normalized path, not by inferred visual similarity; preserve inline links and file-open actions.
 
-- Markdown links use the blue `--accent-info` token with an underline on hover and a keyboard focus ring. Local file references include a 16px Lucide file icon. Inline image references render as text links instead of browser image elements; local image previews remain in the reply resource gallery. Long labels wrap within the conversation column.
+- Main and side conversations share the same link treatment in prompts, replies and progress text. Use `--accent-info`, strengthening its contrast on message bubbles. Underline on hover and show a keyboard focus ring. Preserve fenced code and command text. Local file references include a 16px Lucide file icon. Inline image references render as text links instead of browser image elements; local image previews remain in the reply resource gallery. Long labels wrap within the conversation column.
 
 - Markdown tables span the available text column. Align the first column with the prose. Use a transparent semibold header, 14px table text, horizontal rules only and a subtle row hover. Reserve the header’s right edge for a fixed 24px keyboard-accessible copy target with a 13px Lucide icon. Wide tables scroll internally without moving the button. Copy all rows including the header as tab-separated text; show success or failure in place and announce the result.
 

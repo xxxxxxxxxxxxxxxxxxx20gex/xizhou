@@ -17,11 +17,12 @@ try {
  </script></body></html>`}));
  for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) for(const theme of ['light','dark']) {
   await page.setViewportSize({width,height});await page.emulateMedia({reducedMotion:'reduce'});
-  await page.goto('http://127.0.0.1:1436/citation-check');await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
-  const link=page.getByRole('link',{name:'绩效表_竖版.pdf'});await link.waitFor();await link.focus();await page.keyboard.press('Enter');
+  await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1436}/citation-check`);await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+  const link=page.locator('.agent-response').getByRole('link',{name:'绩效表_竖版.pdf'});await link.waitFor();await link.focus();await page.keyboard.press('Enter');
   assert.equal(await page.locator('a strong').evaluate(el=>getComputedStyle(el).color),await link.evaluate(el=>getComputedStyle(el).color));
   await page.getByRole('button',{name:'打开 C:/work/绩效表_竖版.pdf',exact:true}).click();
-  assert.deepEqual(await page.evaluate(()=>window.opened),['C:/work/绩效表_竖版.pdf','C:/work/绩效表_竖版.pdf']);
+  await page.getByRole('region',{name:'回复附件'}).getByRole('link',{name:'绩效表_竖版.pdf'}).click();
+  assert.deepEqual(await page.evaluate(()=>window.opened),['C:/work/绩效表_竖版.pdf','C:/work/绩效表_竖版.pdf','C:/work/绩效表_竖版.pdf']);
   assert.equal(await page.getByRole('region',{name:'回复附件'}).count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.equal(await page.locator('body').innerText().then(t=>t.includes(':codex-file-citation')),false);

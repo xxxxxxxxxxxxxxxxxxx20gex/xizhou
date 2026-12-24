@@ -3,13 +3,11 @@ import remarkParse from "remark-parse";
 
 const parser = unified().use(remarkParse);
 
-/** Adapt file directives to ordinary Markdown so rendering and resource discovery agree. */
-export function normalizeFileCitations(markdown: string): string {
-  if (!markdown.includes(":codex-file-citation{")) return markdown;
+export function protectedMarkdownRanges(markdown: string) {
   const protectedRanges: [number, number][] = [];
   type Node = { type: string; position?: { start: { offset?: number }; end: { offset?: number } }; children?: Node[] };
   function visit(node: Node) {
-    if (["code", "inlineCode", "link", "image", "linkReference", "imageReference", "html"].includes(node.type)) {
+    if (["code", "inlineCode", "link", "image", "linkReference", "imageReference", "definition", "html"].includes(node.type)) {
       const start = node.position?.start.offset;
       const end = node.position?.end.offset;
       if (start !== undefined && end !== undefined) protectedRanges.push([start, end]);
@@ -18,6 +16,13 @@ export function normalizeFileCitations(markdown: string): string {
     node.children?.forEach(visit);
   }
   visit(parser.parse(markdown));
+  return protectedRanges;
+}
+
+/** Adapt file directives to ordinary Markdown so rendering and resource discovery agree. */
+export function normalizeFileCitations(markdown: string): string {
+  if (!markdown.includes(":codex-file-citation{")) return markdown;
+  const protectedRanges = protectedMarkdownRanges(markdown);
   return markdown.replace(/:codex-file-citation\{([^{}\r\n]*)\}/g, (directive: string, body: string, offset: number) => {
     if (protectedRanges.some(([start, end]) => offset < end && offset + directive.length > start)) return directive;
     const attributes = [...body.matchAll(/([a-z_]+)="([^"\r\n]*)"/g)];

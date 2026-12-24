@@ -1,7 +1,8 @@
-.markdown-content a { color: var(--accent-info); text-decoration: none; overflow-wrap: anywhere; }
-.markdown-content a:hover { text-decoration: underline; text-underline-offset: 2px; }
-.markdown-content a:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; border-radius: var(--radius-control); }
-.markdown-content .markdown-file-icon { display: inline; width: 16px; height: 16px; stroke-width: 1.75; vertical-align: text-bottom; margin-right: var(--space-1); }
+.conversation-link { color: var(--accent-info); text-decoration: none; overflow-wrap: anywhere; }
+.user-message .conversation-link { color: color-mix(in srgb, var(--accent-info) 88%, var(--text-conversation-primary)); }
+.conversation-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.conversation-link:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; border-radius: var(--radius-control); }
+.conversation-link .markdown-file-icon { display: inline; width: 16px; height: 16px; stroke-width: 1.75; vertical-align: text-bottom; margin-right: var(--space-1); }
 
 .markdown-code-block {
   width: 100%;

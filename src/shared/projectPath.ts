@@ -37,6 +37,8 @@ export function isPathWithinRoot(root: string, path: string) {
 
 export function resolveLinkedProjectPath(root: string, path: string) {
   if (isAbsoluteLocalPath(path)) return hasParentTraversal(path) ? null : path;
+  if (!root) return null;
+  if (path === "." || path === "./") return root;
   return resolveProjectRelativePath(root, path);
 }
 

@@ -69,6 +69,14 @@ it("keeps standalone citations, inline Markdown paths and file autolinks without
   ]);
 });
 
+it("makes the file name itself clickable after an adjacent bare URL", () => {
+  const onOpenPath = vi.fn();
+  const message: ThreadItem = { type: "agentMessage", id: "a", text: "https://example.com，查看[文档](docs/guide.md)", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
+  const view = render(<TurnResourceOutputs items={[message]} onOpenPath={onOpenPath} />);
+  fireEvent.click(view.getByRole("link", { name: "guide.md" }));
+  expect(onOpenPath).toHaveBeenCalledWith("docs/guide.md");
+});
+
 it("keeps file actions together when both actions are available", () => {
   const message: ThreadItem = { type: "agentMessage", id: "a", text: "[notes](notes.md)", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
   const view = render(<TurnResourceOutputs items={[message]} onOpenPath={vi.fn()} onOpenInExplorer={vi.fn()} />);

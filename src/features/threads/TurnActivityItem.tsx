@@ -21,7 +21,8 @@ import {
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import { formatTurnDuration } from "./conversationTiming";
 import { ImageAttachmentPreview } from "../attachments/AttachmentGallery";
-import { localResourcePath } from "./MarkdownContent";
+import { ConversationLink, ConversationText } from "./ConversationLink";
+import { localResourcePath } from "./conversationLinks";
 
 interface Props {
   item: ThreadItem;
@@ -109,14 +110,14 @@ function statusText(item: ThreadItem) {
 function ActivityBody({ item, readFile }: Props) {
   switch (item.type) {
     case "reasoning":
-      return item.content.length > 0 ? <pre>{item.content.join("\n")}</pre> : null;
+      return item.content.length > 0 ? <pre><ConversationText>{item.content.join("\n")}</ConversationText></pre> : null;
     case "plan":
-      return <p>{item.text}</p>;
+      return <p><ConversationText>{item.text}</ConversationText></p>;
     case "commandExecution":
       return <>
         <code className="activity-command">{item.command}</code>
         <small>{item.cwd}</small>
-        {item.aggregatedOutput && <pre>{item.aggregatedOutput}</pre>}
+        {item.aggregatedOutput && <pre><ConversationText verbatim>{item.aggregatedOutput}</ConversationText></pre>}
         {item.exitCode !== null && <small>退出码：{item.exitCode}</small>}
       </>;
     case "fileChange":
@@ -129,36 +130,36 @@ function ActivityBody({ item, readFile }: Props) {
     case "mcpToolCall":
       return <>
         <pre>{jsonPreview(item.arguments)}</pre>
-        {item.result && <pre>{jsonPreview(item.result)}</pre>}
-        {item.error && <pre className="activity-error">{jsonPreview(item.error)}</pre>}
+        {item.result && <pre><ConversationText verbatim>{jsonPreview(item.result)}</ConversationText></pre>}
+        {item.error && <pre className="activity-error"><ConversationText verbatim>{jsonPreview(item.error)}</ConversationText></pre>}
       </>;
     case "dynamicToolCall":
       return <>
         <pre>{jsonPreview(item.arguments)}</pre>
-        {item.contentItems && <pre>{jsonPreview(item.contentItems)}</pre>}
+        {item.contentItems && <pre><ConversationText verbatim>{jsonPreview(item.contentItems)}</ConversationText></pre>}
       </>;
     case "collabAgentToolCall":
       return <>
-        {item.prompt && <p>{item.prompt}</p>}
+        {item.prompt && <p><ConversationText>{item.prompt}</ConversationText></p>}
         {item.receiverThreadIds.length > 0 && <small>目标：{item.receiverThreadIds.join(", ")}</small>}
       </>;
     case "subAgentActivity":
       return <code>{item.agentPath || item.agentThreadId}</code>;
     case "webSearch":
-      return <>{item.results && <pre>{jsonPreview(item.results)}</pre>}</>;
+      return <>{item.results && <pre><ConversationText verbatim>{jsonPreview(item.results)}</ConversationText></pre>}</>;
     case "imageView": {
       const path = localResourcePath(item.path);
       return <>
         {readFile && path && <ImageAttachmentPreview path={path} name={path.split(/[\\/]/).pop() || "图片"} readFile={readFile} />}
-        <code>{path ?? item.path}</code>
+        <code><ConversationLink href={item.path}>{path ?? item.path}</ConversationLink></code>
       </>;
     }
     case "imageGeneration": {
       const path = item.savedPath && localResourcePath(item.savedPath);
       return <>
-        {item.revisedPrompt && <p>{item.revisedPrompt}</p>}
+        {item.revisedPrompt && <p><ConversationText>{item.revisedPrompt}</ConversationText></p>}
         {readFile && path && <ImageAttachmentPreview path={path} name={path.split(/[\\/]/).pop() || "生成图片"} readFile={readFile} />}
-        {item.savedPath && <code>{path ?? item.savedPath}</code>}
+        {item.savedPath && <code><ConversationLink href={item.savedPath}>{path ?? item.savedPath}</ConversationLink></code>}
       </>;
     }
     case "hookPrompt":
@@ -167,7 +168,7 @@ function ActivityBody({ item, readFile }: Props) {
       return <pre>{jsonPreview(item)}</pre>;
     case "enteredReviewMode":
     case "exitedReviewMode":
-      return <p>{item.review}</p>;
+      return <p><ConversationText>{item.review}</ConversationText></p>;
     case "contextCompaction":
     case "userMessage":
     case "agentMessage":
@@ -184,7 +185,7 @@ function SavedOutput({ load }: { load: () => Promise<string> }) {
       .catch(error => { if (current) setResult({ error: errorMessage(error) }); });
     return () => { current = false; };
   }, [load, attempt]);
-  return result.text !== undefined ? <pre>{result.text}</pre> :
+  return result.text !== undefined ? <pre><ConversationText verbatim>{result.text}</ConversationText></pre> :
     result.error ? <div role="alert">{result.error}
       <button type="button" className="secondary-button" onClick={() => { setResult({}); setAttempt(n => n + 1); }}>重试</button>
     </div> : <small role="status">正在读取输出…</small>;
@@ -194,7 +195,7 @@ export function TurnActivityItem({ item, readFile }: Props) {
   const readOutput = item.type === "commandExecution" ? (item as SavedCommand).readOutput : undefined;
   if (item.type === "userMessage" || item.type === "agentMessage") return null;
   if (item.type === "reasoning" && item.content.length === 0) {
-    return <div className="activity-reasoning-note">{item.summary.join("\n")}</div>;
+    return <div className="activity-reasoning-note"><ConversationText>{item.summary.join("\n")}</ConversationText></div>;
   }
   const expandable = item.type !== "contextCompaction";
   if (!expandable) {

@@ -68,7 +68,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const [defaultProjectDirectory, setDefaultProjectDirectory] = useState<DefaultProjectDirectory | null>(null);
   const directoryRequest = useRef<symbol | null>(null);
   const [loadingDirectory, setLoadingDirectory] = useState(false);
-  const [workspaceExplorerInitialPath, setWorkspaceExplorerInitialPath] = useState<string | null>(null);
+  const [workspaceExplorerInitialFile, setWorkspaceExplorerInitialFile] = useState<{ path: string; anchor?: string } | null>(null);
   const [uiError, setUiError] = useState("");
   const [slashMenuDismissed, setSlashMenuDismissed] = useState(false);
   const [slashSelectedIndex, setSlashSelectedIndex] = useState(0);
@@ -166,7 +166,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     directoryRequest.current = null;
     setLoadingDirectory(false);
     setDefaultProjectDirectory(directory);
-    if (!session.thread && !pendingProjectPath) setWorkspaceExplorerInitialPath(null);
+    if (!session.thread && !pendingProjectPath) setWorkspaceExplorerInitialFile(null);
   }
 
   useEffect(() => {
@@ -245,7 +245,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     setCommandPanel(null);
     setSlashMenuDismissed(false);
     setCommandNotice("");
-    setWorkspaceExplorerInitialPath(null);
+    setWorkspaceExplorerInitialFile(null);
     if ("__TAURI_INTERNALS__" in window) void loadProjectDirectory();
     session.startNewTask();
     reportActivity("newConversation");
@@ -269,13 +269,9 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       if (!session.codexHome) { setUiError("运行环境尚未准备好，请连接后再选择项目。"); return; }
       if (!sidebarProjects.enroll(path)) return;
     }
-    setWorkspaceExplorerInitialPath(null);
+    setWorkspaceExplorerInitialFile(null);
     setMentions([]);
     setPendingProjectPath(path);
-  }
-
-  function openWorkspaceExplorer(initialFilePath: string | null = null) {
-    setWorkspaceExplorerInitialPath(initialFilePath);
   }
 
   function selectMention(result: FuzzyFileSearchResult) {
@@ -449,7 +445,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     sidebarProjects,
     defaultProjectDirectory,
     applyWorkspace,
-    workspaceExplorerInitialPath,
+    workspaceExplorerInitialFile,
     mentions,
     setMentions,
     images,
@@ -469,7 +465,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     changePermissionMode,
     changeApprovalReviewer,
     changeProject,
-    openWorkspaceExplorer,
+    openWorkspaceExplorer: setWorkspaceExplorerInitialFile,
     selectMention,
     selectExtension,
     addDroppedPaths,

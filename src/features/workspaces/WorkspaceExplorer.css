@@ -40,6 +40,7 @@
 .preview-truncated { position: sticky; z-index: 2; top: 0; padding: 7px 12px; border-bottom: 1px solid color-mix(in srgb, var(--accent-warning) 40%, var(--border-subtle)); color: var(--accent-warning); background: var(--surface-raised); font-size: var(--text-meta); }
 .explorer-code-preview pre { min-width: max-content; margin: 0; padding: 8px 0 22px; font: var(--text-conversation-small)/20px var(--font-mono); }
 .preview-line { display: grid; min-height: 20px; grid-template-columns: 52px minmax(max-content,1fr); }
+.explorer-code-preview .preview-line[aria-current="location"] { background: var(--surface-selected); }
 .preview-line:hover { background: var(--surface-sidebar); }.preview-line > i { position: sticky; left: 0; padding-right: 11px; color: var(--text-disabled); text-align: right; background: var(--surface-canvas); font-style: normal; user-select: none; }.preview-line > code { padding: 0 15px; color: var(--text-secondary); white-space: pre; }
 
 @media (max-width: 899px) { .explorer-body { grid-template-columns: var(--explorer-tree-width, 225px) 8px minmax(0,1fr); } }
