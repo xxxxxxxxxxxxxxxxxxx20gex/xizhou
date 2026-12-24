@@ -47,7 +47,8 @@ if (values.check || values.publish) {
 }
 
 const bytes = statSync(file).size;
-const html = renderPage(readFileSync(join(root, "site/index.html"), "utf8"), { repo, tag, installer, sha256, bytes });
+const template = readFileSync(join(root, "site/index.html"), "utf8").replaceAll("\r\n", "\n");
+const html = renderPage(template, { repo, tag, installer, sha256, bytes }, path => readFileSync(join(root, path)));
 const assets = new Map([
   [installer, file],
   ["icon.svg", join(root, "assets/branding/xizhou-app-icon.svg")],

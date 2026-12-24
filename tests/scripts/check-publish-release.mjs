@@ -7,12 +7,32 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { checkRefs, matchAssets, newer } from "../../scripts/publish-release.mjs";
+import { renderPage } from "../../site/release.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const head = "a".repeat(40);
 const tag = "v1.0.0";
 const main = head + "\trefs/heads/main";
 const pushed = main + "\n" + head + "\trefs/heads/release/" + tag + "\n" + head + "\trefs/tags/" + tag;
+
+test("The download page embeds its artwork but keeps downloads and demo media versioned", () => {
+  const template = readFileSync(join(root, "site/index.html"), "utf8");
+  const repo = "https://github.com/example/xizhou";
+  const installer = "xizhou_1.0.0_x64-setup.exe";
+  const sha256 = "b".repeat(64);
+  const html = renderPage(template, { repo, tag, installer, bytes: 123456, sha256 }, path => {
+    const bytes = readFileSync(join(root, path));
+    assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+    return bytes;
+  });
+  assert(!html.includes("{{"));
+  assert(html.includes('href="./' + tag + "/" + installer + '" download'));
+  assert(html.includes(repo + "/releases/download/" + tag + "/" + installer));
+  assert(html.includes('src="./' + tag + '/tour.mp4"'));
+  assert(html.includes('data-sha256="' + sha256 + '"'));
+  assert(!html.includes("Get-FileHash"));
+  assert.throws(() => renderPage("{{unexpected}}", {}), /Unknown site field/);
+});
 
 test("Publishing cannot move an existing tag or branch, resume requires both exact refs", () => {
   assert(!checkRefs(main, tag, head, false));

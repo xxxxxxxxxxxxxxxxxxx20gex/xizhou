@@ -90,7 +90,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 - `node scripts/check-release-inputs.mjs` 离线核对资源和发布说明。已有本地正式构建时加 `--built`，核对资源、`dist/` 和主程序，详见[打包隐私检查](../../README.md#打包隐私检查)。不会启动安装器。
 - 正式发布机可在干净的 `main` 执行 `pnpm release:publish --check`，只读检查远端。工作流的真实公网验收与[重试步骤](../../README.md#排查和续发)分开记录。
 - 从仓库根目录在 Git Bash 或 Linux 执行 `bash tests/scripts/check-release-site.sh`。使用临时文本样本覆盖中断、摘要错误、同版本冲突、重复同步及保留旧下载和回退页。无需联网、密钥或安装器。
-- 有本地正式资产时按[静态站说明](../../README.md#同步静态下载站)运行 `pnpm release:site --check`，只读核对 GitHub 并生成本地页。打开页面，核对下载、备用链接、版本、校验值、窄屏换行和键盘播放。公网验收须在实际站点另做。
+- 有本地正式资产时按[静态站说明](../../README.md#同步静态下载站)运行 `pnpm release:site --check`，只读核对 GitHub 并生成本地页。检查主下载、备用链接、版本和主按钮的 `data-sha256`。用键盘进入功能演示，切换四个章节，检查截图放大、按渠道切换示例模型、视频播放及关闭后焦点恢复。复测窄屏与深浅主题。公网验收须在实际站点另做。
 
 从仓库根目录用 `powershell -NoProfile -File tests/scripts/<脚本名>` 调用下列脚本，参数放在脚本名后。前三项使用临时目录，不执行实际安装。
 

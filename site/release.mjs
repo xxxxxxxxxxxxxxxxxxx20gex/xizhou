@@ -42,9 +42,18 @@ export async function verifyInstaller(folder, version, publicKeyBase64) {
   return { version, installer, sha256: (await fileDigest(file)).toString("hex") };
 }
 
-export function renderPage(template, { repo, tag, installer, sha256, bytes }) {
+// Page-only artwork travels with index.html so an existing version directory stays immutable.
+export const pageArtwork = {
+  harbor: "site/harbor.webp",
+  workshop: "docs/assets/workshop.webp",
+};
+
+export function renderPage(template, { repo, tag, installer, sha256, bytes }, readArtwork) {
   const fields = { repo, tag, installer, sha256, size: (bytes / 1048576).toFixed(1) };
   return template.replace(/{{(\w+)}}/g, (_, key) => {
+    if (Object.hasOwn(pageArtwork, key)) {
+      return "data:image/webp;base64," + readArtwork(pageArtwork[key]).toString("base64");
+    }
     assert(Object.hasOwn(fields, key), "Unknown site field: " + key);
     return fields[key];
   });
