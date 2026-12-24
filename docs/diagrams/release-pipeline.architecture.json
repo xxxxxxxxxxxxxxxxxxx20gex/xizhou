@@ -8,7 +8,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "c1c8a6bd369665155dffec54d6b913721f244917"
+      "revision": "48d358619e1f78d7b15664e8a5f1cf1d3259c5d8"
     },
     "legend": {
       "mode": "auto",
@@ -17,7 +17,7 @@
           "label": "发布机"
         },
         "database": {
-          "label": "文件记录"
+          "label": "文件与版本"
         },
         "security": {
           "label": "签名与验签"
@@ -74,8 +74,8 @@
         },
         {
           "path": "scripts/package-release.ps1",
-          "line": 48,
-          "end_line": 71
+          "line": 37,
+          "end_line": 51
         },
         {
           "path": "site/release.mjs",
@@ -94,12 +94,12 @@
       "sources": [
         {
           "path": "scripts/publish-release.mjs",
-          "line": 149,
-          "end_line": 169
+          "line": 155,
+          "end_line": 173
         },
         {
           "path": "scripts/publish-release.mjs",
-          "line": 18,
+          "line": 27,
           "end_line": 36
         }
       ],
@@ -114,13 +114,13 @@
       "sources": [
         {
           "path": "scripts/publish-release.mjs",
-          "line": 170,
-          "end_line": 181
+          "line": 175,
+          "end_line": 186
         },
         {
           "path": "README.md",
-          "line": 449,
-          "end_line": 453
+          "line": 453,
+          "end_line": 457
         }
       ],
       "explanation": "再次核对版本和资产。只有正式发布成功，才继续部署。"
@@ -134,18 +134,18 @@
       "sources": [
         {
           "path": "scripts/publish-release.mjs",
-          "line": 83,
-          "end_line": 95
+          "line": 85,
+          "end_line": 96
         },
         {
           "path": "scripts/publish-release.mjs",
-          "line": 182,
-          "end_line": 191
+          "line": 188,
+          "end_line": 195
         },
         {
           "path": "README.md",
-          "line": 453,
-          "end_line": 453
+          "line": 459,
+          "end_line": 461
         }
       ],
       "explanation": "本机 GitHub CLI 主动触发私库工作流并跟踪返回的运行编号。"
@@ -159,8 +159,8 @@
       "sources": [
         {
           "path": "README.md",
-          "line": 453,
-          "end_line": 453
+          "line": 459,
+          "end_line": 461
         },
         {
           "path": "site/publish.sh",
@@ -169,11 +169,11 @@
         },
         {
           "path": "docs/status/testing-release-status.md",
-          "line": 80,
-          "end_line": 80
+          "line": 84,
+          "end_line": 84
         }
       ],
-      "explanation": "只接受标签和清单摘要。文件一致时复用，变更时先放置版本目录再原子替换首页。"
+      "explanation": "先检查可用空间，独立验签后切换首页。公网验收和归档成功后，工作流才请求源站清理旧版本，首页及回退页引用的版本始终保留。"
     },
     {
       "id": "archive",
@@ -184,13 +184,13 @@
       "sources": [
         {
           "path": "README.md",
-          "line": 453,
-          "end_line": 453
+          "line": 459,
+          "end_line": 461
         },
         {
           "path": "docs/status/testing-release-status.md",
-          "line": 80,
-          "end_line": 80
+          "line": 84,
+          "end_line": 84
         }
       ],
       "explanation": "工作流回读下载站六个文件，验证 HTTP 206 和完整摘要。验证通过后归档来源和摘要。"
@@ -204,21 +204,41 @@
       "sources": [
         {
           "path": "scripts/publish-release.mjs",
-          "line": 70,
-          "end_line": 80
+          "line": 72,
+          "end_line": 81
         },
         {
           "path": "scripts/publish-release.mjs",
-          "line": 145,
-          "end_line": 148
+          "line": 150,
+          "end_line": 153
         },
         {
           "path": "scripts/publish-release.mjs",
-          "line": 192,
-          "end_line": 195
+          "line": 188,
+          "end_line": 199
         }
       ],
       "explanation": "本机按版本保存阶段日志和 prepared.json，便于确定中断位置。"
+    },
+    {
+      "id": "retention",
+      "type": "database",
+      "label": "源站历史版本",
+      "sublabel": "保留近 3 版和回退目标",
+      "icon": "server",
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 459,
+          "end_line": 461
+        },
+        {
+          "path": "docs/status/testing-release-status.md",
+          "line": 84,
+          "end_line": 84
+        }
+      ],
+      "explanation": "工作流在归档成功后触发。下载站保留最近三个已同步的正式版，同时保护当前首页和回退页指向的版本。GitHub Releases 保留全部安装包。"
     }
   ],
   "connections": [
@@ -231,8 +251,8 @@
       "citations": [
         {
           "path": "scripts/publish-release.mjs",
-          "line": 118,
-          "end_line": 136
+          "line": 120,
+          "end_line": 138
         }
       ]
     },
@@ -245,8 +265,8 @@
       "citations": [
         {
           "path": "scripts/publish-release.mjs",
-          "line": 138,
-          "end_line": 161
+          "line": 141,
+          "end_line": 166
         }
       ]
     },
@@ -259,8 +279,8 @@
       "citations": [
         {
           "path": "scripts/publish-release.mjs",
-          "line": 170,
-          "end_line": 181
+          "line": 175,
+          "end_line": 186
         }
       ]
     },
@@ -273,8 +293,8 @@
       "citations": [
         {
           "path": "scripts/publish-release.mjs",
-          "line": 177,
-          "end_line": 189
+          "line": 182,
+          "end_line": 191
         }
       ]
     },
@@ -287,13 +307,13 @@
       "citations": [
         {
           "path": "README.md",
-          "line": 453,
-          "end_line": 453
+          "line": 459,
+          "end_line": 461
         },
         {
           "path": "docs/status/testing-release-status.md",
-          "line": 80,
-          "end_line": 80
+          "line": 84,
+          "end_line": 84
         }
       ]
     },
@@ -306,13 +326,13 @@
       "citations": [
         {
           "path": "README.md",
-          "line": 453,
-          "end_line": 453
+          "line": 459,
+          "end_line": 461
         },
         {
           "path": "docs/status/testing-release-status.md",
-          "line": 80,
-          "end_line": 80
+          "line": 84,
+          "end_line": 84
         }
       ]
     },
@@ -325,8 +345,8 @@
       "citations": [
         {
           "path": "scripts/publish-release.mjs",
-          "line": 139,
-          "end_line": 148
+          "line": 145,
+          "end_line": 153
         }
       ]
     },
@@ -339,13 +359,13 @@
       "citations": [
         {
           "path": "scripts/publish-release.mjs",
-          "line": 145,
-          "end_line": 148
+          "line": 150,
+          "end_line": 152
         },
         {
           "path": "scripts/publish-release.mjs",
-          "line": 162,
-          "end_line": 168
+          "line": 161,
+          "end_line": 173
         }
       ]
     },
@@ -358,13 +378,32 @@
       "citations": [
         {
           "path": "scripts/publish-release.mjs",
-          "line": 99,
-          "end_line": 102
+          "line": 101,
+          "end_line": 103
         },
         {
           "path": "scripts/publish-release.mjs",
-          "line": 182,
-          "end_line": 191
+          "line": 188,
+          "end_line": 195
+        }
+      ]
+    },
+    {
+      "id": "archive-retention",
+      "from": "archive",
+      "to": "retention",
+      "label": "归档后清理",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "README.md",
+          "line": 459,
+          "end_line": 461
+        },
+        {
+          "path": "docs/status/testing-release-status.md",
+          "line": 84,
+          "end_line": 84
         }
       ]
     }
@@ -383,7 +422,15 @@
       "title": "站点失败 · --sync-only",
       "items": [
         "先查运行编号和线上首页。",
-        "仅重试当前 Latest 的部署与归档。"
+        "仅在当前 Latest 上重试站点工作流。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "验收归档后 · 清理旧版",
+      "items": [
+        "下载站保留最近 3 版，另保护回退目标。",
+        "GitHub Releases 保留全部历史安装包。"
       ]
     }
   ]

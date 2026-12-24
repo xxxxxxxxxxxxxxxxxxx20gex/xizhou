@@ -42,7 +42,7 @@
 | 首次发送的即时显示、权限核对与草稿恢复 | [SVG](diagrams/first-send.svg) | [Archify JSON](diagrams/first-send.architecture.json) | [输入确认与历史编辑](status/timeline-status.md#输入确认与历史编辑) |
 | 本地阅读、权限标识、原文定位与按需恢复会话 | [SVG](diagrams/conversation-history.svg) | [Archify JSON](diagrams/conversation-history.architecture.json) | [历史读取与定位](status/timeline-status.md#历史读取与定位) · [目录与历史](status/workspace-thread-status.md#目录与历史) · [权限回显](status/approvals-status.md) |
 | 会话红点、应用内待办、后台通知和返回原窗口 | [SVG](diagrams/task-return.svg) | [Archify JSON](diagrams/task-return.architecture.json) | [后台任务提醒](status/ui-shell-status.md#后台任务提醒) |
-| Windows 本机签名、GitHub 发布、下载站验收和失败重试 | [SVG](diagrams/release-pipeline.svg) | [Archify JSON](diagrams/release-pipeline.architecture.json) | [发布与续发](../README.md#发布-windows-安装包) · [实测范围](status/testing-release-status.md#最近发布) |
+| Windows 本机签名、GitHub 发布、下载站验收与旧版清理 | [SVG](diagrams/release-pipeline.svg) | [Archify JSON](diagrams/release-pipeline.architecture.json) | [发布与续发](../README.md#发布-windows-安装包) · [版本保留](../README.md#同步静态下载站) · [实测范围](status/testing-release-status.md#最近发布) |
 
 [图文件目录](diagrams/) · [维护约定](../AGENTS.md#动态更新触发矩阵) · [Archify 图库](https://archify.si/zh/gallery)
 
