@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
+import { Window } from "happy-dom";
 import { checkRefs, matchAssets, newer } from "../../scripts/publish-release.mjs";
 import { renderPage } from "../../site/release.mjs";
 
@@ -32,6 +34,32 @@ test("The download page embeds its artwork but keeps downloads and demo media ve
   assert(html.includes('data-sha256="' + sha256 + '"'));
   assert(!html.includes("Get-FileHash"));
   assert.throws(() => renderPage("{{unexpected}}", {}), /Unknown site field/);
+});
+
+test("The tour ignores interrupted playback but offers a fallback for an unavailable video", async (t) => {
+  const window = new Window();
+  t.after(() => window.close());
+  const { document } = window;
+  document.write(readFileSync(join(root, "site/index.html"), "utf8"));
+  runInNewContext(document.querySelector("script").textContent, {
+    document, innerHeight: 900, scrollY: 0, addEventListener: window.addEventListener.bind(window),
+  });
+  const video = document.querySelector(".stage video");
+  const fallback = document.querySelector(".stage a");
+  const replay = document.querySelector(".chapters button:last-child");
+  const pending = Promise.withResolvers();
+  video.play = () => pending.promise;
+  document.querySelector("[data-video]").click();
+  video.play = async () => {};
+  replay.click();
+  pending.reject(new DOMException("interrupted", "AbortError"));
+  await Promise.resolve();
+  assert(!video.hidden && fallback.hidden);
+
+  video.play = async () => { throw new DOMException("missing", "NotSupportedError"); };
+  replay.click();
+  await Promise.resolve();
+  assert(video.hidden && !fallback.hidden);
 });
 
 test("Publishing cannot move an existing tag or branch, resume requires both exact refs", () => {

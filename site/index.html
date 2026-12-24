@@ -503,8 +503,9 @@
       }
       if (!video.hidden) {
         video.currentTime = 0;
-        video.play().catch(() => {
-          if (viewer.open && !video.hidden) {
+        video.play().catch(error => {
+          // Switching chapters during loading cancels the previous play request.
+          if (error.name !== "AbortError" && viewer.open && !video.hidden) {
             fallback.hidden = false;
             video.hidden = true;
           }
