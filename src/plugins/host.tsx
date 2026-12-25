@@ -1,7 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { createContext, lazy, Suspense, useCallback, useContext, useRef, useState, type ComponentType, type PropsWithChildren } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ComponentType, type PropsWithChildren } from "react";
 import { createPortal } from "react-dom";
-import type { PluginEntry, PluginPageProps, ShellPlugin, WidgetSlot } from "./api";
+import type { DeferredPlugin, PluginEntry, PluginMain, PluginPageProps, PluginProviderProps, ShellPlugin, Subscribe, WidgetSlot } from "./api";
 import { PluginBoundary, PluginFailure } from "./PluginBoundary";
 import { watchActivity } from "./workspaceActivity";
 import "./host.css";
@@ -45,12 +45,26 @@ function PluginView<P extends object>({ entry, props }: { entry: PluginEntry<P>;
   return <Suspense fallback={null}><View {...props} /></Suspense>;
 }
 
-// Each provider owns only its own portals. The application is never its child.
-function PluginTree({ plugin, targets }: { plugin: ShellPlugin; targets: Targets }) {
-  const { Provider, page, widgets } = plugin;
+type Plugin = ShellPlugin | DeferredPlugin;
+type TreeProps = { plugin: Plugin; targets: Targets };
+
+function ScopedProvider({ entry: Provider, children }: PropsWithChildren<{ entry: ComponentType<PluginProviderProps> }>) {
+  const [subscriptions] = useState(() => new Set<() => void>());
+  const subscribe: Subscribe = useCallback((kinds, receive) => {
+    const stop = watchActivity(kinds, receive);
+    subscriptions.add(stop);
+    return () => { if (subscriptions.delete(stop)) stop(); };
+  }, [subscriptions]);
+  useEffect(() => () => {
+    subscriptions.forEach(stop => stop());
+    subscriptions.clear();
+  }, [subscriptions]);
+  return <Provider subscribe={subscribe}>{children}</Provider>;
+}
+
+function PluginContents({ plugin, targets, main: { Provider, widgets } }: TreeProps & { main: PluginMain }) {
+  const { page } = plugin;
   const target = targets.pages.get(plugin.id);
-  const failedPage = (retry: () => void) => target && createPortal(
-    <PluginFailure retry={retry} onClose={target.onClose} />, target.node);
   const views = <>
     {page && target && createPortal(<PluginBoundary fallback={retry => <PluginFailure retry={retry} onClose={target.onClose} />}>
       <PluginView entry={page.Panel} props={{ active: target.active, setRetained: target.setRetained,
@@ -62,12 +76,34 @@ function PluginTree({ plugin, targets }: { plugin: ShellPlugin; targets: Targets
       return Widget && node ? createPortal(<PluginBoundary><Widget /></PluginBoundary>, node, slot) : null;
     })}
   </>;
+  return Provider ? <ScopedProvider entry={Provider}>{views}</ScopedProvider> : views;
+}
+
+function DeferredMain({ plugin, targets }: { plugin: DeferredPlugin; targets: Targets }) {
+  const [started, setStarted] = useState(() => !plugin.page || plugin.activateOnStartup?.() !== false);
+  if (!started) {
+    if (targets.pages.has(plugin.id)) setStarted(true);
+    return null;
+  }
+  return <PluginView<TreeProps> props={{ plugin, targets }} entry={{ load: async () => {
+    const main = await plugin.loadMain();
+    return { default: props => <PluginContents {...props} main={main} /> };
+  } }} />;
+}
+
+// Each provider owns only its own portals. The application is never its child.
+function PluginTree({ plugin, targets }: TreeProps) {
+  const target = targets.pages.get(plugin.id);
+  const failedPage = (retry: () => void) => target && createPortal(
+    <PluginFailure retry={retry} onClose={target.onClose} />, target.node);
   return <PluginBoundary fallback={failedPage}>
-    {Provider ? <Provider subscribe={watchActivity}>{views}</Provider> : views}
+    {"loadMain" in plugin
+      ? <DeferredMain plugin={plugin} targets={targets} />
+      : <PluginContents plugin={plugin} targets={targets} main={plugin} />}
   </PluginBoundary>;
 }
 
-function MainPlugins({ plugins, children }: PropsWithChildren<{ plugins: readonly ShellPlugin[] }>) {
+function MainPlugins({ plugins, children }: PropsWithChildren<{ plugins: readonly Plugin[] }>) {
   const [targets, setTargets] = useState<Targets>(() => ({ pages: new Map() }));
   return <Outlets.Provider value={setTargets}>
     {children}
@@ -81,7 +117,7 @@ function WindowFailure({ retry }: { retry: () => void }) {
     {failed && <span role="alert">窗口关闭失败</span>}</>;
 }
 
-export function createPluginHost<const P extends readonly ShellPlugin[]>(entries: P) {
+export function createPluginHost<const P extends readonly Plugin[]>(entries: P) {
   const ids = new Set(["conversation", "skills", "main"]);
   const windows = new Set(["main"]);
   const rejected: string[] = [];
@@ -99,7 +135,9 @@ export function createPluginHost<const P extends readonly ShellPlugin[]>(entries
   const pluginPages = plugins.flatMap(({ id, page }) => {
     if (!page) return [];
     const Icon = () => <PluginBoundary><page.Icon aria-hidden="true" /></PluginBoundary>;
-    const Panel = (props: PluginPageProps) => <PageOutlet {...props} id={id} />;
+    const Panel = (props: PluginPageProps) => <PageOutlet {...props} id={id}
+      askAgent={page.agent === false ? undefined : props.askAgent}
+      renderModelPicker={page.agent === false ? undefined : props.renderModelPicker} />;
     return [{ id: id as P[number]["id"], label: page.label, Icon, Panel }];
   });
 

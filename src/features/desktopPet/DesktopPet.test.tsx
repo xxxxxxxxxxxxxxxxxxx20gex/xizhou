@@ -64,7 +64,7 @@ it.each(["main", "desktop-pet"])("waits for the saved artwork before starting th
     tracks:spriteApi.companionPack.clips.map(() => ({ delays: [2000, 2000], duration: 4000 })) });
   vi.mocked(invoke).mockResolvedValueOnce(pack);
   const view = render(<PluginHost label={label}><PluginSlot slot="welcome" /></PluginHost>);
-  await act(async () => {});
+  await act(async () => { await vi.dynamicImportSettled(); });
   expect(view.container.querySelector("img")).toBeNull();
   act(() => vi.advanceTimersByTime(4000));
   await act(async () => finish());
@@ -79,7 +79,7 @@ it("preserves reactions across docking, replaces them immediately and resumes id
   vi.mocked(invoke).mockResolvedValueOnce(pack);
   const host = (key: string) => <PluginHost label="main"><PluginSlot slot={key === "welcome" ? "welcome" : "conversationDock"} /></PluginHost>;
   const view = render(host("welcome"));
-  await act(async () => {});
+  await act(async () => { await vi.dynamicImportSettled(); });
   const src = () => view.container.querySelector("img")?.getAttribute("src");
   expect(src()).toBe("turn on.gif");
   act(() => reportActivity("messageAccepted"));

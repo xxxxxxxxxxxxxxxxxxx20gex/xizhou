@@ -30,11 +30,23 @@ export type WidgetSlot = "welcome" | "conversationDock";
 type DirectView<P> = ComponentType<P> & { readonly _result?: never };
 export type PluginEntry<P> = DirectView<P> | { load: () => Promise<{ default: DirectView<P> }> };
 
-export interface ShellPlugin {
-  readonly apiVersion: 1;
-  readonly id: string;
+export interface PluginMain {
   Provider?: ComponentType<PluginProviderProps>;
   widgets?: Partial<Record<WidgetSlot, ComponentType>>;
-  page?: { label: string; Icon: LucideIcon; Panel: PluginEntry<PluginPageProps> };
+}
+
+export interface ShellPlugin extends PluginMain {
+  readonly apiVersion: 1;
+  readonly id: string;
+  // API v1 pages receive agent access by default. Local-only pages can opt out of both callbacks.
+  page?: { label: string; Icon: LucideIcon; Panel: PluginEntry<PluginPageProps>; agent?: boolean };
   window?: { label: string; View: PluginEntry<Record<string, never>> };
 }
+
+// A single main-window module keeps the provider and its widgets in sync during navigation.
+export type DeferredPlugin = Omit<ShellPlugin, keyof PluginMain> & {
+  Provider?: never;
+  widgets?: never;
+  loadMain: () => Promise<PluginMain>;
+  activateOnStartup?: () => boolean;
+};

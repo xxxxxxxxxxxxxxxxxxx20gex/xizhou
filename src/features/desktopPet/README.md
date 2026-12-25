@@ -139,4 +139,4 @@ Debug 和 Release 默认将[仓库素材](../../../bundled/desktop-pets)按精�
 | 素材与轮换 | [候选](dogLife.ts)与动作说明共用双狗选图规则，[轮换](usePetRotation.ts)分离任务阶段与日常计时。重复导入无新增时不刷新悬浮窗。 |
 | 引用与分享 | [方案](workshop/plans.ts)共用引用表，启用检查参与调度的链，分享检查全部链。 |
 
-[入口](DesktopPet.tsx)按[插件开发规范](../../../docs/plugin-development.md)注册播放器和悬浮窗。[管理页](PetPage.tsx)由宿主按需加载。试用与工坊通过弱引用复用同一张内置基础图集；自定义帧和时序不写回共享图集。[PNG 编码](spritePng.worker.ts)在随包的同源 Worker 中执行，成功、失败或超时后释放。运行 `pnpm exec vitest run src/features/desktopPet src/plugins tests/plugins`、`pnpm rust:check` 和[浏览器桌宠检查](../../../tests/scripts/README.md)。Debug 另验主窗选图、拖放、两窗同步、单独关闭和退出后恢复显示偏好。 [专项覆盖与未验范围](../../../docs/verification/desktop-pet.md)。
+[入口](DesktopPet.tsx)按[插件开发规范](../../../docs/plugin-development.md)注册播放器和悬浮窗。启动时已关闭桌宠则暂不加载[主窗模块](PetProvider.tsx)，打开管理页后再加载。窗口内两处挂件共用状态，[悬浮窗](FloatingPet.tsx)独立加载。[管理页](PetPage.tsx)由宿主按需加载。试用与工坊通过弱引用复用同一张内置基础图集；自定义帧和时序不写回共享图集。[PNG 编码](spritePng.worker.ts)在随包的同源 Worker 中执行，成功、失败或超时后释放。运行 `pnpm exec vitest run src/features/desktopPet src/plugins tests/plugins`、`pnpm rust:check` 和[浏览器桌宠检查](../../../tests/scripts/README.md)。Debug 另验主窗选图、拖放、两窗同步、单独关闭和退出后恢复显示偏好。 [专项覆盖与未验范围](../../../docs/verification/desktop-pet.md)。

@@ -30,7 +30,7 @@ function Notes({ onClose }: PluginPageProps) {
 
 export const notes = {
   apiVersion: 1, id: "notes",
-  page: { label: "笔记", Icon: Notebook, Panel: Notes },
+  page: { label: "笔记", Icon: Notebook, agent: false, Panel: Notes },
 } as const satisfies ShellPlugin;
 ```
 
@@ -41,6 +41,8 @@ export const notes = {
 ## 按需加载与重试
 
 静态入口沿用 `Panel: Notes` 或 `View: NotesWindow`。需要分包时，使用类型包 1.1 起支持的 `Panel: { load: () => import("./Notes") }` 或 `View: { load: () => import("./NotesWindow") }`，模块默认导出对应组件。注册仍为 `apiVersion: 1`。
+
+类型包 1.8 起，主窗逻辑较重时可使用 `DeferredPlugin`。静态入口只声明路由、图标和加载函数。用 `loadMain: () => import("./Provider")` 加载主窗模块。模块可按需具名导出 `Provider` 和 `widgets`。主窗默认启动该模块。有页面的插件可用同步、无副作用的 `activateOnStartup` 读取偏好，返回 `false` 时推迟到首次打开页面。主窗内切换挂件位置或导航都复用同一个模块。次窗只加载匹配的 `window.View`。见[桌宠入口](../src/features/desktopPet/DesktopPet.tsx)。
 
 传加载函数，不要传预先创建的 `React.lazy` 实例或缓存失败的 Promise。首次挂载时宿主调用加载函数，普通重渲染不重复请求。点击「重试」时仅重新挂载失败的入口并重新调用加载函数，不刷新工作台；若资源本身仍不可用，用户可返回会话或关闭独立窗口。
 
@@ -54,6 +56,8 @@ export const notes = {
 
 ## 插件对话
 
+类型包 1.8 起，纯本地页面声明 `page.agent: false`，宿主同时省去 `askAgent` 和 `renderModelPicker`。需要智能体时声明 `true`。API v1 未声明时维持原行为。该字段只决定传入的回调，不构成 WebView 权限隔离。
+
 类型包 1.5 起，主窗页面可在用户主动提交时调用 `askAgent({ prompt, instructions, tools, signal })`，返回本轮助手文本。宿主负责连接和回合生命周期，插件负责定义业务操作。未提供该能力时保留手工操作。仅可信编译期插件可用，不向主聊天、侧聊、挂件或独立窗口全局注册工具。
 
 - 默认跟随主对话。类型包 1.6 起，页面可渲染 `renderModelPicker?.({ scope: "编排", disabled: pending })`，从当前激活渠道的已添加模型中独立选择。宿主按当前页保存选择，发送前核对模型归属，失效时要求重选。插件不读取渠道和密钥，也不向 `askAgent` 传入模型参数。选择器缺失时仍可跟随主对话。
@@ -63,7 +67,7 @@ export const notes = {
 
 ## 工作台事件
 
-从 `PluginProviderProps` 取 `subscribe`，例如 `useEffect(() => subscribe(["turnCompleted"], onDone), [subscribe, onDone])`。回调只收到订阅的名称，不含原始消息、会话 ID、路径或凭据。单次订阅去重，取消后不再接收；回调抛错或拒绝不影响其他订阅。不要依赖所有事件都有本插件对应的配置。
+从 `PluginProviderProps` 取 `subscribe`，例如 `useEffect(() => subscribe(["turnCompleted"], onDone), [subscribe, onDone])`。回调只收到订阅的名称，不含原始消息、会话 ID、路径或凭据。单次订阅去重。宿主在 Provider 卸载时回收未释放的订阅。插件仍应在自身停用时取消监听，并用 `AbortSignal` 或任务标识处理已开始的异步操作。回调抛错或拒绝不影响其他订阅。不要依赖所有事件都有本插件对应的配置。
 
 类型包 1.2 起增加 `WorkspacePhase`，1.3 增加主输入区编辑事件，1.4 增加主会话工作项开始信号，注册仍用 `apiVersion: 1`。订阅包含当前阶段时会立即收到一次该阶段，后续随当前主会话状态变化更新。其余均为瞬时事件，不回放。切换到同阶段的另一个会话不保证再次通知。
 

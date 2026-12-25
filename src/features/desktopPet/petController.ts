@@ -1,15 +1,14 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, TauriEvent, type UnlistenFn } from "@tauri-apps/api/event";
+import { modeKey as key, petWindowLabel } from "./petContext";
 import { defaultRules, parseRules, withoutClip, type Clip, type PetRules } from "./petRules";
 
-export const petWindowLabel = "desktop-pet";
 export const petModes = [
   { value: "inline", label: "窗口内" },
   { value: "floating", label: "桌面悬浮" },
   { value: "off", label: "关闭" },
 ] as const;
 type Mode = typeof petModes[number]["value"];
-const key = "xizhou.desktop-pet";
 export const rulesKey = `${key}.rules.local`;
 export const libraryKey = `${key}.libraryRevision`;
 

@@ -269,3 +269,52 @@ it("recovers a secondary window without mounting the workbench", () => {
   fireEvent.click(screen.getByText("重试"));
   expect(screen.getByText("独立笔记")).toBeTruthy();
 });
+
+it("defers a main module until opening its page, then preserves the provider while switching slots", async () => {
+  const receive = vi.fn();
+  function Provider({ children, subscribe }: PluginProviderProps) {
+    // Simulate a plugin forgetting its own unsubscribe callback.
+    useEffect(() => { subscribe(["undo"], receive); }, [subscribe]);
+    return children;
+  }
+  const loadMain = vi.fn(async () => ({ Provider, widgets: notes.widgets }));
+  const { PluginHost, pluginPages } = createPluginHost([{
+    apiVersion: 1, id: "local", page: { ...notes.page, agent: false }, window: notes.window,
+    activateOnStartup: () => false, loadMain,
+  }, clock]);
+  const Panel = pluginPages[0].Panel;
+  const view = render(<PluginHost label="notes-window" />);
+  expect(screen.getByText("独立笔记")).toBeTruthy();
+  view.rerender(<StrictMode><PluginHost label="main"><PluginSlot slot="welcome" /></PluginHost></StrictMode>);
+  expect(screen.getByText("时间")).toBeTruthy();
+  expect(loadMain).not.toHaveBeenCalled();
+  view.rerender(<StrictMode><PluginHost label="main"><Panel onClose={vi.fn()} /><PluginSlot slot="welcome" /></PluginHost></StrictMode>);
+  await screen.findByText("笔记正文");
+  expect(screen.getByText("便签")).toBeTruthy();
+  view.rerender(<StrictMode><PluginHost label="main"><PluginSlot slot="conversationDock" /></PluginHost></StrictMode>);
+  expect(screen.getByText("速记")).toBeTruthy();
+  act(() => reportActivity("undo"));
+  expect(loadMain).toHaveBeenCalledOnce();
+  expect(receive).toHaveBeenCalledOnce();
+  view.unmount();
+  reportActivity("undo");
+  expect(receive).toHaveBeenCalledOnce();
+});
+
+it("retries a failed module in isolation and omits agent capabilities from a local page", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const loadMain = vi.fn(async () => ({ widgets: notes.widgets })).mockRejectedValueOnce(Error("offline"));
+  const { PluginHost, pluginPages } = createPluginHost([{
+    apiVersion: 1, id: "local", loadMain,
+    page: { ...notes.page, agent: false, Panel: ({ askAgent, renderModelPicker }: PluginPageProps) =>
+      <p>{askAgent || renderModelPicker ? "unexpected" : "仅本地"}</p> },
+  }, clock]);
+  const Panel = pluginPages[0].Panel;
+  render(<PluginHost label="main"><PluginSlot slot="welcome" />
+    <Panel onClose={vi.fn()} askAgent={vi.fn()} renderModelPicker={vi.fn()} /></PluginHost>);
+  const sibling = screen.getByText("时间");
+  fireEvent.click(await screen.findByRole("button", { name: "重试" }));
+  await screen.findByText("仅本地");
+  expect(loadMain).toHaveBeenCalledTimes(2);
+  expect(screen.getByText("时间")).toBe(sibling);
+});

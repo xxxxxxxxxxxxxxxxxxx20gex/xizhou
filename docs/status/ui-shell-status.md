@@ -2,14 +2,14 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
-- 最近变更：[更新检查](#检查与下载更新)优先使用国内清单，连接错误提示适用于两条线路。
+- 最近变更：主窗按插件声明加载状态与挂件，桌宠已关闭时延后到首次打开管理页。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-25
 
 ## 内置 UI 插件与桌宠
 
 - 左栏「插件」中的插件包、技能和 MCP 各自保留[来源标签](../../src/features/commands/CatalogTabs.tsx)与搜索词，支持方向键、Home 和 End 切换。点[栖舟办公](agent-capabilities-status.md#技能来源与能力边界)查看成员，Esc 逐层返回并恢复焦点。服务表单与刷新规则见[MCP 服务](mcp-status.md)。
-- [应用注册表](../../src/pluginRegistry.tsx)将可信编译期模块按序传给[插件宿主](../../src/plugins/host.tsx)，[工作台](../../src/features/app/AgentPluginPage.tsx)负责提供模型选择与智能体调用。宿主不依赖具体插件或模型页面。主工作台和各插件平级，页面及挂件通过 Portal 挂载。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
+- [应用注册表](../../src/pluginRegistry.tsx)将可信编译期模块按序传给[插件宿主](../../src/plugins/host.tsx)，[工作台](../../src/features/app/AgentPluginPage.tsx)负责提供模型选择与智能体调用。宿主不依赖具体插件或模型页面。主工作台和各插件平级，页面及挂件通过 Portal 挂载。主窗模块与独立窗口分别加载。宿主在 Provider 卸载时清理剩余订阅，纯本地页面可声明不接收智能体和模型选择回调。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
 - [开发规范](../plugin-development.md)约定版本、挂载点、事件和原生权限。当前正式插件为[桌宠](../../src/features/desktopPet/README.md)；双插件夹具仅在测试中使用。
 - 宿主支持插件在切换会话时保留编辑页，隐藏期间不接收输入，显式退出解除保留。插件负责暂停预览和处理在途任务。桌宠的[编排与播放](../../src/features/desktopPet/README.md#维护与验证)、[验收边界](../verification/desktop-pet.md)由插件维护。
 
@@ -61,7 +61,7 @@
 ### 引用与附件
 
 - [主对话候选](../../src/features/composer/ComposerMentionMenu.tsx)点击「栖舟办公」或按 Enter、Tab 引用原生包。首次安装需确认，返回保留草稿，失败可重试。点右侧箭头或按 → 选单项，按 ← 返回。
-- `@` 选中的插件或技能替换草稿末尾的查询词，`/skills` 选择的技能放在段首。[行内引用](../../src/features/composer/ComposerInput.tsx)可整项删除，移除最后一项后恢复普通文本框和光标位置。重新编辑时引用放在段首，按完整插件 ID 恢复「栖舟办公」名称，其余使用原生名称。协议不保存显示名或草稿位置。
+- `@` 选中的插件或技能替换草稿末尾的查询词，`/skills` 选择的技能放在段首。[行内引用](../../src/features/composer/ComposerInput.tsx)可整项删除，移除最后一项后恢复普通文本框和光标位置。重新编辑时引用放在段首，按完整插件 ID 恢复内置包显示名，其余使用原生名称。协议不保存显示名或草稿位置。
 - 主对话 `@` 首项和输入框 `Ctrl+U` 打开附件菜单。`+` 中直接选择文件或文件夹。[附件菜单](../../src/features/composer/ComposerAddMenu.tsx)选取成功才清除末尾单独的 `@`，取消保留原文。选择器明确返回的目录按路径引用，不按后缀识别成图片。草稿中的文件夹可定位到资源管理器。目录标记仅用于界面，提交沿用原有附件路径格式。
 - 主对话在草稿末尾识别 `@`，可紧跟中文或空白。鼠标和方向键共用高亮项，Enter 或 Tab 选择，Esc 关闭并保留文字。候选来源见[扩展能力](agent-capabilities-status.md)。
 
