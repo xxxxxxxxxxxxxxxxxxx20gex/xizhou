@@ -4,33 +4,39 @@
 
 ## 从源码运行
 
-日常开发使用 `main`。Windows 需要与[项目指定 pnpm 版本](../package.json)兼容的 Node.js、Rust、Go 1.26.10 或更高版本（用于构建协议兼容组件）、Visual Studio C++ Build Tools 和 WebView2。准备同源的 `codex.exe` 与三个配套程序，详见[内核来源](status/runtime-status.md#内核来源)。Runtime 二进制不在 Git 中。Debug 构建无需发布私钥。
+日常开发使用 `main`。以下 pnpm 命令均从仓库根目录运行。
+
+| 任务 | 所需环境 | 入口 |
+| --- | --- | --- |
+| 只看前端 | [项目指定版本的 pnpm](../package.json) 及与其兼容的 Node.js | 安装依赖后运行 `pnpm dev`，或用 `pnpm build`、`pnpm preview` 查看构建结果。均不启动桌面端或内核 |
+| 调试 Windows 桌面端 | 另需 Rust、Visual Studio C++ Build Tools、WebView2、[Go 1.26.10 或更高版本](../bridge/go.mod)和[同源内核文件组](status/runtime-status.md#内核来源) | 首次暂存内核后用 `pnpm tauri dev` 联调，或用 `pnpm desktop:build` 生成免安装 Debug 程序 |
+| 完整质量检查 | 桌面构建环境和 Bun，Bun 用于高德离线测试 | [构建与质量验证](#构建与质量验证) |
 
 ### 换电脑继续开发
 
-先结束本仓库 Debug 实例中正在进行的任务。`desktop:build` 会停止本仓库 `src-tauri/target` 下的进程以释放文件占用。
+Git 不含内核二进制。先准备同源的 `codex.exe` 和三个配套程序。构建前在同一个 PowerShell 确认 `go version` 可用，[兼容组件构建脚本](../scripts/stage-bridge.ps1)通过 PATH 查找 `go.exe`。
+
+若已有 Debug 实例，先等任务、数据迁移和清理完成。[构建脚本](../scripts/build-desktop.ps1)会在编译前停止本仓库 `src-tauri/target` 下的进程。
 
 ```powershell
 git clone https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou.git
-cd xizhou
+Set-Location xizhou
 pnpm install
 pnpm runtime:stage
 pnpm desktop:build
 ```
 
+如需指定内核，用 `pnpm runtime:stage -Source "C:\tools\candidate\codex.exe"` 替换上面的暂存命令。`CODEX_SHELL_RUNTIME` 还会影响实际启动，[暂存与运行时的查找顺序](status/runtime-status.md#内核来源)不同。
+
+[Tauri 开发与构建](../src-tauri/tauri.conf.json)会准备并校验 `rg.exe`、构建模型兼容组件。下载受限时可用 `pnpm tools:stage -Proxy http://127.0.0.1:7897`，代理只用于此次下载。离线可用 `pnpm tools:stage -Source "C:\tools\rg.exe"`，须匹配固定版本和哈希。直接调用 Cargo 前先运行 `pnpm tools:stage`、`pnpm bridge:stage`。
+
 ### 运行已构建的桌面端
 
-直接运行 `src-tauri/target/debug/xizhou.exe`，无需安装。`pnpm desktop:build` 每次覆盖这个固定路径，任务栏只需固定这一个程序。调试完整桌面端用 `pnpm tauri dev`。首次运行新内核前先按[升级说明](user-guide.md#下载-windows-安装包)备份数据，Debug 默认与安装版使用相同的数据目录。
-
-仅查看前端时可用 `pnpm dev`，或先运行 `pnpm build`，再用 `pnpm preview` 查看构建结果。这两种方式都不会启动桌面端和内核。
-
-首次构建必须先暂存内核，`desktop:build` 自动准备 ripgrep 并构建模型兼容组件。临时指定来源可用 `pnpm runtime:stage -Source "C:\tools\candidate\codex.exe"`。`CODEX_SHELL_RUNTIME` 还会影响实际启动；[暂存与运行时的查找顺序](status/runtime-status.md#内核来源)不同。
-
-Tauri 开发与构建会准备并校验 `rg.exe`，无需修改系统 PATH。网络受限时可用 `pnpm tools:stage -Proxy http://127.0.0.1:7897`，离线可用 `pnpm tools:stage -Source "C:\tools\rg.exe"`（须匹配固定版本和哈希）。代理只用于此次下载。直接调用 Cargo 前先运行 `pnpm tools:stage`、`pnpm bridge:stage`。
+直接运行 `src-tauri/target/debug/xizhou.exe`。每次构建原位覆盖，无需安装或发布私钥。**Debug 默认与安装版共用数据目录**，首次运行新内核前先按[升级说明](user-guide.md#下载-windows-安装包)备份数据。
 
 ## 构建与质量验证
 
-从仓库根目录运行 `pnpm test:quality`。完整门禁额外需要 Bun，用于高德离线测试；日常桌面构建不需要 Bun。单项检查和浏览器探针见[测试脚本说明](../tests/scripts/README.md)。质量门禁不生成桌面程序，需单独执行 `pnpm desktop:build`。`pnpm rust:check` 和完整门禁共用仓库内的 `.codex-shell-cargo-check/` 缓存，停止检查后可删除，下次运行会重新编译。
+暂存内核后运行 `pnpm test:quality`。完整门禁不生成桌面程序。单项检查和浏览器探针见[测试脚本说明](../tests/scripts/README.md)。`pnpm rust:check` 和完整门禁共用仓库内的 `.codex-shell-cargo-check/` 缓存，停止检查后可删除，下次运行会重新编译。
 
 ### 升级内核
 
@@ -60,5 +66,7 @@ Tauri 开发与构建会准备并校验 `rg.exe`，无需修改系统 PATH。网
 ## 项目结构
 
 发送消息后，[React 界面](../src/App.tsx)通过 [Tauri 宿主](../src-tauri/src/app_server/mod.rs)与原版 `codex app-server` 通信。内核在本机管理会话、调用工具并处理审批。需要转换协议时，[本地兼容组件](../bridge/)把请求转给选定的模型服务。
+
+扩展工作台时先[选择接入方式](plugin-development.md#选择接入方式)。排查插件在对话里不可见时，先看[输入框候选与引用](status/agent-capabilities-status.md#输入框候选与引用)。排查本机服务是否启动，另查 [MCP 查询与启动](status/mcp-status.md#查询与启动)。
 
 [工作台架构图](diagrams/workbench.svg) · [前端 3D 依赖图](../README.md#项目结构) · [模型请求如何路由](diagrams/model-routing.svg) · [更多架构图](README.md#架构图)

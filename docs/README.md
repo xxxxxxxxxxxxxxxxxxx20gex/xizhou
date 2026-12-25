@@ -13,7 +13,7 @@
 - 调整模型接入或更新 CLIProxyAPI，先看[原厂支持矩阵与协议升级检查](model-protocols.md)，再核对[模型配置](status/model-config-status.md)和[真实内核探针](verification/model-routing.md)。
 - 修改界面：先读 [DESIGN.md](../DESIGN.md)，再查对应模块和[测试脚本](../tests/scripts/README.md)。设计方案不是验收记录。
 - 更新首页或使用指南配图时，先推送原图和相应的 [WebP 缩略图](assets/previews/)，再把受影响的 jsDelivr 链接指向包含图片的提交。保留仓库原图链接，在 GitHub 检查预览、减少动态效果时的封面和原图跳转。
-- 扩展工作台时，先按[接入方式](plugin-development.md#选择接入方式)区分内置 UI 与原生插件包。扩展界面看[编译期插件契约](plugin-development.md)和[公共类型](../src/plugins/api/index.d.ts)。让智能体按回合选用能力，查[个人插件](status/agent-capabilities-status.md#个人插件)和[MCP 启动规则](status/mcp-status.md#查询与启动)。
+- 扩展工作台时先[选择接入方式](plugin-development.md#选择接入方式)，再查[界面插件示例](plugin-development.md#从一个页面开始)、[内置聚合包](status/agent-capabilities-status.md#内置聚合包接入)或[个人插件](status/agent-capabilities-status.md#个人插件)。排查可用性时分开核对[对话引用](status/agent-capabilities-status.md#输入框候选与引用)和 [MCP 启动](status/mcp-status.md#查询与启动)。
 
 ## 当前状态
 
@@ -44,7 +44,7 @@ Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxx
 | 工作台、桌面宿主、Codex 内核、本机工具与模型服务 | [SVG](diagrams/workbench.svg) | [Archify JSON](diagrams/workbench.architecture.json) | [技术架构](../README.md#技术架构) · [连接与转发](status/runtime-status.md#连接与转发) |
 | 激活渠道、[原厂接口](model-protocols.md#原厂接口依据)、多协议路由与[参数](model-protocols.md#高级设置与请求字段) | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-009](decisions/ADR-009-conversation-model-routing.md) · [ADR-010](decisions/ADR-010-multi-protocol-models.md) |
 | 内置 UI 插件主窗激活、独立窗口与临时智能体调用 | [SVG](diagrams/plugin-host.svg) | [Archify JSON](diagrams/plugin-host.architecture.json) | [宿主接入](plugin-development.md#按需加载与重试) · [桌宠](../src/features/desktopPet/README.md#维护与验证) |
-| 个人插件安装授权、失败回退、内置声明与 `@` 引用整包或单项技能 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
+| 个人插件安装授权、失败回退、内置声明与 `@` 引用整包或单项技能 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [内置聚合包](status/agent-capabilities-status.md#内置聚合包接入) · [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
 | 插件管理页刷新、MCP 按需查询与环境匹配 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |
 | 首次发送的即时显示、权限核对与草稿恢复 | [SVG](diagrams/first-send.svg) | [Archify JSON](diagrams/first-send.architecture.json) | [输入确认与历史编辑](status/timeline-status.md#输入确认与历史编辑) |
 | 本地阅读、权限标识、原文定位与按需恢复会话 | [SVG](diagrams/conversation-history.svg) | [Archify JSON](diagrams/conversation-history.architecture.json) | [历史读取与定位](status/timeline-status.md#历史读取与定位) · [目录与历史](status/workspace-thread-status.md#目录与历史) · [权限回显](status/approvals-status.md) |

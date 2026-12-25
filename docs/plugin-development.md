@@ -1,15 +1,16 @@
 # 栖舟内置 UI 插件开发规范（API v1）
 
-适合有独立界面、配置或窗口的工作台功能。插件可以独立开发、测试、打包，由栖舟审核后显式注册并重新构建。它不是 Skill、MCP 或 Core 插件；不扫描目录、不运行下载的脚本，也不支持运行时安装。共享主窗口的代码具有相同的 WebView 权限，错误隔离不等于安全沙箱。
+栖舟负责连接智能体，插件定义业务操作。所有智能体任务都由原版 Codex 执行。
 
 ## 选择接入方式
 
-| 要扩展的能力 | 接入位置 | 谁执行 |
+| 开发任务 | 入口 | 生效方式 |
 | --- | --- | --- |
-| 界面、挂件或独立窗口 | [应用注册表](../src/pluginRegistry.tsx)与下文的 UI 契约 | 栖舟加载可信组件，智能体请求交给唯一的 Codex 内核 |
-| 对话中按需引用技能或工具 | [插件包、技能与 MCP](status/agent-capabilities-status.md#个人插件) | Codex 按原生协议安装和选用，栖舟处理确认与展示 |
+| 增加工作台页面、挂件或独立窗口 | 本文的 UI 契约和[应用注册表](../src/pluginRegistry.tsx) | 独立开发和测试，审核后显式注册，重新构建应用 |
+| 随应用提供可在对话里引用的聚合包 | [内置聚合包接入](status/agent-capabilities-status.md#内置聚合包接入) · [栖舟办公](status/agent-capabilities-status.md#栖舟办公) | 随包分发清单和协作技能，首次引用经确认后由内核安装，来源技能保留原归属 |
+| 让用户安装自己的技能包或本机服务 | [个人插件](status/agent-capabilities-status.md#个人插件) · [服务启动授权](decisions/ADR-008-plugin-service-consent.md) | 由用户确认变更，内核安装和选用。含本机 MCP 的包另需启动授权 |
 
-带一个协作技能、聚合既有来源技能的随包插件，按[栖舟办公](status/agent-capabilities-status.md#技能来源与能力边界)接入。增加原生清单、技能与打包资源，在[内置声明](../src/features/extensions/builtinPluginDefinitions.ts)登记名称、入口和来源成员。分组、搜索、历史标签与安装共用这份声明。成员保留原包身份，同一来源技能只归一个展示组。个人包无需在这里登记。
+下文只适用于经过审核的 UI 插件。界面代码只从编译期注册表加载，宿主不扫描目录、执行下载的脚本或在运行时安装界面代码。共享主窗口的代码具有相同的 WebView 权限，渲染错误隔离不提供安全沙箱。
 
 ## 从一个页面开始
 
@@ -42,25 +43,29 @@ export const notes = {
 
 ![内置 UI 插件从主窗挂载到智能体调用的路径](diagrams/plugin-host.svg)
 
-[可编辑源图](diagrams/plugin-host.architecture.json) · [原生插件包安装和引用](diagrams/personal-plugins.svg)
+[可编辑源图](diagrams/plugin-host.architecture.json) · [宿主实现](../src/plugins/host.tsx) · [桌宠入口](../src/features/desktopPet/DesktopPet.tsx)
 
-静态入口沿用 `Panel: Notes` 或 `View: NotesWindow`。需要分包时，使用类型包 1.1 起支持的 `Panel: { load: () => import("./Notes") }` 或 `View: { load: () => import("./NotesWindow") }`，模块默认导出对应组件。注册仍为 `apiVersion: 1`。
+| 要加载的部分 | 声明方式 | 加载和释放时机 |
+| --- | --- | --- |
+| 轻量主窗逻辑 | `ShellPlugin` 可直接声明 `Provider` 和 `widgets` | 主窗挂载时可用，跨页面和挂件共享状态 |
+| 较重的主窗逻辑 | 类型包 1.8 起用 `DeferredPlugin`，声明 `loadMain: () => import("./Provider")`。把可选的 `Provider` 和 `widgets` 作为该模块的具名导出 | 默认主窗启动时加载。有页面且 `activateOnStartup()` 返回 `false` 时，首次打开页面才加载。激活后保留到主窗卸载或该插件重置 |
+| 页面或独立窗口 | 可直接传组件。类型包 1.1 起也可用 `Panel: { load: () => import("./Notes") }` 或 `View: { load: () => import("./NotesWindow") }`，对应模块默认导出组件 | 页面挂载时加载 `Panel`。独立窗口只挂载与标签匹配的 `View`，不继承主窗的 Provider |
 
-类型包 1.8 起，主窗逻辑较重时可使用 `DeferredPlugin`。静态入口只声明路由、图标和加载函数。用 `loadMain: () => import("./Provider")` 加载主窗模块。模块可按需具名导出 `Provider` 和 `widgets`。主窗默认启动该模块。有页面的插件可用同步、无副作用的 `activateOnStartup` 读取偏好，返回 `false` 时推迟到首次打开页面。主窗内切换挂件位置或导航都复用同一个模块。次窗只加载匹配的 `window.View`。见[桌宠入口](../src/features/desktopPet/DesktopPet.tsx)。
+两种声明都使用 `apiVersion: 1`。延迟加载时，静态入口只保留必要的元数据和加载函数，避免从入口静态导入重模块。`activateOnStartup` 应同步读取偏好且无副作用。没有页面的插件始终随主窗启动。
 
-传加载函数，不要传预先创建的 `React.lazy` 实例或缓存失败的 Promise。首次挂载时宿主调用加载函数，普通重渲染不重复请求。点击「重试」时仅重新挂载失败的入口并重新调用加载函数，不刷新工作台；若资源本身仍不可用，用户可返回会话或关闭独立窗口。
+宿主在普通重渲染时复用加载结果。传入加载函数，避免传入预先创建的 `React.lazy` 实例或缓存失败的 Promise。「重试」会重新调用失败入口的加载函数。主窗模块失败时，可从该插件的页面重试。页面或独立窗口单独失败时，仅重挂该入口，用户也可返回会话或关闭窗口。挂件失败时隐藏该挂件。
 
 ## 边界与生命周期
 
 - [类型声明](../src/plugins/api/index.d.ts)是唯一接口定义。保留字 `main`、`conversation`、`skills` 不可作插件 ID，窗口标签保留 `main`。二者各自唯一，均以小写字母开头，仅用小写字母、数字和短横线。按注册顺序保留首个有效项，不支持的版本、无效或重复项跳过并报告。增量能力使用可选字段；破坏性变化升级 `apiVersion`，同步升级使用方和测试。
 - `page` 生成左栏入口，`Panel` 接收 `onClose` 和可选的 `askAgent`。`widgets.welcome` 和 `widgets.conversationDock` 分别面向欢迎页和已有对话。只声明需要的入口。页面和挂件切换时可卸载，跨视图状态放在自己的 `Provider` 内。遵循[布局契约](../DESIGN.md#built-in-plugin-surfaces)，样式限于插件自己的类名，不定位其他插件或工作台 DOM。
 - 类型包 1.7 起，长时编辑器可在打开时调用 `setRetained?.(true)`，退出和卸载清理时释放（`false`）。仅切换导航时宿主保留同一页面，传入 `active=false` 并隐藏、禁用交互；回到前台再恢复。页面应停止不可见的试播，不抢焦点或接管全局快捷键。普通页面默认切走即卸载。此机制不提供跨重启持久化。
-- `Provider` 挂在主窗，必须渲染 `children`。模块顶层只声明，不启动任务。用 effect 注册并返回清理函数，取消定时器、监听与未完成请求，忽略迟到结果；支持 StrictMode 的重复挂载。关闭时停止无用工作。`window.View` 在独立窗口运行，不继承主窗 Provider，不加载工作台；跨窗口只传必要数据。
-- 宿主隔离渲染、生命周期错误和等待加载的组件。页面可重试或返回，窗口可重试或关闭，挂件失败时隐藏。插件自行处理异步请求、用户操作错误和加载反馈；宿主无法隔离模块顶层异常、阻塞主线程或全局样式污染。
+- `Provider` 必须渲染 `children`。模块顶层只声明，不启动任务。用 effect 注册并返回清理函数，取消定时器、监听与未完成请求，忽略迟到结果。支持 StrictMode 的重复挂载，停用时停止无用工作，跨窗口只传必要数据。
+- 宿主隔离渲染、生命周期错误和等待加载的组件。插件自行处理异步请求、用户操作错误和加载反馈。静态模块顶层异常、阻塞主线程或全局样式污染仍会影响工作台。
 
 ## 插件对话
 
-类型包 1.8 起，纯本地页面声明 `page.agent: false`，宿主同时省去 `askAgent` 和 `renderModelPicker`。需要智能体时声明 `true`。API v1 未声明时维持原行为。该字段只决定传入的回调，不构成 WebView 权限隔离。
+从类型包 1.8 起，纯本地页面声明 `page.agent: false`，宿主不传 `askAgent` 和 `renderModelPicker`。需要智能体的页面声明 `true`。API v1 省略该字段时仍接收宿主可用的回调。该字段只影响页面参数，不改变 WebView 权限。
 
 类型包 1.5 起，主窗页面可在用户主动提交时调用 `askAgent({ prompt, instructions, tools, signal })`，返回本轮助手文本。宿主负责连接和回合生命周期，插件负责定义业务操作。未提供该能力时保留手工操作。仅可信编译期插件可用，不向主聊天、侧聊、挂件或独立窗口全局注册工具。
 
