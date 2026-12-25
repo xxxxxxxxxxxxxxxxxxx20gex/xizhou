@@ -20,13 +20,13 @@
 
 <a href="docs/assets/tour.mp4?raw=true">
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/product-showcase.png">
-    <img alt="在海报上圈出天空，发送草图，在侧聊讨论构图，最后打开新增了海鸟的封面" src="docs/assets/tour.webp" width="100%">
+    <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="docs/assets/tour.webp">
+    <img alt="栖舟工作台演示 · 点击查看完整视频" src="docs/assets/tour-cover.jpg" width="100%">
   </picture>
 </a>
 
 <p align="center">
-  <a href="docs/assets/tour.mp4?raw=true">21 秒演示</a> · <a href="docs/user-guide.md#从一张草图到一次改动">分步看图</a>　使用示例项目和模拟回复
+  <a href="docs/assets/tour.mp4?raw=true">21 秒完整演示</a> · <a href="docs/assets/tour-cover.jpg">静态封面</a> · <a href="docs/user-guide.md#从一张草图到一次改动">分步看图</a>　使用示例项目和模拟回复
 </p>
 
 ## 快速开始
