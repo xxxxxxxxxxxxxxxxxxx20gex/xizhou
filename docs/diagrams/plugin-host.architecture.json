@@ -1,0 +1,319 @@
+{
+  "meta": {
+    "repository": {
+      "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
+      "revision": "510444bc9609776323543a8a96314e9cc15ccf0f"
+    },
+    "locale": "zh-CN",
+    "output": "architecture.html",
+    "quality_profile": "showcase",
+    "title": "栖舟 · 内置界面插件如何加载与调用智能体"
+  },
+  "components": [
+    {
+      "id": "host",
+      "label": "UI 插件宿主",
+      "sublabel": "注册时跳过冲突项",
+      "sources": [
+        {
+          "path": "src/plugins/host.tsx",
+          "line": 120,
+          "end_line": 133
+        },
+        {
+          "path": "src/plugins/host.tsx",
+          "line": 144,
+          "end_line": 151
+        },
+        {
+          "path": "src/pluginRegistry.tsx",
+          "line": 1,
+          "end_line": 7
+        }
+      ],
+      "type": "frontend"
+    },
+    {
+      "id": "window",
+      "label": "独立窗口",
+      "sublabel": "只加载匹配的悬浮窗",
+      "sources": [
+        {
+          "path": "src/features/desktopPet/DesktopPet.tsx",
+          "line": 12,
+          "end_line": 15
+        },
+        {
+          "path": "src/plugins/host.tsx",
+          "line": 144,
+          "end_line": 149
+        },
+        {
+          "path": "src/features/desktopPet/FloatingPet.tsx",
+          "line": 9,
+          "end_line": 21
+        }
+      ],
+      "type": "frontend"
+    },
+    {
+      "id": "main",
+      "label": "主窗模块",
+      "sublabel": "挂件共用同一份状态",
+      "sources": [
+        {
+          "path": "src/plugins/host.tsx",
+          "line": 50,
+          "end_line": 79
+        },
+        {
+          "path": "src/plugins/host.tsx",
+          "line": 82,
+          "end_line": 92
+        },
+        {
+          "path": "src/features/desktopPet/PetProvider.tsx",
+          "line": 10,
+          "end_line": 31
+        }
+      ],
+      "type": "frontend"
+    },
+    {
+      "id": "panel",
+      "label": "桌宠管理页",
+      "sublabel": "工坊可保留编辑状态",
+      "sources": [
+        {
+          "path": "src/features/app/AgentPluginPage.tsx",
+          "line": 17,
+          "end_line": 31
+        },
+        {
+          "path": "src/features/desktopPet/PetPage.tsx",
+          "line": 19,
+          "end_line": 40
+        },
+        {
+          "path": "src/features/desktopPet/workshop/Workshop.tsx",
+          "line": 365,
+          "end_line": 365
+        }
+      ],
+      "type": "frontend"
+    },
+    {
+      "id": "bridge",
+      "label": "智能体连接",
+      "sublabel": "本次工具与取消信号",
+      "sources": [
+        {
+          "path": "src/features/runtime/useAgentSession.ts",
+          "line": 648,
+          "end_line": 652
+        },
+        {
+          "path": "src/features/runtime/pluginAgent.ts",
+          "line": 22,
+          "end_line": 45
+        },
+        {
+          "path": "src/plugins/host.tsx",
+          "line": 136,
+          "end_line": 141
+        }
+      ],
+      "type": "frontend"
+    },
+    {
+      "id": "core",
+      "label": "Codex 内核",
+      "sublabel": "只读临时会话",
+      "sources": [
+        {
+          "path": "src/features/runtime/pluginAgent.ts",
+          "line": 33,
+          "end_line": 46
+        },
+        {
+          "path": "src/features/runtime/pluginAgent.ts",
+          "line": 81,
+          "end_line": 94
+        }
+      ],
+      "type": "external"
+    },
+    {
+      "id": "cleanup",
+      "label": "任务收尾",
+      "sublabel": "失败或取消也释放监听",
+      "sources": [
+        {
+          "path": "src/features/runtime/pluginAgent.ts",
+          "line": 83,
+          "end_line": 96
+        },
+        {
+          "path": "src/features/desktopPet/workshop/DesignChat.tsx",
+          "line": 75,
+          "end_line": 91
+        }
+      ],
+      "type": "frontend"
+    }
+  ],
+  "connections": [
+    {
+      "id": "window-route",
+      "label": "按窗口标签",
+      "citations": [
+        {
+          "path": "src/plugins/host.tsx",
+          "line": 144,
+          "end_line": 149
+        },
+        {
+          "path": "src/features/desktopPet/DesktopPet.tsx",
+          "line": 12,
+          "end_line": 15
+        }
+      ],
+      "from": "host",
+      "to": "window"
+    },
+    {
+      "id": "activation",
+      "label": "启动或首次打开",
+      "citations": [
+        {
+          "path": "src/plugins/host.tsx",
+          "line": 82,
+          "end_line": 92
+        },
+        {
+          "path": "src/plugins/host.tsx",
+          "line": 99,
+          "end_line": 103
+        },
+        {
+          "path": "src/features/desktopPet/DesktopPet.tsx",
+          "line": 7,
+          "end_line": 14
+        }
+      ],
+      "from": "host",
+      "to": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "show",
+      "label": "进入页面才加载",
+      "citations": [
+        {
+          "path": "src/plugins/host.tsx",
+          "line": 65,
+          "end_line": 74
+        },
+        {
+          "path": "src/features/app/AgentPluginPage.tsx",
+          "line": 17,
+          "end_line": 21
+        },
+        {
+          "path": "src/features/desktopPet/DesktopPet.tsx",
+          "line": 12,
+          "end_line": 14
+        }
+      ],
+      "from": "main",
+      "to": "panel",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ask",
+      "label": "提交 AI 编排",
+      "citations": [
+        {
+          "path": "src/features/desktopPet/workshop/DesignChat.tsx",
+          "line": 69,
+          "end_line": 78
+        },
+        {
+          "path": "src/plugins/host.tsx",
+          "line": 137,
+          "end_line": 141
+        },
+        {
+          "path": "src/features/runtime/useAgentSession.ts",
+          "line": 648,
+          "end_line": 652
+        }
+      ],
+      "from": "panel",
+      "to": "bridge",
+      "variant": "emphasis"
+    },
+    {
+      "id": "thread",
+      "label": "开启临时回合",
+      "citations": [
+        {
+          "path": "src/features/runtime/pluginAgent.ts",
+          "line": 33,
+          "end_line": 46
+        },
+        {
+          "path": "src/features/runtime/pluginAgent.ts",
+          "line": 81,
+          "end_line": 84
+        }
+      ],
+      "from": "bridge",
+      "to": "core",
+      "variant": "emphasis"
+    },
+    {
+      "id": "call",
+      "label": "调用本轮工具",
+      "citations": [
+        {
+          "path": "src/features/runtime/pluginAgent.ts",
+          "line": 69,
+          "end_line": 78
+        }
+      ],
+      "from": "core",
+      "to": "bridge"
+    },
+    {
+      "id": "end",
+      "label": "原连接有效时退订",
+      "citations": [
+        {
+          "path": "src/features/runtime/pluginAgent.ts",
+          "line": 85,
+          "end_line": 96
+        }
+      ],
+      "from": "bridge",
+      "to": "cleanup",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "宿主与插件各自负责什么",
+      "items": [
+        "插件声明页面、挂件和业务工具。宿主只向可调用智能体的页面传入连接与选模回调。",
+        "主窗模块卸载时，宿主清理事件订阅。插件负责取消自身未完成的操作。",
+        "已关闭桌宠时，首次进入管理页才加载主窗模块。切换挂件位置沿用同一份状态。"
+      ]
+    }
+  ],
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "layout": {
+    "mode": "auto"
+  }
+}

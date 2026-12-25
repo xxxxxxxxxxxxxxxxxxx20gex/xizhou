@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "6f3be51fbf93a8506fc4c734ab477a13e42c6570"
+      "revision": "510444bc9609776323543a8a96314e9cc15ccf0f"
     },
     "locale": "zh-CN",
     "output": "architecture.html",
@@ -18,8 +18,8 @@
       "sources": [
         {
           "path": "src/App.tsx",
-          "line": 266,
-          "end_line": 267
+          "line": 295,
+          "end_line": 296
         },
         {
           "path": "src/features/commands/PluginAssistant.tsx",
@@ -60,7 +60,7 @@
       "id": "apply",
       "type": "frontend",
       "label": "变更协调",
-      "sublabel": "另核对服务启动授权",
+      "sublabel": "核对清单与授权",
       "sources": [
         {
           "path": "src/features/extensions/pluginPackages.ts",
@@ -73,16 +73,16 @@
           "end_line": 85
         },
         {
-          "path": "src/features/extensions/pluginPackages.ts",
-          "line": 32,
-          "end_line": 48
+          "path": "src/features/extensions/installBuiltinPlugin.ts",
+          "line": 21,
+          "end_line": 45
         }
       ]
     },
     {
       "id": "core",
       "type": "external",
-      "label": "原版内核",
+      "label": "Codex 内核",
       "sublabel": "安装、卸载与执行",
       "sources": [
         {
@@ -92,13 +92,8 @@
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 446,
-          "end_line": 451
-        },
-        {
-          "path": "src/features/runtime/appServerClient.ts",
-          "line": 459,
-          "end_line": 462
+          "line": 487,
+          "end_line": 494
         }
       ]
     },
@@ -123,8 +118,7 @@
           "line": 52,
           "end_line": 81
         }
-      ],
-      "detail": "发送前复核托管包。编辑历史时，在回退前按新回合规则校验所选插件。排队与引导沿用当前回合的插件范围。"
+      ]
     },
     {
       "id": "svc",
@@ -148,12 +142,12 @@
       "id": "mention",
       "type": "frontend",
       "label": "主对话 @",
-      "sublabel": "栖舟办公、整包或技能",
+      "sublabel": "可用整包或单项技能",
       "sources": [
         {
           "path": "src/App.tsx",
-          "line": 422,
-          "end_line": 442
+          "line": 451,
+          "end_line": 458
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
@@ -161,12 +155,29 @@
           "end_line": 99
         },
         {
-          "path": "src/features/extensions/officePlugin.ts",
-          "line": 1,
-          "end_line": 13
+          "path": "src/features/composer/ComposerMentionMenu.tsx",
+          "line": 61,
+          "end_line": 71
         }
-      ],
-      "detail": "首次引用栖舟办公需确认安装随包的协作技能。整包只传一个原生插件 ID。右侧箭头单选原有办公技能，保留名称与路径。"
+      ]
+    },
+    {
+      "id": "builtin",
+      "type": "frontend",
+      "label": "内置包声明",
+      "sublabel": "栖舟办公 · 按来源聚合",
+      "sources": [
+        {
+          "path": "src/features/extensions/builtinPluginDefinitions.ts",
+          "line": 5,
+          "end_line": 21
+        },
+        {
+          "path": "src/features/extensions/builtinPlugins.ts",
+          "line": 15,
+          "end_line": 49
+        }
+      ]
     }
   ],
   "connections": [
@@ -317,13 +328,13 @@
       "citations": [
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 435,
-          "end_line": 451
+          "line": 487,
+          "end_line": 494
         },
         {
           "path": "src/features/runtime/sessionInput.ts",
           "line": 78,
-          "end_line": 87
+          "end_line": 88
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
@@ -360,8 +371,8 @@
       "citations": [
         {
           "path": "src/features/composer/ComposerMentionMenu.tsx",
-          "line": 78,
-          "end_line": 100
+          "line": 88,
+          "end_line": 124
         },
         {
           "path": "src/features/runtime/sessionInput.ts",
@@ -379,17 +390,40 @@
       "id": "edge11",
       "from": "mention",
       "to": "apply",
-      "label": "首次安装办公包",
+      "label": "首次确认安装",
       "citations": [
         {
           "path": "src/features/composer/ComposerMentionMenu.tsx",
-          "line": 127,
-          "end_line": 145
+          "line": 144,
+          "end_line": 160
         },
         {
-          "path": "src/features/extensions/installOffice.ts",
+          "path": "src/features/runtime/useAgentCommands.ts",
+          "line": 55,
+          "end_line": 58
+        },
+        {
+          "path": "src/features/extensions/installBuiltinPlugin.ts",
           "line": 13,
-          "end_line": 43
+          "end_line": 45
+        }
+      ]
+    },
+    {
+      "id": "builtin-group",
+      "from": "builtin",
+      "to": "mention",
+      "label": "按原 ID 分组",
+      "citations": [
+        {
+          "path": "src/features/commands/skillCatalog.ts",
+          "line": 31,
+          "end_line": 50
+        },
+        {
+          "path": "src/features/composer/ComposerMentionMenu.tsx",
+          "line": 61,
+          "end_line": 71
         }
       ]
     }
@@ -402,6 +436,14 @@
         "安装或更新含本机服务的包，需另行勾选启动授权。",
         "服务可能在首条消息前启动。禁用包不保证立即停止进程。",
         "安装失败时尝试卸载或重装旧版，不能撤回已执行的操作。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "内置包与个人包的引用",
+      "items": [
+        "栖舟办公首次引用只确认安装协作技能，选择单项时保留原名称和路径。",
+        "编辑历史时按新回合复核，排队和引导沿用当前回合的可用范围。"
       ]
     }
   ],

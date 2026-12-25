@@ -40,6 +40,10 @@ export const notes = {
 
 ## 按需加载与重试
 
+![内置 UI 插件从主窗挂载到智能体调用的路径](diagrams/plugin-host.svg)
+
+[可编辑源图](diagrams/plugin-host.architecture.json) · [原生插件包安装和引用](diagrams/personal-plugins.svg)
+
 静态入口沿用 `Panel: Notes` 或 `View: NotesWindow`。需要分包时，使用类型包 1.1 起支持的 `Panel: { load: () => import("./Notes") }` 或 `View: { load: () => import("./NotesWindow") }`，模块默认导出对应组件。注册仍为 `apiVersion: 1`。
 
 类型包 1.8 起，主窗逻辑较重时可使用 `DeferredPlugin`。静态入口只声明路由、图标和加载函数。用 `loadMain: () => import("./Provider")` 加载主窗模块。模块可按需具名导出 `Provider` 和 `widgets`。主窗默认启动该模块。有页面的插件可用同步、无副作用的 `activateOnStartup` 读取偏好，返回 `false` 时推迟到首次打开页面。主窗内切换挂件位置或导航都复用同一个模块。次窗只加载匹配的 `window.View`。见[桌宠入口](../src/features/desktopPet/DesktopPet.tsx)。
