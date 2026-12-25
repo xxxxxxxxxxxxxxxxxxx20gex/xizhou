@@ -52,7 +52,7 @@
 
 | [在截图上圈出改动](docs/user-guide.md#从一张草图到一次改动) | [让桌宠跟随任务](docs/user-guide.md#可选桌宠) |
 | --- | --- |
-| ![工作台中的文件变更和修改后的海报](docs/assets/file-preview.webp) | ![在桌宠工坊里拖动节点编排动作](docs/assets/workshop.webp) |
+| [![查看文件变更和海报原图](docs/assets/previews/file-preview.webp)](docs/assets/file-preview.webp) | [![查看桌宠工坊原图](docs/assets/previews/workshop.webp)](docs/assets/workshop.webp) |
 | 选用支持图片的模型。打开截图，点「编辑草图」圈出天空，写下「加几只海鸟，保留落日和小船」。改完打开文件看效果。 | 在工坊拖动节点，让小狗在执行时敲键盘、等你确认时抬头。还可以导入自己的 GIF，或让 AI 编排动作。 |
 
 - **切换模型**　可保存多个[模型渠道](docs/user-guide.md#配置-gpt--deepseek)。新对话从当前渠道选模型，首条消息发出后只显示同协议模型。换协议时新建对话。
@@ -86,14 +86,10 @@
 <summary>项目结构 · 展开查看 Archify 3D 前端依赖图</summary>
 
 <a name="项目结构"></a>
-<a href="docs/assets/workbench-atlas-still.webp">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/workbench-atlas-still.webp">
-    <img alt="栖舟前端模块的 3D 依赖图，展示应用入口、对话、运行时与插件宿主之间的关系" src="docs/assets/workbench-atlas.webp" width="100%">
-  </picture>
-</a>
 
-光点代表前端文件，连线表示依赖关系，高度表示依赖层级。[查看静态大图](docs/assets/workbench-atlas-still.webp) · [更多架构图](docs/README.md#架构图)
+[![栖舟前端模块的 3D 依赖图，点击查看动图](docs/assets/previews/workbench-atlas-still.webp)](docs/assets/workbench-atlas.webp)
+
+光点代表前端文件，连线表示依赖关系，高度表示依赖层级。[查看动图](docs/assets/workbench-atlas.webp) · [静态大图](docs/assets/workbench-atlas-still.webp) · [更多架构图](docs/README.md#架构图)
 
 </details>
 
