@@ -2,9 +2,9 @@
 
 - 模块职责：管理智能体命令、插件包与技能目录，协调主输入框 `@` 引用、`/` 命令、目标和计划。
 - 当前状态：工作台管理独立 Skill、用户级 MCP 和经确认安装的个人插件包，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：内置聚合包由同一份声明驱动管理、引用和历史标签恢复，首次确认安装时再加载安装模块。
+- 最近变更：管理页和 `/skills` 恢复按带空格的英文包名检索，例如 `Xizhou Office`。提交仍使用原始 ID 和技能路径。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
-- 最后更新：2026-12-25
+- 最后更新：2026-12-26
 
 ## 管理页刷新
 

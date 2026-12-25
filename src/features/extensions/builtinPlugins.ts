@@ -31,7 +31,7 @@ function createBuiltinCatalog(definitions: readonly Definition[]) {
   for (const { id, guide, guideName, reference, members } of plugins) {
     const source = reference.label;
     const group = { groupId: id, source };
-    const aliases = id + " " + source;
+    const aliases = [id, source, reference.name.replace(/-/g, " ")].join(" ");
     labels.set(id + "/" + guideName, { ...guide, ...group, order: -1, aliases });
     members.forEach((item, order) => {
       const prefix = item.owner + "@openai-primary-runtime/";

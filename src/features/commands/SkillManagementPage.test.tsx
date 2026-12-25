@@ -266,7 +266,7 @@ it("groups only active runtime office entries; tabs and search preserve the orig
   expect(office.textContent).toContain("已启用 1 / 2");
   expect(screen.queryByText("Spreadsheets")).toBeNull();
   const search = screen.getByRole("searchbox");
-  for (const value of [" XLSX ", "Excel", "实时控制", "spreadsheets", "office"]) {
+  for (const value of [" XLSX ", "Excel", "实时控制", "spreadsheets", "office", "Xizhou Office"]) {
     fireEvent.change(search, { target: { value } });
     expect(screen.getByRole("button", { name: /^栖舟办公/ })).toBeTruthy();
   }
@@ -301,7 +301,7 @@ it("searches the office package in the picker but attaches only the selected ena
   props.loadSkills.mockResolvedValue([spreadsheet, live, skill({ enabled: true })]);
   render(<SkillPicker {...props} revision={0} selected={[]} onToggle={onToggle} />);
   await screen.findByText("项目文档管理");
-  for (const value of ["栖舟办公", "Office", "xlsx"]) {
+  for (const value of ["栖舟办公", "Office", "Xizhou Office", "xlsx"]) {
     fireEvent.change(screen.getByRole("textbox"), { target: { value } });
     expect(screen.queryByText("项目文档管理")).toBeNull();
     expect(screen.queryByText("Excel 实时控制")).toBeNull();
