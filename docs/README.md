@@ -40,6 +40,7 @@ Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxx
 
 | 主题 | 预览 | 可编辑源图 | 设计依据 |
 | --- | --- | --- | --- |
+| 工作台、桌面宿主、Codex 内核、本机工具与模型服务 | [SVG](diagrams/workbench.svg) | [Archify JSON](diagrams/workbench.architecture.json) | [技术架构](../README.md#技术架构) · [连接与转发](status/runtime-status.md#连接与转发) |
 | 激活渠道、[原厂接口](model-protocols.md#原厂接口依据)、多协议路由与[参数](model-protocols.md#高级设置与请求字段) | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-009](decisions/ADR-009-conversation-model-routing.md) · [ADR-010](decisions/ADR-010-multi-protocol-models.md) |
 | 个人插件安装授权、失败回退、`@` 引用栖舟办公、其他插件包或单项技能与编辑校验 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
 | 插件管理页刷新、MCP 按需查询与环境匹配 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |

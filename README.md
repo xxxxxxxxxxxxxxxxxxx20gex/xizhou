@@ -1,46 +1,104 @@
-# 栖舟 · xizhou
+<p align="center">
+  <img src="assets/branding/xizhou-app-icon.svg" alt="" width="68" height="68">
+</p>
 
-**原版 Codex 内核驱动的 Windows AI 工作台。**
+<h1 align="center">栖舟 · xizhou</h1>
 
-在截图上圈出要改的地方，让 AI 改代码、跑测试，再逐项查看改动。
+<p align="center">
+  <strong>原版 Codex 内核驱动的 Windows AI 工作台</strong><br>
+  接入常用模型，在一个窗口里读项目、改代码、跑测试、检查结果。
+</p>
 
-**[下载 Windows x64](https://xizhou.doublell.online/)**　·　[GitHub 备用下载](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/latest)　·　[快速开始](#快速开始)
+<p align="center">
+  <strong><a href="https://xizhou.doublell.online/">下载 Windows x64</a></strong> ·
+  <a href="https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/latest">GitHub 备用下载</a><br>
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#使用场景">使用场景</a> ·
+  <a href="#技术架构">技术架构</a> ·
+  <a href="#技术栈">技术栈</a>
+</p>
 
 <a href="docs/assets/tour.mp4?raw=true">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/product-showcase.png">
-    <img alt="栖舟交互演示：在海报上圈出天空，发送草图，在侧聊讨论构图，最后打开新增了海鸟的封面" src="docs/assets/tour.webp" width="100%">
+    <img alt="在海报上圈出天空，发送草图，在侧聊讨论构图，最后打开新增了海鸟的封面" src="docs/assets/tour.webp" width="100%">
   </picture>
 </a>
 
-[21 秒演示](docs/assets/tour.mp4?raw=true) · [图文示例](docs/user-guide.md#从一张草图到一次改动)　演示使用示例项目和模拟回复。
-
-- **模型切换**　用自己的 API Key 接入 OpenAI、DeepSeek 或中转站，在对话中切换兼容模型。
-- **独立侧聊**　按 `Ctrl+Alt+S` 在旁边追问细节，主任务继续执行，讨论不会写回主对话。
-- **插件与技能**　输入 `@` 引用插件或技能，通过 MCP 连接外部工具。
-- **互动桌宠**　任务执行时敲键盘，等你确认时抬头。你也可以自己[编排动作](docs/user-guide.md#可选桌宠)。
+<p align="center">
+  <a href="docs/assets/tour.mp4?raw=true">21 秒演示</a> · <a href="docs/user-guide.md#从一张草图到一次改动">分步看图</a>　使用示例项目和模拟回复
+</p>
 
 ## 快速开始
 
-1. <a name="配置-gpt--deepseek"></a>打开「设置 → 模型渠道」，选择预设或填写服务地址，再输入自己的 API Key。
-2. 点「获取模型」，勾选常用模型，[保存并激活渠道](docs/user-guide.md#配置-gpt--deepseek)。
-3. <a name="创建第一条对话"></a>[新建对话](docs/user-guide.md#创建第一条对话)，选择项目，试着问「这个项目怎么运行？」
+准备一台 Windows x64 电脑和模型服务商提供的 API Key。安装包已包含 Codex 内核，无需登录 ChatGPT。模型请求可能产生费用。
 
-启动时默认「完全访问」，AI 可读写本机文件并联网。初次体验建议先选「只读」。模型服务可能收费。
+1. **安装栖舟**　[下载 Windows 安装包](https://xizhou.doublell.online/)，运行下载的 `.exe` 文件，按向导安装。
+2. <a name="配置-gpt--deepseek"></a>**配置渠道**　打开「设置 → 模型渠道」，编辑已有渠道或点「新增渠道」。选择云驿、OpenAI 或 DeepSeek 预设，也可填写中转站地址。输入自己的 API Key。
+3. **选择模型**　点「获取模型」，勾选常用模型，用星标指定默认项。点「保存渠道」，回到列表选中渠道左侧的圆圈。没有模型目录时可[手动添加模型 ID](docs/user-guide.md#配置-gpt--deepseek)。
+4. <a name="创建第一条对话"></a>**打开项目**　按 `Ctrl+N` 新建对话，选择项目文件夹，在输入框下方选择模型和权限。
 
-[使用指南](docs/user-guide.md) · [隐私与数据](docs/user-guide.md#隐私与数据传输) · [桌宠素材与非商用说明](licenses/MALTESE-NOTICE.txt) · [开发指南](docs/development.md)
+**第一次建议选「只读」。** 启动时默认「完全访问」，AI 可读写本机文件并联网，无需逐次批准。选好权限后，可以这样问。
+
+```text
+帮我读懂这个项目，先不要修改文件。
+程序入口在哪里？怎么启动和运行测试？
+请给出对应的文件路径和命令。
+```
+
+需要改代码时，切到「工作区写入」，说明要改什么、需要跑哪些测试。完成后展开「文件变更」检查改动，查看测试输出。
+
+## 使用场景
+
+| [在截图上圈出改动](docs/user-guide.md#从一张草图到一次改动) | [让桌宠跟随任务](docs/user-guide.md#可选桌宠) |
+| --- | --- |
+| ![工作台中的文件变更和修改后的海报](docs/assets/file-preview.webp) | ![在桌宠工坊里拖动节点编排动作](docs/assets/workshop.webp) |
+| 选用支持图片的模型。打开截图，点「编辑草图」圈出天空，写下「加几只海鸟，保留落日和小船」。改完打开文件看效果。 | 在工坊拖动节点，让小狗在执行时敲键盘、等你确认时抬头。还可以导入自己的 GIF，或让 AI 编排动作。 |
+
+- **切换模型**　可保存多个[模型渠道](docs/user-guide.md#配置-gpt--deepseek)。新对话从当前渠道选模型，首条消息发出后只显示同协议模型。换协议时新建对话。
+- **并行处理任务**　切换项目时，原任务继续运行。按 `Ctrl+Alt+S` 打开[只读侧聊](docs/user-guide.md#在同一个项目里继续工作)，讨论细节不会写回主对话。
+- **调用插件与技能**　输入 `@` 搜索文件、文件夹、插件或技能。例如，用 `@办公` 引用栖舟办公，按需选用文档和表格技能。还可通过 [MCP](docs/user-guide.md#mcp-服务器) 连接外部工具。
+
+## 技术架构
+
+一次任务从 React 工作台发出，经 Tauri 宿主送到本机的 `codex app-server`。原版 Codex 内核管理会话、调用工具、处理审批。命令输出和文件变更沿原路径回到工作台。
+
+[![从栖舟工作台到 Codex 内核，再到本机工具和模型服务的请求与返回路径](docs/diagrams/workbench.svg)](docs/diagrams/workbench.svg)
+
+- **直连**　单个渠道只使用 Responses 且未启用渠道路由时，Codex 直接请求所选服务。
+- **本机转发**　需要区分渠道或适配其他协议时，栖舟启动 Go 组件，按模型配置转发请求。支持 Responses、Chat Completions、Anthropic Messages 和 Gemini。请求失败不会自动换站。[查看协议支持范围](docs/model-protocols.md)
+
+渠道密钥保存在 Windows 凭据管理器。会话与官方 Codex 分开存放。执行任务时，选定的服务商可能收到相关文件内容与工具输出。[了解数据传输范围](docs/user-guide.md#隐私与数据传输)
+
+## 技术栈
+
+| 模块与源码 | 主要技术 | 职责 |
+| --- | --- | --- |
+| [工作台](src/App.tsx) | React 19、TypeScript、Vite | 项目与会话、消息流、草图和文件预览 |
+| [桌面宿主](src-tauri/src/lib.rs) | Tauri 2、Rust、WebView2 | 管理本地进程、凭据、托盘通知与更新 |
+| [内核通信](src/features/runtime/appServerClient.ts) | Codex app-server v2、JSON-RPC、stdio | 发送任务、接收事件、响应审批请求 |
+| [模型适配](bridge/) | Go、CLIProxyAPI SDK | 选择请求路径，转换协议和流式响应 |
+| [内置插件宿主](src/plugins/host.tsx) | React、TypeScript | 挂载插件页面，连接插件与智能体 |
+| [桌宠工坊](src/features/desktopPet/workshop/) | React Flow、GIF、精灵图 | 编辑动作节点、绑定工作台事件、预览播放 |
+| [自动化测试](tests/scripts/README.md) | Vitest、Testing Library、Cargo、go test | 检查交互、桌面功能和多协议请求 |
 
 <details>
-<summary>项目结构 · Archify 3D 依赖图</summary>
+<summary>项目结构 · 展开查看 Archify 3D 前端依赖图</summary>
 
 <a name="项目结构"></a>
 <a href="docs/assets/workbench-atlas-still.webp">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/workbench-atlas-still.webp">
-    <img alt="栖舟前端模块的 3D 依赖图。上层是应用入口与布局，中间是输入框、对话和运行时，底部是插件宿主与共享工具。" src="docs/assets/workbench-atlas.webp" width="100%">
+    <img alt="栖舟前端模块的 3D 依赖图，展示应用入口、对话、运行时与插件宿主之间的关系" src="docs/assets/workbench-atlas.webp" width="100%">
   </picture>
 </a>
 
 光点代表前端文件，连线表示依赖关系，高度表示依赖层级。[查看静态大图](docs/assets/workbench-atlas-still.webp) · [更多架构图](docs/README.md#架构图)
 
 </details>
+
+## 文档与开发
+
+- [使用指南](docs/user-guide.md)涵盖安装更新、渠道配置、插件管理与数据迁移。[桌宠素材仅供非商用](licenses/MALTESE-NOTICE.txt)。
+- [从源码运行](docs/development.md#从源码运行)介绍 Windows 开发环境和内核准备步骤。仓库不包含 Codex 可执行文件。
+- [内置插件开发](docs/plugin-development.md)说明如何接入自己的工具和界面。[项目文档](docs/README.md)按模块整理了架构图、设计决策和验证方法。

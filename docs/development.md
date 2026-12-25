@@ -61,4 +61,4 @@ Tauri 开发与构建会准备并校验 `rg.exe`，无需修改系统 PATH。网
 
 发送消息后，[React 界面](../src/App.tsx)通过 [Tauri 宿主](../src-tauri/src/app_server/mod.rs)与原版 `codex app-server` 通信。内核在本机管理会话、调用工具并处理审批。需要转换协议时，[本地兼容组件](../bridge/)把请求转给选定的模型服务。
 
-[前端 3D 依赖图](../README.md#项目结构) · [模型请求如何路由](diagrams/model-routing.svg) · [更多架构图](README.md#架构图)
+[工作台架构图](diagrams/workbench.svg) · [前端 3D 依赖图](../README.md#项目结构) · [模型请求如何路由](diagrams/model-routing.svg) · [更多架构图](README.md#架构图)
