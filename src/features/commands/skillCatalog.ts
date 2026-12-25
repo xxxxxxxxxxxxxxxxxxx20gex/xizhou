@@ -1,5 +1,5 @@
-import { isOfficeGuide, officeId, officeReference } from "../extensions/officePlugin";
-import { BookOpen, FileSearch, FileText, Files, KeyRound, LayoutTemplate, MapPin, MonitorCog, Presentation, Sheet, Sparkles } from "lucide-react";
+import { builtinPlugins } from "../extensions/builtinPlugins";
+import { BookOpen, FileSearch, KeyRound, MapPin, Sparkles } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 
 export const builtins = [
@@ -19,27 +19,6 @@ export const builtins = [
 
 export type Builtin = typeof builtins[number];
 
-// Only group the runtime's office plugins. A user package can have the same skill names.
-const officeMembers = [
-  { owner: "documents", name: "documents", title: "Word 文档", description: "撰写、编辑和审阅文档", Icon: FileText, aliases: "docx" },
-  { owner: "spreadsheets", name: "spreadsheets", title: "Excel 表格", description: "整理数据、编写公式和制作图表", Icon: Sheet, aliases: "xlsx csv 电子表格" },
-  { owner: "presentations", name: "presentations", title: "演示文稿", description: "制作和编辑 PowerPoint 幻灯片", Icon: Presentation, aliases: "ppt pptx" },
-  { owner: "pdf", name: "pdf", title: "PDF", description: "阅读、制作和检查 PDF 文件", Icon: Files, aliases: "" },
-  { owner: "template-creator", name: "template-creator", title: "模板制作", description: "将常用版式保存为可复用的模板", Icon: LayoutTemplate, aliases: "" },
-  { owner: "spreadsheets", name: "excel-live-control", title: "Excel 实时控制", description: "操作已打开的工作簿，需要先连接 Excel", Icon: MonitorCog, aliases: "" },
-].map((item, order) => ({ ...item, order, source: officeReference.label, aliases: officeId + " 栖舟办公 xizhou office " + item.aliases }));
-
-const guide = { title: "办公协作", description: "按任务选用当前可用的办公技能", Icon: Sparkles,
-  order: -1, source: officeReference.label, aliases: officeId + " 栖舟办公 office" };
-
-export function officeMember(skill: SkillMetadata) {
-  if (isOfficeGuide(skill)) return guide;
-  if (!skill.pluginId) return;
-  const name = skill.name.toLowerCase();
-  return officeMembers.find(item => skill.pluginId === item.owner + "@openai-primary-runtime"
-    && (name === item.name || name === item.owner + ":" + item.name));
-}
-
 export function localFolder(skill: SkillMetadata, home: string) {
   if (!home || skill.pluginId || skill.scope !== "user") return null;
   const normalize = (value: string) => value.replace(/^\\\\\?\\/, "").replace(/\\/g, "/").toLowerCase();
@@ -53,32 +32,29 @@ export type CatalogId = string;
 export function classifySkills(skills: SkillMetadata[], home: string) {
   const installed = new Map<string, SkillMetadata>();
   const members = new Map<CatalogId, SkillMetadata[]>();
-  const office: { order: number; skill: SkillMetadata }[] = [];
   const others: SkillMetadata[] = [];
   for (const skill of skills) {
     if (skill.pluginId) {
-      const member = officeMember(skill);
-      if (member) office.push({ order: member.order, skill });
-      else {
-        const group = members.get(skill.pluginId) ?? [];
-        group.push(skill);
-        members.set(skill.pluginId, group);
-      }
+      const id = builtinPlugins.member(skill)?.groupId ?? skill.pluginId;
+      const group = members.get(id) ?? [];
+      group.push(skill);
+      members.set(id, group);
       continue;
     }
     const folder = localFolder(skill, home);
     if (folder && builtins.some(item => item.id === folder)) installed.set(folder, skill);
     else others.push(skill);
   }
-  if (office.length) members.set(officeId, [
-    ...office.sort((a, b) => a.order - b.order).map(item => item.skill), ...members.get(officeId) ?? [],
-  ]);
+  for (const { id } of builtinPlugins.plugins) {
+    const order = (skill: SkillMetadata) => builtinPlugins.member(skill)?.order ?? Infinity;
+    members.get(id)?.sort((a, b) => order(a) - order(b));
+  }
   others.sort((a, b) => a.name.localeCompare(b.name, "zh-CN") || a.path.localeCompare(b.path, "en"));
   return { installed, members, others };
 }
 
 export function skillInfo(skill: SkillMetadata, builtin?: Builtin) {
-  const member = officeMember(skill);
+  const member = builtinPlugins.member(skill);
   if (member) return member;
   const source = skill.pluginId?.split("@")[0];
   if (skill.name === "openai-docs" && !builtin) {

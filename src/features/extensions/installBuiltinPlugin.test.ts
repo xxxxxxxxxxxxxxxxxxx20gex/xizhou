@@ -1,7 +1,10 @@
 import { expect, it, vi } from "vitest";
 import type { AppServerClient } from "../runtime/appServerClient";
-import { installOfficePlugin } from "./installOffice";
-import { officeId } from "./officePlugin";
+import { installBuiltinPlugin } from "./installBuiltinPlugin";
+import { builtinPlugins } from "./builtinPlugins";
+import marketplace from "../../../bundled/builtin-plugins/.agents/plugins/marketplace.json";
+
+const officeId = "xizhou-office@xizhou-builtin";
 
 vi.mock("@tauri-apps/api/path", () => ({ resolveResource: async (path: string) => path }));
 
@@ -18,7 +21,7 @@ function fixture() {
     generation: 1, serverInfo: { codexHome: "home" }, connectionStatus: "ready", extensions,
     pauseExecution: () => release, listSkills: vi.fn(async () => ({ data: [] })),
   };
-  return { plugin, extensions, release, client, install: () => installOfficePlugin(client as unknown as AppServerClient, "home") };
+  return { plugin, extensions, release, client, install: () => installBuiltinPlugin(client as unknown as AppServerClient, "home", officeId) };
 }
 
 it("rejects extra service declarations before installing a skills-only builtin", async () => {
@@ -40,4 +43,18 @@ it("rolls back a missing guide only on the runtime where installation succeeded"
   await expect(install()).rejects.toThrow("运行环境已变化");
   expect(extensions.uninstallPlugin).toHaveBeenCalledOnce();
   expect(release).toHaveBeenCalledTimes(2);
+});
+
+it("does not read or install an unregistered package from the bundled index", async () => {
+  const { client, extensions } = fixture();
+  await expect(installBuiltinPlugin(client as unknown as AppServerClient, "home", "xizhou-office@other"))
+    .rejects.toThrow("找不到内置插件");
+  expect(extensions.readPlugin).not.toHaveBeenCalled();
+});
+
+it("has one declaration per bundled plugin and a single display group per source skill", () => {
+  const { plugins } = builtinPlugins;
+  expect(plugins.map(plugin => plugin.reference.name).sort()).toEqual(marketplace.plugins.map(pkg => pkg.name).sort());
+  const members = plugins.flatMap(plugin => plugin.members.map(item => item.owner + ":" + item.name));
+  expect(new Set(members).size).toBe(members.length);
 });

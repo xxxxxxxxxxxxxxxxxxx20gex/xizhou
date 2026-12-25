@@ -2,6 +2,15 @@
 
 适合有独立界面、配置或窗口的工作台功能。插件可以独立开发、测试、打包，由栖舟审核后显式注册并重新构建。它不是 Skill、MCP 或 Core 插件；不扫描目录、不运行下载的脚本，也不支持运行时安装。共享主窗口的代码具有相同的 WebView 权限，错误隔离不等于安全沙箱。
 
+## 选择接入方式
+
+| 要扩展的能力 | 接入位置 | 谁执行 |
+| --- | --- | --- |
+| 界面、挂件或独立窗口 | [应用注册表](../src/pluginRegistry.tsx)与下文的 UI 契约 | 栖舟加载可信组件，智能体请求交给唯一的 Codex 内核 |
+| 对话中按需引用技能或工具 | [插件包、技能与 MCP](status/agent-capabilities-status.md#个人插件) | Codex 按原生协议安装和选用，栖舟处理确认与展示 |
+
+带一个协作技能、聚合既有来源技能的随包插件，按[栖舟办公](status/agent-capabilities-status.md#技能来源与能力边界)接入。增加原生清单、技能与打包资源，在[内置声明](../src/features/extensions/builtinPluginDefinitions.ts)登记名称、入口和来源成员。分组、搜索、历史标签与安装共用这份声明。成员保留原包身份，同一来源技能只归一个展示组。个人包无需在这里登记。
+
 ## 从一个页面开始
 
 仓内可放在 `src/features/notes/`。仓内和独立仓库都用 `import type` 引入 `@xizhou/plugin-api`。宿主的 [tsconfig.json](../tsconfig.json) 将该名称映射到[公共类型包](../src/plugins/api)，包括独立插件 `.d.ts` 中的引用。独立仓库开发时可执行 `pnpm add -D ../xizhou/src/plugins/api`（按实际相邻路径调整）。这是私有的纯类型包，无运行时代码。

@@ -3,7 +3,8 @@ import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import type { CatalogSource } from "./CatalogTabs";
-import { builtins, localFolder, matchesSkillQuery, officeMember, skillInfo, type Builtin } from "./skillCatalog";
+import { builtinPlugins } from "../extensions/builtinPlugins";
+import { builtins, localFolder, matchesSkillQuery, skillInfo, type Builtin } from "./skillCatalog";
 import { SkillUpdateAction } from "./SkillUpdateAction";
 import type { ManagedSkills } from "./useManagedSkills";
 
@@ -43,7 +44,7 @@ const scopeLabels = { repo: "项目", admin: "管理员", system: "系统", user
 export function SkillSwitch({ skill, skills, showOwner }: {
   skill: SkillMetadata; skills: ManagedSkills; showOwner?: boolean;
 }): ReactElement | null {
-  const member = officeMember(skill);
+  const member = builtinPlugins.member(skill);
   if (skill.pluginId && !member) {
     return showOwner ? <span className="skill-scope-badge">由插件管理</span> : null;
   }

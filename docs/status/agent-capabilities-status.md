@@ -2,9 +2,9 @@
 
 - 模块职责：管理智能体命令、插件包与技能目录，协调主输入框 `@` 引用、`/` 命令、目标和计划。
 - 当前状态：工作台管理独立 Skill、用户级 MCP 和经确认安装的个人插件包，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：带正文的 `/plan` 在查询目标期间保留新编辑，切换会话后不再发送旧请求。
+- 最近变更：内置聚合包由同一份声明驱动管理、引用和历史标签恢复，首次确认安装时再加载安装模块。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
-- 最后更新：2026-12-23
+- 最后更新：2026-12-25
 
 ## 管理页刷新
 
@@ -17,7 +17,7 @@
 
 ### 输入框候选与引用
 
-- [主输入框](../../src/features/composer/ComposerMentionMenu.tsx)打开 `@` 时并行读取本地插件目录、技能目录与个人安装记录，键入后在本地检索名称、显示名、说明和别名。空查询先显示[附件入口](ui-shell-status.md#输入反馈与文件操作)，再展示至多四个插件或办公入口和四个独立技能。搜索时最多展示十二个扩展候选，可按显示名选包或直接选包内技能。文件搜索独立防抖，文件名精确匹配优先于技能说明命中。
+- [主输入框](../../src/features/composer/ComposerMentionMenu.tsx)打开 `@` 时并行读取本地插件目录、技能目录与个人安装记录，键入后在本地检索名称、显示名、说明和别名。空查询先显示[附件入口](ui-shell-status.md#输入反馈与文件操作)，再展示至多四个插件入口和四个独立技能。搜索时最多展示十二个扩展候选，可按显示名选包或直接选包内技能。文件搜索独立防抖，文件名精确匹配优先于技能说明命中。
 - [本地目录](../../src/features/runtime/extensionClient.ts)按完整插件 ID 合并，过滤未安装、未启用或被管理员禁用的记录。显式禁用优先于技能推断。目录未列出某包时，可由启用技能或托管服务记录补齐。输入真实包名可单独引用办公源包。包名完全匹配时整包排在同名技能前。
 - [候选过滤](../../src/features/commands/skillSelection.ts)只保留已启用技能，托管包按会话、项目、全局规则排除禁用项。`@` 还要求托管包有安装记录，含本机服务的包无需技能也可列出。独立 MCP 不参与引用，不查询服务状态。个人组合仍走 `/skills`。
 - [提交](../../src/features/runtime/sessionInput.ts)单个技能时使用 `skill`、原始名称和路径。[行内标签](ui-shell-status.md#输入反馈与文件操作)不追加到消息正文。选包使用 `mention` 和完整 `plugin://包名@来源`，显式选包不逐个附加技能正文。托管包在发送时复核，缺失、禁用或无法验证时拒绝提交。[历史编辑](timeline-status.md#输入确认与历史编辑)按新回合校验。[排队、引导](workspace-thread-status.md#排队与引导)不能临时打开本轮被排除的包。
@@ -43,8 +43,9 @@
 
 ### 栖舟办公
 
+- [内置声明](../../src/features/extensions/builtinPluginDefinitions.ts)提供协作技能、成员和展示信息。[目录](../../src/features/extensions/builtinPlugins.ts)从本地索引和清单生成整包 ID 与引用，按完整来源包 ID 和技能名匹配成员。添加同类包见[接入方式](../plugin-development.md#选择接入方式)。
 - [栖舟办公](../../bundled/builtin-plugins/plugins/xizhou-office/plugin.json)使用 Agent Plugins 1.0 根清单，ID 为 `xizhou-office@xizhou-builtin`。包内只有[办公协作](../../bundled/builtin-plugins/plugins/xizhou-office/skills/office/SKILL.md)。管理页在同一详情展示 `skills/list` 返回且插件 ID 与技能名均匹配的六项 `openai-primary-runtime` 技能，Excel 两项共用一个来源包。管理页与 `/skills` 共用中文名称和搜索别名。五个来源包保留原安装与权限边界，开关只写单个技能路径，不迁移文件或新增整包授权。其他来源同名技能沿用原管理规则。
-- 有可选来源技能时显示 `@办公`。首次引用经确认后，[安装逻辑](../../src/features/extensions/installOffice.ts)使用[随包本地索引](../../bundled/builtin-plugins/.agents/plugins/marketplace.json)读取清单，核对身份和能力，调用 `plugin/install`，刷新技能列表。已安装的同 ID 包不会被覆盖。安装成功后校验失败且仍在同一运行环境时尝试卸载。关闭办公协作后入口只选单项，不自动启用。技能目录刷新时，办公协作或所有来源技能失效则移除草稿中的办公引用。
+- 有可选来源技能时显示 `@办公`。首次引用经确认后，[安装逻辑](../../src/features/extensions/installBuiltinPlugin.ts)使用[随包本地索引](../../bundled/builtin-plugins/.agents/plugins/marketplace.json)读取清单，核对身份和能力，调用 `plugin/install`，刷新技能列表。已安装的同 ID 包不会被覆盖。确认安装后若输入词变化或离开当前菜单，安装仍可完成，结果不插入新草稿。安装成功后校验失败且仍在同一运行环境时尝试卸载。关闭办公协作后入口只选单项，不自动启用。技能目录刷新时，办公协作或所有来源技能失效则移除草稿中的办公引用。
 - 办公包引用只向模型提示本包能力，不保证模型一定读取协作指南或调用具体技能。必须指定某项时单选该技能。个人包安装器仍按原有清单与权限规则检查，随包入口不接受外部路径。
 
 ### 随包技能的职责

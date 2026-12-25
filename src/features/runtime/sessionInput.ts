@@ -1,4 +1,4 @@
-import { officeReference } from "../extensions/officePlugin";
+import { builtinPlugins } from "../extensions/builtinPlugins";
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
 import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
 import type { ModelSettings } from "../models/types";
@@ -30,7 +30,7 @@ export function extensionMentions(input: UserInput[]): ExtensionMention[] {
   return input.flatMap<ExtensionMention>(item => {
     if (item.type === "skill") return [{ name: item.name, path: item.path }];
     if (item.type !== "mention" || !item.path.startsWith("plugin://")) return [];
-    return item.path === officeReference.path ? [officeReference] : [item];
+    return [builtinPlugins.byPath(item.path)?.reference ?? item];
   });
 }
 

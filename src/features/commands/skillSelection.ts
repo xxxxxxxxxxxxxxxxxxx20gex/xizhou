@@ -2,17 +2,19 @@ import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata"
 import { errorMessage } from "../../shared/errors";
 import { effectiveMode, managedPackageName, readRules, type Scope } from "../extensions/pluginPolicy";
 import type { PersonalPackage } from "../extensions/pluginPackages";
-import { isOfficeGuide, officeReference } from "../extensions/officePlugin";
+import { builtinPlugins } from "../extensions/builtinPlugins";
 import type { ExtensionMention } from "../runtime/sessionInput";
-import { builtins, localFolder, matchesSkillQuery, officeMember, skillInfo } from "./skillCatalog";
+import { builtins, localFolder, matchesSkillQuery, skillInfo } from "./skillCatalog";
 
 export function refreshSelectedSkills(selected: ExtensionMention[], skills: SkillMetadata[]) {
   const enabled = skills.filter(skill => skill.enabled);
   const paths = new Set(enabled.map(skill => skill.path));
-  const canUseOffice = enabled.some(isOfficeGuide) && enabled.some(skill => !isOfficeGuide(skill) && officeMember(skill));
-  return selected.filter(item => item.type === "mention"
-    ? item.path !== officeReference.path || canUseOffice
-    : paths.has(item.path));
+  return selected.filter(item => {
+    if (item.type !== "mention") return paths.has(item.path);
+    const plugin = builtinPlugins.byPath(item.path);
+    return !plugin || (enabled.some(plugin.matchesGuide)
+      && enabled.some(skill => skill.pluginId !== plugin.id && builtinPlugins.member(skill)?.groupId === plugin.id));
+  });
 }
 
 // @ also has installation records, including packages with only MCP servers.

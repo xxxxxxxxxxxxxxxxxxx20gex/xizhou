@@ -1,11 +1,11 @@
 import type { ReactElement, ReactNode } from "react";
-import { BriefcaseBusiness, ChevronRight, Layers, Package } from "lucide-react";
+import { ChevronRight, Layers, Package } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import type { PluginGroup } from "../extensions/pluginGroups";
 import type { PersonalPackage } from "../extensions/pluginPackages";
 import { packageId, type Scope } from "../extensions/pluginPolicy";
 import { CatalogError, type CatalogSource } from "./CatalogTabs";
-import { officeId, officeReference } from "../extensions/officePlugin";
+import { builtinPlugins } from "../extensions/builtinPlugins";
 import { PackageRows } from "./PackageRows";
 import { matchesSkillQuery, skillInfo, type CatalogId } from "./skillCatalog";
 
@@ -43,8 +43,10 @@ function filterPlugins({ packages, packageError, groups, members, query, source 
 
   const other: [CatalogId, SkillMetadata[]][] = [];
   if (source === "系统内置") {
-    const office = members.get(officeId);
-    if (office?.some(matches)) other.push([officeId, office]);
+    for (const { id } of builtinPlugins.plugins) {
+      const skills = members.get(id);
+      if (skills?.some(matches)) other.push([id, skills]);
+    }
     return { packages: [], groups: [], other };
   }
 
@@ -52,7 +54,7 @@ function filterPlugins({ packages, packageError, groups, members, query, source 
   if (packages || packageError) {
     const managed = new Set(packages?.map(pkg => packageId(pkg.name)));
     for (const [id, skills] of members) {
-      if (id !== officeId && !managed.has(id) && skills.some(matches)) other.push([id, skills]);
+      if (!builtinPlugins.byId(id) && !managed.has(id) && skills.some(matches)) other.push([id, skills]);
     }
   }
   const includesQuery = (name: string) => name.toLowerCase().includes(query);
@@ -71,10 +73,10 @@ function emptyLabel(loading: boolean, query: string, personal: boolean): string 
 }
 
 function packageSummary(id: CatalogId, skills: SkillMetadata[]) {
-  const office = id === officeId;
+  const builtin = builtinPlugins.byId(id);
   return {
-    Icon: office ? BriefcaseBusiness : Package,
-    title: office ? officeReference.label : id.split("@")[0],
+    builtin, Icon: builtin?.Icon ?? Package,
+    title: builtin?.reference.label ?? id.split("@")[0],
     status: `已启用 ${skills.filter(skill => skill.enabled).length} / ${skills.length}`,
   };
 }
@@ -91,18 +93,18 @@ interface DetailProps {
 }
 
 export function PackageDetail({ id, members, record, manage, loadError, packageError, retry, children }: DetailProps): ReactElement {
-  const { Icon, title, status } = packageSummary(id, members);
-  const error = (id !== officeId && packageError) || loadError;
+  const { builtin, Icon, title, status } = packageSummary(id, members);
+  const error = (!builtin && packageError) || loadError;
   const current = packageError ? undefined : record;
   const services = current?.mcpServers ?? [];
   return <>
     <header className="package-heading">
       <Icon aria-hidden="true" />
       <h1>{title}</h1>
-      {id === officeId && <span>{status}</span>}
+      {builtin && <span>{status}</span>}
       {current && <button type="button" className="skill-management-install" onClick={() => manage(current)}>管理插件</button>}
     </header>
-    {id === officeId && <p className="package-services">{officeId}</p>}
+    {builtin && <p className="package-services">{id}</p>}
     <CatalogError message={error} retry={retry} />
     {services.length > 0 && <p className="package-services">MCP 服务 · {services.join("、")}</p>}
     <section className="package-members" aria-label="包内技能">
@@ -128,14 +130,14 @@ export function PluginCatalog(props: Props): ReactElement {
     {visible.packages.length > 0 && <PackageRows revision={revision} home={home} scope={scope}
       packages={visible.packages} onManage={(pkg, element) => onOpen(packageId(pkg.name), element)} />}
     {visible.other.map(([id, skills]) => {
-      const { Icon, title, status } = packageSummary(id, skills);
+      const { builtin, Icon, title, status } = packageSummary(id, skills);
       return <button key={String(id)} type="button" className="skill-management-card package-entry"
         onClick={event => onOpen(id, event.currentTarget)}>
         <span className="skill-management-main">
           <span className="skill-management-icon"><Icon aria-hidden="true" /></span>
           <span className="skill-management-copy">
             <span className="skill-management-title"><strong>{title}</strong></span>
-            <span className="skill-management-description">{id === officeId ? skills.map(skill => skillInfo(skill).title).join("、") : id}</span>
+            <span className="skill-management-description">{builtin ? skills.map(skill => skillInfo(skill).title).join("、") : id}</span>
           </span>
         </span>
         <span className="package-status">{status}<ChevronRight aria-hidden="true" /></span>

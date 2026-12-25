@@ -15,7 +15,7 @@ function fixture() {
     path: "C:/sample/word", scope: "user" as const, description: "word" };
   const props = {
     ref: createRef<MentionKeyHandler>(), scope, home, query: "", onFile: vi.fn(), onAttachments: vi.fn(), onExtension: vi.fn(),
-    installOffice: vi.fn(async () => {}),
+    installBuiltinPlugin: vi.fn(async () => {}),
     listLocalPlugins: vi.fn(async () => []),
     listPackages: vi.fn(async () => [pkg, { ...pkg, name: "disabled" }]),
     listSkills: vi.fn(async () => [skill, { ...skill, name: "other", pluginId: "tools@other" },
@@ -70,30 +70,30 @@ it.each(["办公", "栖舟办公", "办公插件", "Office", "xizhou-office", gu
   expect(screen.getAllByRole("option")[0].contains(row)).toBe(true);
   fireEvent.click(row);
   expect(row.closest("button")?.textContent).toBe("栖舟办公Word 文档、Excel 表格、Excel 实时控制");
-  expect(props.installOffice).not.toHaveBeenCalled();
+  expect(props.installBuiltinPlugin).not.toHaveBeenCalled();
   expect(props.onExtension).toHaveBeenCalledExactlyOnceWith(nativeOffice);
 });
 
 it("requires confirmation, allows cancel, and keeps the draft available for retry after a failed install", async () => {
   const props = fixture();
-  props.installOffice.mockRejectedValueOnce(Error("安装失败"));
+  props.installBuiltinPlugin.mockRejectedValueOnce(Error("安装失败"));
   render(<ComposerMentionMenu {...props} query="办公" />);
   fireEvent.click(await screen.findByText("栖舟办公"));
   fireEvent.click(screen.getByText("返回"));
-  expect(props.installOffice).not.toHaveBeenCalled();
+  expect(props.installBuiltinPlugin).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("栖舟办公"));
   fireEvent.click(screen.getByText("安装并引用栖舟办公"));
   await screen.findByText("安装失败");
   expect(props.onExtension).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("安装并引用栖舟办公"));
   await waitFor(() => expect(props.onExtension).toHaveBeenCalledExactlyOnceWith(nativeOffice));
-  expect(props.installOffice).toHaveBeenLastCalledWith(props.home);
+  expect(props.installBuiltinPlugin).toHaveBeenLastCalledWith(props.home, guide.pluginId);
 });
 
 it("does not insert a delayed install into a different query", async () => {
   const props = fixture();
   let finish!: () => void;
-  props.installOffice.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+  props.installBuiltinPlugin.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
   const view = render(<ComposerMentionMenu {...props} query="办公" />);
   fireEvent.click(await screen.findByText("栖舟办公"));
   fireEvent.click(screen.getByText("安装并引用栖舟办公"));
@@ -107,7 +107,7 @@ it("offers members without installing or re-enabling a disabled guide", async ()
   render(<ComposerMentionMenu {...props} query="办公" listSkills={async () => [...await props.listSkills(), { ...guide, enabled: false }]} />);
   fireEvent.click(await screen.findByText("栖舟办公"));
   expect(screen.getByText("Word 文档")).toBeTruthy();
-  expect(props.installOffice).not.toHaveBeenCalled();
+  expect(props.installBuiltinPlugin).not.toHaveBeenCalled();
   expect(props.onExtension).not.toHaveBeenCalled();
 });
 

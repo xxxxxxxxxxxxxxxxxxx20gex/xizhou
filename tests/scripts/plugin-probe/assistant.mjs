@@ -185,12 +185,14 @@ export async function checkAssistant(ctx, candidate, updated, mixed, changed) {
     assert.deepEqual(checks, Array(7).fill([false,true]).flat());
     assert.equal((await list()).length, 0);
     assert(!(await ordinaryTurn(client, ctx, pluginName, null, false)).includes(skill.name));
-    const { installOfficePlugin } = await load("extensions/installOffice");
-    const { officeId, officeReference, isOfficeGuide } = await load("extensions/officePlugin");
-    await installOfficePlugin(client, home);
-    await assert.rejects(installOfficePlugin(client, home), /已安装/);
+    const { installBuiltinPlugin } = await load("extensions/installBuiltinPlugin");
+    const { builtinPlugins } = await load("extensions/builtinPlugins");
+    const officeId = "xizhou-office@xizhou-builtin";
+    const { reference: officeReference, matchesGuide } = builtinPlugins.byId(officeId);
+    await installBuiltinPlugin(client, home, officeId);
+    await assert.rejects(installBuiltinPlugin(client, home, officeId), /已安装/);
     const guides = (await client.listSkills({ cwds: [ctx.cwd], forceReload: true })).data
-      .flatMap(row => row.skills).filter(isOfficeGuide);
+      .flatMap(row => row.skills).filter(matchesGuide);
     assert.equal(guides.length, 1);
     const [, office] = buildUserInput("office", [], [officeReference]);
     assert.deepEqual(office, { type: "mention", name: "xizhou-office", path: "plugin://xizhou-office@xizhou-builtin" });

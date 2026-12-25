@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
 import type { McpQuery } from "../extensions/mcpConfig";
-import { installOfficePlugin } from "../extensions/installOffice";
 import type { ResourceContent } from "../../generated/app-server/ResourceContent";
 import type { Model } from "../../generated/app-server/v2/Model";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
@@ -52,8 +51,10 @@ export function useAgentCommands(
     const client = await ensureConnected();
     return (await client.writeSkillConfig({ path, enabled })).effectiveEnabled;
   }, [ensureConnected]);
-  const installOffice = useCallback(async (home: string) =>
-    installOfficePlugin(await ensureConnected(), home), [ensureConnected]);
+  const installBuiltinPlugin = useCallback(async (home: string, id: string) => {
+    const installer = await import("../extensions/installBuiltinPlugin");
+    await installer.installBuiltinPlugin(await ensureConnected(), home, id);
+  }, [ensureConnected]);
 
   const clientForThread = useCallback(async (threadId: string | null) =>
     threadId ? (await ensureActiveThread()).client : ensureConnected(), [ensureActiveThread, ensureConnected]);
@@ -139,7 +140,7 @@ export function useAgentCommands(
   return {
     listSkills,
     setSkillEnabled,
-    installOffice,
+    installBuiltinPlugin,
     listMcpServers,
     loginMcpServer,
     reloadMcpServers,
