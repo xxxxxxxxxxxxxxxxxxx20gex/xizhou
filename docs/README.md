@@ -12,6 +12,7 @@
 - 评估未排期功能时，查看[对话体验候选项](../design-plans/conversation-experience.md)和[模型渠道后续目标](../design-plans/model-channels-v1.md)。
 - 调整模型接入或更新 CLIProxyAPI，先看[原厂支持矩阵与协议升级检查](model-protocols.md)，再核对[模型配置](status/model-config-status.md)和[真实内核探针](verification/model-routing.md)。
 - 修改界面：先读 [DESIGN.md](../DESIGN.md)，再查对应模块和[测试脚本](../tests/scripts/README.md)。设计方案不是验收记录。
+- 更新首页或使用指南配图时，先推送原图和相应的 [WebP 缩略图](assets/previews/)，再把受影响的 jsDelivr 链接指向包含图片的提交。保留仓库原图链接，在 GitHub 检查预览、减少动态效果时的封面和原图跳转。
 - 扩展工作台时，带独立界面的功能看[编译期插件契约](plugin-development.md)和[公共类型](../src/plugins/api/index.d.ts)。让智能体按回合选用能力，查[个人插件](status/agent-capabilities-status.md#个人插件)和[MCP 启动规则](status/mcp-status.md#查询与启动)。
 
 ## 当前状态

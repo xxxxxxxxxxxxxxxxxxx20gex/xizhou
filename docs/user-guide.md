@@ -27,7 +27,7 @@
 4. 在「已选」用星标指定默认项，点「保存渠道」。点「返回编辑」可修改配置，再点「选择模型」可重开目录。取消编辑或关闭设置会丢弃未保存的修改。
 5. 回到渠道列表，点左侧圆圈激活渠道。点击输入框的模型名，从本机已保存的清单中选择，也可用方向键和回车切换。模型菜单的「高级设置」可调整新对话默认模型和回答偏好。
 
-![在渠道设置中勾选常用模型](assets/gateway.webp)
+[![在渠道设置中勾选常用模型][gateway]](assets/gateway.webp)
 
 **目录和权限**　部分中转站会按密钥分组返回不同的模型。栖舟会为支持的站点补充公开目录。获取目录不会发送推理请求，也无法验证每个模型的调用权限。若调用返回 403 或 404，请核对密钥分组、模型 ID 和服务地址。标为「非对话」的模型可查看，无法选为对话模型。生图等用法见[技能](#技能)。
 
@@ -80,19 +80,19 @@
 
 “给圈出的天空加几只海鸟，保留落日和小船。” 打开截图，点「编辑草图」，画完保存。草图先回到输入框，你可以再补一句要求，确认后一起发送。也可以输入 `/绘图` 从空白画布开始。需要支持图片输入的模型。
 
-![在栖舟的草图编辑器里，用白色画笔圈出落日左侧的天空](assets/sketch.webp)
+[![在栖舟的草图编辑器里，用白色画笔圈出落日左侧的天空][sketch]](assets/sketch.webp)
 
 ### 主任务继续，旁边再问一句
 
 按 `Ctrl+Alt+S` 打开只读侧聊，问“在落日左侧加海鸟，会抢走焦点吗？”侧聊继承主对话最近一次已完成回合的上下文，不自动跟进后续消息，也不把讨论写回主线。点「＋」可以同时讨论另一个问题，切换主会话也会保留各个标签。[侧聊的上下文与保留规则](#在同一个项目里继续工作)
 
-![主窗口保留草图和文件变更，右侧独立讨论海鸟的大小与构图](assets/product-showcase.png)
+[![主窗口保留草图和文件变更，右侧独立讨论海鸟的大小与构图][product-showcase]](assets/product-showcase.png)
 
 ### 点开文件，验收结果
 
 展开「文件变更」，从列表打开源文件。再点项目里的成图，对照草图看海鸟落在了哪里。处理文档时，也可以在侧栏预览 Markdown 和 PDF。
 
-![深色工作台中，左边是本轮文件变更，右边是项目文件树和修改后的海报](assets/file-preview.webp)
+[![深色工作台中，左边是本轮文件变更，右边是项目文件树和修改后的海报][file-preview]](assets/file-preview.webp)
 
 ## 产品界面
 
@@ -221,7 +221,7 @@
 
 例如，任务执行时让桌宠敲键盘，等你确认时让它抬头。
 
-![桌宠工坊的陪伴工作画布，执行中触发持续循环，在工作和思考之间切换](assets/workshop.webp)
+[![桌宠工坊的陪伴工作画布，执行中触发持续循环，在工作和思考之间切换][workshop]](assets/workshop.webp)
 
 打开 **桌宠工坊** 可把库内 GIF 和组合动作拖入画布，绑定工作台事件、手势、状态或定时。先试播，再启用；「保存草稿」不会改变实际播放。「恢复默认」停用工作流，不删除素材。导出分享文件会包含所引用的外部 GIF，详见[工坊操作和边界](../src/features/desktopPet/README.md#桌宠工坊)。
 
@@ -280,3 +280,9 @@
 - **仅切换目录／恢复默认**：直接使用目标位置的记录，不合并、不同步。切回备份也不会带回迁移后新增的消息。请只选择可信目录。
 
 切换会重启已连接的执行核心。沙箱、按目录保存的 MCP 凭据、技能开关和侧栏偏好需重新核对。目录里的链接、占用中的文件或不支持的索引可能阻止迁移。中途退出留下的未完成副本不能直接启用，请从原目录重新迁移到新的空文件夹。
+
+[gateway]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/gateway.webp
+[sketch]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/sketch.webp
+[product-showcase]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/product-showcase.png
+[file-preview]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/file-preview.webp
+[workshop]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/workshop.webp

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/branding/xizhou-app-icon.svg" alt="" width="68" height="68">
+  <img src="https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/assets/branding/xizhou-app-icon.svg" alt="" width="68" height="68">
 </p>
 
 <h1 align="center">栖舟 · xizhou</h1>
@@ -20,8 +20,8 @@
 
 <a href="docs/assets/tour.mp4?raw=true">
   <picture>
-    <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="docs/assets/tour.webp">
-    <img alt="栖舟工作台演示 · 点击查看完整视频" src="docs/assets/tour-cover.jpg" width="100%">
+    <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/tour.webp">
+    <img alt="栖舟工作台演示 · 点击查看完整视频" src="https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/tour-cover.jpg" width="100%">
   </picture>
 </a>
 
@@ -52,7 +52,7 @@
 
 | [在截图上圈出改动](docs/user-guide.md#从一张草图到一次改动) | [让桌宠跟随任务](docs/user-guide.md#可选桌宠) |
 | --- | --- |
-| [![查看文件变更和海报原图](docs/assets/previews/file-preview.webp)](docs/assets/file-preview.webp) | [![查看桌宠工坊原图](docs/assets/previews/workshop.webp)](docs/assets/workshop.webp) |
+| [![查看文件变更和海报原图][file-preview]](docs/assets/file-preview.webp) | [![查看桌宠工坊原图][workshop]](docs/assets/workshop.webp) |
 | 选用支持图片的模型。打开截图，点「编辑草图」圈出天空，写下「加几只海鸟，保留落日和小船」。改完打开文件看效果。 | 在工坊拖动节点，让小狗在执行时敲键盘、等你确认时抬头。还可以导入自己的 GIF，或让 AI 编排动作。 |
 
 - **切换模型**　可保存多个[模型渠道](docs/user-guide.md#配置-gpt--deepseek)。新对话从当前渠道选模型，首条消息发出后只显示同协议模型。换协议时新建对话。
@@ -63,7 +63,7 @@
 
 一次任务从 React 工作台发出，经 Tauri 宿主送到本机的 `codex app-server`。原版 Codex 内核管理会话、调用工具、处理审批。命令输出和文件变更沿原路径回到工作台。
 
-[![从栖舟工作台到 Codex 内核，再到本机工具和模型服务的请求与返回路径](docs/diagrams/workbench.svg)](docs/diagrams/workbench.svg)
+[![从栖舟工作台到 Codex 内核，再到本机工具和模型服务的请求与返回路径][workbench]](docs/diagrams/workbench.svg)
 
 - **直连**　单个渠道只使用 Responses 且未启用渠道路由时，Codex 直接请求所选服务。
 - **本机转发**　需要区分渠道或适配其他协议时，栖舟启动 Go 组件，按模型配置转发请求。支持 Responses、Chat Completions、Anthropic Messages 和 Gemini。请求失败不会自动换站。[查看协议支持范围](docs/model-protocols.md)
@@ -87,7 +87,7 @@
 
 <a name="项目结构"></a>
 
-[![栖舟前端模块的 3D 依赖图，点击查看动图](docs/assets/previews/workbench-atlas-still.webp)](docs/assets/workbench-atlas.webp)
+[![栖舟前端模块的 3D 依赖图，点击查看动图][atlas]](docs/assets/workbench-atlas.webp)
 
 光点代表前端文件，连线表示依赖关系，高度表示依赖层级。[查看动图](docs/assets/workbench-atlas.webp) · [静态大图](docs/assets/workbench-atlas-still.webp) · [更多架构图](docs/README.md#架构图)
 
@@ -98,3 +98,8 @@
 - [使用指南](docs/user-guide.md)涵盖安装更新、渠道配置、插件管理与数据迁移。[桌宠素材仅供非商用](licenses/MALTESE-NOTICE.txt)。
 - [从源码运行](docs/development.md#从源码运行)介绍 Windows 开发环境和内核准备步骤。仓库不包含 Codex 可执行文件。
 - [内置插件开发](docs/plugin-development.md)说明如何接入自己的工具和界面。[项目文档](docs/README.md)按模块整理了架构图、设计决策和验证方法。
+
+[file-preview]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/previews/file-preview.webp
+[workshop]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/previews/workshop.webp
+[workbench]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/diagrams/workbench.svg
+[atlas]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/previews/workbench-atlas-still.webp
