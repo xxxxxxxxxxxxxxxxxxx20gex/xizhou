@@ -22,7 +22,7 @@
 
 ## 升级与验证
 
-- [升级流程](../../README.md#升级内核)：`protocol:generate` 在临时目录生成类型再同步到源码。`runtime:stage` 必须核对源码实际调用、订阅和已有生成文件，通过后才替换暂存文件组。完整门禁中的[四协议探针](../../tests/scripts/probe-model-bridge.mjs)使用已暂存的内核。新增类型仍需接入和验证。
+- [升级流程](../development.md#升级内核)：`protocol:generate` 在临时目录生成类型再同步到源码。`runtime:stage` 必须核对源码实际调用、订阅和已有生成文件，通过后才替换暂存文件组。完整门禁中的[四协议探针](../../tests/scripts/probe-model-bridge.mjs)使用已暂存的内核。新增类型仍需接入和验证。
 - 已知问题：`turn/settings/update` 默认受 `step_model_switching` 限制，产品不调用。`thread/settings/update` 在空闲线程可用，有对应更新通知。Core 会为栖舟主动开启的迁移实验参数发送一次开发功能提示，栖舟精确过滤该已知提示，其他 warning 仍进入诊断；AST 门禁只覆盖字面量调用，不能替代真实协议探针。无 CI 门禁。
 - 产品边界：`ThreadAttachment` 是 JSON 元数据接口；栖舟仍使用隔离 CODEX_HOME 中的本地图片存储，不假定 Core 会管理图片文件回收。账户、Gateway OAuth、Connector、插件市场及实时音频不接入。
 - 验证证据：2026-12-21，`pnpm test:protocol-surface` 和原生输入序列化测试通过。插件工具往返、安装和多包引用见[原生插件验证](../verification/extensions.md#原生插件安装与按需选择)，分页、回退、分叉与冷恢复见[内核专项](testing-release-status.md#内核与系统集成)。

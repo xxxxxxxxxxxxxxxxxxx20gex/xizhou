@@ -11,7 +11,7 @@ v0.6.0 从左栏「插件」管理插件包、技能与 MCP。v0.5.0 仍使用�
 
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
-| `main` 开发版 | 0.6.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)和[开发版指南](../../README.md)。 |
+| `main` 开发版 | 0.6.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)和[开发版指南](../development.md)。 |
 | 最近发布 | v0.6.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.6.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
 
 | 跨模块流程 | 责任边界与接手入口 |

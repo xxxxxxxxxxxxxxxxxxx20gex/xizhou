@@ -5,11 +5,11 @@
 ## 日常检查
 
 - `pnpm test:commit`：用 Git 的 `hook run` 对临时消息验证[提交格式](../../AGENTS.md#提交与复查)和 Git 自动生成的标题。无需启用钩子，不创建提交，不修改本地配置；独立于 `pnpm test:quality`。
-- `pnpm test:quality`：依次运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:amap`、`pnpm build`、`pnpm quality:knip`、兼容组件构建和 Go test/vet、`pnpm bridge:probe`、Rust 检查及 `git diff --check`。需 Bun、Go 和已暂存的 Core。[四协议探针](probe-model-bridge.mjs)从 `src-tauri/binaries` 启动 Core，[完整检查](run-quality-gates.ps1)不会暂存 Core 或构建桌面程序。验证候选版本前先按[升级步骤](../../README.md#升级内核)暂存。
+- `pnpm test:quality`：依次运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:amap`、`pnpm build`、`pnpm quality:knip`、兼容组件构建和 Go test/vet、`pnpm bridge:probe`、Rust 检查及 `git diff --check`。需 Bun、Go 和已暂存的 Core。[四协议探针](probe-model-bridge.mjs)从 `src-tauri/binaries` 启动 Core，[完整检查](run-quality-gates.ps1)不会暂存 Core 或构建桌面程序。验证候选版本前先按[升级步骤](../../docs/development.md#升级内核)暂存。
 - 大并发下组件测试偶发超时时，先用 `pnpm test McpStatusPanel` 等命令单独复现。对照运行可在独立 PowerShell 窗口降低并发，如设 `$env:VITEST_MAX_WORKERS=2` 后执行 `pnpm test:quality`。记录两次结果，不放宽断言。
 - `pnpm bridge:stage` 后运行 `pnpm bridge:probe`，使用随包 Core 和本机回环服务模拟四协议，临时工作区仅批准读取测试文件。绕过工作台选模入口，验证同一 ID 的 Responses 与 Chat 选路、原生推理强度保留、转换协议参数隔离、同线程换模、工具回传、冷恢复和断管退出。[双渠道探针](bridge-routing.mjs)另验同名模型、并发切站、历史与密钥隔离。设置 `XIZHOU_BRIDGE_METRICS=1` 另采样 Windows 进程工作集及短时空闲 CPU。
-- `pnpm rust:check`：加载 Windows C++ 编译环境，在仓库根目录的 `.codex-shell-cargo-check/` 执行 Cargo check、库测试与严格 Clippy。该目录与桌面构建隔离，不随系统临时目录变化。首次准备见[源码运行](../../README.md#从源码运行)。
-- `pnpm test:protocol-surface`：单独测试协议调用面检查逻辑，不代替[候选内核门禁](../../README.md#升级内核)。
+- `pnpm rust:check`：加载 Windows C++ 编译环境，在仓库根目录的 `.codex-shell-cargo-check/` 执行 Cargo check、库测试与严格 Clippy。该目录与桌面构建隔离，不随系统临时目录变化。首次准备见[源码运行](../../docs/development.md#从源码运行)。
+- `pnpm test:protocol-surface`：单独测试协议调用面检查逻辑，不代替[候选内核门禁](../../docs/development.md#升级内核)。
 
 ## Runtime 专项
 

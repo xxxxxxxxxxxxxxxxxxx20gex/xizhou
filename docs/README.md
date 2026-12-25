@@ -1,12 +1,12 @@
 # 栖舟文档地图
 
-本目录只保存未来开发需要持续维护的项目知识。文档职责和同步门禁以 [AGENTS.md](../AGENTS.md) 为准；本页只提供导航和最小格式，不建立第二套规则。
+[使用指南](user-guide.md) · [开发指南](development.md) · [文档维护约定](../AGENTS.md#文档治理)
 
 ## 从任务开始
 
 - 提交或复查改动：[提交粒度、标题与验证依据](../AGENTS.md#提交与复查) · [分支与发布](../AGENTS.md#分支与发布)。
-- 安装、配置或恢复数据：[快速开始](../README.md#快速开始) · [对应版本的安装说明](status/testing-release-status.md#最近发布) · [默认路径与隔离](../README.md#默认路径与隔离) · [Windows 安装兼容](../src-tauri/installer/README.md)。
-- 换机开发、更新内核或准备发布：[从源码运行](../README.md#从源码运行) · [升级内核](../README.md#升级内核) · [发布 Windows 安装包](windows-release.md) · [打包隐私检查](windows-release.md#打包隐私检查) · [排查和续发](windows-release.md#排查和续发)。
+- 安装、配置或恢复数据：[快速开始](user-guide.md#快速开始) · [对应版本的安装说明](status/testing-release-status.md#最近发布) · [默认路径与隔离](user-guide.md#默认路径与隔离) · [Windows 安装兼容](../src-tauri/installer/README.md)。
+- 换机开发、更新内核或准备发布：[从源码运行](development.md#从源码运行) · [升级内核](development.md#升级内核) · [发布 Windows 安装包](windows-release.md) · [打包隐私检查](windows-release.md#打包隐私检查) · [排查和续发](windows-release.md#排查和续发)。
 - 接手跨模块工作：[项目总状态](status/PROJECT_STATUS.md)。核对某项能力是否已交付时，分开看[全量门禁结果](status/PROJECT_STATUS.md#完整验证基线)、[专项覆盖与限制](status/testing-release-status.md#专项覆盖与边界)和[发布记录](status/testing-release-status.md#最近发布)。
 - 排查会话问题可从[输入与历史编辑](status/timeline-status.md#输入确认与历史编辑)、[定位与已读](status/timeline-status.md#历史读取与定位)、[队列与引导](status/workspace-thread-status.md#排队与引导)、[临时侧聊](status/side-chat-status.md)或[后台提醒](status/ui-shell-status.md#后台任务提醒)进入。复测环境见[对话能力隔离核对](status/testing-release-status.md#对话能力隔离核对)。
 - 评估未排期功能时，查看[对话体验候选项](../design-plans/conversation-experience.md)和[模型渠道后续目标](../design-plans/model-channels-v1.md)。
@@ -71,7 +71,7 @@ Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxx
 - [v0.3.1 更新说明](releases/v0.3.1.md)：关于页、低频更新提醒和升级说明。
 - [v0.3.0 更新说明](releases/v0.3.0.md)：栖舟品牌、Studio Notebook 和安装兼容边界。
 - [随包许可证说明](../licenses/README.md)：Runtime、companion 和 ripgrep 的许可归属。
-- 随包 Skill：[栖舟文档](../bundled/skills/cs-docs/SKILL.md) · [项目文档管理](../bundled/skills/project-management-docs/SKILL.md) · [项目文档质量治理规范](../bundled/skills/project-doc-audit/SKILL.md) · [凭证管理](../bundled/skills/local-credential-memory/SKILL.md) · [生图](../bundled/skills/image-gen/SKILL.md) · [高德地图](../bundled/skills/amap/SKILL.md)。[安装与更新](../README.md#技能)不依赖官方 Codex 的技能目录。
+- 随包 Skill：[栖舟文档](../bundled/skills/cs-docs/SKILL.md) · [项目文档管理](../bundled/skills/project-management-docs/SKILL.md) · [项目文档质量治理规范](../bundled/skills/project-doc-audit/SKILL.md) · [凭证管理](../bundled/skills/local-credential-memory/SKILL.md) · [生图](../bundled/skills/image-gen/SKILL.md) · [高德地图](../bundled/skills/amap/SKILL.md)。[安装与更新](user-guide.md#技能)不依赖官方 Codex 的技能目录。
 
 ## 模块状态模板
 

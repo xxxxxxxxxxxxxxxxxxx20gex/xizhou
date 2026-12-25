@@ -51,7 +51,7 @@ if ($LASTEXITCODE -ne 0) { throw '资产验证失败，停止发布' }
 
 - `release:package` 会重新暂存 Runtime，按 Tauri 配置推导 `vX.Y.Z`；显式 `-Tag` 必须匹配。请先准备 UTF-8 的 `docs/releases/vX.Y.Z.md`：一级标题以版本标签结尾，升级注意事项放在首个二级标题之前，第一节用 `- ` 列出主要变化。注意事项与前三条变化会写入 `latest.json` 的纯文本摘要，总长不超过 1200 字符。缺少说明或格式不符会停止打包。签名文件按 `-SigningKeyPath`、`TAURI_SIGNING_PRIVATE_KEY_PATH`、`%USERPROFILE%\.tauri\codex-shell.key` 的顺序定位。脚本使用无密码签名，私钥须受控保管并独立备份，不得提交或上传。
 - 默认输出到 `release-artifacts/vX.Y.Z/`。自定义 `-OutputDirectory` 请使用新空目录，只有同版本三件资产齐全的专用目录允许复用。验证自定义目录时将其作为 `pnpm release:verify` 的参数。
-- **上传前核对版本**：上面的 `git diff` 比对打包后的清单和候选提交。若有差异，先核实[内核来源](status/runtime-status.md#内核来源)；若采用新内核，完成[升级回归](../README.md#升级内核)并提交新清单，再从新的候选提交重新打包。不要只还原清单或沿用旧产物。发布分支和标签必须指向通过验证的提交。
+- **上传前核对版本**：上面的 `git diff` 比对打包后的清单和候选提交。若有差异，先核实[内核来源](status/runtime-status.md#内核来源)；若采用新内核，完成[升级回归](development.md#升级内核)并提交新清单，再从新的候选提交重新打包。不要只还原清单或沿用旧产物。发布分支和标签必须指向通过验证的提交。
 - `release:verify` 对照工作区清单验证本机构建目录 `src-tauri/target/release` 中的 Runtime 哈希，并验证安装器签名和更新清单。它不比对 Git 提交、不解包安装器，也不能替代安装升级测试。
 - 手工发版时，本地验证通过后将安装器、同名 `.sig` 和 `latest.json` 上传到同一 GitHub Release，核对下载地址和更新清单，确认 Latest 已指向该版本。已配置自动分发的发布机可用 `--sync-only` 补发。打包、提交或创建标签本身都不代表用户已收到更新。
 

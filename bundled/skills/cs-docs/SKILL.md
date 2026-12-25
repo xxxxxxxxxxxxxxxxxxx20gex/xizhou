@@ -21,7 +21,7 @@ description: 解释和排查栖舟（xizhou）的配置、使用、安装和开�
 
 先读适用的 `AGENTS.md`。从仓库根目录定位资料，不从技能安装位置猜仓库路径：
 
-- 安装、使用、数据恢复与构建看 `README.md`；模块按 `docs/README.md` 查找，UI 契约看 `DESIGN.md`。
+- 安装、使用和数据恢复看 `docs/user-guide.md`，源码运行与构建看 `docs/development.md`。模块按 `docs/README.md` 查找，UI 契约看 `DESIGN.md`。
 - 跨模块状态看 `docs/status/PROJECT_STATUS.md`；发布和验收边界看 `docs/status/testing-release-status.md`。核对实际启动路径，`bundled/runtime-manifest.json` 只证明暂存版本。
 - 以对应版本的调用点、事件消费和实际验证为准。生成协议有类型、官方 Codex 有入口或设计方案已写，都不能证明栖舟支持。冲突时说明具体差异和证据。
 
