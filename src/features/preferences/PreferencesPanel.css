@@ -114,10 +114,18 @@
 .channel-row:has(input:checked) { background: var(--surface-selected); }
 .channel-row-main { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .channel-row-main input { flex: none; margin: 0; width: 15px; height: 15px; accent-color: var(--accent-info); }
-.channel-row-main:has(input:enabled), .channel-row-main input:enabled { cursor: pointer; }
-.channel-row-info { min-width: 0; }
+.channel-row-main:has(input:enabled) label, .channel-row-main input:enabled { cursor: pointer; }
+.channel-row-info { flex: 1; min-width: 0; }
 .channel-row-main strong { display: block; overflow: hidden; color: var(--text-primary); font-size: var(--text-ui); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.channel-row-main small { display: block; overflow: hidden; margin-top: 3px; color: var(--text-muted); font-size: var(--text-label); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.channel-row-main small { display: flex; gap: 3px; margin-top: 3px; color: var(--text-muted); font-size: var(--text-label); line-height: 16px; }
+.channel-row-main small label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.channel-website {
+  display: inline-flex; align-items: center; gap: 3px;
+  color: color-mix(in srgb, var(--accent-info) 85%, var(--text-primary)); font-size: var(--text-label); text-decoration: none; white-space: nowrap;
+}
+.channel-website svg { width: 12px; height: 12px; }
+.channel-website:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 2px; }
+.channels-heading .channel-website { margin-right: auto; }
 .channel-row-actions { display: flex; align-items: center; gap: var(--space-1); }
 .channel-row-actions .channel-active-flag { color: var(--text-muted); margin-right: var(--space-1); font-size: var(--text-label); }
 .channel-row-actions .danger:is(:hover:enabled, :focus-visible) { color: var(--accent-danger); }
@@ -136,7 +144,7 @@
 }
 .channel-editor input:not([type=checkbox]) { width: 100%; }
 .preferences-providers select { height: var(--control-height-compact); font-size: var(--text-label); cursor: pointer; }
-.preferences-providers :is(input, select, summary, button):focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
+.preferences-providers :is(input, select, summary, button, a):focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
 .channel-connection { min-width: 0; }
 .channel-connection button { flex: none; min-width: 7em; }
 .channel-editor-actions { justify-content: flex-end; padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }

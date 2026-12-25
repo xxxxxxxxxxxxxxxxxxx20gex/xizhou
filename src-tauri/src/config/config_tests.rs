@@ -10,8 +10,15 @@ fn persists_initial_identity_and_atomically_replaces_settings() {
     let path = directory.path().join("settings.json");
     let first = super::read_settings_file(&path).unwrap();
     assert_eq!(super::read_settings_file(&path).unwrap(), first);
-    let mut changed = first.clone();
-    changed.channels[0].name = "changed".to_string();
+    let mut changed = first;
+    let mut saved = channel("openai-12345678", "openai", "https://api.openai.com/v1");
+    saved.conversation.model_id = Some("user-model".into());
+    changed.active_channel_id = Some(saved.id.clone());
+    changed.channels = vec![saved];
+    super::write_settings_file(&path, &changed).unwrap();
+    assert_eq!(super::read_settings_file(&path).unwrap(), changed);
+    changed.channels.clear();
+    changed.active_channel_id = None;
     super::write_settings_file(&path, &changed).unwrap();
     assert_eq!(super::read_settings_file(&path).unwrap(), changed);
 }
@@ -49,24 +56,28 @@ fn channel(id: &str, vendor: &str, base_url: &str) -> Channel {
 }
 
 #[test]
-fn defaults_to_a_single_active_openai_channel() {
-    let settings = default_settings();
+fn first_run_selects_yunyi_without_assuming_access_to_a_model() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("settings.json");
+    let settings = super::read_settings_file(&path).unwrap();
     assert_eq!(settings.schema_version, 2);
     assert_eq!(settings.channels.len(), 1);
     let active = settings.active_channel().expect("default channel is active");
-    assert_eq!(active.vendor, "openai");
-    assert_eq!(active.base_url, "https://api.openai.com/v1");
-    assert_eq!(active.conversation.model_id.as_deref(), Some("gpt-5.6-sol"));
-    assert_eq!(active.conversation.reasoning_effort, None);
-    assert_eq!(active.conversation.reasoning_summary, None);
-    assert_eq!(active.conversation.verbosity, None);
-    assert_eq!(active.conversation.service_tier, "default");
+    assert!(active.id.starts_with("yunyi-"));
+    assert_eq!(active.vendor, "yunyi");
+    assert_eq!(active.name, "云驿");
+    assert_eq!(active.base_url, "https://gateway.doublell.online/v1");
+    assert_eq!(active.conversation, ChannelConversationSettings::default());
+    let mut expected = settings.clone();
+    expected.channels[0].conversation.model_id = Some(String::new());
+    assert_eq!(super::read_settings_file(&path).unwrap(), normalize_settings(expected));
 }
 
 #[test]
 fn gateway_catalog_roundtrips_with_a_valid_default_and_unique_routes() {
     let mut settings = default_settings();
     settings.channels[0].vendor = "gateway".into();
+    settings.channels[0].conversation.model_id = Some("gpt-5.6-sol".into());
     settings.channels[0].catalog = serde_json::from_str(
         r#"{"kind":"gateway","models":[{"id":"gpt-5.6-sol","protocol":"responses"},{"id":"alias","protocol":"chat"},{"id":"b","protocol":"claude"},{"id":"models/c","protocol":"gemini"}]}"#
     ).unwrap();

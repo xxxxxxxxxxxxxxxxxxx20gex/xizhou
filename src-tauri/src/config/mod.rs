@@ -27,7 +27,8 @@ pub struct ChannelSecretChange {
 pub const SETTINGS_SCHEMA_VERSION: u32 = 2;
 pub const VENDOR_OPENAI: &str = "openai";
 pub const VENDOR_DEEPSEEK: &str = "deepseek";
-pub const KNOWN_VENDORS: [&str; 4] = [VENDOR_OPENAI, VENDOR_DEEPSEEK, "yunyi", "gateway"];
+const VENDOR_YUNYI: &str = "yunyi";
+pub const KNOWN_VENDORS: [&str; 4] = [VENDOR_OPENAI, VENDOR_DEEPSEEK, VENDOR_YUNYI, "gateway"];
 
 /// 与 provider 无关的对话参数。`None` 表示不覆盖 Core 与模型目录的默认值。
 ///
@@ -155,19 +156,16 @@ impl Default for PersonalizationSettings {
     }
 }
 
-/// 首次启动时使用的渠道，保留升级前的默认模型。
+/// 首次配置只预填渠道，模型由用户按自己的密钥选择。
 pub fn default_settings() -> ModelSettings {
-    let id = generate_channel_id(VENDOR_OPENAI, &[]);
+    let id = generate_channel_id(VENDOR_YUNYI, &[]);
     let channel = Channel {
         id: id.clone(),
-        vendor: VENDOR_OPENAI.to_string(),
-        name: "OpenAI 官方".to_string(),
-        base_url: "https://api.openai.com/v1".to_string(),
+        vendor: VENDOR_YUNYI.to_string(),
+        name: "云驿".to_string(),
+        base_url: "https://gateway.doublell.online/v1".to_string(),
         catalog: ChannelCatalog::VendorDefault,
-        conversation: ChannelConversationSettings {
-            model_id: Some("gpt-5.6-sol".to_string()),
-            ..ChannelConversationSettings::default()
-        },
+        conversation: ChannelConversationSettings::default(),
     };
     ModelSettings {
         schema_version: SETTINGS_SCHEMA_VERSION,

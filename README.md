@@ -22,7 +22,7 @@
 
 ## 快速开始
 
-1. <a name="配置-gpt--deepseek"></a>安装后打开「设置 → 模型渠道」，填写服务地址和 API Key。
+1. <a name="配置-gpt--deepseek"></a>打开「设置 → 模型渠道」，选择预设或填写服务地址，再输入自己的 API Key。
 2. 点「获取模型」，勾选常用模型，[保存并激活渠道](docs/user-guide.md#配置-gpt--deepseek)。
 3. <a name="创建第一条对话"></a>[新建对话](docs/user-guide.md#创建第一条对话)，选择项目，试着问「这个项目怎么运行？」
 

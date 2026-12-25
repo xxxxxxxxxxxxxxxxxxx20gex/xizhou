@@ -21,7 +21,7 @@ const conversation = {modelId:"deepseek-flash",reasoningEffort:null,reasoningSum
 const providerSettings = {schemaVersion:2,activeChannelId:"openai-1",channels:[
  {id:"openai-1",vendor:"openai",name:"OpenAI 官方",baseUrl:"https://api.openai.com/v1",catalog:{kind:"vendorDefault"},conversation:{modelId:"gpt-5.6-sol",reasoningEffort:null,reasoningSummary:null,verbosity:null,serviceTier:"default"}},
  {id:"deepseek-2",vendor:"deepseek",name:"DeepSeek 官方直连备用路由",baseUrl:"https://api.deepseek.com",catalog:{kind:"vendorDefault"},conversation},
- {id:"deepseek-3",vendor:"deepseek",name:"备用中转",baseUrl:"https://relay.example.test/v1",catalog:{kind:"vendorDefault"},conversation},
+ {id:"gateway-3",vendor:"gateway",name:"备用中转",baseUrl:"https://gateway.doublell.online/v1/",catalog:{kind:"vendorDefault"},conversation},
 ]};
 const models = [{id:"deepseek-flash",model:"deepseek-flash",upgrade:null,upgradeInfo:null,availabilityNux:null,displayName:"DeepSeek Flash",description:"",modelSpecialty:null,hidden:false,supportedReasoningEfforts:[{reasoningEffort:"low",description:""}],defaultReasoningEffort:"low",inputModalities:["text"],supportsPersonality:false,multiAgentVersion:null,additionalSpeedTiers:[],serviceTiers:[],defaultServiceTier:null,isDefault:true}];
 function SettingsHost() {
@@ -286,6 +286,16 @@ try {
           const backup = page.getByLabel("使用渠道 备用中转");
           assert(await primary.isChecked());
           assert.equal(await page.locator(".channel-row").getByText(/#\d/).count(),0);
+          const website = page.getByRole("link", {name:"gateway.doublell.online"});
+          await page.evaluate(() => {
+            window.opened = [];
+            window.__TAURI_INTERNALS__ = {invoke:async (method, args) => window.opened.push([method, args.url])};
+          });
+          await website.click();
+          await website.press("Enter");
+          assert.deepEqual(await page.evaluate(() => window.opened), Array(2).fill(["plugin:opener|open_url", "https://gateway.doublell.online/"]));
+          assert(await primary.isChecked());
+          await page.evaluate(() => { delete window.__TAURI_INTERNALS__; });
           await backup.check();
           assert(await backup.isChecked());
           await primary.check();
@@ -301,6 +311,7 @@ try {
           await add.click();
           await page.getByLabel('渠道预设').selectOption('yunyi');
           assert.equal(await page.getByLabel("Base URL").inputValue(), "https://gateway.doublell.online/v1");
+          assert.equal(await page.getByRole("link", {name:"云驿官网"}).getAttribute("href"), "https://gateway.doublell.online/");
           await page.evaluate(() => {
             window.__TAURI_INTERNALS__ = { invoke: async (method) => {
               if (method !== "test_channel_connection") throw Error("unexpected IPC " + method);

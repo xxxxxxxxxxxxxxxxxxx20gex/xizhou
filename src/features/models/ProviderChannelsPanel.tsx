@@ -1,6 +1,7 @@
 import { useRef, useState, type Ref } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { AlertTriangle, Check, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { AlertTriangle, Check, ExternalLink, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import { VENDORS, activeChannel, createChannel, generateChannelId, vendorDescriptor } from "./channels";
@@ -40,11 +41,14 @@ function destination(url: string) {
   return url.trim().replace(/\/+$/, "");
 }
 
-function hostOf(baseUrl: string): string {
+const yunyiHome = new URL("/", vendorDescriptor("yunyi").defaultBaseUrl);
+
+function channelAddress(baseUrl: string) {
   try {
-    return new URL(baseUrl).host;
+    const { host, origin } = new URL(baseUrl);
+    return { host, isYunyi: origin === yunyiHome.origin };
   } catch {
-    return baseUrl;
+    return { host: baseUrl, isYunyi: false };
   }
 }
 
@@ -63,7 +67,26 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   const current = activeChannel(settings);
   const existing = settings.channels.find(channel => channel.id === draft?.id) ?? null;
   const changedAddress = existing && draft && destination(existing.baseUrl) !== destination(draft.baseUrl);
-  const needsKey = !!changedAddress && keyedChannels.includes(existing.id) && !apiKey.trim();
+  const hasStoredKey = !!existing && keyedChannels.includes(existing.id);
+  const needsKey = !!changedAddress && hasStoredKey && !apiKey.trim();
+
+  function yunyiLink(label: string) {
+    return <a className="channel-website" href={yunyiHome.href} title="打开云驿官网" onClick={event => {
+      event.preventDefault();
+      setStatus("");
+      void openUrl(yunyiHome.href).catch(error => setStatus(errorMessage(error)));
+    }}>{label}<ExternalLink aria-hidden="true" /></a>;
+  }
+
+  function channelDetails(channel: Channel) {
+    const { host, isYunyi } = channelAddress(channel.baseUrl);
+    const model = keyedChannels.includes(channel.id) ? channel.conversation.modelId || "未选择模型" : "未保存密钥";
+    return <small title={channel.baseUrl}>
+      {isYunyi && yunyiLink(host)}
+      <label htmlFor={`channel-${channel.id}`}>{isYunyi ? "" : host} · {model}</label>
+    </small>;
+  }
+
   function resetProbe() {
     probeRequest.current++;
     setProbing(false);
@@ -154,7 +177,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       return;
     }
     const channel = channelFromDraft(draft, existing);
-    if (!channel.name) channel.name = hostOf(channel.baseUrl);
+    if (!channel.name) channel.name = channelAddress(channel.baseUrl).host;
     if (!draft.models.length) {
       setStatus("请先添加模型，再保存渠道。");
       return;
@@ -164,10 +187,10 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     const channels = existing
       ? settings.channels.map(item => item.id === existing.id ? channel : item)
       : [...settings.channels, channel];
-    // A fresh installation has one OpenAI placeholder without a key. Only supersede that placeholder.
-    const firstConnected = apiKey.trim() && !keyedChannels.length && settings.channels.length === 1 &&
-      current?.vendor === "openai" && current.catalog.kind === "vendorDefault" &&
-      current.baseUrl === vendorDescriptor("openai").defaultBaseUrl;
+    // 兼容旧版首次启动创建的 OpenAI 渠道，保留用户已配置的默认项。
+    const firstConnected = apiKey.trim() && settings.channels.length === 1 &&
+      (current?.vendor === "yunyi" || current?.vendor === "openai") && current.catalog.kind === "vendorDefault" &&
+      current.baseUrl === vendorDescriptor(current.vendor).defaultBaseUrl && !keyedChannels.includes(current.id);
     const next = { ...settings, channels, activeChannelId: firstConnected || current?.id === existing?.id
       ? channel.id : current?.id ?? channel.id };
     const change = apiKey.trim() ? { channelId: channel.id, secret: apiKey.trim() } : undefined;
@@ -202,8 +225,9 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     <div className="preferences-section preferences-providers">
       <header className="channels-heading">
         <h3>{picking ? "选择模型" : draft ? (draft.isNew ? "新增渠道" : "编辑渠道") : "模型渠道"}</h3>
+        {draft && !picking && channelAddress(draft.baseUrl).isYunyi && yunyiLink("云驿官网")}
         {draft && picking && <>
-          <span className="channel-picker-name">{draft.name.trim() || hostOf(draft.baseUrl)}</span>
+          <span className="channel-picker-name">{draft.name.trim() || channelAddress(draft.baseUrl).host}</span>
           <button type="button" className="secondary-button" disabled={busy || probing} onClick={() => void testConnection()}>
             <RefreshCw aria-hidden="true" />{probing ? "正在获取…" : "刷新模型"}
           </button>
@@ -226,8 +250,8 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
           {settings.channels.length === 0 && <p className="channel-empty">尚未配置渠道</p>}
           {settings.channels.map(channel => (
             <article className="channel-row" key={channel.id} aria-label={channel.name}>
-              <label className="channel-row-main">
-                <input type="radio" name="active-channel" aria-label={`使用渠道 ${channel.name}`}
+              <div className="channel-row-main">
+                <input id={`channel-${channel.id}`} type="radio" name="active-channel" aria-label={`使用渠道 ${channel.name}`}
                   checked={channel.id === current?.id}
                   disabled={busy || !!syncError || !keyedChannels.includes(channel.id) || !channel.conversation.modelId}
                   onChange={() => {
@@ -235,15 +259,13 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
                     void commit({ ...settings, activeChannelId: channel.id }, false);
                   }} />
                 <span className="channel-row-info">
-                  <span className="channel-row-title">
+                  <label className="channel-row-title" htmlFor={`channel-${channel.id}`}>
                     <strong title={channel.name}>{channel.name}</strong>
                     <span>{channel.catalog.kind === "gateway" ? channel.catalog.models.length : Number(!!channel.conversation.modelId)} 个模型</span>
-                  </span>
-                  <small title={channel.baseUrl}>
-                    {hostOf(channel.baseUrl)} · {keyedChannels.includes(channel.id) ? channel.conversation.modelId || "未选择模型" : "未保存密钥"}
-                  </small>
+                  </label>
+                  {channelDetails(channel)}
                 </span>
-              </label>
+              </div>
               <div className="channel-row-actions">
                 {channel.id === current?.id && syncError && <span className="channel-active-flag">待同步</span>}
                 <CompactIconButton
@@ -289,7 +311,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
                   resetProbe();
                   setApiKey(event.target.value);
                   if (draft.directory) setDraft({ ...draft, directory: undefined });
-                }} placeholder={changedAddress || draft.isNew ? "填写此地址的 API Key" : "保留为空则继续使用已保存的密钥"} autoComplete="off" />
+                }} placeholder={hasStoredKey && !changedAddress ? "留空则继续使用已保存的密钥" : "填写此地址的 API Key"} autoComplete="off" />
                 <button type="button" className="secondary-button" disabled={probing || needsKey} autoFocus={!!draft.directory}
                   onClick={() => {
                     if (!draft.directory) return void testConnection();

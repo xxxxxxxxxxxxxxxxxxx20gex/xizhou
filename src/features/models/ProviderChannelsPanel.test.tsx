@@ -1,12 +1,17 @@
 // @vitest-environment happy-dom
 
 import { invoke } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProviderChannelsPanel } from "./ProviderChannelsPanel";
+import { createChannel } from "./channels";
 import type { Channel, DiscoveredModel, ProviderSettings } from "./types";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(async () => undefined) }));
+
+const yunyi = createChannel("yunyi", []);
 
 const openAiChannel: Channel = {
   id: "openai-1",
@@ -75,6 +80,45 @@ function addChannel() {
 }
 
 describe("ProviderChannelsPanel", () => {
+  it("configures the built-in Yunyi endpoint with the user's first selected model", async () => {
+    const save = panel({ schemaVersion: 2, activeChannelId: yunyi.id, channels: [yunyi] }, false, []);
+    expect((screen.getByLabelText("使用渠道 云驿") as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("link", { name: "gateway.doublell.online" }));
+    expect(openUrl).toHaveBeenCalledWith("https://gateway.doublell.online/");
+    expect(save).not.toHaveBeenCalled();
+    click("编辑 云驿");
+    expect((screen.getByLabelText("Base URL") as HTMLInputElement).value).toBe("https://gateway.doublell.online/v1");
+    expect((screen.getByLabelText("API Key") as HTMLInputElement).placeholder).toBe("填写此地址的 API Key");
+    expect(screen.getByRole("link", { name: "云驿官网" }).getAttribute("href")).toBe("https://gateway.doublell.online/");
+    expect(invoke).not.toHaveBeenCalled();
+    input("API Key", "test-only-key");
+    report();
+    click("获取模型");
+    fireEvent.click(await screen.findByLabelText("plain-ID"));
+    click("保存渠道");
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(savedSettings(save)).toMatchObject({
+      activeChannelId: yunyi.id,
+      channels: [{ id: yunyi.id, catalog: { kind: "gateway", models: [{ id: "plain-ID" }] }, conversation: { modelId: "plain-ID" } }],
+    });
+    expect(save).toHaveBeenCalledWith(savedSettings(save), true, { channelId: yunyi.id, secret: "test-only-key" });
+  });
+
+  it("opens only the official site for existing gateways without selecting them or linking lookalikes", async () => {
+    const relay: Channel = { ...yunyi, vendor: "gateway", baseUrl: yunyi.baseUrl + "/", conversation: openAiChannel.conversation };
+    const save = panel({ ...providerSettings, channels: [openAiChannel, relay] }, false, [openAiChannel.id, relay.id]);
+    vi.mocked(openUrl).mockRejectedValueOnce(new Error("无法打开浏览器"));
+    fireEvent.click(screen.getByRole("link"));
+    expect((await screen.findByRole("alert")).textContent).toContain("无法打开浏览器");
+    expect(openUrl).toHaveBeenCalledWith("https://gateway.doublell.online/");
+    expect(save).not.toHaveBeenCalled();
+    click("编辑 云驿");
+    input("Base URL", "https://gateway.doublell.online.example.test/v1");
+    expect(screen.queryByRole("link")).toBeNull();
+    click("取消");
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("shows the active station without numbering, disables unkeyed stations and never reads secrets", () => {
     panel();
     expect(screen.queryByText("激活")).toBeNull();
@@ -380,8 +424,8 @@ describe("ProviderChannelsPanel", () => {
     });
   });
 
-  it("supports manual addition, channel default changes and Gemini IDs with no directory call", async () => {
-    const onSave = panel({ ...providerSettings, channels: [openAiChannel] }, false, []);
+  it.each([openAiChannel, yunyi])("selects the first connected channel over an unused $vendor preset without a directory call", async preset => {
+    const onSave = panel({ schemaVersion: 2, activeChannelId: preset.id, channels: [preset] }, false, ["removed-channel"]);
     addChannel();
     input("Base URL", "https://example.test/v1beta");
     input("API Key", "test-only-key");

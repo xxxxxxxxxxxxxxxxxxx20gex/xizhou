@@ -78,8 +78,8 @@ mod tests {
         assert!(!same_destination(&current, "missing", &channel.base_url));
         for url in [
             "https://other.example/v1",
-            "https://api.openai.com/v2",
-            "https://api.openai.com:8443/v1",
+            "https://gateway.doublell.online/v2",
+            "https://gateway.doublell.online:8443/v1",
         ] {
             assert!(!same_destination(&current, id, url));
         }

@@ -2,9 +2,9 @@
 
 - 模块职责：管理渠道、模型清单、路由身份和回答参数。凭据持久化与补偿见[凭据安全](credentials-status.md)。
 - 当前状态：新对话可选择当前激活渠道已添加的对话模型。主会话独立选择，[临时侧聊](side-chat-status.md)和[插件对话](../plugin-development.md#插件对话)可跟随主对话或独立选模。
-- 最近变更：同一模型的对话与媒体接口分行返回时，合并后再判断能否勾选。跨分类搜索完整 ID 时，回车先显示精确匹配所在的列表。
+- 最近变更：首次配置预填并选中云驿。渠道列表和编辑页按实际服务地址显示云驿官网链接，点击只打开系统浏览器。
 - 当前接口：`ProviderChannelsPanel`、`ModelSettingsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence`、`test_channel_connection(baseUrl, channelId, secret)`。
-- 最后更新：2026-12-24
+- 最后更新：2026-12-25
 
 ## 目录与参数
 
@@ -18,7 +18,8 @@
 
 ## 保存与切换
 
-- 配置维持版本 2，保存原始模型 ID。`activeChannelId` 指定模型菜单来源和新对话默认渠道。切换时清除空白主对话暂选，保留文字及已发送会话的路由。[高级设置](../../src/features/models/ModelSettingsPanel.tsx)用浮层选择新对话默认模型，Esc 先收起列表并保留草稿。默认不可用时提示重选。首次配置可用渠道时可替代无密钥的 OpenAI 初始占位。
+- 仅在[配置文件](../../src-tauri/src/config/mod.rs)不存在时创建云驿渠道，预填 `https://gateway.doublell.online/v1`，不预设密钥或模型。已有配置和主动清空的列表保持原样。只剩无密钥的初始云驿或旧版 OpenAI 预设时，首次保存其他带密钥的渠道会自动选中该渠道。
+- 配置维持版本 2，保存原始模型 ID。`activeChannelId` 指定模型菜单来源和新对话默认渠道。切换时清除空白主对话暂选，保留文字及已发送会话的路由。[高级设置](../../src/features/models/ModelSettingsPanel.tsx)用浮层选择新对话默认模型，Esc 先收起列表并保留草稿。默认不可用时提示重选。
 - [模型目录](../../src/features/models/modelDirectory.ts)对所有已配置渠道保留历史解析。以内核权威设置为先，缺失时读取线程模型。新多接口路由将协议写进 Core 模型标识，详见[协议与历史](../model-protocols.md#一个模型支持多种接口时)。原路由失效时不自动改投同名模型。旧的无渠道 ID 只有在所有匹配项协议一致时才能确认协议，仍需手动选择目的地。
 - 主会话首轮发送前可跨协议选择，发送后按协议过滤。键盘操作和暂存校验使用同一限制。侧聊按[历史来源](side-chat-status.md)判断。高级设置仅编辑当前激活渠道，从其他渠道或兼容接口进入时显示该渠道默认模型，保存时指定新对话默认，独立插件请求可以跨协议选模。
 - [会话选择](../../src/features/runtime/useConversationModel.ts)在提交前暂存，最多 64 份，超限移除最早的未提交选择。下次手动发送携带新选择。已提交的模型由 Core 保存，重开以会话记录恢复。跨渠道时提示历史将发给新渠道，可撤销，原来源不明或失效时不能按同名模型回退。
