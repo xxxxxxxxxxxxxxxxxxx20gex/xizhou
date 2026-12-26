@@ -22,7 +22,7 @@
 | 进程启动、内核来源、数据目录 | [Codex Runtime](status/runtime-status.md) |
 | RPC、事件订阅、连接重置 | [app-server 客户端](status/app-server-client-status.md) |
 | 生成类型、实验能力、兼容门禁 | [协议与生成类型](status/protocol-status.md) |
-| 激活渠道、按站选模、兼容协议、参数和凭据保存 | [模型配置](status/model-config-status.md) · [凭据安全](status/credentials-status.md) |
+| 原生多渠道直连、协议转换与历史恢复 | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-011](decisions/ADR-011-native-providers.md) · [协议与参数](model-protocols.md) |
 | 项目分组、历史回执、待发队列与文件预览 | [工作区与线程](status/workspace-thread-status.md) |
 | 侧聊分叉、上下文刷新、选模和标签释放 | [临时侧聊](status/side-chat-status.md) |
 | 消息顺序、编辑、问答、附件和文件统计 | [任务时间线](status/timeline-status.md) · [Diff 与文件变更](status/diff-status.md) |
@@ -62,8 +62,9 @@ Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxx
 - [ADR-006：按需启用混合渠道协议转换](decisions/ADR-006-optional-model-bridge.md)（历史决策，已由 ADR-009 替代）
 - [ADR-007：个人插件由宿主确认、原版内核安装与选择](decisions/ADR-007-personal-plugin-boundary.md)
 - [ADR-008：本机服务启动授权独立于插件选择](decisions/ADR-008-plugin-service-consent.md)
-- [ADR-009：在一个原版内核中按会话选择模型和渠道](decisions/ADR-009-conversation-model-routing.md)
-- [ADR-010：区分模型首选协议和会话使用的协议](decisions/ADR-010-multi-protocol-models.md)
+- [ADR-009：在一个原版内核中按会话选择模型和渠道](decisions/ADR-009-conversation-model-routing.md)（单 Provider 方案已替代）
+- [ADR-010：区分模型首选协议和会话使用的协议](decisions/ADR-010-multi-protocol-models.md)（启动条件已替代）
+- [ADR-011：按会话选择原生 Provider，按需启动协议转换](decisions/ADR-011-native-providers.md)
 
 ## 配套资料
 

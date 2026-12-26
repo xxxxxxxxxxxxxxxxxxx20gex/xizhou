@@ -58,11 +58,13 @@ fn probe_named_gateway() -> Result<(), String> {
         };
         let executable = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("binaries/xizhou-bridge-x86_64-pc-windows-msvc.exe");
+        let token = crate::app_server::bridge::token()?;
         let local = crate::app_server::bridge::Bridge::launch(
             &executable,
             std::slice::from_ref(&probe),
             false,
             &std::collections::BTreeMap::from([(probe.id.clone(), key)]),
+            &token, true,
         )?
         .ok_or("No bridge")?;
         tauri::async_runtime::block_on(async {
@@ -75,7 +77,7 @@ fn probe_named_gateway() -> Result<(), String> {
                 .map_err(|_| "Client unavailable")?;
             let mut response = client
                 .post(format!("{}/responses", local.base_url))
-                .bearer_auth(&local.token)
+                .bearer_auth(&token)
                 .json(&serde_json::json!({
                     "model": id,
                     "input": [{"role":"user","content":[{"type":"input_text","text":"Answer only OK."}]}],

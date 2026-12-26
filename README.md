@@ -65,8 +65,8 @@
 
 [![从栖舟工作台到 Codex 内核，再到本机工具和模型服务的请求与返回路径][workbench]](docs/diagrams/workbench.svg)
 
-- **直连**　单个渠道只使用 Responses 且未启用渠道路由时，Codex 直接请求所选服务。
-- **本机转发**　需要区分渠道或适配其他协议时，栖舟启动 Go 组件，按模型配置转发请求。支持 Responses、Chat Completions、Anthropic Messages 和 Gemini。请求失败不会自动换站。[查看协议支持范围](docs/model-protocols.md)
+- **原生直连**　只要新对话使用 Responses，Codex 就直接请求所选渠道。保存多个中转站也能并行直连，同名模型各用各的密钥。
+- **按需转换**　选择 Chat Completions、Anthropic Messages 或 Gemini 时，栖舟按需启动本机转换组件。部分旧会话仍通过原路径恢复。失败不会自动换站。[查看协议支持范围](docs/model-protocols.md)
 
 渠道密钥保存在 Windows 凭据管理器。会话与官方 Codex 分开存放。执行任务时，选定的服务商可能收到相关文件内容与工具输出。[了解数据传输范围](docs/user-guide.md#隐私与数据传输)
 
@@ -77,7 +77,7 @@
 | [工作台](src/App.tsx) | React 19、TypeScript、Vite | 项目与会话、消息流、草图和文件预览 |
 | [桌面宿主](src-tauri/src/lib.rs) | Tauri 2、Rust、WebView2 | 管理本地进程、凭据、托盘通知与更新 |
 | [内核通信](src/features/runtime/appServerClient.ts) | Codex app-server v2、JSON-RPC、stdio | 发送任务、接收事件、响应审批请求 |
-| [模型适配](bridge/) | Go、CLIProxyAPI SDK | 选择请求路径，转换协议和流式响应 |
+| [模型适配](bridge/) | Go、CLIProxyAPI SDK | 按需转换协议和流式响应，处理旧版路由历史 |
 | [内置插件宿主](src/plugins/host.tsx) | React、TypeScript | 挂载插件页面，连接插件与智能体 |
 | [桌宠工坊](src/features/desktopPet/workshop/) | React Flow、GIF、精灵图 | 编辑动作节点、绑定工作台事件、预览播放 |
 | [自动化测试](tests/scripts/README.md) | Vitest、Testing Library、Cargo、go test | 检查交互、桌面功能和多协议请求 |

@@ -9,15 +9,17 @@ import { CompactIconButton } from "../../shared/CompactIconButton";
 interface Props {
   settings: ModelSettings;
   protocol?: ModelProtocol | null;
-  loadModels: (protocol?: ModelProtocol | null) => ModelChoice[];
+  modelProvider?: string;
+  loadModels: (protocol?: ModelProtocol | null, provider?: string) => ModelChoice[];
   onChange: (settings: ModelSettings) => void;
   onAdvanced?: () => void;
   followMain?: { scope: string; active: boolean; select: () => void };
   onClose: () => void;
 }
 
-export function ModelQuickPicker({ settings, protocol, loadModels, onChange, onAdvanced, onClose, followMain }: Props) {
-  const models = useMemo(() => loadModels(protocol), [loadModels, protocol]);
+export function ModelQuickPicker({ settings, protocol, modelProvider, loadModels, onChange, onAdvanced, onClose, followMain }: Props) {
+  const provider = protocol ? modelProvider ?? settings.route?.provider : undefined;
+  const models = useMemo(() => loadModels(protocol, provider), [loadModels, protocol, provider]);
   const rootRef = useDismissiblePopover<HTMLDivElement>({
     open: true,
     onClose,

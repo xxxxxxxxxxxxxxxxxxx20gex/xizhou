@@ -1,3 +1,4 @@
+import { wireModel } from "../models/modelDirectory";
 import type { AgentMessageDeltaNotification } from "../../generated/app-server/v2/AgentMessageDeltaNotification";
 import type { CommandExecutionOutputDeltaNotification } from "../../generated/app-server/v2/CommandExecutionOutputDeltaNotification";
 import type { FileChangePatchUpdatedNotification } from "../../generated/app-server/v2/FileChangePatchUpdatedNotification";
@@ -253,7 +254,8 @@ export function agentSessionReducer(
         : state;
     case "threadModelAccepted": {
       if (state.thread?.id !== action.threadId) return state;
-      const { modelId: model, reasoningEffort: effort, reasoningSummary: summary, serviceTier } = action.model;
+      const model = wireModel(action.model);
+      const { reasoningEffort: effort, reasoningSummary: summary, serviceTier } = action.model;
       return {
         ...state, thread: { ...state.thread, model, reasoningEffort: effort },
         threadSettings: state.threadSettings && "model" in state.threadSettings

@@ -11,6 +11,7 @@ import {
 } from "../approvals/permissionModes";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import { RpcNotSentError, RpcResponseError, type AppServerClient } from "./appServerClient";
+import { threadModelParams, wireModel } from "../models/modelDirectory";
 import { validatedUserInput, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
 import { buildHostInstructions } from "./hostInstructions";
 import type { AgentSessionAction } from "./sessionState";
@@ -54,7 +55,7 @@ function startTurn(
   const collaboration = collaborationMode === "plan" ? {
     mode: collaborationMode,
     settings: {
-      model: settings.modelId,
+      model: wireModel(settings),
       reasoning_effort: settings.reasoningEffort,
       developer_instructions: null,
     },
@@ -105,7 +106,7 @@ export function useTurnExecution(props: Props) {
       if (!threadId) {
         const permissions = permissionParams(props.permissionMode, props.approvalReviewer);
         const response = await client.startThread({
-          model: props.settings.modelId,
+          ...threadModelParams(props.settings),
           cwd: props.projectCwd,
           ...permissions,
           developerInstructions: buildHostInstructions(props.personalization?.customInstructions),
@@ -119,12 +120,12 @@ export function useTurnExecution(props: Props) {
         }
         threadId = response.thread.id;
         if (props.personalization?.smartTitles && !response.thread.name && message) {
-          firstModel = props.settings.modelId || response.model;
+          firstModel = wireModel(props.settings) || response.model;
         }
         props.threadIdRef.current = threadId;
         subscriptions.add(threadId);
         const preview = message || mentions[0]?.name || images[0]?.name || "附件";
-        const optimisticThread = { ...response.thread, model: props.settings.modelId || response.model, preview: response.thread.preview || preview };
+        const optimisticThread = { ...response.thread, model: wireModel(props.settings) || response.model, preview: response.thread.preview || preview };
         props.onThreadCreated?.(threadId);
         props.dispatch({
           type: "loadThread", thread: optimisticThread, permissions: threadPermissions(response),
@@ -150,7 +151,7 @@ export function useTurnExecution(props: Props) {
       }
       // A fast completion notification can precede the request acknowledgement.
       if (firstModel && client.generation !== undefined) {
-        props.titles?.prepare(threadId, client.generation, firstModel, message);
+        props.titles?.prepare(threadId, client.generation, firstModel, message, props.settings.route?.provider);
       }
       if (objective) {
         try {

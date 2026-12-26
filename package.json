@@ -17,7 +17,7 @@
     "runtime:stage": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stage-runtime.ps1",
     "tools:stage": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stage-ripgrep.ps1",
     "bridge:stage": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stage-bridge.ps1",
-    "bridge:probe": "node tests/scripts/probe-model-bridge.mjs",
+    "bridge:probe": "node tests/scripts/probe-model-bridge.mjs && node tests/scripts/probe-native-providers.mjs",
     "runtime:probe-tools": "node tests/scripts/probe-bundled-tools.mjs",
     "release:package": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1",
     "runtime:probe-history": "node tests/scripts/probe-conversation-history.mjs",

@@ -5,6 +5,7 @@ import type { AppServerClient } from "./appServerClient";
 interface Candidate {
   generation: number;
   model: string;
+  provider?: string;
   text: string;
   turnId?: string;
   generating?: boolean;
@@ -17,9 +18,9 @@ export class FirstTurnTitles {
 
   constructor(private readonly log: (message: string) => void) {}
 
-  prepare(threadId: string, generation: number, model: string, message: string) {
+  prepare(threadId: string, generation: number, model: string, message: string, provider?: string) {
     const text = Array.from(message.slice(0, 320)).slice(0, 160).join("");
-    this.pending.set(threadId, { generation, model, text });
+    this.pending.set(threadId, { generation, model, text, provider });
   }
 
   started(threadId: string, turnId: string) {
@@ -48,11 +49,11 @@ export class FirstTurnTitles {
       return;
     }
     candidate.generating = true;
-    const { generation, model, text } = candidate;
+    const { generation, model, text, provider } = candidate;
     const current = () => this.pending.get(threadId) === candidate && client.generation === generation;
     try {
       if (!current()) return;
-      const name = await invoke<string | null>("generate_thread_title", { generation, model, text });
+      const name = await invoke<string | null>("generate_thread_title", { generation, model, text, provider });
       if (!name || !current()) return;
       const { thread } = await client.readThread({ threadId, includeTurns: false });
       if (current() && !thread.name?.trim()) await client.setThreadName({ threadId, name });

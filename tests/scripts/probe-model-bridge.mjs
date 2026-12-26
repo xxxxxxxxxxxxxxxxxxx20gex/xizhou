@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { strict as assert } from "node:assert";
 import { createServer } from "node:http";
 import { mkdtemp, copyFile, rm, realpath } from "node:fs/promises";
@@ -68,9 +69,10 @@ try {
   bridge = run("xizhou-bridge", []);
   const mockRoot = "http://127.0.0.1:" + mock.address().port;
   const channels = [{ prefix: "xz-fixture/", baseUrl: mockRoot + "/v1", key: "mock", models }, ...routesFor(mockRoot)];
-  bridge.stdin.write(JSON.stringify({ channels }) + "\n");
+  const token = randomBytes(32).toString("hex");
+  bridge.stdin.write(JSON.stringify({ channels, token }) + "\n");
   const [ready] = await timeout(once(createInterface({ input: bridge.stdout }), "line"));
-  const { port, token } = JSON.parse(ready);
+  const { port } = JSON.parse(ready);
   console.log("Bridge ready in", Math.round(performance.now() - started), "ms");
   const base = "http://127.0.0.1:" + port + "/v1";
   const blocked = await fetch(base + "/responses", { method: "POST", body: "{}" });

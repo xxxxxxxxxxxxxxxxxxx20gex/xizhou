@@ -46,7 +46,7 @@ func TestModelSwitchScopesReasoningToResponses(t *testing.T) {
 					w.WriteHeader(http.StatusBadRequest)
 				}))
 				defer server.Close()
-				b, err := newBridge(config{Channels: []channel{{Prefix: prefix, BaseURL: server.URL + "/v1", Key: "test", Models: []route{{ID: "demo", Protocol: protocol}}}}})
+				b, err := newBridge(config{Token: fixtureToken, Channels: []channel{{Prefix: prefix, BaseURL: server.URL + "/v1", Key: "test", Models: []route{{ID: "demo", Protocol: protocol}}}}})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -81,7 +81,7 @@ func TestExplicitRouteEffort(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 			}))
 			defer server.Close()
-			b, err := newBridge(config{Channels: []channel{{BaseURL: server.URL + "/v1", Key: "fixture", Models: []route{{ID: "demo", Protocol: tc.protocol, Effort: tc.effort}}}}})
+			b, err := newBridge(config{Token: fixtureToken, Channels: []channel{{BaseURL: server.URL + "/v1", Key: "fixture", Models: []route{{ID: "demo", Protocol: tc.protocol, Effort: tc.effort}}}}})
 			if err != nil {
 				t.Fatal(err)
 			}

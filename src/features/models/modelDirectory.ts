@@ -1,6 +1,8 @@
 import { activeChannel, defaultConversation } from "./channels";
 import type { Channel, ModelProtocol, ModelRoute, ModelSettings, ProviderSettings, RouteIdentity } from "./types";
 
+type SavedChoice = Pick<RouteIdentity, "channelId" | "originalId"> & { protocol?: ModelProtocol };
+
 export interface ModelChoice {
   model: string;
   defaults: ModelSettings;
@@ -21,7 +23,26 @@ function channelRoutes(channel: Channel): ModelRoute[] {
   return id ? [{ id, protocol: "responses" }] : [];
 }
 
-// Look up by exact channel + upstream ID. The alias exists only inside Core and the local bridge.
+// Picker IDs keep different channels/protocols distinct. Only the compatibility
+// provider receives an alias on the wire. Native threads store the upstream ID.
+export const COMPAT_PROVIDER = "xizhou_compat";
+export const LEGACY_PROVIDER = "codex_shell_gateway";
+
+function nativeChannel(provider?: string) {
+  return provider?.startsWith("xz-") ? provider.slice(3) : undefined;
+}
+
+export function wireModel(settings: ModelSettings) {
+  const { route, modelId } = settings;
+  if (route?.provider === COMPAT_PROVIDER) return `xz-${route.channelId}.${route.protocol}/${route.originalId}`;
+  return route && nativeChannel(route.provider) ? route.originalId : modelId;
+}
+
+export function threadModelParams(settings: ModelSettings) {
+  const modelProvider = settings.route?.provider;
+  return { model: wireModel(settings), ...(modelProvider && { modelProvider }) };
+}
+
 export function createModelDirectory(providers: ProviderSettings, keyed?: string[]) {
   const multi = providers.routed || providers.channels.length > 1;
   const native = !multi && providers.channels[0]?.catalog.kind === "vendorDefault";
@@ -47,7 +68,7 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
 
   // Protocol-qualified IDs let Core keep a thread on its chosen endpoint even
   // after the default for that upstream model changes.
-  function lookup(id: string, saved?: RouteIdentity) {
+  function lookup(id: string, saved?: SavedChoice) {
     const raw = saved ? id === saved.originalId : !multi && (native || available?.has(id));
     const alias = raw ? null : /^xz(?:-([a-z0-9-]+))?(?:\.([a-z]+))?\/(.+)$/.exec(id);
     if (alias && !saved && !multi && (alias[1] || !alias[2])) return null;
@@ -58,8 +79,9 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
     const route = routes.get(channel.id)?.get(original);
     const protocol = route?.protocol ?? (native ? "responses" : null);
     if (!protocol) return null;
-    if (alias?.[2] && alias[2] !== protocol) {
-      const alternate = route?.protocols?.find(p => p === alias[2]);
+    const requested = saved?.protocol ?? alias?.[2];
+    if (requested && requested !== protocol) {
+      const alternate = route?.protocols?.find(p => p === requested);
       return alternate ? { channel, original, protocol: alternate } : null;
     }
     return { channel, original, protocol };
@@ -76,33 +98,65 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
     const saved = channel.conversation;
     const preferences = protocol !== "responses" ? defaultConversation()
       : saved.modelId === id && route?.protocol === protocol ? saved : { ...defaultConversation(), verbosity: saved.verbosity };
-    return { ...preferences, modelId, route: { channelId: channel.id, originalId: id } };
+    const provider = protocol === "responses" ? `xz-${channel.id}` : COMPAT_PROVIDER;
+    return { ...preferences, modelId, route: { channelId: channel.id, originalId: id, provider, protocol } };
   }
 
   // History stays bound to its original station until the user selects a replacement.
-  function resolve(id: string, saved?: RouteIdentity): ModelSettings | null {
+  function resolve(id: string, saved?: SavedChoice): ModelSettings | null {
     const entry = lookup(id, saved);
     if (!entry || (keyed && !keyed.includes(entry.channel.id))) return null;
     return bind(entry.channel, entry.original, entry.protocol);
   }
 
-  function current(model: ModelSettings, protocol?: ModelProtocol | null) {
+  function recorded(id: string, provider: string) {
+    const channelId = nativeChannel(provider);
+    if (channelId) {
+      const channel = channels.get(channelId);
+      if (!channel || (keyed && !keyed.includes(channelId))) return { original: null, protocol: null };
+      const route = routes.get(channelId)?.get(id);
+      const supported = route?.protocol === "responses" || route?.protocols?.includes("responses");
+      const original = supported || (native && !route) ? bind(channel, id, "responses") : null;
+      return { original, protocol: "responses" as const };
+    }
+    if (provider === COMPAT_PROVIDER) {
+      const match = /^xz-([a-z0-9-]+)\.(chat|claude|gemini)\/(.+)$/.exec(id);
+      if (!match) return { original: null, protocol: null };
+      const [, site, name, upstream] = match;
+      const protocol = name as ModelProtocol;
+      const channel = channels.get(site);
+      const route = routes.get(site)?.get(upstream);
+      const enabled = route?.protocol === protocol || route?.protocols?.includes(protocol);
+      const original = channel && enabled && (!keyed || keyed.includes(site)) ? bind(channel, upstream, protocol) : null;
+      return { original, protocol };
+    }
+    if (provider !== LEGACY_PROVIDER) return { original: null, protocol: null };
+    const protocol = protocolFor(id);
+    const model = resolve(id);
+    return { original: model && current(model, protocol, provider), protocol };
+  }
+
+  function current(model: ModelSettings, protocol?: ModelProtocol | null, provider?: string) {
     const found = resolve(model.modelId, model.route);
-    if (protocol !== undefined && (!protocol || !found || protocolFor(found.modelId) !== protocol)) return null;
-    return found ? { ...model, modelId: found.modelId, route: found.route } : null;
+    if (protocol !== undefined && found?.route?.protocol !== protocol) return null;
+    if (!found?.route || (nativeChannel(provider) && provider !== found.route.provider)) return null;
+    const route = provider === LEGACY_PROVIDER ? { ...found.route, provider } : found.route;
+    return { ...model, modelId: found.modelId, route };
   }
 
   const defaultModel = active?.conversation.modelId ? resolve(active.conversation.modelId, {
     channelId: active.id, originalId: active.conversation.modelId,
   }) ?? defaultConversation() : defaultConversation();
 
-  function choices(protocol?: ModelProtocol | null): ModelChoice[] {
-    if (!active || !available || protocol === null) return [];
+  function choices(protocol?: ModelProtocol | null, provider?: string): ModelChoice[] {
+    const channelId = nativeChannel(provider);
+    const channel = channelId ? channels.get(channelId) : active;
+    if (!channel || protocol === null || (keyed && !keyed.includes(channel.id))) return [];
     const result: ModelChoice[] = [];
-    for (const route of available.values()) {
+    for (const route of routes.get(channel.id)!.values()) {
       const target = protocol ?? route.protocol;
       if (target !== route.protocol && !route.protocols?.includes(target)) continue;
-      const defaults = bind(active, route.id, target);
+      const defaults = bind(channel, route.id, target);
       result.push({ model: defaults.modelId, defaults, protocol: target });
     }
     return result;
@@ -113,7 +167,7 @@ export function createModelDirectory(providers: ProviderSettings, keyed?: string
     return !!route && route.channelId === active?.id && available?.get(route.originalId)?.protocol === protocolFor(model.modelId);
   }
 
-  return { defaultModel, resolve, current, protocolFor, choices, isPrimaryChoice,
+  return { defaultModel, resolve, recorded, current, protocolFor, choices, isPrimaryChoice,
     activeChannelId: primary?.id, hasAvailable: !!available?.size };
 }
 

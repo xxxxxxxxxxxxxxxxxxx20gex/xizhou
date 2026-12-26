@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createChannel, defaultConversation } from "./channels";
 import { runtimeChange } from "./gatewayModels";
-import { chooseModel, createModelDirectory, modelLabel } from "./modelDirectory";
+import { chooseModel, createModelDirectory, modelLabel, threadModelParams } from "./modelDirectory";
 import type { Channel, ProviderSettings } from "./types";
 
 const id = "team/Chat-Original";
@@ -17,6 +17,34 @@ const b: Channel = { ...a, id: "b", baseUrl: "https://second.example/v1",
 const both: ProviderSettings = { schemaVersion: 2, activeChannelId: "a", channels: [a, b] };
 
 describe("cross-channel model directory", () => {
+  it("keeps raw native IDs distinct from picker IDs and never rebinds a missing provider", () => {
+    const directory = createModelDirectory(both);
+    const target = directory.recorded(id, "xz-b").original!;
+    expect(threadModelParams(target)).toEqual({ model: id, modelProvider: "xz-b" });
+    expect(directory.choices("responses", "xz-b").map(m => m.model)).toEqual(["xz-b/" + id]);
+    expect(directory.current(directory.choices("responses")[0].defaults, "responses", "xz-b")).toBeNull();
+    expect(createModelDirectory(both, ["a"]).recorded(id, "xz-b").original).toBeNull();
+    expect(directory.recorded(id, "xz-missing").original).toBeNull();
+    expect(directory.choices("responses", "xz-missing")).toEqual([]);
+    expect(threadModelParams(directory.recorded("xz-b/" + id, "codex_shell_gateway").original!))
+      .toEqual({ model: "xz-b/" + id, modelProvider: "codex_shell_gateway" });
+  });
+
+  it("keeps the translator destination after adding a channel and changing the preferred protocol", () => {
+    const initial = createModelDirectory({ ...both, channels: [a] });
+    const wire = threadModelParams(initial.defaultModel);
+    expect(wire).toEqual({ model: "xz-a.chat/" + id, modelProvider: "xizhou_compat" });
+    const changed: Channel = { ...a, catalog: { kind: "gateway", models: [
+      { id, protocol: "responses", protocols: ["responses", "chat"] },
+    ] } };
+    const next = createModelDirectory({ ...both, channels: [changed, b], activeChannelId: "b" });
+    const restored = next.recorded(wire.model, "xizhou_compat");
+    expect(restored.protocol).toBe("chat");
+    expect(threadModelParams(restored.original!)).toEqual(wire);
+    expect(next.recorded(wire.model, "xz-a").original).toBeNull();
+    expect(next.recorded(wire.model, "xizhou_compat").original?.route?.channelId).toBe("a");
+  });
+
   it("offers only the active channel and preserves the original destination of older conversations", () => {
     const directory = createModelDirectory(both);
     const choices = directory.choices();

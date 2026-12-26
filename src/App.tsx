@@ -500,7 +500,7 @@ function App() {
                           <span>{modelLabel(conversation)}</span>
                           <ChevronDown className="chevron-icon" aria-hidden="true" />
                         </button>}
-                    {modelPickerOpen && session.modelProtocol !== null && <ModelQuickPicker key={session.thread?.id} settings={conversation} protocol={session.modelProtocol} loadModels={loadModels} onChange={changeModelSettings} onAdvanced={() => { setModelPickerOpen(false); setSettingsOpen(true); }} onClose={() => setModelPickerOpen(false)} />}
+                    {modelPickerOpen && session.modelProtocol !== null && <ModelQuickPicker key={session.thread?.id} settings={conversation} protocol={session.modelProtocol} modelProvider={session.thread?.modelProvider} loadModels={loadModels} onChange={changeModelSettings} onAdvanced={() => { setModelPickerOpen(false); setSettingsOpen(true); }} onClose={() => setModelPickerOpen(false)} />}
                   </div>
                   <SendModeControl
                     canSteer={session.canSteer}

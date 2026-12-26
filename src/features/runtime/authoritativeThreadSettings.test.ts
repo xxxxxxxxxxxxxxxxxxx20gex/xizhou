@@ -67,7 +67,7 @@ describe("authoritative Thread settings", () => {
   });
 
   it("applies authoritative parameters without exposing a raw legacy ID to a routed request", () => {
-    const route = { channelId: "one", originalId: "gpt-a" };
+    const route = { channelId: "one", originalId: "gpt-a", provider: "xz-one", protocol: "responses" } as const;
     const actual = modelSettingsFromThread({ ...current, route, modelId: "xz-one/gpt-a" }, threadSettings({ model: "gpt-a" }));
     expect(actual).toMatchObject({ modelId: "xz-one/gpt-a", route, reasoningEffort: "high" });
   });

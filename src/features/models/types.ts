@@ -8,6 +8,8 @@ export type ServiceTier = "default" | "priority" | "flex";
 export interface RouteIdentity {
   channelId: string;
   originalId: string;
+  provider: string;
+  protocol: ModelProtocol;
 }
 
 export interface ModelSettings {

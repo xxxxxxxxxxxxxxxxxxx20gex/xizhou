@@ -10,11 +10,19 @@ import (
 	"time"
 )
 
+const fixtureToken = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
+func TestMissingToken(t *testing.T) {
+	if _, err := newBridge(config{Channels: []channel{{BaseURL: "https://example.org", Key: "mock", Models: []route{{ID: "id", Protocol: "chat"}}}}}); err == nil {
+		t.Fatal("accepted a missing session token")
+	}
+}
+
 func setup(t *testing.T, handler http.HandlerFunc) *bridge {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	b, err := newBridge(config{Channels: []channel{{BaseURL: server.URL + "/v1", Key: "fixture", Models: []route{{ID: "native", Protocol: "responses"}, {ID: "one", Protocol: "chat"}, {ID: "two", Protocol: "claude"}, {ID: "three", Protocol: "gemini"}}}}})
+	b, err := newBridge(config{Token: fixtureToken, Channels: []channel{{BaseURL: server.URL + "/v1", Key: "fixture", Models: []route{{ID: "native", Protocol: "responses"}, {ID: "one", Protocol: "chat"}, {ID: "two", Protocol: "claude"}, {ID: "three", Protocol: "gemini"}}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +37,7 @@ func submit(b *bridge, path, payload string) *http.Request {
 
 func TestBoundary(t *testing.T) {
 	for _, root := range []string{"http://external.invalid/v1", "https://a:b@invalid/v1", "https://invalid/v1?x=1", "https://invalid/v1#f"} {
-		if _, err := newBridge(config{Channels: []channel{{BaseURL: root, Key: "mock", Models: []route{{ID: "id", Protocol: "chat"}}}}}); err == nil {
+		if _, err := newBridge(config{Token: fixtureToken, Channels: []channel{{BaseURL: root, Key: "mock", Models: []route{{ID: "id", Protocol: "chat"}}}}}); err == nil {
 			t.Errorf("accepted %q", root)
 		}
 	}

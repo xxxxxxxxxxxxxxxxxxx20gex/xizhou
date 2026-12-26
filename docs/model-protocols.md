@@ -9,7 +9,7 @@
 1. `supported_endpoint_types` 是模型的显式声明。`catalogProtocol` 只是目录格式提示。密钥目录已声明推理协议时，同站公开目录不能扩大候选范围或改变对话资格。公开元数据可补充缺失或仅靠名称、协议推断的[展示分类](status/model-config-status.md#目录与参数)。
 2. 仅精确匹配原厂地址时采用下文的官方接口范围，并与显式声明取交集。GPT-5-Codex 固定 Responses。自定义站点可以提供原厂未提供的兼容接口，未声明时仅推断一个首选，不凭名字开通其他接口。
 3. 渠道保存原始 ID、首选 `protocol` 和可选的 `protocols`。兼容范围包含首选，顺序由栖舟固定。刷新保留缺失的条目，协议字段缺省时沿用上次明确的声明。上游撤回手动首选时，保留原值并清除旧兼容范围。可改选的协议单独存入 `replacementProtocols`，空数组表示没有兼容选项。只有用户改选并保存后，新协议才参与路由。未声明过协议的中转模型仍可手动指定接口。
-4. 新对话从当前激活渠道选模型，走首选接口。发送过的会话以 Core 保存的路由为准，切换激活渠道不会转走会话。若用户在菜单里选择的模型支持该会话的协议，就沿用这个协议。无法确认协议时恢复原模型或新建对话。
+4. 新对话使用当前激活渠道的首选接口。恢复按 Core 记录的 Provider 和模型判断。原生线程只列原渠道的 Responses 模型。其他线程沿用原协议，协议不明时恢复原配置或新建对话。
 
 | 使用场景 | 已声明多种协议时优先次序 | 无声明时 |
 | --- | --- | --- |
@@ -46,7 +46,7 @@
 
 ## 高级设置与请求字段
 
-2026-12-23 核对。会话候选只读当前激活渠道已保存的模型，渠道须有密钥。高级设置按[协议与上游原始 ID](../src/features/models/modelPreferences.ts)决定控件。Core 的模型目录只提供参数元数据，不扩充候选。中转站自定义别名缺少能力依据时仍可正常选用，保持上游默认。
+2026-12-23 核对。新会话候选只读当前激活渠道已保存的模型，渠道须有密钥。高级设置按[协议与上游原始 ID](../src/features/models/modelPreferences.ts)决定控件。Core 的模型目录只提供参数元数据，不扩充候选。中转站自定义别名缺少能力依据时仍可正常选用，保持上游默认。
 
 | 接口 | 官方契约 | 栖舟如何发送 |
 | --- | --- | --- |
@@ -62,9 +62,15 @@
 
 ## 转换与传输
 
-[协议表](../bridge/protocols.go)集中定义 HTTP 契约。未启用渠道标识的单站纯 Responses 由 Core 直连。保留渠道标识、存在转换模型或有多接口可选时，使用本机组件。
+[会话选路](decisions/ADR-011-native-providers.md)由 Provider 和模型共同确定。配置中的 `routed` 用于区分选择器 ID 和识别旧历史，其值不再决定是否启动转换进程。
 
-[渠道与协议别名](decisions/ADR-010-multi-protocol-models.md)只在 Core 和本机组件之间传递。多接口模型使用 `xz-<渠道 ID>.<协议>/<原始 ID>`，未启用渠道标识的单站使用 `xz.<协议>/<原始 ID>`。即使日后改变首选接口，只要原协议仍可用，就能按原协议恢复。旧版无协议标识的历史按当前配置解析，修改旧首选会影响这部分历史。
+| Core 记录的 Provider | 模型标识 | 请求路径 |
+| --- | --- | --- |
+| `xz-<渠道 ID>` | 上游原始 ID，包括其中的斜杠 | 原生 Responses 直连。即使同站有其他协议，也不启动组件。 |
+| `xizhou_compat` | `xz-<渠道 ID>.<协议>/<原始 ID>` | 首次创建或恢复时准备本机转换。单站同样带渠道和协议，新增渠道、修改首选后仍能恢复。 |
+| `codex_shell_gateway` | 旧记录的原始 ID、渠道别名或协议别名 | 未开启 `routed` 的纯 Responses 单站直连。其余由独立进程按旧表转发，保留历史中的 `xz1:` 来源关联。 |
+
+[工作台](../src/features/models/modelDirectory.ts)只将实际传输标识交给内核。[客户端](../src/features/runtime/threadProviders.ts)在新建、恢复和分叉时设置 Provider，回合只传模型。兼容组件按[协议表](../bridge/protocols.go)还原上游 ID。旧记录未带协议时依赖原配置，缺少渠道归属时不能按同名自动换站。
 
 栖舟只对已知官方入口调整请求路径，保存的地址和凭据归属不变。自定义中转站保留原前缀和原始 ID。
 
@@ -73,7 +79,7 @@
 
 | 保存值 | 请求与鉴权 | 非流式结果 | 结束依据 |
 | --- | --- | --- | --- |
-| `responses` | `/responses` · Bearer | 原生结果 | 原生事件透传 |
+| `responses` | `/responses` · Bearer | 原生结果 | Core 原生处理，旧路由透传 |
 | `chat` | `/chat/completions` · Bearer | `choices` | `finish_reason` |
 | `claude` | `/messages` · x-api-key、anthropic-version，空根路径补 `/v1` | `content` | `message_stop` |
 | `gemini` | `/v1beta/models/{id}:generateContent`，流式用 `:streamGenerateContent?alt=sse` · 原生 x-goog-api-key，中转按路由使用 Bearer 或 Google 鉴权 | `candidates` | `finishReason` |

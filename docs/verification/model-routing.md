@@ -19,7 +19,9 @@
 ## 协议与历史
 
 - 2026-12-23，[协议契约](../../bridge/protocols_test.go)核对路径、鉴权和 SDK 转换。[请求测试](../../bridge/switch_test.go)检查 Chat、Messages、Gemini 的显式强度与默认参数隔离。智谱、百炼各端点按官方说明构造，Chat 的 none、max 和 Messages 的 xhigh 到达模拟上游，未对原厂计费端点验收。
-- 2026-12-23，`pnpm bridge:probe` 用 Core 0.177.4 在同一线程按 Responses → Claude → Responses → Chat → Gemini 走五轮。Chat 与首轮使用相同原始 ID，核对别名还原、推理参数、工具结果、文件审批、历史与冷恢复。探针直接调用底层，会话菜单仍按原协议筛选。
+- 2026-12-26，Windows、Core 0.177.4、`pnpm bridge:probe`。[原生探针](../../tests/scripts/probe-native-providers.mjs)在独立数据目录注册两站同名模型，核对并发请求的路径、原始 ID、模拟凭据、命令环境隔离和分站搜索设置。重启后核对列表、读取、拒绝错站恢复、分叉、旧 Provider 续聊和兼容端口重建。仅配置转换渠道可正常发送。停止转换进程后，直连仍完成，失败回合出现等待网络恢复时由探针主动中断。
+- [客户端测试](../../src/features/runtime/threadProviders.test.ts)验证创建、恢复、分叉、插件限制、缺失组件和错误归属回执。[会话交互](../../src/features/runtime/conversationRouting.test.tsx)验证选择锁定及空白侧聊换站失败后保留草稿。上述探针使用模拟上游，未读写用户凭据或调用真实收费模型。
+- [四协议探针](../../tests/scripts/probe-model-bridge.mjs)在同一旧路由线程按 Responses → Claude → Responses → Chat → Gemini 走五轮。覆盖别名还原、推理参数、工具结果、文件审批和冷恢复。该探针直接调用底层，客户端菜单仍按原协议筛选。
 - 2026-12-22，同一兼容组件连接两个回环渠道，使用同名且含斜杠、大小写的模型。并发请求、切站后冷读与恢复、切回原站、鉴权和加密推理归属通过。Go 另验无前缀透传、跨站压缩拒绝、取消、断流、重定向、无效响应。Rust 另验纯原生直连和混合启动失败不回退。
 - 2026-12-23，获授权的真实渠道使用合成 Messages 历史。带不支持的 `thinking` 返回 400，去除此字段返回 200。兼容组件处理带 `medium` 的历史后可流式复述测试词。未重发用户消息，未验证其他服务、跨站付费对话和工具返回图片后续答。
 

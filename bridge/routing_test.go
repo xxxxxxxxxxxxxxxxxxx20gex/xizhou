@@ -19,7 +19,7 @@ func TestPermissionResponseIsActionableAndDoesNotRetry(t *testing.T) {
 			http.Error(w, "private upstream detail", status)
 		}))
 		t.Cleanup(server.Close)
-		b, err := newBridge(config{Channels: []channel{{BaseURL: server.URL, Key: "test", Models: []route{{ID: "demo", Protocol: "responses"}}}}})
+		b, err := newBridge(config{Token: fixtureToken, Channels: []channel{{BaseURL: server.URL, Key: "test", Models: []route{{ID: "demo", Protocol: "responses"}}}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,7 +64,7 @@ func TestRoutedRequestIsolation(t *testing.T) {
 		t.Cleanup(server.Close)
 		channels = append(channels, channel{Prefix: "xz-" + site + "/", BaseURL: server.URL + "/v1", Key: site, Verbosity: site, DisableSearch: site == "one", Models: []route{{ID: model, Protocol: "responses"}}})
 	}
-	b, err := newBridge(config{Channels: channels})
+	b, err := newBridge(config{Token: fixtureToken, Channels: channels})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestSingleSiteBridgePreservesNativeHistory(t *testing.T) {
 		_, _ = io.WriteString(w, reply)
 	}))
 	defer s.Close()
-	b, err := newBridge(config{Channels: []channel{{BaseURL: s.URL, Key: "mock", Models: []route{
+	b, err := newBridge(config{Token: fixtureToken, Channels: []channel{{BaseURL: s.URL, Key: "mock", Models: []route{
 		{ID: "native", Protocol: "responses"}, {ID: "translated", Protocol: "chat"},
 	}}}})
 	if err != nil {
@@ -170,7 +170,7 @@ func TestGeminiAuthenticationMatchesSource(t *testing.T) {
 		_, _ = io.WriteString(w, `{"candidates":[{"content":{"parts":[{"text":"OK"}]},"finishReason":"STOP"}]}`)
 	}))
 	defer s.Close()
-	b, err := newBridge(config{Channels: []channel{{Prefix: "xz-a/", BaseURL: s.URL + "/v1", Key: "mock", Models: []route{
+	b, err := newBridge(config{Token: fixtureToken, Channels: []channel{{Prefix: "xz-a/", BaseURL: s.URL + "/v1", Key: "mock", Models: []route{
 		{ID: "models/native", Protocol: "gemini", GoogleAuth: true}, {ID: "custom", Protocol: "gemini"},
 	}}}})
 	if err != nil {
@@ -196,7 +196,7 @@ func TestMultipleProtocolsKeepOriginalModelAndOnlyPrimaryEffort(t *testing.T) {
 			}
 			_, _ = io.WriteString(w, `{"output":[]}`)
 		}))
-		b, err := newBridge(config{Channels: []channel{{Prefix: prefix, BaseURL: s.URL + "/v1", Key: "mock", Models: []route{
+		b, err := newBridge(config{Token: fixtureToken, Channels: []channel{{Prefix: prefix, BaseURL: s.URL + "/v1", Key: "mock", Models: []route{
 			{ID: "team/Shared", Protocol: "claude", Protocols: []string{"claude", "responses", "chat"}, Effort: "high"},
 		}}}})
 		if err != nil {

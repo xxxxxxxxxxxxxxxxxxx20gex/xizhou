@@ -4,7 +4,6 @@ package main
 
 import (
 	"bufio"
-	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
@@ -38,6 +37,7 @@ type channel struct {
 }
 
 type config struct {
+	Token    string
 	Channels []channel
 }
 
@@ -54,6 +54,9 @@ type bridge struct {
 }
 
 func newBridge(cfg config) (*bridge, error) {
+	if token, err := hex.DecodeString(cfg.Token); err != nil || len(token) != 32 {
+		return nil, errors.New("invalid session token")
+	}
 	if len(cfg.Channels) == 0 {
 		return nil, errors.New("no channels")
 	}
@@ -110,11 +113,7 @@ func newBridge(cfg config) (*bridge, error) {
 			}
 		}
 	}
-	token := make([]byte, 32)
-	if _, err := rand.Read(token); err != nil {
-		return nil, err
-	}
-	return &bridge{token: hex.EncodeToString(token), routes: routes,
+	return &bridge{token: cfg.Token, routes: routes,
 		slots: make(chan struct{}, 8),
 		client: &http.Client{
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -154,7 +153,7 @@ func main() {
 		os.Exit(1)
 	}
 	server := &http.Server{Handler: b, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768, ErrorLog: log.New(io.Discard, "", 0)}
-	if json.NewEncoder(os.Stdout).Encode(map[string]any{"port": ln.Addr().(*net.TCPAddr).Port, "token": b.token}) != nil {
+	if json.NewEncoder(os.Stdout).Encode(map[string]any{"port": ln.Addr().(*net.TCPAddr).Port}) != nil {
 		os.Exit(1)
 	}
 	go func() {

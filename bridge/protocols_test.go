@@ -14,7 +14,7 @@ func TestOfficialCompatibilityOverrides(t *testing.T) {
 		{"chat", "https://example.test/v1beta", "https://example.test/v1beta/chat/completions", "models/demo"},
 		{"chat", "https://api.anthropic.com", "https://api.anthropic.com/v1/chat/completions", "models/demo"},
 	} {
-		b, err := newBridge(config{Channels: []channel{{BaseURL: tc.root, Key: "fixture", Models: []route{{ID: "models/demo", Protocol: tc.protocol}}}}})
+		b, err := newBridge(config{Token: fixtureToken, Channels: []channel{{BaseURL: tc.root, Key: "fixture", Models: []route{{ID: "models/demo", Protocol: tc.protocol}}}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +80,7 @@ func TestOfficialServicePaths(t *testing.T) {
 		{"bailian", "https://ws-test.cn-beijing.maas.aliyuncs.com", "/compatible-mode/v1/chat/completions", "/compatible-mode/v1/responses", "/apps/anthropic/v1/messages"},
 	} {
 		paths := services[tc.name].Paths
-		b, err := newBridge(config{Channels: []channel{{
+		b, err := newBridge(config{Token: fixtureToken, Channels: []channel{{
 			BaseURL: tc.host + paths["responses"], ProtocolPaths: paths, Key: "fixture", Prefix: "xz-official/",
 			Models: []route{{ID: "glm-5.3", Protocol: "responses", Protocols: []string{"responses", "chat", "claude"}}},
 		}}})

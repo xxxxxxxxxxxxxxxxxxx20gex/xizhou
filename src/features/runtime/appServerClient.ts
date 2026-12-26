@@ -72,6 +72,7 @@ import type { ThreadReadParams } from "../../generated/app-server/v2/ThreadReadP
 import type { ThreadReadResponse } from "../../generated/app-server/v2/ThreadReadResponse";
 import type { ThreadResumeParams } from "../../generated/app-server/v2/ThreadResumeParams";
 import type { ThreadResumeResponse } from "../../generated/app-server/v2/ThreadResumeResponse";
+import { prepareThreadProvider } from "./threadProviders";
 import type { ThreadStartParams } from "../../generated/app-server/v2/ThreadStartParams";
 import type { ThreadStartResponse } from "../../generated/app-server/v2/ThreadStartResponse";
 import type { ThreadSetNameParams } from "../../generated/app-server/v2/ThreadSetNameParams";
@@ -245,7 +246,7 @@ export class AppServerClient {
   }
 
   listThreads(params: ThreadListParams = {}) {
-    return this.request<ThreadListResponse>("thread/list", params);
+    return this.request<ThreadListResponse>("thread/list", { modelProviders: [], ...params });
   }
 
   searchThreads(params: ThreadSearchParams) {
@@ -256,8 +257,26 @@ export class AppServerClient {
     return this.request<ThreadSearchOccurrencesResponse>("thread/searchOccurrences", params);
   }
 
+  private openThread<T extends ThreadStartParams | ThreadResumeParams | ThreadForkParams,
+    R extends ThreadStartResponse | ThreadResumeResponse | ThreadForkResponse>(
+    method: "thread/start" | "thread/resume" | "thread/fork", params: T,
+  ): Promise<R> {
+    const process = this.activeProcess;
+    if (!process?.nativeProviders) return this.request<R>(method, params);
+    return prepareThreadProvider(params, process, this.transport,
+      async threadId => (await this.readThread({ threadId, includeTurns: false })).thread,
+    ).then(async options => {
+      if (process !== this.activeProcess) throw new RpcNotSentError("运行环境已切换");
+      const result = await this.request<R>(method, options);
+      if (result.modelProvider !== options.modelProvider || result.thread.modelProvider !== options.modelProvider) {
+        throw new Error("内核返回的渠道与会话不一致，请重新打开会话。");
+      }
+      return result;
+    });
+  }
+
   resumeThread(params: ThreadResumeParams) {
-    return this.withStoredImages(this.request<ThreadResumeResponse>("thread/resume", params), r => r.initialTurnsPage?.data ?? r.thread.turns);
+    return this.withStoredImages(this.openThread<ThreadResumeParams, ThreadResumeResponse>("thread/resume", params), r => r.initialTurnsPage?.data ?? r.thread.turns);
   }
 
   private withStoredImages<T>(request: Promise<T>, turns: (result: T) => Array<Pick<ThreadReadResponse["thread"]["turns"][number], "items">>) {
@@ -343,7 +362,7 @@ export class AppServerClient {
   }
 
   forkThread(params: ThreadForkParams) {
-    return this.request<ThreadForkResponse>("thread/fork", params);
+    return this.openThread<ThreadForkParams, ThreadForkResponse>("thread/fork", params);
   }
 
   unsubscribeThread(params: ThreadUnsubscribeParams) {
@@ -354,7 +373,7 @@ export class AppServerClient {
   }
 
   startThread(params: ThreadStartParams) {
-    return this.request<ThreadStartResponse>("thread/start", params);
+    return this.openThread<ThreadStartParams, ThreadStartResponse>("thread/start", params);
   }
 
   setThreadName(params: ThreadSetNameParams) {

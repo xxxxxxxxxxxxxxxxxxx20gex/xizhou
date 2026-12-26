@@ -8,6 +8,7 @@ export interface AppServerProcess {
   processId: number;
   generation: number;
   previousHomes?: string[];
+  nativeProviders?: Record<string, { web_search?: "disabled"; model_verbosity?: string }>;
   personalPlugins?: { Ok: PersonalPackage[] } | { Err: string };
 }
 
@@ -19,6 +20,7 @@ export interface AppServerTransport {
   start(): Promise<AppServerProcess>;
   stop(): Promise<void>;
   send(line: string): Promise<void>;
+  prepareBridge?(generation: number, legacy: boolean): Promise<string>;
   onMessage(handler: (output: AppServerOutput) => void): Promise<DisposeListener>;
   onLog(handler: (output: AppServerOutput) => void): Promise<DisposeListener>;
   onStopped(handler: (process: AppServerProcess) => void): Promise<DisposeListener>;
@@ -31,6 +33,10 @@ export class TauriAppServerTransport implements AppServerTransport {
 
   stop() {
     return invoke<void>("app_server_stop");
+  }
+
+  prepareBridge(generation: number, legacy: boolean) {
+    return invoke<string>("prepare_model_bridge", { generation, legacy });
   }
 
   send(line: string) {

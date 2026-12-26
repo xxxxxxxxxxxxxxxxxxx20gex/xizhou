@@ -69,10 +69,11 @@ pub async fn generate_thread_title(
     app: tauri::AppHandle,
     state: State<'_, AppServerState>,
     generation: u64,
+    provider: String,
     model: String,
     text: String,
 ) -> Result<Option<String>, String> {
-    let (channel, local) = {
+    let providers = {
         let session = state.session.lock().map_err(|_| "运行环境不可用")?;
         let Some(session) = session.as_ref() else {
             return Ok(None);
@@ -80,23 +81,19 @@ pub async fn generate_thread_title(
         if state.next_generation.load(Ordering::Relaxed) != generation {
             return Ok(None);
         }
-        let local = session.bridge.as_ref()
-            .map(|bridge| (bridge.base_url.clone(), bridge.token.clone()));
-        if session.routed && local.is_none() {
-            return Ok(None);
-        }
-        (session.channel.clone(), local)
+        session.providers.clone().ok_or("执行核心已退出")?
     };
-    if !is_allowed_base_url(&channel.base_url) || text.trim().is_empty() || model.trim().is_empty()
-    {
+    if text.trim().is_empty() || model.trim().is_empty() {
         return Ok(None);
     }
-    let (base, key) = match local {
-        Some(pair) => pair,
-        None => {
-            let key = key_for_destination(&app, &channel.id, &channel.base_url)?;
-            (crate::config::gateway::responses_root(&channel.base_url), key)
-        }
+    let (base, key) = if provider == super::providers::COMPAT {
+        providers.compat.endpoint().ok_or("兼容组件未启动")?
+    } else {
+        let id = provider.strip_prefix("xz-").ok_or("无法确认命名渠道")?;
+        let channel = providers.settings.channels.iter().find(|ch| ch.id == id)
+            .filter(|ch| is_allowed_base_url(&ch.base_url)).ok_or("命名渠道不可用")?;
+        let key = key_for_destination(&app, id, &channel.base_url)?;
+        (crate::config::gateway::responses_root(&channel.base_url), key)
     };
     let url = format!("{}/responses", base.trim_end_matches('/'));
     request_title(&url, &key, &model, &text).await

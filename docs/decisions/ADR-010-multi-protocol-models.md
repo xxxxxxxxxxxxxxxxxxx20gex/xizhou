@@ -1,6 +1,6 @@
 # ADR-010：区分模型首选协议和会话使用的协议
 
-- 状态：accepted
+- 状态：superseded（原生模型标识与兼容组件启动条件由 [ADR-011](ADR-011-native-providers.md) 替代，其他约束继续有效）
 - 记录日期：2026-12-23
 - 影响范围：补充 [ADR-009](ADR-009-conversation-model-routing.md) 中的模型身份与历史恢复规则。保留原版 Core、渠道身份、凭据归属和单站纯 Responses 直连。
 

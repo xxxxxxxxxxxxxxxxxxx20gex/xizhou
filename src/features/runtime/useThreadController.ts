@@ -30,6 +30,7 @@ import { useThreadHistory } from "./useThreadHistory";
 import { useThreadReview } from "./useThreadReview";
 import { LiveTurns } from "./liveTurns";
 import { useThreadSubscriptions } from "./useThreadSubscriptions";
+import { wireModel } from "../models/modelDirectory";
 import { useTurnExecution } from "./useTurnExecution";
 
 type EnsureConnected = () => Promise<AppServerClient>;
@@ -163,7 +164,7 @@ export function useThreadController(props: Props) {
     if (modelChanged) {
       if (isThreadRunning(threadId)) throw new Error("请等待当前回合完成。");
       await client.updateThreadSettings({
-        threadId, model: settings.modelId, effort: settings.reasoningEffort, summary: settings.reasoningSummary,
+        threadId, model: wireModel(settings), effort: settings.reasoningEffort, summary: settings.reasoningSummary,
         serviceTier: settings.serviceTier === "default" ? null : settings.serviceTier,
       });
       if (threadId !== threadIdRef.current) throw new Error("当前会话已切换");

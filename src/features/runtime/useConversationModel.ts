@@ -17,12 +17,14 @@ export function useConversationModel(
   const choice = pending.get(key);
   const selected = !thread && directory && choice?.route?.channelId !== directory.activeChannelId ? undefined : choice;
   const authoritative = threadSettings && "model" in threadSettings ? threadSettings : null;
-  const persisted = authoritative?.model ?? thread?.model;
-  const protocol = directory && thread ? directory.protocolFor(persisted ?? "") : undefined;
-  const original = !directory || !thread ? initial : persisted ? directory.resolve(persisted) : null;
+  const provider = thread?.modelProvider;
+  const id = authoritative?.model ?? thread?.model;
+  const recorded = directory && thread ? directory.recorded(id ?? "", thread.modelProvider) : undefined;
+  const protocol = recorded?.protocol;
+  const original = recorded ? recorded.original : initial;
   const previous = original && authoritative ? modelSettingsFromThread(original, authoritative)
     : original && thread?.model ? { ...original, reasoningEffort: thread.reasoningEffort } : original;
-  const active = selected ? (directory ? directory.current(selected, protocol) : selected) : previous;
+  const active = selected ? (directory ? directory.current(selected, protocol, provider) : selected) : previous;
   const value = active && protocol && protocol !== "responses" && active.reasoningEffort
     ? { ...active, reasoningEffort: null } : active;
   let missing = "";
@@ -36,7 +38,7 @@ export function useConversationModel(
     ? "下次发送会将对话历史交给新渠道。" : "");
 
   const choose = useCallback((model: ModelSettings | null) => {
-    if (directory && model && protocol !== undefined && !directory.current(model, protocol)) return;
+    if (directory && model && protocol !== undefined && !directory.current(model, protocol, provider)) return;
     setPending(current => {
       const next = new Map(current);
       next.delete(key);
@@ -44,7 +46,7 @@ export function useConversationModel(
       if (next.size > 64) next.delete(next.keys().next().value!);
       return next;
     });
-  }, [directory, key, protocol]);
+  }, [directory, key, protocol, provider]);
 
   const discardDraft = useCallback(() => {
     setPending(current => {
@@ -70,7 +72,7 @@ export function useConversationModel(
   }, [dispatch, key, selected]);
 
   return {
-    settings: value ?? defaultConversation(), persisted, protocol, notice, missing, choose, accepted, discardDraft,
+    settings: value ?? defaultConversation(), persisted: id, protocol, notice, missing, choose, accepted, discardDraft,
     pending: !!selected, originalUnavailable: !!thread && !original,
   };
 }

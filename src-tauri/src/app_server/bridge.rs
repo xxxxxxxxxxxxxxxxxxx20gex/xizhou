@@ -14,7 +14,6 @@ use std::{
 pub(crate) struct Bridge {
     child: Child,
     pub base_url: String,
-    pub token: String,
 }
 
 impl Drop for Bridge {
@@ -29,7 +28,6 @@ impl Drop for Bridge {
 #[derive(serde::Deserialize)]
 struct Ready {
     port: u16,
-    token: String,
 }
 
 #[derive(serde::Serialize)]
@@ -47,6 +45,7 @@ struct Destination<'a> {
 
 #[derive(serde::Serialize)]
 struct Start<'a> {
+    token: &'a str,
     channels: Vec<Destination<'a>>,
 }
 
@@ -63,11 +62,10 @@ fn configuration<'a>(
     channels: &'a [Channel],
     multi: bool,
     keys: &'a BTreeMap<String, String>,
+    token: &'a str,
+    legacy: bool,
 ) -> Result<Option<Start<'a>>, String> {
     use std::borrow::Cow;
-    if !multi && !channels.iter().any(Channel::needs_translation) {
-        return Ok(None);
-    }
     let mut destinations = Vec::new();
     for channel in channels {
         let Some(key) = keys.get(&channel.id) else {
@@ -77,16 +75,26 @@ fn configuration<'a>(
             return Err("请检查渠道地址和密钥。".into());
         }
         let models = match &channel.catalog {
+            ChannelCatalog::Gateway { models } if !legacy => {
+                let translated: Vec<_> = models.iter().filter_map(translated_route).collect();
+                if translated.is_empty() {
+                    continue;
+                }
+                Cow::Owned(translated)
+            }
+            ChannelCatalog::VendorDefault if !legacy => continue,
             ChannelCatalog::Gateway { models } => Cow::Borrowed(models.as_slice()),
             ChannelCatalog::VendorDefault => {
-                let Some(id) = &channel.conversation.model_id else { continue };
+                let Some(id) = &channel.conversation.model_id else {
+                    continue;
+                };
                 Cow::Owned(vec![ModelRoute::new(id.clone(), Protocol::Responses)])
             }
             ChannelCatalog::File { .. } => return Err("不支持文件模型目录。".into()),
         };
         crate::config::gateway::validate(&models)?;
         destinations.push(Destination {
-            prefix: prefix(channel, multi),
+            prefix: prefix(channel, multi || !legacy),
             base_url: crate::config::gateway::responses_root(&channel.base_url),
             protocol_paths: crate::config::gateway::compatible_service(&channel.base_url)
                 .map(|(service, _)| &service.paths),
@@ -97,21 +105,55 @@ fn configuration<'a>(
         });
     }
     if destinations.is_empty() {
-        return Err("没有可用的模型渠道，请检查 API Key。".into());
+        return Ok(None);
     }
     Ok(Some(Start {
+        token,
         channels: destinations,
     }))
 }
 
+// Compatibility workers never need direct-only keys or Responses routes.
+// Keep qualified names for multi-protocol entries even after filtering.
+fn translated_route(route: &ModelRoute) -> Option<ModelRoute> {
+    let mut target = route.clone();
+    target.protocols.retain(|p| *p != Protocol::Responses);
+    if target.protocol != Protocol::Responses && !target.protocols.contains(&target.protocol) {
+        target.protocols.push(target.protocol);
+    }
+    if target.protocol == Protocol::Responses {
+        target.protocol = *target.protocols.first()?;
+        target.effort = None;
+    }
+    Some(target)
+}
+
+pub(crate) fn token() -> Result<String, String> {
+    let mut bytes = [0; 32];
+    rustls::crypto::ring::default_provider()
+        .secure_random
+        .fill(&mut bytes)
+        .map_err(|_| "无法创建兼容组件会话")?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
 impl Bridge {
+    pub fn check(&mut self) -> Result<String, String> {
+        match self.child.try_wait() {
+            Ok(None) => Ok(self.base_url.clone()),
+            _ => Err("模型兼容组件已退出，请重启执行核心后重试。".into()),
+        }
+    }
+
     pub(crate) fn launch(
         executable: &Path,
         channels: &[Channel],
         multi: bool,
         keys: &BTreeMap<String, String>,
+        token: &str,
+        legacy: bool,
     ) -> Result<Option<Self>, String> {
-        let Some(start) = configuration(channels, multi, keys)? else {
+        let Some(start) = configuration(channels, multi, keys, token, legacy)? else {
             return Ok(None);
         };
         let packet = serde_json::to_vec(&start).map_err(|_| "无法编码兼容通道配置")?;
@@ -138,7 +180,6 @@ impl Bridge {
                 .spawn()
                 .map_err(|_| "无法启动模型兼容组件，请检查安装文件。")?,
             base_url: String::new(),
-            token: String::new(),
         };
         let mut stdin = process.child.stdin.take().ok_or("无法连接兼容组件")?;
         let stdout = process.child.stdout.take().ok_or("无法连接兼容组件")?;
@@ -154,8 +195,6 @@ impl Bridge {
                     .is_ok()
                 && let Ok(ready) = serde_json::from_str::<Ready>(&line)
                 && ready.port != 0
-                && ready.token.len() == 64
-                && ready.token.bytes().all(|b| b.is_ascii_hexdigit())
             {
                 let _ = send.send((ready, stdin));
             }
@@ -165,7 +204,6 @@ impl Bridge {
             .map_err(|_| "模型兼容组件启动失败，请检查配置或切回原生渠道。")?;
         process.child.stdin = Some(pipe);
         process.base_url = format!("http://127.0.0.1:{}/v1", ready.port);
-        process.token = ready.token;
         Ok(Some(process))
     }
 }
@@ -191,30 +229,62 @@ mod tests {
             }],
         };
         let keys = BTreeMap::from([("first".into(), "one".into())]);
-        assert!(configuration(&channels, false, &keys).unwrap().is_none());
-        assert_eq!(configuration(&channels, true, &keys).unwrap().unwrap().channels[0].prefix, "xz-first/");
+        assert!(
+            configuration(&channels, false, &keys, "mock", false)
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(
+            configuration(&channels, true, &keys, "mock", true)
+                .unwrap()
+                .unwrap()
+                .channels[0]
+                .prefix,
+            "xz-first/"
+        );
         channels.push(second);
         let mut keys = BTreeMap::from([
             ("first".into(), "one".into()),
             ("stale".into(), "orphan".into()),
         ]);
         {
-            let packet = configuration(&channels, true, &keys).unwrap().unwrap();
+            let packet = configuration(&channels, true, &keys, "mock", true)
+                .unwrap()
+                .unwrap();
             assert_eq!(packet.channels.len(), 1);
             assert_eq!(packet.channels[0].prefix, "xz-first/");
         }
         keys.insert("second".into(), "two".into());
-        let packet =
-            serde_json::to_value(configuration(&channels, true, &keys).unwrap().unwrap()).unwrap();
+        let packet = serde_json::to_value(
+            configuration(&channels, true, &keys, "mock", true)
+                .unwrap()
+                .unwrap(),
+        )
+        .unwrap();
         assert_eq!(packet["channels"][0]["models"][0]["id"], "a/B");
         assert_eq!(packet["channels"][1]["prefix"], "xz-second/");
         assert_eq!(packet["channels"][1]["key"], "two");
         assert_eq!(packet["channels"][1]["models"][0]["protocol"], "claude");
         assert_eq!(packet["channels"][1]["models"][0]["effort"], "high");
-        assert_eq!(packet["channels"][1]["models"][0]["protocols"], serde_json::json!(["claude", "chat"]));
+        assert_eq!(
+            packet["channels"][1]["models"][0]["protocols"],
+            serde_json::json!(["claude", "chat"])
+        );
         assert!(packet["channels"][0]["models"][0].get("effort").is_none());
         assert_eq!(packet["channels"][1]["baseUrl"], "https://other.example/v1");
         assert!(!packet.to_string().contains("orphan"));
+        let packet = configuration(&channels, true, &keys, "mock", false)
+            .unwrap()
+            .unwrap();
+        assert_eq!(packet.channels.len(), 1);
+        assert_eq!(packet.channels[0].prefix, "xz-second/");
+        let mixed = ModelRoute {
+            protocols: vec![Protocol::Responses, Protocol::Chat],
+            ..ModelRoute::new("both".into(), Protocol::Responses)
+        };
+        let translated = translated_route(&mixed).unwrap();
+        assert_eq!(translated.protocol, Protocol::Chat);
+        assert_eq!(translated.protocols, vec![Protocol::Chat]);
     }
 
     #[test]
@@ -240,9 +310,12 @@ mod tests {
             channel.base_url = base.into();
             channel.conversation.model_id = Some("glm-5.3".into());
             let keys = BTreeMap::from([(channel.id.clone(), "test".into())]);
-            let packet =
-                serde_json::to_value(configuration(&channels, true, &keys).unwrap().unwrap())
-                    .unwrap();
+            let packet = serde_json::to_value(
+                configuration(&channels, true, &keys, "mock", true)
+                    .unwrap()
+                    .unwrap(),
+            )
+            .unwrap();
             assert_eq!(packet["channels"][0]["baseUrl"], expected);
             let paths = &packet["channels"][0]["protocolPaths"];
             assert!(paths["claude"].as_str().unwrap().ends_with("/anthropic/v1"));

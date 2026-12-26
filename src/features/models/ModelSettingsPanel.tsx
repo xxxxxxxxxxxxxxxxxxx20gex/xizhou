@@ -45,7 +45,7 @@ interface Props {
   settings: ModelSettings;
   providerSettings: ProviderSettings;
   loadModels: () => ModelChoice[];
-  loadMetadata: () => Promise<Model[]>;
+  loadMetadata: (provider?: string) => Promise<Model[]>;
   onManageChannels: () => void;
   switchDisabled?: boolean;
   onClose: () => void;
@@ -83,17 +83,18 @@ export function ModelSettingsPanel({
   const selected = models.find(item => item.model === draft.modelId);
   const protocol = selected?.protocol ?? "responses";
   const native = !!selected && protocol === "responses";
+  const provider = selected?.defaults.route?.provider;
   const [catalog, setCatalog] = useState<{ models: Model[]; error?: string }>();
   useEffect(() => {
     if (!native || catalog || saving || saveError) return;
     let active = true;
-    void loadMetadata().then(items => {
+    void loadMetadata(provider).then(items => {
       if (active) setCatalog({ models: items });
     }).catch(loadError => {
       if (active) setCatalog({ models: [], error: `模型参数读取失败：${errorMessage(loadError)}` });
     });
     return () => { active = false; };
-  }, [native, catalog, loadMetadata, saving, saveError]);
+  }, [native, provider, catalog, loadMetadata, saving, saveError]);
 
   const selectedModel = catalog?.models.find(model => model.model === id || model.id === id);
   const { efforts, summary, verbosity, tiers } = modelPreferences(protocol, id, selectedModel, channel?.baseUrl);

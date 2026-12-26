@@ -35,13 +35,14 @@ function setup() {
   const view = renderHook(directory => useAgentSession(directory.defaultModel, "workspace", "user", "C:/work", undefined, true, undefined, directory),
     { initialProps: initial });
   const [client, events] = vi.mocked(subscribeToSessionEvents).mock.lastCall!;
-  const thread = { ...fakeThread(), ephemeral: false, threadSource: null, id: "new", model: first.modelId };
+  const thread = { ...fakeThread(), ephemeral: false, threadSource: null, id: "new", model: settings.modelId };
   vi.spyOn(client, "connectionStatus", "get").mockReturnValue("ready");
   vi.spyOn(client, "readWindowsSandboxReadiness").mockResolvedValue({ status: "ready" });
   vi.spyOn(client, "listThreads").mockResolvedValue({ data: [thread], nextCursor: null, backwardsCursor: null, readStates: null });
   const start = vi.spyOn(client, "startThread").mockImplementation(async params => ({
-    thread: { ...thread, model: params.model ?? null }, model: params.model,
-    activePermissionProfile: { id: ":workspace" }, approvalPolicy: "on-request",
+    thread: Object.assign(params.ephemeral ? fakeThread() : thread, { model: params.model ?? null, modelProvider: params.modelProvider! }),
+    model: params.model, modelProvider: params.modelProvider,
+    ...(params.ephemeral ? sidePermissions : { activePermissionProfile: { id: ":workspace" }, approvalPolicy: "on-request" }),
   } as ThreadStartResponse));
   const send = vi.spyOn(client, "startTurn").mockResolvedValue({ turn: fakeTurn("inProgress") });
   const update = vi.spyOn(client, "updateThreadSettings").mockResolvedValue({});
@@ -49,26 +50,26 @@ function setup() {
   return { ...view, client, events, thread, start, send, finish, update };
 }
 
-it("binds first send, preserves the running request, sends the next turn on the selected site, and supports undo", async () => {
+it("binds the original provider, even after activation changes and same-name picks", async () => {
   const { result, send, start, finish, update, rerender } = setup();
   rerender(other);
   act(() => result.current.selectModel(second));
   await act(async () => { expect(await result.current.send("first")).toBe(true); });
-  expect(start).toHaveBeenCalledWith(expect.objectContaining({ model: second.modelId }));
-  expect(send.mock.lastCall?.[0].model).toBe(second.modelId);
+  expect(start).toHaveBeenCalledWith(expect.objectContaining({ model: settings.modelId, modelProvider: "xz-two" }));
+  expect(send.mock.lastCall?.[0].model).toBe(settings.modelId);
   rerender(initial);
   act(() => result.current.selectModel(first));
   expect(update).not.toHaveBeenCalled();
-  expect(result.current.thread?.model).toBe(second.modelId);
+  expect(result.current.thread?.modelProvider).toBe("xz-two");
   expect(result.current.running).toBe(true);
   finish();
-  expect(result.current.modelNotice).toContain("新渠道");
+  expect(result.current.modelPending).toBe(false);
   act(() => result.current.selectModel(null));
   expect(result.current.conversation.modelId).toBe(second.modelId);
   act(() => result.current.selectModel(first));
   await act(async () => { expect(await result.current.send("second")).toBe(true); });
-  expect(send.mock.lastCall?.[0].model).toBe(first.modelId);
-  expect(result.current.thread?.model).toBe(first.modelId);
+  expect(send.mock.lastCall?.[0].model).toBe(settings.modelId);
+  expect(result.current.thread?.modelProvider).toBe("xz-two");
   expect(result.current.modelPending).toBe(false);
   expect(start).toHaveBeenCalledOnce();
 });
@@ -96,23 +97,40 @@ it("only changes protocol in a manually opened new conversation", async () => {
   act(() => result.current.selectModel(active.choices()[1].defaults));
   await act(async () => { await result.current.send("independent"); });
   expect(start).toHaveBeenCalledTimes(2);
-  expect(send.mock.lastCall?.[0].model).toBe("xz-one/custom");
+  expect(start.mock.lastCall?.[0].modelProvider).toBe("xizhou_compat");
+  expect(send.mock.lastCall?.[0].model).toBe("xz-one.claude/custom");
   expect(result.current.modelProtocol).toBe("claude");
 });
 
 it("keeps an independent side chat on its first protocol when the draft main model differs", async () => {
   const { result, rerender, start, send } = setup();
   rerender(mixed);
-  start.mockResolvedValueOnce({ thread: fakeThread(), ...sidePermissions } as ThreadStartResponse);
   await act(async () => { await result.current.sideChat.openChat(); });
   expect(result.current.sideChat.protocol).toBeUndefined();
   act(() => result.current.sideChat.setModelOverride(claude));
   await act(async () => { await result.current.sideChat.send("separate"); });
-  expect(send.mock.lastCall?.[0].model).toBe(claude.modelId);
+  expect(start.mock.lastCall?.[0].modelProvider).toBe("xizhou_compat");
+  expect(send.mock.lastCall?.[0].model).toBe("xz-three.claude/custom");
   expect(result.current.sideChat.protocol).toBe("claude");
   expect(result.current.sideChat.canFollowMain).toBe(false);
   act(() => result.current.sideChat.setModelOverride(null));
   expect(result.current.sideChat.modelSettings.modelId).toBe(claude.modelId);
+});
+
+it("forks native side chats on the parent provider when the active channel changed", async () => {
+  const forkThread = vi.fn(async () => ({ thread: { ...fakeThread(), modelProvider: "xz-two" }, ...sidePermissions }));
+  const client = { forkThread } as unknown as AppServerClient;
+  const { result } = renderHook(() => useSideChat({
+    clientRef: { current: client }, ensureConnected: async () => client,
+    mainThread: { ...fakeThread(), id: "parent", modelProvider: "xz-two", model: settings.modelId },
+    mainTurns: [fakeTurn("completed")], settings: second, directory: mixed,
+    markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
+  }));
+  await act(async () => { expect(await result.current.openChat()).toBe(true); });
+  expect(forkThread).toHaveBeenCalledWith(expect.objectContaining({ modelProvider: "xz-two", model: settings.modelId }));
+  act(() => result.current.setModelOverride(first));
+  expect(result.current.modelSettings.route?.channelId).toBe("two");
+  expect(result.current.modelNotice).toBe("");
 });
 
 it("restricts forked history immediately, using the authoritative parent model", async () => {
@@ -120,7 +138,7 @@ it("restricts forked history immediately, using the authoritative parent model",
   const client = { forkThread } as unknown as AppServerClient;
   const { result } = renderHook(() => useSideChat({
     clientRef: { current: client }, ensureConnected: async () => client,
-    mainThread: { ...fakeThread(), id: "parent", model: claude.modelId },
+    mainThread: { ...fakeThread(), modelProvider: "codex_shell_gateway", id: "parent", model: claude.modelId },
     mainModelId: first.modelId, mainTurns: [fakeTurn("completed")], settings: first, directory: mixed,
     markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
   }));
@@ -138,7 +156,7 @@ it("keeps the history warning when a legacy fork has no recorded channel", async
   const client = { forkThread: async () => ({ thread: fakeThread(), ...sidePermissions }) } as unknown as AppServerClient;
   const { result } = renderHook(() => useSideChat({
     clientRef: { current: client }, ensureConnected: async () => client,
-    mainThread: { ...fakeThread(), id: "parent", model: settings.modelId },
+    mainThread: { ...fakeThread(), modelProvider: "codex_shell_gateway", id: "parent", model: settings.modelId },
     mainTurns: [fakeTurn("completed")], settings: second, directory: mixed,
     markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
   }));
@@ -153,7 +171,7 @@ it("only offers a context refresh when the selected side model can inherit the p
   const client = { startThread: async () => ({ thread: fakeThread(), ...sidePermissions }) } as unknown as AppServerClient;
   const { result, rerender } = renderHook((completed: boolean) => useSideChat({
     clientRef: { current: client }, ensureConnected: async () => client,
-    mainThread: { ...fakeThread(), id: "parent", model: first.modelId },
+    mainThread: { ...fakeThread(), modelProvider: "codex_shell_gateway", id: "parent", model: first.modelId },
     mainTurns: completed ? [fakeTurn("completed")] : [], settings: first, directory: mixed,
     markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
   }), { initialProps: false });
@@ -167,7 +185,7 @@ it("only offers a context refresh when the selected side model can inherit the p
 
 it("restores the recorded protocol and ignores inherited GPT effort on translated history", () => {
   const { result, rerender } = renderHook((model: string) => useConversationModel(first, mixed, {
-    ...initialAgentSessionState, thread: { ...fakeThread(), model, reasoningEffort: "medium" },
+    ...initialAgentSessionState, thread: { ...fakeThread(), modelProvider: "codex_shell_gateway", model, reasoningEffort: "medium" },
   }, vi.fn()), { initialProps: claude.modelId });
   expect(result.current.protocol).toBe("claude");
   expect(result.current.settings.reasoningEffort).toBeNull();
@@ -194,7 +212,7 @@ it("does not send a retired choice or fall back to a same-named model", async ()
   expect(send).not.toHaveBeenCalled();
   act(() => result.current.selectModel(first));
   await act(async () => { expect(await result.current.send("draft")).toBe(true); });
-  expect(send.mock.lastCall?.[0].model).toBe(first.modelId);
+  expect(send.mock.lastCall?.[0].model).toBe(settings.modelId);
 });
 
 it("asks for a choice when only a non-default channel is connected and never sends there implicitly", async () => {
@@ -206,13 +224,13 @@ it("asks for a choice when only a non-default channel is connected and never sen
   rerender(other);
   act(() => result.current.selectModel(second));
   await act(async () => { expect(await result.current.send("draft")).toBe(true); });
-  expect(send.mock.lastCall?.[0].model).toBe(second.modelId);
+  expect(send.mock.lastCall?.[0].model).toBe(settings.modelId);
 });
 
 it("keeps unsent choices local and falls back to each thread’s recorded model on eviction", () => {
   const dispatch = vi.fn();
   const { result, rerender } = renderHook((id: string) => useConversationModel(first, initial, {
-    ...initialAgentSessionState, thread: { ...fakeThread(), id, model: first.modelId },
+    ...initialAgentSessionState, thread: { ...fakeThread(), modelProvider: "codex_shell_gateway", id, model: first.modelId },
   }, dispatch), { initialProps: "0" });
   for (let i = 0; i <= 64; i++) {
     rerender(String(i));
@@ -228,13 +246,29 @@ it("keeps unsent choices local and falls back to each thread’s recorded model 
   expect(dispatch).not.toHaveBeenCalled();
 });
 
+it("keeps the empty side chat and its draft if changing provider fails", async () => {
+  const { result, start, send } = setup();
+  await act(async () => { expect(await result.current.sideChat.openChat()).toBe(true); });
+  const original = result.current.sideChat.thread;
+  act(() => {
+    result.current.sideChat.setDraft("private draft");
+    result.current.sideChat.setModelOverride(second);
+  });
+  start.mockRejectedValueOnce(new Error("unavailable"));
+  await act(async () => { await result.current.sideChat.sendDraft(); });
+  expect(result.current.sideChat.draft).toBe("private draft");
+  expect(result.current.sideChat.thread).toBe(original);
+  expect(result.current.sideChat.error).toBe("unavailable");
+  expect(send).not.toHaveBeenCalled();
+});
+
 it("side chat may select the same upstream ID on a different channel without mutating main", async () => {
   const { result, send, start } = setup();
-  start.mockResolvedValueOnce({ thread: fakeThread(), ...sidePermissions } as ThreadStartResponse);
   await act(async () => { expect(await result.current.sideChat.openChat()).toBe(true); });
   act(() => result.current.sideChat.setModelOverride(second));
   await act(async () => { expect(await result.current.sideChat.send("side")).toBe(true); });
-  expect(send).toHaveBeenCalledWith(expect.objectContaining({ model: second.modelId, threadId: "side-thread" }));
+  expect(start.mock.lastCall?.[0].modelProvider).toBe("xz-two");
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ model: settings.modelId, threadId: "side-thread" }));
   expect(result.current.conversation.modelId).toBe(first.modelId);
   expect(result.current.sideChat.modelSettings.modelId).toBe(second.modelId);
 });
@@ -249,7 +283,7 @@ it("resets only the draft model on activation and keeps submitted history bound"
   finish();
   rerender(initial);
   expect(result.current.conversation.modelId).toBe(second.modelId);
-  expect(send.mock.lastCall?.[0].model).toBe(second.modelId);
+  expect(send.mock.lastCall?.[0].model).toBe(settings.modelId);
 });
 
 it("uses the original protocol when switching to a model with another preferred protocol", async () => {
@@ -266,6 +300,6 @@ it("uses the original protocol when switching to a model with another preferred 
   const choices = directory.choices(result.current.modelProtocol);
   act(() => result.current.selectModel(choices[1].defaults));
   await act(async () => { await result.current.send("second"); });
-  expect(send.mock.lastCall?.[0].model).toBe("xz-one.responses/shared");
+  expect(send.mock.lastCall?.[0].model).toBe("shared");
   expect(result.current.modelProtocol).toBe("responses");
 });

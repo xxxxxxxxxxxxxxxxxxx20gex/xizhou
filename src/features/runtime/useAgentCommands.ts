@@ -123,13 +123,14 @@ export function useAgentCommands(
     return (await client.clearThreadGoal({ threadId })).cleared;
   }, [ensureActiveThread]);
 
-  const listModels = useCallback(async (): Promise<Model[]> => {
+  const listModels = useCallback(async (selectedProvider?: string): Promise<Model[]> => {
     const client = await ensureConnected();
     const { data, defaultProviderId } = await client.listModelProviders();
-    if (!data.some(provider => provider.id === defaultProviderId)) {
+    const modelProvider = selectedProvider ?? defaultProviderId;
+    if (!data.some(provider => provider.id === modelProvider)) {
       throw new Error("内核未返回当前渠道的模型提供方，请重新连接渠道。");
     }
-    return readCatalog("模型目录", page => client.listModels({ modelProvider: defaultProviderId, ...page }));
+    return readCatalog("模型目录", page => client.listModels({ modelProvider, ...page }));
   }, [ensureConnected]);
 
   const listPermissionProfiles = useCallback(async () => {

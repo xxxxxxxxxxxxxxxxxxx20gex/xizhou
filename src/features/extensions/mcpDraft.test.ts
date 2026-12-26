@@ -41,7 +41,7 @@ describe("MCP connection settings", () => {
     expect(buildMcpConfig(next, local, false)).toEqual({ url, tool_timeout_sec: 10 });
   });
 
-  it.each(["OPENAI_API_KEY", "cs_mcp_6162", "bad name", "123"])("rejects invalid or reserved variable %s", value => {
+  it.each(["OPENAI_API_KEY", "xizhou_key_channel_a", "XIZHOU_KEY_COMPAT", "cs_mcp_6162", "bad name", "123"])("rejects invalid or reserved variable %s", value => {
     const draft = mcpDraft("docs", { url, bearer_token_env_var: value });
     expect(() => buildMcpConfig(draft, {}, false)).toThrow("变量");
     draft.auth = "none";

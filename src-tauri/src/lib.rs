@@ -75,6 +75,7 @@ pub fn run() {
             window_layout::toggle_window_maximized,
             app_server::app_server_send,
             app_server::app_server_start,
+            app_server::prepare_model_bridge,
             app_server::app_server_stop,
             app_server::thread_title::generate_thread_title,
             app_server::saved_permission::read_saved_thread_permission,

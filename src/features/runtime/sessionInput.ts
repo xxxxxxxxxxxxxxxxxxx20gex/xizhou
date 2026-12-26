@@ -1,11 +1,12 @@
 import { builtinPlugins } from "../extensions/builtinPlugins";
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
 import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
+import { wireModel } from "../models/modelDirectory";
 import type { ModelSettings } from "../models/types";
 
 export function turnModelParams(settings: ModelSettings) {
   return {
-    model: settings.modelId,
+    model: wireModel(settings),
     effort: settings.reasoningEffort,
     summary: settings.reasoningSummary,
     serviceTier: settings.serviceTier,

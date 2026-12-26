@@ -13,6 +13,9 @@ use tauri::{AppHandle, Emitter, State};
 pub mod thread_title;
 pub mod saved_permission;
 pub(crate) mod bridge;
+mod providers;
+use providers::Providers;
+use std::sync::Arc;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -24,9 +27,7 @@ struct AppServerSession {
     child: Child,
     codex_home: std::path::PathBuf,
     stdin: ChildStdin,
-    channel: Channel,
-    bridge: Option<bridge::Bridge>,
-    routed: bool,
+    providers: Option<Arc<Providers>>,
     _startup_dir: Option<tempfile::TempDir>,
 }
 
@@ -43,6 +44,7 @@ pub struct StartedServer {
     #[serde(flatten)]
     process: AppServerProcess,
     previous_homes: Vec<String>,
+    native_providers: providers::NativeProviders,
     personal_plugins: Result<Vec<crate::plugin_packages::Package>, String>,
 }
 
@@ -134,7 +136,7 @@ pub fn app_server_start(
 
     let (settings, keys) = channels_with_keys(&app)?;
     let multi = settings.routed;
-    let mut channel = settings.active_channel().cloned().ok_or("请在设置中新增模型渠道。")?;
+    let channel = settings.active_channel().ok_or("请在设置中新增模型渠道。")?;
     let executable = resolve_codex_executable()?;
     let codex_home = resolve_codex_home(&app)?;
     let previous_homes = crate::codex_home::previous_homes(&codex_home)?;
@@ -144,14 +146,6 @@ pub fn app_server_start(
     } else {
         crate::catalog::materialize_catalog(&codex_home, &channel.vendor)?
     };
-    if multi {
-        let model_id = channel.conversation.model_id.as_ref()
-            .map(|id| format!("{}{}", bridge::prefix(&channel, true), id));
-        // The per-turn controls and the bridge supply channel-specific defaults.
-        channel.conversation = crate::config::ChannelConversationSettings {
-            model_id, ..Default::default()
-        };
-    }
     // A disconnected workspace drive must not prevent opening other projects.
     // This empty directory is process-only: new threads require an explicit cwd.
     let (process_directory, startup_dir) = match resolve_default_project_directory(&app)?.path {
@@ -161,41 +155,19 @@ pub fn app_server_start(
             (dir.path().to_owned(), Some(dir))
         }
     };
-    let model = match channel.conversation.model_id.as_deref() {
-        Some(model) => Some(
-            serde_json::to_string(model).map_err(|error| format!("模型 ID 编码失败：{error}"))?,
-        ),
-        None => None,
-    };
     let mut command = Command::new(&executable);
     let application =
         std::env::current_exe().map_err(|error| format!("无法解析栖舟可执行文件路径：{error}"))?;
     let tool_path =
         crate::runtime::bundled_tool_path(&application, std::env::var_os("PATH").as_deref())?;
-    let bridge = bridge::Bridge::launch(
-        &application.with_file_name("xizhou-bridge.exe"), &settings.channels, multi, &keys,
-    )?;
-    if bridge.is_some() {
-        // The session token and conversations must not traverse a configured HTTP proxy.
-        let mut bypass = std::env::var_os("NO_PROXY").unwrap_or_default();
-        if !bypass.is_empty() { bypass.push(","); }
-        bypass.push("127.0.0.1");
-        command.env("NO_PROXY", bypass);
-    }
-    let arguments = app_server_arguments(
-        &channel, catalog_path.as_deref(), model.as_deref(),
-        bridge.as_ref().map(|b| b.base_url.as_str()), multi,
-    )?;
-    let authentication = match &bridge {
-        Some(bridge) => &bridge.token,
-        None => keys.get(&channel.id).ok_or("请先在模型渠道中保存 API Key。")?,
-    };
+    let mut arguments = app_server_arguments(channel, catalog_path.as_deref(), multi)?;
+    let providers = Arc::new(Providers::new(settings, keys, application.with_file_name("xizhou-bridge.exe"))?);
+    let native_providers = providers.configure(&mut command, &codex_home, &mut arguments)?;
     command
         .args(arguments)
         .current_dir(process_directory)
         .env("CODEX_HOME", &codex_home)
         .envs(crate::mcp_credentials::read_environment(&codex_home)?)
-        .env("OPENAI_API_KEY", authentication)
         .env("PATH", tool_path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -235,14 +207,11 @@ pub fn app_server_start(
     let event_app = app.clone();
     let output_process = process;
     let stopped_process = process;
-    let mixed = bridge.is_some();
     *session = Some(AppServerSession {
         child,
         codex_home,
         stdin,
-        channel,
-        bridge,
-        routed: mixed,
+        providers: Some(providers),
         _startup_dir: startup_dir,
     });
     std::thread::spawn(move || {
@@ -252,14 +221,14 @@ pub fn app_server_start(
                 AppServerOutput::new(output_process, line),
             );
         }
-        if mixed {
+        {
             use tauri::Manager;
             if let Some(state) = event_app.try_state::<AppServerState>()
                 && let Ok(mut session) = state.session.lock()
                 && state.next_generation.load(Ordering::Relaxed) == stopped_process.generation
                 && let Some(current) = session.as_mut()
             {
-                current.bridge.take();
+                current.providers.take();
             }
         }
         let _ = event_app.emit("app-server://stopped", stopped_process);
@@ -272,23 +241,31 @@ pub fn app_server_start(
         }
     });
 
-    Ok(StartedServer { process, previous_homes, personal_plugins })
+    Ok(StartedServer { process, previous_homes, personal_plugins, native_providers })
 }
 
-/// Keep the original provider ID so existing threads can resume after routing changes.
+#[tauri::command]
+pub async fn prepare_model_bridge(
+    state: State<'_, AppServerState>,
+    generation: u64,
+    legacy: bool,
+) -> Result<String, String> {
+    let providers = {
+        let session = state.session.lock().map_err(|_| "运行环境不可用")?;
+        if state.next_generation.load(Ordering::Relaxed) != generation {
+            return Err("运行环境已切换".into());
+        }
+        session.as_ref().and_then(|s| s.providers.clone()).ok_or("执行核心已退出")?
+    };
+    tauri::async_runtime::spawn_blocking(move || providers.prepare(legacy)).await
+        .map_err(|_| "兼容组件启动失败")?
+}
+
 fn app_server_arguments(
     channel: &Channel,
     catalog_path: Option<&Path>,
-    encoded_model: Option<&str>,
-    local_url: Option<&str>,
     routed: bool,
 ) -> Result<Vec<String>, String> {
-    const PROVIDER_ID: &str = "codex_shell_gateway";
-    let root = local_url
-        .map(str::to_owned)
-        .unwrap_or_else(|| crate::config::gateway::responses_root(&channel.base_url));
-    let base_url = serde_json::to_string(&root)
-        .map_err(|error| format!("Base URL 编码失败：{error}"))?;
     let mut arguments = vec![
         "app-server".to_string(),
         "--stdio".to_string(),
@@ -301,40 +278,20 @@ fn app_server_arguments(
     // Let Core choose MXC when available, including for migrated elevated homes.
     #[cfg(windows)]
     arguments.extend(["-c".to_string(), "features.prefer_mxc=true".to_string()]);
-    if let Some(encoded_model) = encoded_model {
-        arguments.extend(["-c".to_string(), format!("model={encoded_model}")]);
+    if let Some(model) = &channel.conversation.model_id {
+        arguments.extend(["-c".into(), format!("model={}", serde_json::json!(model))]);
     }
-    arguments.extend([
-        "-c".to_string(),
-        format!("model_provider=\"{PROVIDER_ID}\""),
-        "-c".to_string(),
-        format!("model_providers.{PROVIDER_ID}.name=\"xizhou Gateway\""),
-        "-c".to_string(),
-        format!("model_providers.{PROVIDER_ID}.base_url={base_url}"),
-        "-c".to_string(),
-        format!("model_providers.{PROVIDER_ID}.wire_api=\"responses\""),
-        "-c".to_string(),
-        format!("model_providers.{PROVIDER_ID}.env_key=\"OPENAI_API_KEY\""),
-        "-c".to_string(),
-        format!("model_providers.{PROVIDER_ID}.requires_openai_auth=false"),
-    ]);
-    // The app already has the selected gateway IDs. Core otherwise waits for
-    // a Codex-format catalog on every cold resume when /models returns data[].
-    if local_url.is_some() || matches!(channel.catalog, ChannelCatalog::Gateway { .. }) {
+    if routed || matches!(channel.catalog, ChannelCatalog::Gateway { .. }) {
         arguments.extend(["-c".to_string(), "features.api_key_model_discovery=false".to_string()]);
-    }
-    if local_url.is_some() {
-        for option in ["request_max_retries=0", "stream_max_retries=0"] {
-            arguments.extend(["-c".to_string(), format!("model_providers.{PROVIDER_ID}.{option}")]);
-        }
     }
     if let Some(catalog_path) = catalog_path {
         let encoded = serde_json::to_string(&catalog_path.to_string_lossy())
             .map_err(|error| format!("模型目录路径编码失败：{error}"))?;
         arguments.extend(["-c".to_string(), format!("model_catalog_json={encoded}")]);
     }
-    // Only a channel-aware bridge can filter search per destination.
-    if channel.vendor == VENDOR_DEEPSEEK && !routed {
+    // Multi-channel defaults are set on the thread, never on another provider.
+    if routed { return Ok(arguments); }
+    if channel.vendor == VENDOR_DEEPSEEK {
         arguments.extend(["-c".to_string(), "web_search=\"disabled\"".to_string()]);
     }
     let conversation = &channel.conversation;

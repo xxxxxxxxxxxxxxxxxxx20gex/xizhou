@@ -51,7 +51,7 @@ export function mcpDraft(name: string, original: McpConfig): McpDraft {
 function variable(name: string) {
   const key = name.trim();
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw Error("请填写有效的环境变量名，例如 MCP_TOKEN。");
-  if (/^(OPENAI_API_KEY$|CS_MCP_)/i.test(key)) throw Error("不能引用栖舟的内部凭据变量。");
+  if (/^(OPENAI_API_KEY$|XIZHOU_KEY_|CS_MCP_)/i.test(key)) throw Error("不能引用栖舟的内部凭据变量。");
   return key;
 }
 

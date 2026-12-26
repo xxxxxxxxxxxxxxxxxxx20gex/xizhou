@@ -17,13 +17,13 @@ v0.6.0 从左栏「插件」管理插件包、技能与 MCP。v0.5.0 仍使用�
 | 跨模块流程 | 责任边界与接手入口 |
 | --- | --- |
 | 执行与连接 | React 经 Tauri 的 stdio JSON-RPC 连接唯一核心 `codex app-server`。[收起和再启动](ui-shell-status.md#窗口与设置)保留原进程。主动退出和更新安装共用[清理流程](runtime-status.md)。 |
-| 模型与渠道 | [激活渠道](model-config-status.md)提供候选，[协议适配](../model-protocols.md)决定请求路径和参数。已发送会话沿用原协议，跨协议手动新建。切换渠道或模型不重置[权限](approvals-status.md)。 |
+| 模型与渠道 | [新会话](model-config-status.md)按激活渠道选模。原生 Responses 由同一 Core 按渠道直连，其他协议和部分旧历史按需启动[本机组件](../model-protocols.md#转换与传输)。原生换站或跨协议需新建对话。 |
 | 主会话与侧聊 | [项目与线程](workspace-thread-status.md)负责本地阅读、按需恢复和队列。[时间线](timeline-status.md)处理消息、链接跳转、审批与[变更](diff-status.md)。[侧聊](side-chat-status.md)独立保留临时上下文。[后台提醒](ui-shell-status.md#后台任务提醒)按会话定位。 |
 | 数据与扩展 | [数据目录](runtime-status.md)独立于官方 Codex，[凭据](credentials-status.md)与普通配置分开。[插件包与技能](agent-capabilities-status.md)按回合选择，[服务启动与授权](mcp-status.md)单独管理。[内置 UI 插件](../plugin-development.md)随应用编译，主窗与次窗按声明加载，宿主提供智能体连接，业务工具由插件定义。 |
 
 ## 项目级风险
 
-- [多协议验证](../verification/model-routing.md)区分本机模拟和真实服务。跨渠道提交会把所需历史交给新上游。来源不明时仅在协议明确时可重选渠道，否则需恢复原模型或新建对话。不可移交的压缩内容会阻止发送。工具、图片与长上下文能力不保证等价。兼容组件样本见[资源开销](../verification/model-routing.md#资源开销)。
+- [多协议验证](../verification/model-routing.md)区分本机模拟和真实服务。兼容和旧版路由若允许手动换站，所需历史会发给新上游。工具、图片和长上下文能力不保证等价。旧客户端可能无法续聊新 Provider 的会话，回退前保留原数据目录。
 - Core 可能后台迁移旧会话。升级前备份完整 `CODEX_HOME`，降级不保证能读取已迁移数据。隔离探针不能代表大型旧库、忙文件或损坏数据，见 [ADR-005](../decisions/ADR-005-native-history-migration.md)。
 - [客户端](app-server-client-status.md)隔离旧进程事件，但不会自动恢复崩溃时的任务。渠道配置和系统凭据跨存储写入只有失败补偿，不能保证崩溃原子性。
 - 文件大小未知或检查后变大时，预览仍可能完整传输；超长活动、大型变更及完整 WebView2 操作仍需验证。浏览器专项不等于真实桌面验收。
