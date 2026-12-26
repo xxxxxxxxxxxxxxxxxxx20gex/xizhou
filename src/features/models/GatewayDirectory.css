@@ -42,9 +42,17 @@
 .gateway-row:has(input:checked) { background: color-mix(in srgb, var(--surface-selected) 48%, transparent); }
 .gateway-row + .gateway-row { margin-top: 2px; }
 .gateway-list .gateway-row:hover, .gateway-manual:hover, .gateway-views button[aria-pressed=false]:hover, .gateway-protocol:hover { background: var(--surface-raised); color: var(--text-primary); }
-.gateway-row[data-default=true] .compact-icon-button:disabled { color: var(--accent-info); opacity: 1; }
-.gateway-row[data-default=true] .compact-icon-button:disabled svg { fill: currentColor; }
-.gateway-row .compact-icon-button { flex: none; }
+.gateway-row .gateway-default { position: relative; flex: none; }
+.gateway-row .gateway-default[aria-disabled=true] { color: var(--accent-info); cursor: default; background: transparent; }
+.gateway-default[aria-disabled=true] svg { fill: currentColor; }
+.gateway-default [role=tooltip] {
+  position: absolute; right: calc(100% + var(--space-1)); z-index: 1;
+  padding: var(--space-1) var(--space-2); border: 1px solid var(--border-default); border-radius: var(--radius-control);
+  background: var(--surface-panel); box-shadow: var(--shadow-popover); color: var(--text-primary);
+  font: 400 var(--text-label)/18px var(--font-ui); white-space: nowrap; pointer-events: none; visibility: hidden;
+}
+.gateway-default:hover [role=tooltip] { visibility: visible; transition: visibility 0s 300ms; }
+.gateway-default:focus-visible [role=tooltip] { visibility: visible; transition: none; }
 .gateway-row label span, .gateway-manual span { flex: 1; text-align: left; }
 .gateway-row input[type=checkbox] {
   appearance: none; flex: none; width: var(--icon-size); height: var(--icon-size); margin: 0;

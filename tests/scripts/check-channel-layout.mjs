@@ -337,6 +337,14 @@ try {
           assert(await page.locator(".gateway-views").evaluate(el=>el.scrollWidth<=el.clientWidth));
           assert.equal(await page.locator(".gateway-row input:checked").count(),0);
           await page.getByLabel("approved-chat", {exact:true}).check();
+          const currentStar = view("approved-chat 默认模型");
+          const currentHint = currentStar.getByRole("tooltip");
+          await currentStar.hover();
+          await currentHint.waitFor();
+          assert.equal(await currentHint.innerText(), "已是该渠道的默认模型");
+          assert.deepEqual(await saveChannel.boundingBox(), saveBounds);
+          await view("大语言 2").hover();
+          await currentHint.waitFor({ state: "hidden" });
           for (const [tab, id] of [["图片 1","picture"],["视频 1","clip"],["音频 1","voice"]]) {
             await view(tab).press("Enter");
             assert(await page.getByLabel(id, {exact:true}).isDisabled());
@@ -354,7 +362,12 @@ try {
           assert.equal(await saveChannel.innerText(),"保存渠道");
           await screenshot(page, `models-${theme}-${width}.png`);
           await page.getByRole("button",{name:"已选 2"}).click();
-          await page.getByRole("button",{name:"unknown 设为默认"}).click();
+          const otherStar = view("unknown 设为默认");
+          await otherStar.hover();
+          await otherStar.getByRole("tooltip").waitFor();
+          assert.equal(await otherStar.getByRole("tooltip").innerText(), "设为渠道默认模型");
+          await otherStar.click();
+          assert.equal(await view("unknown 默认模型").getByRole("tooltip").innerText(), "已是该渠道的默认模型");
           const protocol = page.getByLabel("approved-chat 接入方式");
           await protocol.selectOption("claude");
           await protocol.focus();

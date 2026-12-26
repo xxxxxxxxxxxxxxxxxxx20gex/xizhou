@@ -152,7 +152,7 @@ export function GatewayDirectory({ draft, picking, onChange }: Props) {
         const options = showProtocol ? protocolOptions(route, draft) : [];
         const withdrawn = showProtocol && !options.includes(route.protocol);
         const canChange = options.length > 1 || (options.length === 1 && withdrawn);
-        return <div key={id} className="gateway-row" data-default={isDefault} data-unavailable={!!unavailable}>
+        return <div key={id} className="gateway-row" data-unavailable={!!unavailable}>
           <label>
             <input type="checkbox" aria-label={id} checked={selected} disabled={!selected && (!!unavailable || atLimit)}
               onChange={() => toggle(item)} />
@@ -177,8 +177,13 @@ export function GatewayDirectory({ draft, picking, onChange }: Props) {
             </select>
             <ChevronDown aria-hidden="true" />
           </div>}
-          {selected && !item.toolOnly && <CompactIconButton icon={<Star aria-hidden="true" />} label={id + (isDefault ? " 默认模型" : " 设为默认")}
-            disabled={isDefault} title={isDefault ? "渠道默认模型" : "设为渠道默认模型"} onClick={() => onChange({ ...draft, modelId: id })} />}
+          {selected && !item.toolOnly && <CompactIconButton className="gateway-default"
+            label={id + (isDefault ? " 默认模型" : " 设为默认")} title="" aria-disabled={isDefault}
+            onClick={isDefault ? undefined : () => onChange({ ...draft, modelId: id })}
+            icon={<>
+              <Star aria-hidden="true" />
+              <span role="tooltip">{isDefault ? "已是该渠道的默认模型" : "设为渠道默认模型"}</span>
+            </>} />}
         </div>;
       })}
       {manual && <button type="button" className="gateway-manual" onClick={addManual} disabled={atLimit || known?.toolOnly}>
