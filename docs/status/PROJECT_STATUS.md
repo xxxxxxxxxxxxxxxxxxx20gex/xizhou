@@ -5,13 +5,13 @@
 
 ## 跨模块当前快照
 
-v0.6.0 从左栏「插件」管理插件包、技能与 MCP。v0.5.0 仍使用「技能」入口。判断已发布功能以[正式发布记录](testing-release-status.md#最近发布)、对应标签和更新说明为准，实际运行的内核另查[启动来源](runtime-status.md#内核来源)。
+从 v0.6.0 起，在左栏「插件」管理插件包、技能与 MCP。v0.5.0 仍使用「技能」入口。判断已发布功能以[正式发布记录](testing-release-status.md#最近发布)、对应标签和更新说明为准，实际运行的内核另查[启动来源](runtime-status.md#内核来源)。
 
 [栖舟](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)提供 [Windows 安装包](https://xizhou.doublell.online/)。[正式版本](../windows-release.md)在本机签名，GitHub Releases 提供原包和更新清单。官网提供同版[备用下载](https://xizhou.doublell.online/#backup)。旧客户端依赖改名前的更新地址，需保留旧路径的重定向。参见[已发布版本与更新验证](testing-release-status.md#最近发布)。
 
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
-| `main` 开发版 | 0.6.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)和[开发版指南](../development.md)。 |
+| `main` 开发版 | 0.7.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)和[开发版指南](../development.md)。 |
 | 最近发布 | v0.6.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.6.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
 
 | 跨模块流程 | 责任边界与接手入口 |
@@ -37,5 +37,5 @@ v0.6.0 从左栏「插件」管理插件包、技能与 MCP。v0.5.0 仍使用�
 
 ## 完整验证基线
 
-- 2026-12-26，内置技能及打包检查在独立工作树以 `VITEST_MAX_WORKERS=2` 通过 `pnpm test:quality`，包含 122 个文件共 1160 项 Vitest、34 项高德离线、133 项 Rust（另 3 项按需运行）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
+- 2026-12-26，v0.7.0 候选工作区以 `VITEST_MAX_WORKERS=2` 通过 `pnpm test:quality`，包含 122 个文件共 1162 项 Vitest、34 项高德离线、139 项 Rust（另 4 项按需运行，其中[模型提示词](../verification/model-routing.md#模型提示词)单独通过）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。
