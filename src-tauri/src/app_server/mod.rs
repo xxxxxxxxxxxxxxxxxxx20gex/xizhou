@@ -142,11 +142,7 @@ pub fn app_server_start(
     let previous_homes = crate::codex_home::previous_homes(&codex_home)?;
     crate::builtin_skills::refresh_builtins(&app, &codex_home);
     let personal_plugins = crate::plugin_packages::installed(&codex_home);
-    let catalog_path = if multi {
-        crate::catalog::combined_catalog(&codex_home, &executable, &settings.channels)?
-    } else {
-        crate::catalog::materialize_catalog(&codex_home, &channel.vendor)?
-    };
+    let catalog_path = crate::catalog::prepare(&codex_home, &executable, &settings)?;
     // A disconnected workspace drive must not prevent opening other projects.
     // This empty directory is process-only: new threads require an explicit cwd.
     let (process_directory, startup_dir) = match resolve_default_project_directory(&app)?.path {

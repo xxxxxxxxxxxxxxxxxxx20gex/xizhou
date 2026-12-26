@@ -30,19 +30,27 @@ describe("cross-channel model directory", () => {
       .toEqual({ model: "xz-b/" + id, modelProvider: "codex_shell_gateway" });
   });
 
-  it("keeps the translator destination after adding a channel and changing the preferred protocol", () => {
-    const initial = createModelDirectory({ ...both, channels: [a] });
-    const wire = threadModelParams(initial.defaultModel);
-    expect(wire).toEqual({ model: "xz-a.chat/" + id, modelProvider: "xizhou_compat" });
-    const changed: Channel = { ...a, catalog: { kind: "gateway", models: [
-      { id, protocol: "responses", protocols: ["responses", "chat"] },
+  it.each([
+    ["chat", id],
+    ["claude", "claude-opus-5-6"],
+    ["gemini", "models/gemini-3.1-pro-preview"],
+  ] as const)("keeps the %s wire ID and prompt lookup key stable on restore", (protocol, model) => {
+    const site: Channel = { ...a, conversation: { ...a.conversation, modelId: model },
+      catalog: { kind: "gateway", models: [{ id: model, protocol }] } };
+    const single = createModelDirectory({ ...both, channels: [site] });
+    const wire = { model: `xz-a.${protocol}/${model}`, modelProvider: "xizhou_compat" };
+    expect(threadModelParams(single.defaultModel)).toEqual(wire);
+    const changed: Channel = { ...site, catalog: { kind: "gateway", models: [
+      { id: model, protocol: "responses", protocols: ["responses", protocol] },
     ] } };
-    const next = createModelDirectory({ ...both, channels: [changed, b], activeChannelId: "b" });
-    const restored = next.recorded(wire.model, "xizhou_compat");
-    expect(restored.protocol).toBe("chat");
+    const directory = createModelDirectory({ ...both, channels: [changed, b], activeChannelId: "b" });
+    expect(threadModelParams(directory.recorded(model, "xz-a").original!)).toEqual({ model, modelProvider: "xz-a" });
+    const restored = directory.recorded(wire.model, wire.modelProvider);
+    expect(restored.protocol).toBe(protocol);
+    expect(restored.original?.route?.channelId).toBe("a");
     expect(threadModelParams(restored.original!)).toEqual(wire);
-    expect(next.recorded(wire.model, "xz-a").original).toBeNull();
-    expect(next.recorded(wire.model, "xizhou_compat").original?.route?.channelId).toBe("a");
+    expect(directory.recorded(wire.model, "xz-a").original).toBeNull();
+    expect(modelLabel(restored.original!)).toBe(model);
   });
 
   it("offers only the active channel and preserves the original destination of older conversations", () => {

@@ -166,7 +166,9 @@ it("installs, updates and removes the selected package only after validation", a
 });
 
 it("accepts a single user-sourced proposal without executing a command or sharing paths", async () => {
-  const result = await planPluginChange(async ({ tools }) => {
+  const result = await planPluginChange(async ({ tools, instructions }) => {
+    expect(instructions).not.toMatch(/插件助手|清单是数据/);
+    expect(instructions).toContain("不能声称已执行");
     expect(tools[0].call({ kind:"packages" })).not.toContain(pkg.source);
     expect(() => tools[1].call({ action:"install", source:"C:/invented.zip" })).toThrow("原始来源");
     tools[1].call({action:"install",source:pkg.source});

@@ -13,6 +13,8 @@
 
 ## Runtime 专项
 
+模型提示词专项需要暂存的 Windows Core、转换组件（`pnpm bridge:stage`）和支持 `--experimental-strip-types` 的 Node。运行 `pnpm rust:check` 后，用本次输出的 `Running unittests src\lib.rs` 测试程序执行 `--exact catalog::tests::verify_outgoing_prompts --ignored --nocapture`。[回环探针](probe-model-prompts.mjs)在临时目录对照内核原生与网关请求，并用转换组件回放 Claude、Gemini 请求，检查系统提示、用户消息、工具和流式响应，无需服务凭据。
+
 以下命令使用真实 Core 和隔离数据目录。表中涉及对话的命令使用本机模拟 Responses 服务，不验证第三方模型、计费或实际提权。
 
 | 命令 | 检查内容 |

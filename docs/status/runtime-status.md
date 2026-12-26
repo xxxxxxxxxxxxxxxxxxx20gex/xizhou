@@ -2,7 +2,7 @@
 
 - 模块职责：选择、验证和启动原版 `codex.exe` 及其同源配套程序，隔离运行目录和子进程环境。
 - 当前状态：开发版暂存版本和四个文件的 SHA-256 以 [Runtime 清单](../../bundled/runtime-manifest.json) 为准。二进制不进入 Git；公开包版本见[最近发布](testing-release-status.md#最近发布)。
-- 最近变更：原生 Responses 由同一 Core 注册多个 Provider 并发直连。本机兼容组件延后至需要转换或恢复旧路由时启动。
+- 最近变更：按实际发送的模型 ID 匹配基础提示，保留原生模板，网关未知型号使用桌面通用提示。
 - 退出与更新：主窗口独占更新下载，可取消；验签后暂存在匿名临时文件，安装前核对摘要，不把路径或安装包交给前端。主窗口收起不停止执行核心。主动退出与[更新安装](../../src-tauri/src/application_update.rs)在工作线程先终止并等待子进程退出，`RunEvent::Exit` 仅兜底。启动核心、修改数据目录、清理和退出互斥；退出遇忙时提示重试，不等待迁移完成。安装器启动失败会尝试恢复主窗并允许重新连接。
 - 最后更新：2026-12-26
 
@@ -28,7 +28,9 @@
 - `prepare_model_bridge` 校验 Core 代际，在独立工作线程启动[同目录组件](../../src-tauri/src/app_server/bridge.rs)。协议转换和旧路由各自按需复用一个进程。5 秒内通过专用管道提交临时令牌和路由，组件返回 IPv4 回环随机端口。握手不占用 Core 消息锁。停机、启动失败和 Core 输出关闭时回收，宿主退出时断管自退。
 - [转发](../../bridge/forward.go)最多并发 8 个请求，单请求和响应各限 32 MiB，单个转换事件限 4 MiB。401、403 和 404 提示检查渠道权限或模型地址，不回显上游错误正文。鉴权、参数映射和流结束条件见[协议契约](../model-protocols.md#转换与传输)。
 - 显式网关清单或 `routed` 开启时禁用 `api_key_model_discovery`。Provider 的请求和流重试上限均为 0，断线后 Core 仍可能等待网络恢复。非 Responses 不支持远程压缩。组件退出不改投其他渠道，不影响直连会话。详见[路由决策](../decisions/ADR-011-native-providers.md)。
-- [目录准备](../../src-tauri/src/catalog.rs)在只有 DeepSeek 时使用随包目录。与其他厂商共用内核时，以 `debug models --bundled` 读取 Core 本机目录，合并 DeepSeek 元数据再注入 `model_catalog_json`。单站 DeepSeek 在启动参数中禁用 `web_search`，多渠道仅对 DeepSeek 路由过滤该工具。
+- [目录准备](../../src-tauri/src/catalog.rs)只在使用网关清单或 DeepSeek 时设置 `model_catalog_json`。纯 DeepSeek 使用随包目录，其他组合通过本机 `debug models --bundled` 读取原生元数据，按需合入 DeepSeek。DeepSeek 路由仍禁用内置网页搜索。
+- 提示词目录按实际发出的模型 ID 匹配。Responses 直连使用原始 ID。兼容渠道与转换组件共用[已启用协议](../../src-tauri/src/config/gateway.rs)，单站也使用 `xz-<渠道>.<协议>/<原始 ID>`，保留历史别名。仅供改选的协议不参与匹配。
+- 网关别名缺少原生配置时补充隐藏项，沿用内核缺省工具和上下文配置。原始 ID 命中已知模型时复用其提示，否则使用桌面通用提示。短别名遮挡原生模型时优先保留完整原生配置。单站直连增删模型后原子更新目录，新建线程读取新内容。已加载线程和历史保留原有指令。无 DeepSeek 渠道时，目录生成失败会记录原因并回退到内核目录。[验证范围](../verification/model-routing.md#模型提示词)
 
 ### 沙箱与内核数据目录
 

@@ -6,8 +6,11 @@ describe("xizhou host context", () => {
   it("provides product boundaries without requiring personalization", () => {
     const instructions = buildHostInstructions();
     expect(instructions).toContain("你当前运行于栖舟（xizhou）");
-    expect(instructions).toContain("并非 OpenAI 官方 Codex 桌面端");
-    expect(instructions).toContain("不从 Codex 或栖舟的名称推断模型厂商及版本");
+    expect(instructions).toContain("独立的 CODEX_HOME");
+    expect(instructions).toContain("勿套用官方客户端");
+    expect(instructions).toContain("仅依据可信信息说明模型身份");
+    expect(instructions).toContain("绝对路径的 Markdown 链接");
+    expect(instructions.match(/<xizhou_host_context>/g)).toHaveLength(1);
     expect(buildHostInstructions("  ")).toBe(instructions);
   });
 

@@ -2,16 +2,16 @@
 
 - 模块职责：管理项目目录、历史列表、主会话生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
-- 最近变更：对话链接按 Markdown 标题定位，跳过代码示例。Windows 路径中的父目录大小写不同也会展开并高亮目标。
+- 最近变更：精简新会话的宿主说明，保留客户端与模型身份边界，明确本地文件和目录使用绝对路径链接。
 - 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
-- 最后更新：2026-12-24
+- 最后更新：2026-12-26
 
 ## 目录与历史
 
 ### 创建与切换数据目录
 
 - `thread/start.cwd` 优先取自选项目，未选时用[普通对话工作目录](../user-guide.md#默认路径与隔离)下的日期文件夹。启动和点击“新建对话”时重新解析日期，切换目录后忽略迟到的读取。路径未就绪时不以进程目录创建会话。已有会话以 Core 返回的 `cwd` 为准，项目变更事件通过 `thread/read` 同步。文件树、附件与相对路径共用该根目录。
-- 新主会话、独立侧聊和侧聊分叉通过 `developerInstructions` 拼接[宿主说明](../../src/features/runtime/hostInstructions.ts)与用户个性化指令，不覆盖 Core 基础提示。恢复不重写指令，普通分叉沿用父会话指令。显式调用技能时还会载入[已安装副本](agent-capabilities-status.md#技能来源与能力边界)的内容。
+- 新主会话、独立侧聊和侧聊分叉通过 `developerInstructions` 拼接[宿主说明](../../src/features/runtime/hostInstructions.ts)与用户个性化指令。[基础提示由 Core 按模型选择](../verification/model-routing.md#模型提示词)。恢复不重写指令，普通分叉沿用父会话指令。显式调用技能时还会载入[已安装副本](agent-capabilities-status.md#技能来源与能力边界)的内容。
 - 切换数据目录后清空旧列表、回执、归档视图和分页游标；离线切换在下次连接后加载首页。普通内核重启保留列表和会话恢复逻辑。
 
 ### 列表与命名

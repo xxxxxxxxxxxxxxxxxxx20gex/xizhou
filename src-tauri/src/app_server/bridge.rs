@@ -49,15 +49,6 @@ struct Start<'a> {
     channels: Vec<Destination<'a>>,
 }
 
-// A single slash also lets Core resolve provider/model against its native metadata.
-pub fn prefix(channel: &Channel, multi: bool) -> String {
-    if multi {
-        format!("xz-{}/", channel.id)
-    } else {
-        String::new()
-    }
-}
-
 fn configuration<'a>(
     channels: &'a [Channel],
     multi: bool,
@@ -94,7 +85,7 @@ fn configuration<'a>(
         };
         crate::config::gateway::validate(&models)?;
         destinations.push(Destination {
-            prefix: prefix(channel, multi || !legacy),
+            prefix: channel.route_prefix(multi || !legacy),
             base_url: crate::config::gateway::responses_root(&channel.base_url),
             protocol_paths: crate::config::gateway::compatible_service(&channel.base_url)
                 .map(|(service, _)| &service.paths),
@@ -117,10 +108,8 @@ fn configuration<'a>(
 // Keep qualified names for multi-protocol entries even after filtering.
 fn translated_route(route: &ModelRoute) -> Option<ModelRoute> {
     let mut target = route.clone();
-    target.protocols.retain(|p| *p != Protocol::Responses);
-    if target.protocol != Protocol::Responses && !target.protocols.contains(&target.protocol) {
-        target.protocols.push(target.protocol);
-    }
+    target.protocols.clear();
+    target.protocols.extend(route.translated_protocols());
     if target.protocol == Protocol::Responses {
         target.protocol = *target.protocols.first()?;
         target.effort = None;

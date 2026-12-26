@@ -6,6 +6,7 @@
     "eslint.config.js",
     "tests/scripts/plugin-fixture.ts",
     "tests/scripts/plugin-probe/mcp.mjs",
+    "tests/scripts/probe-model-prompts.mjs",
     "tests/**/*.test.{ts,tsx}"
   ],
   "project": [

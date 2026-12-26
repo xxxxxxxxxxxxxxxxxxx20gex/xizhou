@@ -482,12 +482,23 @@ pub fn save_model_settings(app: AppHandle, settings: ModelSettings, expected: Mo
         if change.secret.is_some() && !settings.channels.iter().any(|channel| channel.id == change.channel_id) {
             return Err("密钥对应的渠道不存在".to_string());
         }
-        crate::credentials::save_channel_secret_with(
+        return crate::credentials::save_channel_secret_with(
             change.channel_id, change.secret, removed.map(|old| old.id.as_str()), commit,
-        )
-    } else {
-        commit()
+        );
     }
+    commit()?;
+    // Direct Responses model changes do not restart Core. New threads reread the catalog.
+    if crate::catalog::direct_models_changed(&current, &settings) {
+        let refresh = || crate::catalog::prepare(
+            &crate::codex_home::resolve_codex_home(&app)?,
+            &crate::runtime::resolve_codex_executable()?,
+            &settings,
+        );
+        if let Err(error) = refresh() {
+            eprintln!("模型已保存，提示词目录刷新失败，重启内核后重试：{error}");
+        }
+    }
+    Ok(())
 }
 
 fn normalize_preferences(mut settings: PersonalizationSettings) -> PersonalizationSettings {

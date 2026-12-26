@@ -62,6 +62,17 @@ impl ModelRoute {
             public_only: false,
         }
     }
+
+    // The preferred protocol can be stored separately. Replacement options
+    // are only menu choices until the user selects one.
+    pub fn translated_protocols(&self) -> impl Iterator<Item = Protocol> + '_ {
+        let preferred = (!self.protocols.contains(&self.protocol)).then_some(self.protocol);
+        self.protocols
+            .iter()
+            .copied()
+            .chain(preferred)
+            .filter(|p| *p != Protocol::Responses)
+    }
 }
 
 pub fn valid_id(id: &str) -> bool {
@@ -146,6 +157,15 @@ pub(crate) fn responses_root(base: &str) -> String {
 }
 
 impl super::Channel {
+    // A single slash lets Core match provider/model against its native metadata.
+    pub fn route_prefix(&self, routed: bool) -> String {
+        if routed {
+            format!("xz-{}/", self.id)
+        } else {
+            String::new()
+        }
+    }
+
     pub fn needs_translation(&self) -> bool {
         matches!(&self.catalog, super::ChannelCatalog::Gateway { models }
             if models.iter().any(|r| r.protocol != Protocol::Responses || r.protocols.len() > 1))
