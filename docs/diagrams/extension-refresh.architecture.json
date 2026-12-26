@@ -2,10 +2,10 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "e4421585e9d458cfecb7d63b74a4b91cac6bcec2"
+      "revision": "e4f65656827408cf79b1a8ee2fd544a391907c39"
     },
     "locale": "zh-CN",
-    "output": "architecture.html",
+    "output": "extension-refresh.html",
     "quality_profile": "showcase",
     "title": "栖舟 · 插件管理页刷新与 MCP 查询"
   },
@@ -18,8 +18,8 @@
       "sources": [
         {
           "path": "src/features/runtime/sessionSubscriptions.ts",
-          "line": 129,
-          "end_line": 129
+          "line": 130,
+          "end_line": 130
         },
         {
           "path": "src/features/runtime/sessionSubscriptions.ts",
@@ -51,18 +51,18 @@
       "sources": [
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 95,
-          "end_line": 100
+          "line": 101,
+          "end_line": 106
         },
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 224,
-          "end_line": 224
+          "line": 254,
+          "end_line": 254
         },
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 388,
-          "end_line": 400
+          "line": 444,
+          "end_line": 459
         }
       ],
       "detail": "技能和服务分别使用 skillsRevision 与 mcpRevision。服务启动失败及 OAuth 结果仍进入通知区。"
@@ -85,8 +85,8 @@
         },
         {
           "path": "src/App.tsx",
-          "line": 367,
-          "end_line": 372
+          "line": 359,
+          "end_line": 363
         }
       ],
       "detail": "插件和技能视图共享技能数据。切至 MCP 时暂停管理页的技能读取。"
@@ -99,13 +99,13 @@
       "sources": [
         {
           "path": "src/App.tsx",
-          "line": 259,
-          "end_line": 263
+          "line": 280,
+          "end_line": 284
         },
         {
           "path": "src/App.tsx",
-          "line": 456,
-          "end_line": 456
+          "line": 465,
+          "end_line": 465
         },
         {
           "path": "src/features/commands/McpStatusPanel.tsx",
@@ -138,20 +138,25 @@
       "id": "skills",
       "type": "frontend",
       "label": "独立技能",
-      "sublabel": "检查随包副本",
+      "sublabel": "内置开关与版本检查",
       "sources": [
         {
-          "path": "src/features/commands/SkillManagementPage.tsx",
-          "line": 63,
-          "end_line": 67
+          "path": "src/features/commands/useManagedSkills.ts",
+          "line": 70,
+          "end_line": 84
         },
         {
-          "path": "src/features/commands/useManagedSkills.ts",
-          "line": 44,
-          "end_line": 57
+          "path": "src-tauri/src/builtin_skills.rs",
+          "line": 147,
+          "end_line": 160
+        },
+        {
+          "path": "src-tauri/src/builtin_skills.rs",
+          "line": 212,
+          "end_line": 236
         }
       ],
-      "detail": "只有技能标签在数据目录可用时检查随包技能更新。"
+      "detail": "首次启用从资源清单释放文件，再由内核写入开关。启动前只自动更新有基线且未改动的副本。技能页保留手动重试和旧副本确认。"
     },
     {
       "id": "read",
@@ -161,8 +166,8 @@
       "sources": [
         {
           "path": "src/features/runtime/useAgentCommands.ts",
-          "line": 51,
-          "end_line": 63
+          "line": 62,
+          "end_line": 74
         },
         {
           "path": "src/features/extensions/mcpConfig.ts",
@@ -219,8 +224,8 @@
         },
         {
           "path": "src/features/runtime/useAgentCommands.ts",
-          "line": 51,
-          "end_line": 63
+          "line": 62,
+          "end_line": 74
         }
       ],
       "detail": "无会话时按名称查询。插件声明按服务名和完整插件 ID 匹配唯一注册。已知环境必须一致，无法确定时提示刷新。"
@@ -234,8 +239,8 @@
       "citations": [
         {
           "path": "src/features/runtime/sessionSubscriptions.ts",
-          "line": 129,
-          "end_line": 129
+          "line": 130,
+          "end_line": 130
         },
         {
           "path": "src/features/runtime/sessionSubscriptions.ts",
@@ -244,8 +249,8 @@
         },
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 388,
-          "end_line": 400
+          "line": 444,
+          "end_line": 459
         }
       ],
       "variant": "emphasis",
@@ -263,8 +268,8 @@
         },
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 95,
-          "end_line": 100
+          "line": 101,
+          "end_line": 106
         }
       ],
       "id": "edge2"
@@ -276,18 +281,18 @@
       "citations": [
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 95,
-          "end_line": 100
+          "line": 101,
+          "end_line": 106
         },
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 224,
-          "end_line": 224
+          "line": 254,
+          "end_line": 254
         },
         {
           "path": "src/App.tsx",
-          "line": 367,
-          "end_line": 372
+          "line": 359,
+          "end_line": 363
         }
       ],
       "variant": "emphasis",
@@ -300,13 +305,13 @@
       "citations": [
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 388,
-          "end_line": 400
+          "line": 444,
+          "end_line": 459
         },
         {
           "path": "src/App.tsx",
-          "line": 259,
-          "end_line": 263
+          "line": 280,
+          "end_line": 284
         }
       ],
       "variant": "emphasis",
@@ -343,8 +348,8 @@
         },
         {
           "path": "src/features/commands/useManagedSkills.ts",
-          "line": 44,
-          "end_line": 57
+          "line": 43,
+          "end_line": 56
         }
       ],
       "id": "edge6"
@@ -361,8 +366,8 @@
         },
         {
           "path": "src/features/runtime/useAgentCommands.ts",
-          "line": 51,
-          "end_line": 63
+          "line": 62,
+          "end_line": 74
         },
         {
           "path": "src/features/extensions/useExtensions.ts",
@@ -409,8 +414,8 @@
         },
         {
           "path": "src/features/runtime/useAgentCommands.ts",
-          "line": 51,
-          "end_line": 63
+          "line": 62,
+          "end_line": 74
         }
       ]
     }
