@@ -12,7 +12,7 @@
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
 | `main` 开发版 | 0.7.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)和[开发版指南](../development.md)。 |
-| 最近发布 | v0.6.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.6.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
+| 最近发布 | v0.7.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.7.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
 
 | 跨模块流程 | 责任边界与接手入口 |
 | --- | --- |
@@ -37,5 +37,5 @@
 
 ## 完整验证基线
 
-- 2026-12-26，v0.7.0 候选工作区以 `VITEST_MAX_WORKERS=2` 通过 `pnpm test:quality`，包含 122 个文件共 1162 项 Vitest、34 项高德离线、139 项 Rust（另 4 项按需运行，其中[模型提示词](../verification/model-routing.md#模型提示词)单独通过）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
+- 2026-12-26，v0.7.0 发布工作区以 `VITEST_MAX_WORKERS=2` 通过 `pnpm test:quality`，包含 122 个文件共 1162 项 Vitest、34 项高德离线、139 项 Rust（另 4 项按需运行，其中[模型提示词](../verification/model-routing.md#模型提示词)单独通过）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。
