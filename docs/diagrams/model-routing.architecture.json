@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "298d093b584549a52f834c1903d444c76ecd2697"
+      "revision": "5d3bf4071d69d8bc62707b95e23fa2c893c98bfb"
     },
     "locale": "zh-CN",
     "output": "model-routing.html",
@@ -17,25 +17,25 @@
       "id": "workbench",
       "type": "frontend",
       "label": "栖舟工作台",
-      "sublabel": "激活渠道 · 兼容选模",
+      "sublabel": "会话选模 · 历史恢复",
       "sources": [
         {
           "path": "src/features/models/modelDirectory.ts",
-          "line": 45,
-          "end_line": 68
+          "line": 94,
+          "end_line": 102
         },
         {
           "path": "src/features/models/modelDirectory.ts",
-          "line": 99,
-          "end_line": 109
+          "line": 112,
+          "end_line": 137
         },
         {
-          "path": "src/features/runtime/useConversationModel.ts",
-          "line": 14,
-          "end_line": 35
+          "path": "src/features/models/modelDirectory.ts",
+          "line": 151,
+          "end_line": 161
         }
       ],
-      "explanation": "新对话只列激活渠道已勾选的模型。切换激活渠道保留已发送会话的原路由，明确选模才换站。历史只列支持原协议的模型。"
+      "explanation": "新对话从激活渠道选择。已有原生对话只列原渠道的 Responses 模型。兼容会话使用带渠道与协议的模型别名。"
     },
     {
       "id": "host",
@@ -46,21 +46,21 @@
       "sources": [
         {
           "path": "src-tauri/src/app_server/mod.rs",
+          "line": 136,
+          "end_line": 174
+        },
+        {
+          "path": "src-tauri/src/app_server/providers.rs",
           "line": 135,
-          "end_line": 153
+          "end_line": 171
         },
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 175,
-          "end_line": 202
-        },
-        {
-          "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 87,
-          "end_line": 97
+          "line": 248,
+          "end_line": 262
         }
       ],
-      "explanation": "按配置启动唯一的 Codex Core 和可选的本机组件。已知官方地址只替换路径，主机和密钥仍属于原渠道。"
+      "explanation": "读取系统凭据并为各原生渠道注册独立 Provider。通过管道向按需启动的组件提供路由和必要密钥，握手只返回端口。"
     },
     {
       "id": "vault",
@@ -71,8 +71,8 @@
       "sources": [
         {
           "path": "src-tauri/Cargo.toml",
-          "line": 40,
-          "end_line": 40
+          "line": 41,
+          "end_line": 41
         },
         {
           "path": "src-tauri/src/credentials/mod.rs",
@@ -96,48 +96,48 @@
       "tag": "唯一执行核心",
       "sources": [
         {
-          "path": "src-tauri/src/app_server/mod.rs",
-          "line": 308,
-          "end_line": 331
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 260,
+          "end_line": 277
         },
         {
-          "path": "tests/scripts/probe-model-bridge.mjs",
-          "line": 122,
-          "end_line": 141
+          "path": "src/features/runtime/threadProviders.ts",
+          "line": 13,
+          "end_line": 37
         },
         {
-          "path": "tests/scripts/bridge-routing.mjs",
-          "line": 81,
-          "end_line": 101
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 145,
+          "end_line": 173
         }
       ],
-      "explanation": "同一个 app-server 以 Responses 提交请求，保留模型标识，负责工具执行、审批与会话恢复。"
+      "explanation": "多个渠道共用同一个 app-server。创建、分叉和恢复时明确指定 Provider 和模型。已有原生会话换站需新建对话。"
     },
     {
       "id": "bridge",
       "type": "backend",
       "icon": "sync",
       "label": "xizhou-bridge",
-      "sublabel": "匹配协议 · 还原模型 ID",
+      "sublabel": "按需转换 · 旧路由恢复",
       "tag": "本机回环 · 临时令牌",
       "sources": [
         {
+          "path": "src-tauri/src/app_server/providers.rs",
+          "line": 201,
+          "end_line": 218
+        },
+        {
+          "path": "src-tauri/src/app_server/bridge.rs",
+          "line": 68,
+          "end_line": 106
+        },
+        {
           "path": "bridge/main.go",
-          "line": 79,
-          "end_line": 111
-        },
-        {
-          "path": "bridge/routing.go",
-          "line": 23,
-          "end_line": 38
-        },
-        {
-          "path": "bridge/forward.go",
-          "line": 16,
-          "end_line": 57
+          "line": 195,
+          "end_line": 211
         }
       ],
-      "explanation": "按完整别名匹配渠道、模型和协议。多接口模型的兼容路径不继承首选强度。Responses 透传，其他协议经 SDK 转换。"
+      "explanation": "转换和旧路由分别按需启动。单站纯 Responses 且未启用渠道标识时旧会话也能直连。转换失败不会改投其他渠道。"
     },
     {
       "id": "upstream",
@@ -162,7 +162,7 @@
           "end_line": 27
         }
       ],
-      "explanation": "智谱与百炼按服务地址和型号匹配同站路径。中转站沿用配置的地址前缀、原始 ID 和自身声明。"
+      "explanation": "不同渠道可同时使用相同模型 ID。只有已知官方地址采用核对过的接口路径，中转站保留自己的前缀和上游模型 ID。"
     }
   ],
   "boundaries": [
@@ -180,18 +180,18 @@
   "cards": [
     {
       "dot": "cyan",
-      "title": "何时走本机组件",
+      "title": "原生会话",
       "items": [
-        "未启用渠道标识的单站纯 Responses 直连。",
-        "多站、非 Responses 或多接口模型使用本机组件。"
+        "多个渠道共用一个内核，按各自的 Provider 直连。",
+        "更换原生渠道或协议时新建对话。"
       ]
     },
     {
       "dot": "emerald",
-      "title": "目录与会话",
+      "title": "故障隔离",
       "items": [
-        "新对话用首选协议。已有对话沿用原协议。",
-        "同一 ID 只列一次。失败不换站、不改协议。"
+        "转换进程退出，原生会话仍可使用。",
+        "失败不自动切站，旧历史保留原归属。"
       ]
     }
   ],
@@ -204,19 +204,19 @@
       "variant": "emphasis",
       "citations": [
         {
-          "path": "src/features/runtime/appServerClient.ts",
-          "line": 487,
-          "end_line": 495
-        },
-        {
-          "path": "src/features/runtime/appServerTransport.ts",
-          "line": 36,
-          "end_line": 38
+          "path": "src/features/models/modelDirectory.ts",
+          "line": 35,
+          "end_line": 44
         },
         {
           "path": "src/features/runtime/useTurnExecution.ts",
-          "line": 62,
-          "end_line": 68
+          "line": 107,
+          "end_line": 115
+        },
+        {
+          "path": "src/features/runtime/appServerTransport.ts",
+          "line": 42,
+          "end_line": 44
         }
       ]
     },
@@ -248,18 +248,18 @@
       "citations": [
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 366,
-          "end_line": 380
+          "line": 164,
+          "end_line": 173
         },
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 293,
-          "end_line": 300
+          "line": 323,
+          "end_line": 338
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 487,
-          "end_line": 495
+          "line": 583,
+          "end_line": 585
         }
       ]
     },
@@ -267,59 +267,60 @@
       "id": "direct",
       "from": "core",
       "to": "upstream",
-      "label": "单站 Responses 直连",
+      "label": "Responses 直连",
       "variant": "emphasis",
       "citations": [
         {
-          "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 63,
-          "end_line": 70
+          "path": "src-tauri/src/app_server/providers.rs",
+          "line": 135,
+          "end_line": 171
         },
         {
-          "path": "src-tauri/src/app_server/mod.rs",
-          "line": 175,
-          "end_line": 200
+          "path": "src/features/models/modelDirectory.ts",
+          "line": 35,
+          "end_line": 44
         },
         {
-          "path": "src-tauri/src/app_server/mod.rs",
-          "line": 287,
-          "end_line": 321
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 145,
+          "end_line": 158
         }
-      ],
-      "detail": "仅未启用渠道标识、所有模型都只使用 Responses 时直连。多接口模型即使首选 Responses 也使用本机组件。"
+      ]
     },
     {
       "id": "local",
       "from": "core",
       "to": "bridge",
-      "label": "多站、转换或多接口",
-      "variant": "emphasis",
+      "label": "转换或旧路由",
       "citations": [
         {
-          "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 63,
-          "end_line": 70
+          "path": "src-tauri/src/app_server/providers.rs",
+          "line": 147,
+          "end_line": 160
         },
         {
-          "path": "src-tauri/src/config/gateway.rs",
-          "line": 141,
-          "end_line": 146
+          "path": "src/features/runtime/threadProviders.ts",
+          "line": 14,
+          "end_line": 31
         },
         {
-          "path": "bridge/main.go",
-          "line": 200,
-          "end_line": 213
+          "path": "src-tauri/src/app_server/providers.rs",
+          "line": 201,
+          "end_line": 218
         }
-      ],
-      "detail": "多渠道、任一非 Responses 模型或同一模型支持多个接口时，请求发往本机组件。"
+      ]
     },
     {
       "id": "forward",
       "from": "bridge",
       "to": "upstream",
-      "label": "Responses 透传或转换",
-      "variant": "emphasis",
+      "label": "按协议转发",
       "citations": [
+        {
+          "path": "bridge/main.go",
+          "line": 191,
+          "end_line": 211
+        },
         {
           "path": "bridge/routing.go",
           "line": 14,
@@ -328,40 +329,33 @@
         {
           "path": "bridge/forward.go",
           "line": 16,
-          "end_line": 56
-        },
-        {
-          "path": "src/features/models/compatibleServices.ts",
-          "line": 44,
-          "end_line": 62
+          "end_line": 70
         }
-      ],
-      "detail": "仅向本次指定的接口转发，失败不改站点或协议。官方地址按支持清单选路，中转站不套用原厂规则。"
+      ]
     },
     {
       "id": "bootstrap",
       "from": "host",
       "to": "bridge",
-      "label": "管道传路由与密钥",
+      "label": "按需配置进程",
       "variant": "dashed",
       "citations": [
         {
           "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 63,
-          "end_line": 101
-        },
-        {
-          "path": "src-tauri/src/config/gateway.rs",
-          "line": 99,
-          "end_line": 138
+          "line": 66,
+          "end_line": 108
         },
         {
           "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 140,
+          "line": 186,
+          "end_line": 206
+        },
+        {
+          "path": "bridge/main.go",
+          "line": 151,
           "end_line": 161
         }
-      ],
-      "detail": "通过管道下发路由、同站接口路径与密钥。Core 只接收本机组件的临时令牌。"
+      ]
     },
     {
       "id": "discovery",
@@ -385,8 +379,7 @@
           "line": 59,
           "end_line": 76
         }
-      ],
-      "detail": "智谱与百炼按配置的主机读取各自的模型目录。优先使用密钥目录的声明，只有官方服务才使用核对过的型号和地域范围。"
+      ]
     },
     {
       "id": "events",
@@ -396,13 +389,18 @@
       "citations": [
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 248,
-          "end_line": 255
+          "line": 218,
+          "end_line": 224
         },
         {
-          "path": "tests/scripts/probe-model-bridge.mjs",
-          "line": 100,
-          "end_line": 117
+          "path": "src/features/runtime/sessionSubscriptions.ts",
+          "line": 140,
+          "end_line": 152
+        },
+        {
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 79,
+          "end_line": 86
         }
       ]
     },
@@ -413,19 +411,68 @@
       "label": "进度与结果",
       "citations": [
         {
-          "path": "src-tauri/src/app_server/mod.rs",
-          "line": 248,
-          "end_line": 255
-        },
-        {
           "path": "src/features/runtime/appServerTransport.ts",
-          "line": 40,
-          "end_line": 42
+          "line": 46,
+          "end_line": 48
         },
         {
-          "path": "src/App.tsx",
-          "line": 353,
-          "end_line": 362
+          "path": "src/features/runtime/sessionSubscriptions.ts",
+          "line": 140,
+          "end_line": 152
+        },
+        {
+          "path": "src/features/threads/ConversationTurn.tsx",
+          "line": 312,
+          "end_line": 316
+        }
+      ]
+    },
+    {
+      "id": "reply",
+      "from": "upstream",
+      "to": "core",
+      "label": "原生回复",
+      "citations": [
+        {
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 40,
+          "end_line": 57
+        },
+        {
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 124,
+          "end_line": 141
+        }
+      ]
+    },
+    {
+      "id": "result",
+      "from": "upstream",
+      "to": "bridge",
+      "label": "上游回复",
+      "citations": [
+        {
+          "path": "bridge/forward.go",
+          "line": 64,
+          "end_line": 85
+        }
+      ]
+    },
+    {
+      "id": "relay",
+      "from": "bridge",
+      "to": "core",
+      "label": "返回 Responses",
+      "citations": [
+        {
+          "path": "bridge/forward.go",
+          "line": 100,
+          "end_line": 128
+        },
+        {
+          "path": "tests/scripts/probe-model-bridge.mjs",
+          "line": 124,
+          "end_line": 140
         }
       ]
     }

@@ -2,10 +2,10 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "3d3892d6931e2a8e4146171bc8c4af285a148f26"
+      "revision": "5d3bf4071d69d8bc62707b95e23fa2c893c98bfb"
     },
     "locale": "zh-CN",
-    "output": "architecture.html",
+    "output": "workbench.html",
     "quality_profile": "showcase",
     "title": "栖舟 · 一次项目任务的执行路径",
     "legend": {
@@ -20,16 +20,22 @@
       "sublabel": "React · 对话与变更",
       "sources": [
         {
-          "path": "src/features/runtime/appServerClient.ts",
-          "line": 487,
-          "end_line": 495
+          "path": "src/features/models/modelDirectory.ts",
+          "line": 94,
+          "end_line": 102
         },
         {
-          "path": "src/features/threads/ConversationTurn.tsx",
-          "line": 312,
-          "end_line": 316
+          "path": "src/features/models/modelDirectory.ts",
+          "line": 112,
+          "end_line": 137
+        },
+        {
+          "path": "src/features/models/modelDirectory.ts",
+          "line": 151,
+          "end_line": 161
         }
-      ]
+      ],
+      "explanation": "新对话从激活渠道选择。已有原生对话只列原渠道的 Responses 模型。"
     },
     {
       "id": "host",
@@ -39,44 +45,46 @@
       "sources": [
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 170,
-          "end_line": 178
+          "line": 136,
+          "end_line": 174
+        },
+        {
+          "path": "src-tauri/src/app_server/providers.rs",
+          "line": 135,
+          "end_line": 171
         },
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 185,
-          "end_line": 202
-        },
-        {
-          "path": "src/features/runtime/appServerTransport.ts",
-          "line": 27,
-          "end_line": 42
+          "line": 248,
+          "end_line": 262
         }
-      ]
+      ],
+      "explanation": "读取系统凭据并为各原生渠道注册独立 Provider。通过管道向按需启动的组件提供路由和必要密钥，握手只返回端口。"
     },
     {
       "id": "core",
       "type": "backend",
       "label": "Codex 内核",
-      "sublabel": "会话与工具调度",
+      "sublabel": "会话 · 工具 · 审批",
       "sources": [
         {
-          "path": "src-tauri/src/app_server/mod.rs",
-          "line": 293,
-          "end_line": 300
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 260,
+          "end_line": 277
         },
         {
-          "path": "src/features/runtime/sessionSubscriptions.ts",
-          "line": 131,
-          "end_line": 140
+          "path": "src/features/runtime/threadProviders.ts",
+          "line": 13,
+          "end_line": 37
         },
         {
-          "path": "tests/scripts/probe-model-bridge.mjs",
-          "line": 121,
-          "end_line": 140
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 145,
+          "end_line": 173
         }
       ],
-      "icon": "brain"
+      "icon": "brain",
+      "explanation": "多个渠道共用同一个 app-server。创建、分叉和恢复时明确指定 Provider 和模型。已有原生会话换站需新建对话。"
     },
     {
       "id": "tools",
@@ -87,17 +95,17 @@
         {
           "path": "src/features/runtime/sessionSubscriptions.ts",
           "line": 206,
-          "end_line": 208
+          "end_line": 209
         },
         {
           "path": "tests/scripts/probe-model-bridge.mjs",
-          "line": 146,
-          "end_line": 154
+          "line": 103,
+          "end_line": 112
         },
         {
-          "path": "src/features/threads/ConversationTurn.tsx",
-          "line": 101,
-          "end_line": 109
+          "path": "tests/scripts/probe-model-bridge.mjs",
+          "line": 151,
+          "end_line": 157
         }
       ],
       "icon": "terminal"
@@ -105,26 +113,27 @@
     {
       "id": "bridge",
       "type": "backend",
-      "label": "协议适配",
-      "sublabel": "Go · 按需启动",
+      "label": "本机兼容组件",
+      "sublabel": "按需转换 · 旧路由恢复",
       "sources": [
         {
+          "path": "src-tauri/src/app_server/providers.rs",
+          "line": 201,
+          "end_line": 218
+        },
+        {
           "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 108,
-          "end_line": 124
+          "line": 68,
+          "end_line": 106
         },
         {
           "path": "bridge/main.go",
-          "line": 200,
-          "end_line": 213
-        },
-        {
-          "path": "bridge/forward.go",
-          "line": 16,
-          "end_line": 35
+          "line": 195,
+          "end_line": 211
         }
       ],
-      "icon": "gateway"
+      "icon": "gateway",
+      "explanation": "转换和旧路由分别按需启动。单站纯 Responses 且未启用渠道标识时旧会话也能直连。转换失败不会改投其他渠道。"
     },
     {
       "id": "service",
@@ -133,19 +142,14 @@
       "sublabel": "厂商或中转站",
       "sources": [
         {
-          "path": "bridge/protocols.go",
-          "line": 72,
-          "end_line": 99
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 40,
+          "end_line": 57
         },
         {
-          "path": "bridge/protocols.go",
-          "line": 107,
-          "end_line": 119
-        },
-        {
-          "path": "src-tauri/src/app_server/mod.rs",
-          "line": 305,
-          "end_line": 319
+          "path": "bridge/forward.go",
+          "line": 16,
+          "end_line": 41
         }
       ]
     }
@@ -158,19 +162,19 @@
       "label": "发送任务",
       "citations": [
         {
+          "path": "src/features/models/modelDirectory.ts",
+          "line": 35,
+          "end_line": 44
+        },
+        {
+          "path": "src/features/runtime/useTurnExecution.ts",
+          "line": 107,
+          "end_line": 115
+        },
+        {
           "path": "src/features/runtime/appServerTransport.ts",
-          "line": 36,
-          "end_line": 38
-        },
-        {
-          "path": "src/features/runtime/appServerClient.ts",
-          "line": 487,
-          "end_line": 495
-        },
-        {
-          "path": "src/features/runtime/appServerClient.ts",
-          "line": 546,
-          "end_line": 565
+          "line": 42,
+          "end_line": 44
         }
       ],
       "variant": "emphasis"
@@ -183,18 +187,18 @@
       "citations": [
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 293,
-          "end_line": 294
+          "line": 164,
+          "end_line": 173
         },
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 366,
-          "end_line": 379
+          "line": 323,
+          "end_line": 338
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 564,
-          "end_line": 566
+          "line": 583,
+          "end_line": 585
         }
       ],
       "variant": "emphasis"
@@ -206,19 +210,19 @@
       "label": "按权限执行",
       "citations": [
         {
-          "path": "src/features/approvals/permissionModes.ts",
-          "line": 12,
-          "end_line": 34
-        },
-        {
           "path": "src/features/runtime/sessionSubscriptions.ts",
           "line": 206,
           "end_line": 209
         },
         {
           "path": "tests/scripts/probe-model-bridge.mjs",
-          "line": 99,
-          "end_line": 111
+          "line": 102,
+          "end_line": 112
+        },
+        {
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 79,
+          "end_line": 82
         }
       ],
       "variant": "emphasis"
@@ -231,13 +235,13 @@
       "citations": [
         {
           "path": "tests/scripts/probe-model-bridge.mjs",
-          "line": 146,
-          "end_line": 154
+          "line": 151,
+          "end_line": 157
         },
         {
-          "path": "src/features/runtime/sessionSubscriptions.ts",
-          "line": 131,
-          "end_line": 140
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 50,
+          "end_line": 57
         }
       ]
     },
@@ -245,22 +249,22 @@
       "id": "direct",
       "from": "core",
       "to": "service",
-      "label": "可直连时",
+      "label": "Responses 直连",
       "citations": [
         {
-          "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 62,
-          "end_line": 70
+          "path": "src-tauri/src/app_server/providers.rs",
+          "line": 135,
+          "end_line": 171
         },
         {
-          "path": "src-tauri/src/config/gateway.rs",
-          "line": 148,
-          "end_line": 153
+          "path": "src/features/models/modelDirectory.ts",
+          "line": 35,
+          "end_line": 44
         },
         {
-          "path": "src-tauri/src/app_server/mod.rs",
-          "line": 287,
-          "end_line": 315
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 145,
+          "end_line": 158
         }
       ],
       "variant": "emphasis"
@@ -269,22 +273,22 @@
       "id": "through",
       "from": "core",
       "to": "bridge",
-      "label": "需路由或转换",
+      "label": "转换或旧路由",
       "citations": [
         {
-          "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 62,
-          "end_line": 70
+          "path": "src-tauri/src/app_server/providers.rs",
+          "line": 147,
+          "end_line": 160
         },
         {
-          "path": "src-tauri/src/config/gateway.rs",
-          "line": 148,
-          "end_line": 153
+          "path": "src/features/runtime/threadProviders.ts",
+          "line": 14,
+          "end_line": 31
         },
         {
-          "path": "src-tauri/src/app_server/mod.rs",
-          "line": 175,
-          "end_line": 191
+          "path": "src-tauri/src/app_server/providers.rs",
+          "line": 201,
+          "end_line": 218
         }
       ],
       "variant": "dashed"
@@ -297,17 +301,17 @@
       "citations": [
         {
           "path": "bridge/main.go",
-          "line": 200,
-          "end_line": 213
+          "line": 191,
+          "end_line": 211
+        },
+        {
+          "path": "bridge/routing.go",
+          "line": 14,
+          "end_line": 39
         },
         {
           "path": "bridge/forward.go",
           "line": 16,
-          "end_line": 35
-        },
-        {
-          "path": "bridge/forward.go",
-          "line": 47,
           "end_line": 70
         }
       ],
@@ -321,18 +325,18 @@
       "citations": [
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 248,
-          "end_line": 254
+          "line": 218,
+          "end_line": 224
         },
         {
           "path": "src/features/runtime/sessionSubscriptions.ts",
-          "line": 131,
-          "end_line": 140
+          "line": 140,
+          "end_line": 152
         },
         {
-          "path": "tests/scripts/probe-model-bridge.mjs",
-          "line": 104,
-          "end_line": 111
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 79,
+          "end_line": 86
         }
       ]
     },
@@ -344,13 +348,13 @@
       "citations": [
         {
           "path": "src/features/runtime/appServerTransport.ts",
-          "line": 40,
-          "end_line": 42
+          "line": 46,
+          "end_line": 48
         },
         {
           "path": "src/features/runtime/sessionSubscriptions.ts",
-          "line": 131,
-          "end_line": 140
+          "line": 140,
+          "end_line": 152
         },
         {
           "path": "src/features/threads/ConversationTurn.tsx",
@@ -366,14 +370,14 @@
       "label": "模型回复",
       "citations": [
         {
-          "path": "src-tauri/src/app_server/mod.rs",
-          "line": 287,
-          "end_line": 315
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 40,
+          "end_line": 57
         },
         {
-          "path": "src-tauri/src/app_server/app_server_tests.rs",
-          "line": 96,
-          "end_line": 109
+          "path": "tests/scripts/probe-native-providers.mjs",
+          "line": 124,
+          "end_line": 141
         }
       ]
     },
@@ -404,11 +408,11 @@
         {
           "path": "bridge/forward.go",
           "line": 100,
-          "end_line": 129
+          "end_line": 128
         },
         {
           "path": "tests/scripts/probe-model-bridge.mjs",
-          "line": 129,
+          "line": 124,
           "end_line": 140
         }
       ]
