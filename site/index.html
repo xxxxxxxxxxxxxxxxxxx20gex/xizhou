@@ -67,9 +67,8 @@
     .watch svg { width: 24px; height: 24px; }
     .watch:hover { color: var(--blue); }
     .meta { margin-top: 9px; color: var(--muted); gap: 12px; font-size: 14px; }
-    .meta a { gap: 4px; }
     .meta span::after { content: "·"; padding-left: 12px; }
-    .meta svg, .link svg { width: 15px; height: 15px; }
+    .link svg { width: 15px; height: 15px; }
     .features {
       position: sticky; z-index: 1; top: 0; background: var(--paper); border-bottom: 1px solid var(--line);
     }
@@ -295,8 +294,7 @@
       </div>
       <div class="row meta">
         <span>{{tag}} · x64 · {{size}} MiB</span>
-        <a href="./{{tag}}/{{installer}}" download>备用下载</a>
-        <a href="{{repo}}/releases/download/{{tag}}/{{installer}}" aria-label="GitHub 备用下载">GitHub<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a id="backup" href="./{{tag}}/{{installer}}" download>备用下载</a>
       </div>
     </div>
   </header>

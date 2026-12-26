@@ -4,13 +4,10 @@ import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export const downloadOrigin = "https://xizhou-releases-1384503688.cos.ap-shanghai.myqcloud.com";
-
 export function releaseRepository(config) {
-  const [primary, fallback] = config.plugins.updater.endpoints;
-  assert.equal(primary, downloadOrigin + "/latest.json", "Download site and updater mirror differ");
-  const match = fallback?.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/latest\/download\/latest\.json$/);
-  assert(match, "Expected the GitHub updater fallback");
+  const [endpoint] = config.plugins.updater.endpoints;
+  const match = endpoint?.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/latest\/download\/latest\.json$/);
+  assert(match, "Expected the GitHub updater endpoint");
   return match[1];
 }
 
@@ -59,7 +56,7 @@ export const pageArtwork = {
 };
 
 export function renderPage(template, { repo, tag, installer, sha256, bytes }, readArtwork) {
-  const download = downloadOrigin + "/" + tag + "/" + installer;
+  const download = repo + "/releases/download/" + tag + "/" + installer;
   const fields = { repo, tag, installer, download, sha256, size: (bytes / 1048576).toFixed(1) };
   return template.replace(/{{(\w+)}}/g, (_, key) => {
     if (Object.hasOwn(pageArtwork, key)) {

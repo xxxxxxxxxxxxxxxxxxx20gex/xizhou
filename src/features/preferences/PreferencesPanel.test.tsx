@@ -145,10 +145,7 @@ describe("PreferencesPanel", () => {
     const repository = "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou";
     await waitFor(() => expect(openUrl).toHaveBeenCalledWith(repository));
     expect(screen.getByRole("link", { name: "项目仓库" }).getAttribute("href")).toBe(repository);
-    expect(bundleConfig.plugins.updater.endpoints).toEqual([
-      "https://xizhou-releases-1384503688.cos.ap-shanghai.myqcloud.com/latest.json",
-      `${repository}/releases/latest/download/latest.json`,
-    ]);
+    expect(bundleConfig.plugins.updater.endpoints).toEqual([`${repository}/releases/latest/download/latest.json`]);
   });
 
   it("shows a quiet update notice and clears it when a manual check finds no update", async () => {
@@ -167,7 +164,6 @@ describe("PreferencesPanel", () => {
   });
   it.each([
     ['error sending request for url (https://github.com/example/latest.json)', true],
-    ['error sending request for url (https://example.cos.ap-shanghai.myqcloud.com/latest.json)', true],
     [new Error('operation timed out'), true],
     ['dns error: failed to lookup address', true],
     ['Signature verification failed', false],

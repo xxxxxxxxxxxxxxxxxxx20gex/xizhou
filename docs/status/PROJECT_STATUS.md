@@ -1,13 +1,13 @@
 # 项目总状态
 
 - 当前阶段：Milestone 2 · P0 Windows 桌面编程工作台。
-- 最后更新：2026-12-25
+- 最后更新：2026-12-26
 
 ## 跨模块当前快照
 
 v0.6.0 从左栏「插件」管理插件包、技能与 MCP。v0.5.0 仍使用「技能」入口。判断已发布功能以[正式发布记录](testing-release-status.md#最近发布)、对应标签和更新说明为准，实际运行的内核另查[启动来源](runtime-status.md#内核来源)。
 
-[栖舟](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)提供 [Windows 安装包](https://xizhou.doublell.online/)。[正式版本](../windows-release.md)在本机签名，主线优先使用国内下载与更新清单，GitHub Releases 保留独立原包和清单。v0.6.0 及以前的已安装客户端仍从 GitHub 更新。旧客户端依赖改名前的更新地址，需保留旧路径的重定向。参见[已发布版本与更新验证](testing-release-status.md#最近发布)。
+[栖舟](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)提供 [Windows 安装包](https://xizhou.doublell.online/)。[正式版本](../windows-release.md)在本机签名，GitHub Releases 提供原包和更新清单。官网提供同版[备用下载](https://xizhou.doublell.online/#backup)。旧客户端依赖改名前的更新地址，需保留旧路径的重定向。参见[已发布版本与更新验证](testing-release-status.md#最近发布)。
 
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |

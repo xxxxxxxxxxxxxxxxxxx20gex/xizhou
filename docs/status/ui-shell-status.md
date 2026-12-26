@@ -4,7 +4,7 @@
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
 - 最近变更：主窗按插件声明加载状态与挂件，桌宠已关闭时延后到首次打开管理页。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
-- 最后更新：2026-12-25
+- 最后更新：2026-12-26
 
 ## 内置 UI 插件与桌宠
 
@@ -38,7 +38,7 @@
 
 ### 检查与下载更新
 
-- 主线使用 Tauri 的顺序检查机制。先访问国内清单，连接失败再请求 GitHub。已选清单的下载失败会显示重试提示。[发布说明](../windows-release.md#自定义更新包地址)记录适用版本与恢复方式。
+[Tauri Updater](../../src-tauri/tauri.conf.json) 从 GitHub Releases 获取清单和安装包。失败时可重试，也可按[使用指南](../user-guide.md#下载-windows-安装包)手动下载安装。
 
 - 发现新版本时，设置旁出现下载按钮。点击打开「关于」并发起下载，下载中显示进度环，就绪或失败后点击只查看详情。进度单独订阅，不触发工作台逐帧更新。
 - [更新控制器](../../src/features/preferences/useUpdateNotice.ts)随主窗口运行。默认自动检查、不开启自动下载；启动后延迟 20 秒检查，窗口隐藏时跳过，恢复可见时按间隔判断。自动检查按应用版本限频 24 小时，失败也限频。手动检查只展示结果；下载前重新检查，目标版本变化需重新确认。安装只由用户点击触发，核对主会话、侧聊、插件任务、待发队列与沙箱，期间暂停提交，失败后恢复并显示错误。

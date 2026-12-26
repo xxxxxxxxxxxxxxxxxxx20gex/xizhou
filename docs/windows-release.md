@@ -4,7 +4,7 @@ Windows 发布机在本地打包、签名并验签，再把安装器、同名 `.
 
 ## 正式发布
 
-维护者在已配置分发任务的 Windows 发布机上，用 GitHub CLI 登录具有发布权限的账号。本地 Git 配置 `xizhou.mirrorPublisher` 指向发布机上审核过的镜像同步脚本绝对路径。镜像凭据由该脚本在本机使用，客户端和 Actions 只访问公开下载地址。仅构建客户端或手动发布时，看[单独打包与手工恢复](#单独打包与手工恢复)。
+维护者在已配置分发任务的 Windows 发布机上，用 GitHub CLI 登录具有发布权限的账号。仅构建客户端或手动发布时，看[单独打包与手工恢复](#单独打包与手工恢复)。
 
 同步 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` 的版本。运行 `cargo check --manifest-path src-tauri/Cargo.toml` 后核对 `src-tauri/Cargo.lock`。准备 `docs/releases/vX.Y.Z.md`，核对[随包许可](../licenses/README.md)，通过[质量门禁](../tests/scripts/README.md#日常检查)后将候选提交推送到 `main`，保持工作区干净。
 
@@ -13,7 +13,7 @@ pnpm release:publish --check     # 可选预检，只读远端并记本地日志
 pnpm release:publish             # 仅在确认发布新版本后执行
 ```
 
-[发布命令](../scripts/publish-release.mjs)比对版本、发布说明和生产环境配置。新版本须高于 Latest，远端 `main` 须与本机提交一致。本机打包、验签并确认 Runtime 清单无变化后，一次推送 `release/vX.Y.Z` 与同名标签 `vX.Y.Z`。先向草稿上传三件资产，逐一核对 GitHub 返回的 SHA-256，再发布为 Latest。随后发布机比对签名和 GitHub 摘要，将同一安装器同步至国内镜像，匿名完整下载校验后更新镜像清单，最后才触发下载站同步。预检只读检查存储桶可访问性，不执行上传、打包或签名。
+[发布命令](../scripts/publish-release.mjs)比对版本、发布说明和生产环境配置。新版本须高于 Latest，远端 `main` 须与本机提交一致。本机打包、验签并确认 Runtime 清单无变化后，一次推送 `release/vX.Y.Z` 与同名标签 `vX.Y.Z`。先向草稿上传三件资产，逐一核对 GitHub 返回的 SHA-256，再发布为 Latest。发布机复核 Latest 和三件资产摘要后直接触发下载站同步。同一签名安装器由 GitHub Releases 提供主下载，官网保留备用副本。
 
 ## 打包隐私检查
 
@@ -30,8 +30,7 @@ pnpm release:publish             # 仅在确认发布新版本后执行
 | 预检或打包 | 核对版本、说明、GitHub 权限和工作区。若 Runtime 清单有差异，按下方说明重新确认候选提交。 |
 | 已生成 `prepared.json`，尚未正式发布 | 在原提交运行 `pnpm release:publish --resume`，核对本地资产后只补传草稿缺失项。分支、标签或已有资产冲突时先查明原因，禁止覆盖。 |
 | 发布请求中断，结果未知 | 先用 `gh release view vX.Y.Z` 和 `gh release view` 核对草稿及 Latest，确认公开状态后再选择续发或重试分发。 |
-| 已成为 Latest，国内镜像未通过 | 查看 `sync_mirror` 的错误。核对发布机本地配置和版本文件，禁止覆盖不同摘要的同名安装器。修复后在与 Latest 版本一致的工作区运行 `pnpm release:publish --sync-only`。 |
-| 已出现 `mirror_verified`，下载站未完成 | 从运行链接核对结果。确认没有在途任务后执行 `pnpm release:publish --sync-only`，重验国内镜像并同步首页，保留原有标签、签名和资产。 |
+| 已成为 Latest，下载站未完成 | 从 `watch_site` 的运行链接核对结果。确认没有在途任务后，在与 Latest 版本一致的工作区执行 `pnpm release:publish --sync-only`。只同步下载站，保留标签、签名和原有资产。 |
 
 ## 单独打包与手工恢复
 
@@ -57,7 +56,7 @@ if ($LASTEXITCODE -ne 0) { throw '资产验证失败，停止发布' }
 
 ## 自定义更新包地址
 
-[主线配置](../src-tauri/tauri.conf.json)由 Tauri Updater 先读国内清单，连接失败时再尝试 GitHub。两个清单指向各自的安装包，共用同一签名和公钥。已取得有效清单时不会再比较另一份版本，下载中断也不会自动换源。切换期间可从[下载站](https://xizhou.doublell.online/)手动下载。已发布的 v0.6.0 及此前安装器仍按原配置从 GitHub 更新。
+[Tauri Updater](../src-tauri/tauri.conf.json) 从 GitHub Releases 读取 `latest.json` 并下载签名安装器。官网[备用下载](https://xizhou.doublell.online/#backup)供手动安装，客户端不会自动切到备用站。
 
 以下仅供单独打包、自行分发使用。正式自动发布保留 GitHub 清单原地址。若已有自管的 HTTPS 对象存储或 CDN，可在上面的 `pnpm release:package` 命令追加 `-DownloadBaseUrl "https://cdn.example.com/xizhou"`，将示例替换为实际的公开目录。地址不带凭据、查询或片段。[使用阿里云 OSS 的自定义域名](https://help.aliyun.com/zh/oss/user-guide/map-custom-domain-names-5)时，中国内地存储桶要求域名已备案。
 
