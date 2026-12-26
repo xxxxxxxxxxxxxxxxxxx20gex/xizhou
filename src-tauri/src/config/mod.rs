@@ -3,13 +3,14 @@ use std::fs;
 use std::io::Write;
 use std::sync::Mutex;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
 use crate::credentials::channel_id_is_valid;
 
 mod channel_keys;
 pub(crate) mod gateway;
+mod presets;
+pub use presets::default_settings;
 pub(crate) use channel_keys::{channels_with_keys, key_for_destination};
 
 const CONFIG_FILE_NAME: &str = "settings.json";
@@ -154,39 +155,6 @@ impl Default for PersonalizationSettings {
             task_notifications: default_enabled(),
         }
     }
-}
-
-/// 首次配置只预填渠道，模型由用户按自己的密钥选择。
-pub fn default_settings() -> ModelSettings {
-    let id = generate_channel_id(VENDOR_YUNYI, &[]);
-    let channel = Channel {
-        id: id.clone(),
-        vendor: VENDOR_YUNYI.to_string(),
-        name: "云驿".to_string(),
-        base_url: "https://gateway.doublell.online/v1".to_string(),
-        catalog: ChannelCatalog::VendorDefault,
-        conversation: ChannelConversationSettings::default(),
-    };
-    ModelSettings {
-        schema_version: SETTINGS_SCHEMA_VERSION,
-        active_channel_id: Some(id),
-        routed: false,
-        channels: vec![channel],
-    }
-}
-
-fn generate_channel_id(vendor: &str, channels: &[Channel]) -> String {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|value| value.as_nanos() as u64)
-        .unwrap_or(0);
-    for attempt in 0..10_000u64 {
-        let candidate = format!("{vendor}-{:08x}", nanos.wrapping_add(attempt) & 0xffff_ffff);
-        if !channels.iter().any(|channel| channel.id == candidate) {
-            return candidate;
-        }
-    }
-    format!("{vendor}-{nanos:016x}")
 }
 
 fn host_of(base_url: &str) -> &str {
@@ -425,11 +393,6 @@ fn persist_migration(path: &Path, legacy_contents: &str, settings: &ModelSetting
     write_settings_file(path, settings)
 }
 
-pub fn read_settings(app: &AppHandle) -> Result<ModelSettings, String> {
-    let _guard = SETTINGS_LOCK.lock().map_err(|_| "模型配置锁不可用")?;
-    read_settings_file(&config_path(app)?)
-}
-
 fn read_settings_file(path: &Path) -> Result<ModelSettings, String> {
     if !path.exists() {
         let settings = default_settings();
@@ -459,7 +422,10 @@ fn read_settings_file(path: &Path) -> Result<ModelSettings, String> {
 
 #[tauri::command]
 pub fn load_model_settings(app: AppHandle) -> Result<ModelSettings, String> {
-    read_settings(&app)
+    let _guard = SETTINGS_LOCK.lock().map_err(|_| "模型配置锁不可用")?;
+    presets::load_initial(&config_path(&app)?, |id| {
+        crate::credentials::read_channel_secret(id).map(|key| key.is_some())
+    })
 }
 
 #[tauri::command]

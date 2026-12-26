@@ -74,6 +74,42 @@ fn first_run_selects_yunyi_without_assuming_access_to_a_model() {
 }
 
 #[test]
+fn refreshes_only_the_unused_legacy_initial_preset() {
+    use super::presets::load_initial;
+
+    let mut old = channel("openai-12345678", "openai", "https://api.openai.com/v1");
+    old.name = "OpenAI 官方".into();
+    old.conversation.model_id = Some("gpt-5.6-sol".into());
+    let mut settings = ModelSettings {
+        schema_version: 2,
+        active_channel_id: Some(old.id.clone()),
+        routed: false,
+        channels: vec![old],
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("settings.json");
+    super::write_settings_file(&path, &settings).unwrap();
+    assert_eq!(load_initial(&path, |_| Ok(true)).unwrap(), settings);
+    assert_eq!(load_initial(&path, |_| Err("locked".into())).unwrap(), settings);
+    assert_eq!(super::read_settings_file(&path).unwrap(), settings);
+
+    let initial = load_initial(&path, |_| Ok(false)).unwrap();
+    let yunyi = initial.active_channel().unwrap();
+    assert_eq!(yunyi.base_url, "https://gateway.doublell.online/v1");
+    assert_eq!(yunyi.conversation, ChannelConversationSettings::default());
+    assert!(yunyi.id.starts_with("yunyi-"));
+    assert_eq!(load_initial(&path, |_| unreachable!()).unwrap(), initial);
+
+    settings.routed = true;
+    super::write_settings_file(&path, &settings).unwrap();
+    assert_eq!(load_initial(&path, |_| unreachable!()).unwrap(), settings);
+    settings.routed = false;
+    settings.channels[0].base_url = "https://relay.test/v1".into();
+    super::write_settings_file(&path, &settings).unwrap();
+    assert_eq!(load_initial(&path, |_| unreachable!()).unwrap(), settings);
+}
+
+#[test]
 fn gateway_catalog_roundtrips_with_a_valid_default_and_unique_routes() {
     let mut settings = default_settings();
     settings.channels[0].vendor = "gateway".into();

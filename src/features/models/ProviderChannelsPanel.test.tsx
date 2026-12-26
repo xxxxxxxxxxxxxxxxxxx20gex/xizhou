@@ -104,6 +104,55 @@ describe("ProviderChannelsPanel", () => {
     expect(save).toHaveBeenCalledWith(savedSettings(save), true, { channelId: yunyi.id, secret: "test-only-key" });
   });
 
+  it("identifies an old renamed endpoint and offers Yunyi separately without reusing its key", async () => {
+    const relay = { ...openAiChannel, baseUrl: "https://relay.test/v1" };
+    const save = panel({ ...providerSettings, channels: [relay] });
+    expect(screen.queryByText("OpenAI 官方")).toBeNull();
+    click("编辑 relay.test");
+    expect((screen.getByLabelText("名称") as HTMLInputElement).value).toBe("relay.test");
+    expect((screen.getByLabelText("Base URL") as HTMLInputElement).value).toBe(relay.baseUrl);
+    expect(screen.getByPlaceholderText("留空则继续使用已保存的密钥")).toBeTruthy();
+    click("取消");
+    click("新增渠道");
+    expect((screen.getByLabelText("渠道预设") as HTMLSelectElement).value).toBe("yunyi");
+    expect((screen.getByLabelText("名称") as HTMLInputElement).value).toBe("云驿");
+    expect((screen.getByLabelText("Base URL") as HTMLInputElement).value).toBe(yunyi.baseUrl);
+    expect(screen.getByPlaceholderText("填写此地址的 API Key")).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+    input("API Key", "new-fixture");
+    report();
+    click("获取模型");
+    fireEvent.click(await screen.findByLabelText("plain-ID"));
+    expect(invoke).toHaveBeenCalledWith("test_channel_connection", {
+      baseUrl: yunyi.baseUrl, channelId: null, secret: "new-fixture",
+    });
+    click("保存渠道");
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    const next = savedSettings(save);
+    expect(next.channels[0]).toEqual(relay);
+    expect(next.activeChannelId).toBe(relay.id);
+    expect(next.channels[1]).toMatchObject({ vendor: "yunyi", name: "云驿", baseUrl: yunyi.baseUrl });
+  });
+
+  it("drops the preset identity and key when changing the suggested Yunyi address", () => {
+    panel({ schemaVersion: 2, activeChannelId: null, channels: [] }, false, []);
+    click("新增渠道");
+    input("API Key", "fixture");
+    input("Base URL", "https://gateway.doublell.online.example.test/v1");
+    expect((screen.getByLabelText("渠道预设") as HTMLSelectElement).value).toBe("gateway");
+    expect((screen.getByLabelText("名称") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("API Key") as HTMLInputElement).value).toBe("");
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("recognizes Yunyi by its address and keeps a custom name", () => {
+    const channel = { ...openAiChannel, name: "我的网关", baseUrl: yunyi.baseUrl + "/" };
+    panel({ ...providerSettings, channels: [channel] });
+    expect(screen.getByText("我的网关")).toBeTruthy();
+    click("新增渠道");
+    expect((screen.getByLabelText("渠道预设") as HTMLSelectElement).value).toBe("gateway");
+  });
+
   it("opens only the official site for existing gateways without selecting them or linking lookalikes", async () => {
     const relay: Channel = { ...yunyi, vendor: "gateway", baseUrl: yunyi.baseUrl + "/", conversation: openAiChannel.conversation };
     const save = panel({ ...providerSettings, channels: [openAiChannel, relay] }, false, [openAiChannel.id, relay.id]);
@@ -373,7 +422,7 @@ describe("ProviderChannelsPanel", () => {
     const channel = { ...openAiChannel, baseUrl: "https://relay.test/v1", catalog: { kind: "gateway" as const, models },
       conversation: { ...openAiChannel.conversation, modelId: "relay-0" } };
     const onSave = panel({ ...providerSettings, channels: [channel] });
-    click("编辑 OpenAI 官方");
+    click("编辑 relay.test");
     report([{ id: "relay-8", protocols: ["claude", "responses"], toolOnly: false }]);
     click("获取模型");
     await screen.findByText("读取完成");
@@ -394,7 +443,7 @@ describe("ProviderChannelsPanel", () => {
         { id, protocol: "chat", protocols: ["claude", "chat"], source: "manual", effort: "high" },
       ] } };
     const onSave = panel({ ...providerSettings, channels: [saved] });
-    click("编辑 OpenAI 官方");
+    click("编辑 relay.test");
     report([{ id, protocols: ["claude"], toolOnly: false }]);
     click("获取模型");
     await screen.findByText("读取完成");
@@ -412,7 +461,7 @@ describe("ProviderChannelsPanel", () => {
     const next = savedSettings(onSave);
     cleanup();
     const replace = panel(next);
-    click("编辑 OpenAI 官方");
+    click("编辑 relay.test");
     checkOptions();
     input("Claude-x 接入方式", "claude");
     expect(screen.queryByLabelText("Claude-x 接入方式")).toBeNull();

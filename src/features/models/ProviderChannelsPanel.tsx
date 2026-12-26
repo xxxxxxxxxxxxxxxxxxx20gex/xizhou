@@ -41,15 +41,27 @@ function destination(url: string) {
   return url.trim().replace(/\/+$/, "");
 }
 
-const yunyiHome = new URL("/", vendorDescriptor("yunyi").defaultBaseUrl);
+const yunyi = vendorDescriptor("yunyi");
+const yunyiHome = new URL("/", yunyi.defaultBaseUrl);
+const openAiOrigin = new URL(vendorDescriptor("openai").defaultBaseUrl).origin;
 
 function channelAddress(baseUrl: string) {
   try {
     const { host, origin } = new URL(baseUrl);
-    return { host, isYunyi: origin === yunyiHome.origin };
+    return { host, origin, isYunyi: origin === yunyiHome.origin };
   } catch {
     return { host: baseUrl, isYunyi: false };
   }
+}
+
+// 旧版改地址后可能留下“OpenAI 官方”。保留用户自定义名称和原渠道身份。
+function displayChannel(channel: Channel): Channel {
+  const legacyOpenAi = channel.vendor === "openai" && channel.name === "OpenAI 官方";
+  const yunyiPreset = channel.vendor === "yunyi" && channel.name === yunyi.label;
+  if (!legacyOpenAi && !yunyiPreset) return channel;
+  const { origin, host, isYunyi } = channelAddress(channel.baseUrl);
+  if (origin === (legacyOpenAi ? openAiOrigin : yunyiHome.origin)) return channel;
+  return { ...channel, name: isYunyi ? yunyi.label : host };
 }
 
 export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false, syncError, keyedChannels = [], backRef }: Props) {
@@ -109,9 +121,29 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     setPicking(false);
   }
 
-  function addChannel(vendor: VendorId) {
+  function addChannel(preset?: VendorId) {
+    const vendor = preset ?? (settings.channels.some(channel => channelAddress(channel.baseUrl).isYunyi) ? "gateway" : "yunyi");
     const channel = createChannel(vendor, settings.channels);
     openDraft({ ...editChannel(channel), name: vendor === "gateway" ? "" : channel.name, isNew: true });
+  }
+
+  function changeAddress(baseUrl: string) {
+    if (!draft) return;
+    resetProbe();
+    if (destination(baseUrl) === destination(draft.baseUrl)) {
+      setDraft({ ...draft, baseUrl });
+      return;
+    }
+    setApiKey("");
+    const restored = existing && destination(baseUrl) === destination(existing.baseUrl);
+    const next = { ...draft, baseUrl, directory: undefined,
+      models: restored ? editChannel(existing).models : [], modelId: restored ? existing.conversation.modelId : "" };
+    if (draft.isNew && draft.vendor === "yunyi" && !channelAddress(baseUrl).isYunyi) {
+      next.vendor = "gateway";
+      next.id = generateChannelId("gateway", settings.channels);
+      if (next.name === yunyi.label) next.name = "";
+    }
+    setDraft(next);
   }
 
   async function testConnection() {
@@ -176,7 +208,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       setStatus("渠道名称与 Base URL 不能为空");
       return;
     }
-    const channel = channelFromDraft(draft, existing);
+    const channel = displayChannel(channelFromDraft(draft, existing));
     if (!channel.name) channel.name = channelAddress(channel.baseUrl).host;
     if (!draft.models.length) {
       setStatus("请先添加模型，再保存渠道。");
@@ -232,7 +264,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
             <RefreshCw aria-hidden="true" />{probing ? "正在获取…" : "刷新模型"}
           </button>
         </>}
-        {!draft && <button className="secondary-button" type="button" disabled={busy} onClick={() => addChannel("gateway")}>
+        {!draft && <button className="secondary-button" type="button" disabled={busy} onClick={() => addChannel()}>
           <Plus aria-hidden="true" />新增渠道
         </button>}
         {!picking && draft?.isNew && <label className="channel-preset">预设
@@ -248,7 +280,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       {!draft && (
         <section className="preferences-group channel-list" aria-label="已配置渠道">
           {settings.channels.length === 0 && <p className="channel-empty">尚未配置渠道</p>}
-          {settings.channels.map(channel => (
+          {settings.channels.map(displayChannel).map(channel => (
             <article className="channel-row" key={channel.id} aria-label={channel.name}>
               <div className="channel-row-main">
                 <input id={`channel-${channel.id}`} type="radio" name="active-channel" aria-label={`使用渠道 ${channel.name}`}
@@ -293,17 +325,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
         <section className="channel-editor" inert={busy} onChange={() => setStatus("")}>
           {!picking && <div className="channel-fields">
             <label className="preferences-field"><span>名称</span><input value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} placeholder={draft.vendor === "gateway" ? "留空使用服务地址" : "渠道名称"} /></label>
-            <label className="preferences-field"><span>Base URL</span><input value={draft.baseUrl} placeholder="https://example.com/v1" onChange={event => {
-              resetProbe();
-              const baseUrl = event.target.value;
-              const changed = destination(baseUrl) !== destination(draft.baseUrl);
-              if (changed) setApiKey("");
-              const restored = existing && destination(baseUrl) === destination(existing.baseUrl);
-              const models = changed && restored ? editChannel(existing).models : [];
-              setDraft({ ...draft, baseUrl, ...(changed && {
-                directory: undefined, models, modelId: restored ? existing.conversation.modelId : "",
-              }) });
-            }} /></label>
+            <label className="preferences-field"><span>Base URL</span><input value={draft.baseUrl} placeholder="https://example.com/v1" onChange={event => changeAddress(event.target.value)} /></label>
             <div className="preferences-field">
               <label htmlFor="channel-key">API Key</label>
               <div className="channel-connection">
