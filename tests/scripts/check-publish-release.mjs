@@ -29,6 +29,7 @@ test("The download page embeds its artwork but keeps downloads and demo media ve
   });
   assert(!html.includes("{{"));
   assert(html.includes('href="./' + tag + "/" + installer + '" download'));
+  assert.match(html, /href="https:\/\/www\.feishu\.cn\/docx\/[A-Za-z0-9]+"[^>]*>飞书下载/);
   const primary = repo + "/releases/download/" + tag + "/" + installer;
   assert.equal(html.split('class="cta" href="' + primary + '"').length, 3);
   assert.equal(html.split('href="' + primary + '"').length, 3);

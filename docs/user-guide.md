@@ -8,7 +8,9 @@
 
 ### 下载 Windows 安装包
 
-在[官网](https://xizhou.doublell.online/)点击「下载 Windows 版」，从 GitHub Releases 获取安装包。连接慢或打不开时，点击版本号旁的[备用下载](https://xizhou.doublell.online/#backup)。下载后运行 `xizhou_<版本>_x64-setup.exe` 并按向导安装。Windows 中显示为“栖舟”，程序名是 `xizhou.exe`。新安装默认位于 `%LOCALAPPDATA%\xizhou`，升级复用已有安装目录。任务栏若仍显示旧名称，取消固定后从新的“栖舟”快捷方式重新固定。详见[安装兼容说明](../src-tauri/installer/README.md)。
+在[官网](https://xizhou.doublell.online/)点击「下载 Windows 版」，从 GitHub Releases 获取安装包。连接慢时可选版本号旁的[备用下载](https://xizhou.doublell.online/#backup)或「飞书下载」。在飞书里点击附件，再点预览页右上角的「下载」。
+
+下载后运行 `xizhou_<版本>_x64-setup.exe` 并按向导安装。Windows 中显示为“栖舟”，程序名是 `xizhou.exe`。新安装默认位于 `%LOCALAPPDATA%\xizhou`，升级复用已有安装目录。任务栏若仍显示旧名称，取消固定后从新的“栖舟”快捷方式重新固定。详见[安装兼容说明](../src-tauri/installer/README.md)。
 
 升级或首次切换到新内核前，结束任务，关闭共用同一数据目录的实例，备份完整的 [CODEX_HOME](#默认路径与隔离)。品牌改名不要求手工搬迁数据；Core 可能在后台迁移旧会话格式。降级安装器不会还原数据。
 

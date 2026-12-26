@@ -66,8 +66,10 @@
     .watch { font-weight: 550; min-height: 54px; padding: 0 10px; }
     .watch svg { width: 24px; height: 24px; }
     .watch:hover { color: var(--blue); }
-    .meta { margin-top: 9px; color: var(--muted); gap: 12px; font-size: 14px; }
+    .meta { margin-top: 9px; color: var(--muted); gap: 0 12px; font-size: 14px; flex-wrap: wrap; }
     .meta span::after { content: "·"; padding-left: 12px; }
+    .meta .feishu { gap: 3px; }
+    .meta svg { width: 1em; height: 1em; }
     .link svg { width: 15px; height: 15px; }
     .features {
       position: sticky; z-index: 1; top: 0; background: var(--paper); border-bottom: 1px solid var(--line);
@@ -219,7 +221,7 @@
       .actions { margin-top: 24px; gap: 12px; }
       .cta, .watch { font-size: 15px; min-height: 48px; }
       .cta { padding: 0 19px; }
-      .meta { font-size: 13px; margin-top: 5px; }
+      .meta { font-size: 13px; margin-top: 5px; justify-content: center; }
       .features .wrap { width: 96%; }
       .features a { flex-direction: column; gap: 4px; font-size: 14px; height: 80px; }
       .features svg { width: 22px; height: 22px; }
@@ -243,7 +245,7 @@
       .subtitle { font-size: clamp(14px,3.85vw,16px); max-width: 23em; }
       .hero .meta { color: #eef5ff; }
       .watch { padding-inline: 4px; }
-      .meta { gap: 8px; }
+      .meta { column-gap: 8px; }
       .meta span::after { padding-left: 8px; }
       .features a { font-size: 13px; }
       .features a::after { max-width: 70px; }
@@ -295,6 +297,7 @@
       <div class="row meta">
         <span>{{tag}} · x64 · {{size}} MiB</span>
         <a id="backup" href="./{{tag}}/{{installer}}" download>备用下载</a>
+        <a class="feishu" href="https://www.feishu.cn/docx/Mh7bdoJ5soXykLxFhWscB0xnnYe" target="_blank" rel="noopener noreferrer" aria-label="飞书下载与安装说明（新窗口打开）">飞书下载<svg aria-hidden="true"><use href="#arrow"/></svg></a>
       </div>
     </div>
   </header>
