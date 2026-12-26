@@ -436,7 +436,8 @@ it("falls back to inline playback only if restoring a saved overlay fails", asyn
   vi.mocked(invoke).mockResolvedValueOnce(1).mockRejectedValueOnce("恢复失败").mockResolvedValueOnce(clips);
   mountMain();
   expect((await screen.findByRole("alert")).textContent).toBe("恢复失败");
-  expect(screen.getByLabelText("切换桌宠动作")).toBeTruthy();
+  // InlinePet waits for the saved sprite independently of the restore alert.
+  expect(await screen.findByLabelText("切换桌宠动作")).toBeTruthy();
   expect(localStorage.getItem(key)).toBe("floating");
   expect(stop).toHaveBeenCalledOnce();
 });
