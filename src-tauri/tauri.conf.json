@@ -5,9 +5,9 @@
   "version": "0.6.0",
   "identifier": "com.codexshell.desktop",
   "build": {
-    "beforeDevCommand": "pnpm tools:stage && pnpm bridge:stage && pnpm dev",
+    "beforeDevCommand": "node scripts/check-release-inputs.mjs --resources && pnpm tools:stage && pnpm bridge:stage && pnpm dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm tools:stage && pnpm bridge:stage && pnpm build",
+    "beforeBuildCommand": "pnpm tools:stage && pnpm bridge:stage && pnpm build && node scripts/check-release-inputs.mjs --frontend",
     "frontendDist": "../dist"
   },
   "app": {

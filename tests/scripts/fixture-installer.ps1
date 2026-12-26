@@ -3,6 +3,10 @@ $ErrorActionPreference = "Stop"
 $env:TAURI_SIGNING_PRIVATE_KEY = 'fixture'
 $env:TAURI_SIGNING_PRIVATE_KEY_PATH = 'fixture'
 $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = 'fixture'
+$global:fixtureNames = @('IMAGE_GEN_WORK_API_KEY', 'CS_MCP_ABCD', 'XIZHOU_KEY_NATIVE_TEST', 'TUZI_API_KEY',
+    'AMAP_MAPS_API_KEY', 'TENCENTCLOUD_SECRET_ID', 'TENCENTCLOUD_SECRET_KEY', 'CLOUDFLARE_API_TOKEN',
+    'CS_CREDENTIAL_MEMORY_PATH', 'SITE_DEPLOY_KEY')
+foreach ($name in $global:fixtureNames) { [Environment]::SetEnvironmentVariable($name, 'fixture') }
 $env:GH_TOKEN = 'fixture'
 $env:OPENAI_API_KEY = 'fixture'
 $env:TAURI_PRIVATE_KEY = 'fixture'
@@ -11,6 +15,9 @@ $global:fixtureSigned = $false
 $global:fixtureFail = $false
 
 function pnpm {
+    foreach ($key in $global:fixtureNames) {
+        if ([Environment]::GetEnvironmentVariable($key)) { throw 'Build inherited a skill or provider credential' }
+    }
     if ($env:TAURI_PRIVATE_KEY -or $env:GH_TOKEN -or $env:OPENAI_API_KEY -or $env:TAURI_SIGNING_PRIVATE_KEY -or
         $env:TAURI_SIGNING_PRIVATE_KEY_PATH -or $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) { throw 'Build inherited a credential' }
     if ($args[0] -eq 'tauri') {
@@ -33,6 +40,9 @@ function node {
 }
 
 function Assert-Restored {
+    foreach ($key in $global:fixtureNames) {
+        if ([Environment]::GetEnvironmentVariable($key) -ne 'fixture') { throw 'Credential environment not restored' }
+    }
     if ($env:TAURI_SIGNING_PRIVATE_KEY -ne 'fixture' -or $env:TAURI_SIGNING_PRIVATE_KEY_PATH -ne 'fixture' -or
         $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ne 'fixture' -or $env:GH_TOKEN -ne 'fixture' -or
         $env:OPENAI_API_KEY -ne 'fixture' -or $env:TAURI_PRIVATE_KEY -ne 'fixture' -or $env:CARGO_ENCODED_RUSTFLAGS -ne '--cfg=fixture') { throw 'Environment not restored' }

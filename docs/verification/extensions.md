@@ -59,7 +59,7 @@ Windows 使用隔离 Core 0.177.4、临时本地索引和模拟网关。2026-12-
 
 | 范围 | 验证依据 | 已验证与限制 |
 | --- | --- | --- |
-| 随包清单 | 2026-12-24，`desktop:build`、`test:release` | 按 [Tauri 逐文件清单](../../src-tauri/tauri.conf.json)核对资源。[Debug 核验](../status/testing-release-status.md#当前验证基线)按文件计数，包含技能说明、脚本和参考资料。正式包另见[最近发布](../status/testing-release-status.md#最近发布)。 |
+| 随包清单 | 2026-12-26，`desktop:build`、`test:release` | 按 [Tauri 逐文件清单](../../src-tauri/tauri.conf.json)核对资源。[Debug 核验](../status/testing-release-status.md#当前验证基线)对照 36 个技能文件和 3 个内置插件文件的哈希，清理过期副本，扫描未检出已知凭据特征。正式包另见[最近发布](../status/testing-release-status.md#最近发布)。 |
 | 首次使用和启停 | 2026-12-26，`pnpm runtime:probe-plugins S01`、Debug 资源与隔离 Core 0.177.4 | 六项技能逐一加载、启停、刷新和重启，未请求模型。Chrome `test:soft-notebook-layout` 四尺寸双主题和 360px 窄列复核开关、更新确认与键盘焦点。 |
 | 技能更新 | 2026-12-26，Rust、技能管理页与 Windows Debug | 覆盖随包清单之外的文件不复制、自动更新只替换未改动的有记录副本、无记录确认、备份回移和启停保留。实机启动后比对已使用的三项技能，与随包文件一致。未在干净 Windows 上安装。 |
 | 资源清理与高德绘图 | 2026-12-15，Debug 哈希、`test-amap-travel-map.py` | 拒绝脚本哈希差异，重建后清理模拟残留文件和空目录。高德地图离线绘图 6 项通过。 |

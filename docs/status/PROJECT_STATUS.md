@@ -37,5 +37,5 @@ v0.6.0 从左栏「插件」管理插件包、技能与 MCP。v0.5.0 仍使用�
 
 ## 完整验证基线
 
-- 2026-12-24，工作区以 `VITEST_MAX_WORKERS=4` 通过 `pnpm test:quality`，包含 120 个文件共 1137 项 Vitest、34 项高德离线、132 项 Rust（另 3 项按需运行）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
+- 2026-12-26，内置技能及打包检查在独立工作树以 `VITEST_MAX_WORKERS=2` 通过 `pnpm test:quality`，包含 122 个文件共 1160 项 Vitest、34 项高德离线、133 项 Rust（另 3 项按需运行）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。

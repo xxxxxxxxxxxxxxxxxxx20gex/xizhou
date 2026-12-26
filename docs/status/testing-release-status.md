@@ -16,9 +16,9 @@
 | --- | --- |
 | 并发稳定性 | 2026-12-24，Windows 上 4 个 Vitest 工作进程曾在 MCP 同名服务的资源选择用例超时。单独复测、2 个工作进程及后续 4 个工作进程的完整门禁均通过。原因未确认，复现见[并发检查](../../tests/scripts/README.md#日常检查)。 |
 | 提交与协议 | 2026-12-24，`pnpm test:commit` 和 `pnpm test:protocol-surface` 通过。分别检查[本地提交格式](../../AGENTS.md#提交与复查)与源码调用面，真实内核另做探针。 |
-| Debug | 2026-12-25，`pnpm desktop:build` 原位更新 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希和 57 个技能资源条目。2026-12-23，`runtime:probe-tools` 隔离 PATH 核对随包 rg。实窗覆盖见[窗口与设置](../verification/desktop.md#窗口与设置)、[渠道和参数](../verification/model-routing.md#渠道和参数)。 |
+| Debug | 2026-12-26，`pnpm desktop:build` 原位更新 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希与[内置技能和插件资源](../verification/extensions.md#随包技能)。2026-12-23，`runtime:probe-tools` 隔离 PATH 核对随包 rg。实窗覆盖见[窗口与设置](../verification/desktop.md#窗口与设置)、[渠道和参数](../verification/model-routing.md#渠道和参数)。 |
 | 安装器与更新 | 2026-12-24，[Windows 专项](../../tests/scripts/README.md#windows-与发布专项)覆盖快捷方式迁移、输出目录、命名、签名配对及清理、默认和镜像下载地址、无效地址拒绝、中文摘要。2026-12-26，`pnpm test:release` 覆盖 GitHub 主下载、官网备用链接和分发失败后单独重试。偏好设置测试核对 GitHub 更新地址和网络失败提示。 |
-| 资源与发布流程 | 2026-12-26，`pnpm test:release` 17 项通过，覆盖模拟签名、上传中断、补传和冲突。资源清单排除两份忽略文件，前端构建排除模拟环境变量。实际产物见[最近发布](#最近发布)。 |
+| 资源与发布流程 | 2026-12-26，`pnpm test:release` 18 项通过，覆盖资源与提交比对、模拟密钥拦截、环境恢复、模拟签名、上传中断、补传和冲突。实际产物见[最近发布](#最近发布)。 |
 | 下载页 | 2026-12-26，Chrome 四档桌面和两档手机尺寸、双主题核对主备下载入口。2026-12-25 另验切章、键盘焦点和视频失败回退。[分发脚本测试](../../tests/scripts/check-release-site.sh)在临时目录验证重复发布、传输中断、摘要不符、保留旧下载和回退页面。 |
 
 ## 专项覆盖与边界

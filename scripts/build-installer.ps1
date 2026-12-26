@@ -5,10 +5,11 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $projectRoot
 
 # Keep credentials away from the build. Only the signing process receives the key path.
-$private = @('TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PATH', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD',
-    'TAURI_PRIVATE_KEY', 'TAURI_PRIVATE_KEY_PATH', 'TAURI_PRIVATE_KEY_PASSWORD',
-    'GH_TOKEN', 'GITHUB_TOKEN', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN',
-    'IMAGE_GEN_API_KEY', 'AMAP_MAPS_API_KEY', 'CS_CREDENTIAL_MEMORY_PATH', 'SITE_DEPLOY_KEY')
+$private = @([Environment]::GetEnvironmentVariables().Keys | Where-Object {
+    $_ -match '^(XIZHOU_KEY_|CS_MCP_|TAURI_(SIGNING_)?PRIVATE_KEY|IMAGE_GEN_)' -or
+    $_ -match '(^|_)(API_?KEY|TOKEN|SECRET(_?(ID|KEY))?|PASSWORD|PRIVATE_KEY|ACCESS_KEY_ID|DEPLOY_KEY)$' -or
+    $_ -eq 'CS_CREDENTIAL_MEMORY_PATH'
+})
 $previous = @{}
 try {
     foreach ($name in $private + @('CARGO_BUILD_JOBS', 'CARGO_ENCODED_RUSTFLAGS')) {

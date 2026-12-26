@@ -105,7 +105,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 ## Windows 与发布专项
 
 - `pnpm test:release` 只读比对 Git 索引和 Tauri 清单，验证下载页演示的播放中断与失败回退、链接、模拟凭据、发布说明、前端产物、上传前的更新清单、路径脱敏、Debug 残留清理及 Windows 环境恢复。在临时目录模拟签名和发布命令，覆盖环境配置缺失、版本及引用冲突、摘要不一致、上传中断后补传、发布前引用变化、GitHub 主下载和官网备用地址、发布后的独立重试。不会打包、联网或写入真实 Git 仓库。
-- `node scripts/check-release-inputs.mjs` 离线核对资源和发布说明。已有本地正式构建时加 `--built`，核对资源、`dist/` 和主程序，详见[打包隐私检查](../../docs/windows-release.md#打包隐私检查)。不会启动安装器。
+- `node scripts/check-release-inputs.mjs` 核对已提交的资源和发布说明。开发中可加 `--resources` 扫描当前资源。已有本地正式构建时加 `--built`，核对资源、`dist/` 和主程序，详见[打包隐私检查](../../docs/windows-release.md#打包隐私检查)。不会启动安装器。
 - `pnpm release:site` [校验本地发布资产](../../tests/scripts/verify-release-assets.mjs)及正式构建目录的内核和配套程序哈希，再生成 `release-artifacts/site` 预览。加 `--check` 会先联网比对 GitHub Latest 的版本和三件资产的摘要，核对通过后仍会写入本地预览。两种方式均不部署。
 - 正式发布机可在干净的 `main` 执行 `pnpm release:publish --check`，只读检查远端。失败后按[发布阶段](../../docs/windows-release.md#排查和续发)选择恢复方式。
 
