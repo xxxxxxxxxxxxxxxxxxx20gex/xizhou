@@ -161,7 +161,7 @@ export function SkillManagementPage(props: Props) {
             {tab === "插件" && <AddMenu catalog={catalog} busy={busy} allowGroup={!!codexHome && !groupError}
               createGroup={() => setEditing({ id: "", name: "", members: [] })} />}
             {tab === "技能" && <button type="button" className="skill-import" disabled={busy}
-              onClick={() => void skills.importLocal(source => showAdded("技能", source))}>
+              onClick={() => void skills.importLocal(() => showAdded("技能"))}>
               <FolderInput aria-hidden="true" />导入技能
             </button>}
             <button type="button" disabled={mcpForm.busy} onClick={onClose}>返回会话</button>

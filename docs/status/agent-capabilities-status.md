@@ -2,7 +2,7 @@
 
 - 模块职责：管理智能体命令、插件包与技能目录，协调主输入框 `@` 引用、`/` 命令、目标和计划。
 - 当前状态：工作台管理内置聚合包、个人插件包、独立 Skill 和用户级 MCP，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：管理页和 `/skills` 恢复按带空格的英文包名检索，例如 `Xizhou Office`。提交仍使用原始 ID 和技能路径。
+- 最近变更：六项内置技能改为直接启停。内核启动时更新有基线且未修改的副本，个人导入和卸载独立管理。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
 - 最后更新：2026-12-26
 
@@ -37,10 +37,10 @@
 ## 技能来源与能力边界
 
 - [个人组合](../../src/features/extensions/pluginGroups.ts)按数据目录写入 WebView 本地存储，不随数据迁移。技能按路径、名称和所属插件匹配，缺失或关闭的不附加；MCP 只记录用户配置名称，不读运行状态，不变更启停。每目录最多 200 个组合、每组 100 个引用；读取失败或外部变更时不覆盖。
-- [资源解析](../../src-tauri/src/builtin_skills.rs)依次检查资源目录下的 `_up_/bundled/skills` 和 `bundled/skills`，以目标技能存在 `SKILL.md` 为准。只有 Debug 可再回退到源码。安装不覆盖已有目录，依赖、重装与恢复见[技能说明](../user-guide.md#技能)。
-- 独立技能装卸、更新和 `skills/changed` 通知更新 `skillsRevision`，用于刷新当前的插件或技能视图、选择器以及复核已选技能。随包技能新装后请求默认关闭；启停写入 `skills/config/write`，以 `effectiveEnabled` 为准。管理页另查内置别名，选择器仅列启用项，提交使用 Core 返回的名称与路径。
-- `builtin_skill_updates` 仅在「插件 → 技能」视图检查当前数据目录下、列入随包清单的用户副本。新装和更新时在目录内记录 `.xizhou-builtin.sha256`，用相对路径和内容判定变化。没有基线且内容不同须确认；本地已修改或校验失败不提供覆盖。`update_builtin_skill` 暂存随包副本，核对数据目录和两侧指纹，备份后复核，再原位替换；失败尝试回移，恢复失败提示备份路径。断电可能中断两次移动，恢复见[技能说明](../user-guide.md#技能)。不修改官方系统技能或其他目录。
-- [技能目录](../../src/features/commands/skillCatalog.ts)默认打开「系统内置」，先按固定顺序展示随包项，再列系统和管理员技能。「个人」列其他用户技能和项目技能。包内成员只在所属包中展示。随包副本按当前用户技能目录的直接子目录名识别，显示副本名称与说明，支持按随包名称搜索旧副本。导入成功时定位对应来源并清空搜索，失败或取消保留原筛选。项目、系统与管理员技能不提供卸载。
+- [内置资源](../../src-tauri/src/builtin_skills.rs)按 [Tauri 文件清单](../../src-tauri/tauri.conf.json)提取。优先读取资源路径 `_up_/bundled/skills`，其次 `bundled/skills`，仅 Debug 允许回退到源码。首次打开开关才调用 `prepare_builtin_skill`，在当前数据目录暂存并写入新副本，不覆盖同名目录。开关调用 `skills/config/write`，以 `effectiveEnabled` 为准。
+- [内核启动](../../src-tauri/src/app_server/mod.rs)在 Core 索引技能前对比随包指纹和 `.xizhou-builtin.sha256`。版本变化且本地仍与基线一致才自动升级。更新异常不阻断内核启动。技能页通过 `builtin_skill_updates` 检查本地副本，可重试更新。无基线且内容不同须确认，本地修改或检查失败保留原件。自动与手动更新均复核目录与指纹，备份后原位替换，失败尝试回移。断电中断时按[技能说明](../user-guide.md#技能)恢复。
+- [技能目录](../../src/features/commands/skillCatalog.ts)默认在「系统内置」列出六项技能，再列系统和管理员技能。已有副本按用户技能根目录下的直接子目录识别，展示实际名称和说明，可按内置名称搜索。「个人」包括其他用户技能和项目技能。个人导入须避开内置目录名，只可卸载用户目录中的独立个人技能。包内成员在所属包中展示。
+- 首次启用、更新、个人装卸和 `skills/changed` 通知刷新当前列表与选择器，复核已选技能。选择器仅列启用项，提交使用 Core 返回的名称与路径。
 
 ### 内置聚合包接入
 
@@ -79,5 +79,5 @@
 ## 风险与验证
 
 - 已知问题：Images 编辑与多参考图未完成真实服务验收。高德账号权限、配额与干净机器上的外部依赖也未验收。
-- 下一步：核验干净 Windows 的随包技能安装。
-- 验证证据：2026-12-22，[输入框回归](../../src/features/app/useAppController.test.tsx)覆盖 `/plan` 查询期间改文、移除附件、切换会话、重复提交与失败恢复。另见[管理页与引用](../verification/extensions.md#管理页和回合引用)、[插件安装与选用](../verification/extensions.md#原生插件安装与按需选择)、[MCP 启动](../verification/extensions.md#mcp-传输与启动)和[随包技能更新](../verification/extensions.md#随包技能)。
+- 下一步：核验干净 Windows 安装后首次启用和跨版本更新。
+- 验证证据：2026-12-26，隔离内核、管理页与 Debug 覆盖[内置技能启停及更新](../verification/extensions.md#随包技能)。2026-12-22，[输入框回归](../../src/features/app/useAppController.test.tsx)覆盖 `/plan` 查询期间改文、移除附件、切换会话、重复提交与失败恢复。另见[管理页与引用](../verification/extensions.md#管理页和回合引用)、[插件安装与选用](../verification/extensions.md#原生插件安装与按需选择)和 [MCP 启动](../verification/extensions.md#mcp-传输与启动)。

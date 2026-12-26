@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { dirname, join, toNamespacedPath } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { isolated } from "./plugin-probe/runtime.mjs";
 import { checkAssistant } from "./plugin-probe/assistant.mjs";
@@ -10,7 +10,7 @@ import { checkAssistant } from "./plugin-probe/assistant.mjs";
 const name = "probe-sample";
 const id = name + "@local-probe";
 const phase = process.argv[2];
-assert(!phase || /^(V0[1-6]|G01|I02|I03|MCP)$/.test(phase), "Expected V01–V06, G01, I02, I03 or MCP");
+assert(!phase || /^(S01|V0[1-6]|G01|I02|I03|MCP)$/.test(phase), "Expected S01, V01–V06, G01, I02, I03 or MCP");
 const check = (number, run) => (!phase || phase === number) ? isolated(run) : undefined;
 
 async function fixture({ cwd }, mcp = false, count = 1, directory, market = "local-probe") {
@@ -47,6 +47,45 @@ async function findSkill(rpc, cwd, member = "sample-skill") {
   const { data } = await rpc("skills/list", { cwds: [cwd], forceReload: true });
   return data.flatMap((entry) => entry.skills).find(s => s.pluginId === id && s.name === name + ":" + member);
 }
+
+await check("S01", async ({ home, cwd, connect, requests }) => {
+  const base = join(import.meta.dirname, "../../src-tauri");
+  const { bundle } = JSON.parse(readFileSync(join(base, "tauri.conf.json"), "utf8"));
+  const prefix = "../bundled/skills/";
+  const files = bundle.resources.filter(file => file.startsWith(prefix));
+  const names = new Set(files.map(file => file.slice(prefix.length).split("/")[0]));
+  assert.equal(names.size, 6);
+  let { rpc } = await connect();
+  const expected = {};
+  async function verify() {
+    const { data } = await rpc("skills/list", { cwds: [cwd], forceReload: true });
+    assert.deepEqual(data.flatMap(entry => entry.errors), []);
+    const entries = data.flatMap(entry => entry.skills).filter(skill => names.has(skill.name));
+    assert.deepEqual(Object.fromEntries(entries.map(skill => [skill.name, skill.enabled])), expected);
+  }
+  await verify();
+  for (const name of names) {
+    for (const file of files.filter(item => item.startsWith(prefix + name + "/"))) {
+      const destination = join(home, "skills", file.slice(prefix.length));
+      await mkdir(dirname(destination), { recursive: true });
+      await copyFile(join(base, file), destination);
+    }
+    const path = toNamespacedPath(join(home, "skills", name, "SKILL.md"));
+    for (const enabled of [true, false]) {
+      assert.equal((await rpc("skills/config/write", { path, enabled })).effectiveEnabled, enabled);
+      expected[name] = enabled;
+      await verify();
+    }
+  }
+  assert.equal((await rpc("skills/config/write", {
+    path: join(home, "skills/cs-docs/SKILL.md"), enabled: true,
+  })).effectiveEnabled, true);
+  expected["cs-docs"] = true;
+  ({ rpc } = await connect());
+  await verify();
+  assert.equal(requests.length, 0);
+  console.log("S01: built-in skills, first use, independent switches and cold restart OK");
+});
 
 await check("V01", async (ctx) => {
   const params = await fixture(ctx);

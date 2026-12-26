@@ -41,7 +41,11 @@ const defaults = () => ({
 });
 const selectTab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
 const titles = () => Array.from(screen.getByRole("tabpanel", { name: "技能" }).querySelectorAll("strong"), node => node.textContent);
-const installButton = () => within(screen.getByText("项目文档管理").closest("article")!).getByRole("button", { name: "安装项目文档管理" });
+const builtinSwitch = (name: string) => screen.getByRole("switch", { name: name + " 启用状态" });
+async function enableBuiltin(name: string) {
+  await waitFor(() => expect(builtinSwitch(name).getAttribute("aria-disabled")).toBe("false"));
+  fireEvent.click(builtinSwitch(name));
+}
 
 it("finds enabled skills by the displayed title, summary or ID and submits the original identity", async () => {
   const docs = skill({ enabled: true, description: "维护 AGENTS.md", interface: {
@@ -86,62 +90,43 @@ it("shows the installed skill in both views and searches by its update target wi
   await screen.findByText("Image Gen - Tuzi");
 });
 
-it("installs credential instructions disabled in a stable slot and keeps the plaintext notice in details", async () => {
-  const props = defaults();
-  const credentialPath = "C:/cs-home/skills/local-credential-memory/SKILL.md";
-  let installed = false;
-  props.loadSkills.mockImplementation(async () => installed ? [skill({ name: "local-credential-memory", path: credentialPath, interface: metadata("凭证管理") })] : []);
-  vi.mocked(invoke).mockImplementation(async (command) => {
-    if (command === "builtin_skill_updates") return {};
-    installed = command === "install_builtin_credentials";
-    return credentialPath;
-  });
-  render(<SkillManagementPage {...props} readSkillContent={async () => "# Credentials"} />);
-  selectTab("技能");
-  const initial = titles();
-  fireEvent.click(within(screen.getByText("凭证管理").closest("article")!).getByRole("button", { name: "安装凭证管理" }));
-  const toggle = await screen.findByRole("switch", { name: "local-credential-memory 启用状态" });
-  expect(invoke).toHaveBeenCalledWith("install_builtin_credentials");
-  expect(props.setEnabled).toHaveBeenCalledWith(credentialPath, false);
-  expect(toggle.getAttribute("aria-checked")).toBe("false");
-  expect(titles()).toEqual(initial);
-  fireEvent.click(screen.getByText("凭证管理"));
-  expect((await screen.findByRole("dialog")).textContent).toContain("明文凭证文件");
-});
-
 it.each([
-  ["project-management-docs", "项目文档管理", "install_builtin_project_docs"],
-  ["project-doc-audit", "项目文档质量治理规范", "install_builtin_project_doc_audit"],
-])("keeps %s in a stable slot across installation, toggling and uninstall", async (name, title, commandName) => {
+  ["image-gen", "通用生图"], ["amap", "高德地图"], ["project-management-docs", "项目文档管理"],
+  ["project-doc-audit", "项目文档质量治理规范"], ["local-credential-memory", "凭证管理"], ["cs-docs", "栖舟文档"],
+])("offers %s as a built-in switch and prepares it only on first use", async (name, title) => {
   const props = defaults();
-  const installedPath = `${props.codexHome}/skills/${name}/SKILL.md`;
+  const installedPath = props.codexHome + "/skills/" + name + "/SKILL.md";
   let installed = false;
   let enabled = false;
   props.loadSkills.mockImplementation(async () => installed ? [skill({ name, path: installedPath, interface: metadata(title), enabled })] : []);
   props.setEnabled.mockImplementation(async (_path, next) => { enabled = next; return next; });
   vi.mocked(invoke).mockImplementation(async (command) => {
     if (command === "builtin_skill_updates") return {};
-    installed = command === commandName;
+    installed = command === "prepare_builtin_skill";
     return installedPath;
   });
-  render(<SkillManagementPage {...props} />);
+  render(<SkillManagementPage {...props} readSkillContent={async () => "# Skill"} />);
   selectTab("技能");
-  await waitFor(() => expect(props.loadSkills).toHaveBeenCalled());
   const initial = titles();
   expect(initial).toEqual(["通用生图", "高德地图", "项目文档管理", "项目文档质量治理规范", "凭证管理", "栖舟文档"]);
-  fireEvent.click(screen.getByRole("button", { name: `安装${title}` }));
-  const toggle = await screen.findByRole("switch", { name: `${name} 启用状态` });
-  expect(invoke).toHaveBeenCalledWith(commandName);
-  expect(props.setEnabled).toHaveBeenCalledWith(installedPath, false);
-  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  expect(screen.getAllByRole("switch")).toHaveLength(6);
+  expect(screen.queryByRole("button", { name: /^安装/ })).toBeNull();
+  expect(builtinSwitch(name).getAttribute("aria-checked")).toBe("false");
+  expect(props.setEnabled).not.toHaveBeenCalled();
+  await enableBuiltin(name);
+  await waitFor(() => expect(builtinSwitch(name).getAttribute("aria-checked")).toBe("true"));
+  expect(invoke).toHaveBeenCalledWith("prepare_builtin_skill", { name, codexHome: props.codexHome });
+  expect(props.setEnabled).toHaveBeenCalledWith(installedPath, true);
   expect(titles()).toEqual(initial);
-  fireEvent.click(toggle);
-  await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
-  expect(titles()).toEqual(initial);
-  fireEvent.click(screen.getByRole("button", { name: `卸载${title}` }));
-  await screen.findByRole("button", { name: `安装${title}` });
-  expect(invoke).toHaveBeenCalledWith("uninstall_local_skill", { path: installedPath });
-  expect(titles()).toEqual(initial);
+  expect(screen.queryByRole("button", { name: /^卸载/ })).toBeNull();
+  fireEvent.click(builtinSwitch(name));
+  await waitFor(() => expect(builtinSwitch(name).getAttribute("aria-checked")).toBe("false"));
+  expect(props.setEnabled).toHaveBeenLastCalledWith(installedPath, false);
+  expect(vi.mocked(invoke).mock.calls.filter(([method]) => method === "prepare_builtin_skill")).toHaveLength(1);
+  if (name === "local-credential-memory") {
+    fireEvent.click(screen.getByText(title));
+    expect((await screen.findByRole("dialog")).textContent).toContain("明文凭证文件");
+  }
 });
 
 it.each([true, false])("updates at the same path without resetting enabled=%s", async (enabled) => {
@@ -159,7 +144,7 @@ it.each([true, false])("updates at the same path without resetting enabled=%s", 
   expect(props.setEnabled).not.toHaveBeenCalled();
   await waitFor(() => expect(props.loadSkills).toHaveBeenCalledTimes(2));
   expect(onChanged).toHaveBeenCalledOnce();
-  expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe(String(enabled));
+  expect(builtinSwitch("project-management-docs").getAttribute("aria-checked")).toBe(String(enabled));
 });
 
 it("requires legacy confirmation and rechecks after a rejected update", async () => {
@@ -181,15 +166,15 @@ it("requires legacy confirmation and rechecks after a rejected update", async ()
   expect(props.setEnabled).not.toHaveBeenCalled();
 });
 
-it.each(["reject", "policy"])("reports an unsuccessful default disable: %s", async (failure) => {
+it.each(["reject", "policy"])("refreshes the effective state when first activation fails: %s", async (failure) => {
   const props = defaults();
   vi.mocked(invoke).mockResolvedValue(path);
   if (failure === "reject") props.setEnabled.mockRejectedValue(new Error("write failed"));
-  else props.setEnabled.mockResolvedValue(true);
+  else props.setEnabled.mockResolvedValue(false);
   render(<SkillManagementPage {...props} />);
   selectTab("技能");
-  fireEvent.click(installButton());
-  expect((await screen.findByRole("alert")).textContent).toContain(failure === "reject" ? "默认关闭失败" : "有效状态仍为启用");
+  await enableBuiltin("project-management-docs");
+  expect((await screen.findByRole("alert")).textContent).toContain(failure === "reject" ? "write failed" : "上层策略限制");
   await waitFor(() => expect(props.loadSkills).toHaveBeenCalledTimes(2));
 });
 
@@ -202,7 +187,7 @@ it.each(["reject", "policy"])("shows detail toggle failures in the modal and cle
   props.setEnabled.mockImplementation(async (_path, next) => { enabled = next; return next; });
   render(<SkillManagementPage {...props} readSkillContent={async () => "# Skill"} />);
   selectTab("技能");
-  await screen.findByRole("switch");
+  await screen.findByRole("button", { name: /^项目文档管理/ });
   fireEvent.click(screen.getByText("项目文档管理"));
   const dialog = await screen.findByRole("dialog");
   fireEvent.click(within(dialog).getByRole("switch"));
@@ -225,8 +210,8 @@ it("does not treat a same-name skill outside the CS user directory as bundled", 
   ]);
   render(<SkillManagementPage {...props} />);
   selectTab("技能");
-  await screen.findByRole("button", { name: "卸载高德地图" });
-  expect(screen.getAllByRole("button", { name: /^卸载/ })).toEqual([screen.getByRole("button", { name: "卸载高德地图" })]);
+  await screen.findByText("管理员策略");
+  expect(screen.queryByRole("button", { name: /^卸载/ })).toBeNull();
   expect(titles().slice(0, 6)).toEqual(["通用生图", "高德地图", "项目文档管理", "项目文档质量治理规范", "凭证管理", "栖舟文档"]);
   expect(titles()).toContain("管理员策略");
   expect(titles()).toContain("系统技能");
@@ -353,17 +338,24 @@ it("keeps the tab and query on import cancellation, then reveals successfully im
   expect(screen.getByRole("tab", { name: "个人", selected: true })).toBeTruthy();
 });
 
-it("shows imports into a bundled slot in the same place as the installed copy", async () => {
+it("keeps imported skills removable and reports a reserved folder without switching tabs", async () => {
   const props = defaults();
-  props.loadSkills.mockResolvedValueOnce([]).mockResolvedValue([skill()]);
+  const local = skill({ name: "notes", path: "C:/cs-home/skills/notes/SKILL.md", interface: metadata("笔记") });
+  props.loadSkills.mockResolvedValue([local]);
   vi.mocked(open).mockResolvedValue("C:/local/PROJECT-MANAGEMENT-DOCS");
+  vi.mocked(invoke).mockImplementation(async command => {
+    if (command === "install_local_skill") throw new Error("该目录名由内置技能使用，请改名后导入");
+    return {};
+  });
   render(<SkillManagementPage {...props} />);
   selectTab("技能");
   selectTab("个人");
-  await screen.findByText(/暂无个人技能/);
+  await screen.findByText("笔记");
   fireEvent.click(screen.getByRole("button", { name: "导入技能" }));
-  await screen.findByRole("button", { name: "卸载项目文档管理" });
-  expect(screen.getByRole("tab", { name: "系统内置", selected: true })).toBeTruthy();
+  expect((await screen.findByRole("alert")).textContent).toContain("改名后导入");
+  expect(screen.getByRole("tab", { name: "个人", selected: true })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "卸载笔记" }));
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("uninstall_local_skill", { path: local.path }));
 });
 
 it("stays on built-ins on first load, then reveals a newly installed personal package on refresh", async () => {

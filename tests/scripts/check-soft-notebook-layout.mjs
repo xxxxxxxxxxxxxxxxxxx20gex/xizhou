@@ -367,11 +367,11 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
                 centered: Math.abs(last.top + last.bottom - rect.top - rect.bottom) < 1,
                 fits: card.scrollWidth <= card.clientWidth, hit };
             }));
-            assert.equal(new Set(rows.map(row => row.x)).size, 1, 'installed and available titles align');
-            assert.equal(new Set(rows.map(row => row.right)).size, 1, 'switch and install right edges align');
+            assert.equal(new Set(rows.map(row => row.x)).size, 1, 'skill titles align');
+            assert.equal(new Set(rows.map(row => row.right)).size, 1, 'switch right edges align');
             assert(rows.every(row => row.fits && !row.overlap && row.centered), 'skill actions fit');
             const builtins = locator.getByRole('tabpanel', {name: '技能'});
-            assert.equal(await builtins.getByRole('button', {name: '安装项目文档质量治理规范'}).count(), 1);
+            assert.equal(await builtins.getByRole('switch', {name: 'project-doc-audit 启用状态'}).count(), 1);
             assert(rows.slice(0, 6).every(row => row.hit), 'builtin controls have a 28px hit area');
           }
           await content.evaluate(el => el.style.removeProperty('width'));
@@ -380,12 +380,8 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await page.keyboard.press('Tab');
           assert(await update.evaluate(el => el.matches(':focus-visible')));
           await page.keyboard.press('Tab');
-          const remove = first.getByRole('button', { name: '卸载Image Gen - Tuzi' });
-          assert(await remove.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
-          await page.keyboard.press('Tab');
+          assert.equal(await locator.getByRole('button', { name: /^(安装|卸载)/ }).count(), 0);
           assert(await first.getByRole('switch').evaluate(el => el.matches(':focus-visible')));
-          await remove.hover();
-          assert.equal(await remove.locator('svg').evaluate(el => el.getBoundingClientRect().width), 16);
           await page.getByRole('button', {name:/项目文档管理/}).first().click();
           await page.getByRole('dialog').waitFor();
           await page.getByText('维护项目文档与当前实现。',{exact:true}).waitFor();

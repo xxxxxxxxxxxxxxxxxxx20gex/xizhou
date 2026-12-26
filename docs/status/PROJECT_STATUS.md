@@ -19,7 +19,7 @@ v0.6.0 从左栏「插件」管理插件包、技能与 MCP。v0.5.0 仍使用�
 | 执行与连接 | React 经 Tauri 的 stdio JSON-RPC 连接唯一核心 `codex app-server`。[收起和再启动](ui-shell-status.md#窗口与设置)保留原进程。主动退出和更新安装共用[清理流程](runtime-status.md)。 |
 | 模型与渠道 | [新会话](model-config-status.md)按激活渠道选模。原生 Responses 由同一 Core 按渠道直连，其他协议和部分旧历史按需启动[本机组件](../model-protocols.md#转换与传输)。原生换站或跨协议需新建对话。 |
 | 主会话与侧聊 | [项目与线程](workspace-thread-status.md)负责本地阅读、按需恢复和队列。[时间线](timeline-status.md)处理消息、链接跳转、审批与[变更](diff-status.md)。[侧聊](side-chat-status.md)独立保留临时上下文。[后台提醒](ui-shell-status.md#后台任务提醒)按会话定位。 |
-| 数据与扩展 | [数据目录](runtime-status.md)独立于官方 Codex，[凭据](credentials-status.md)与普通配置分开。[插件包与技能](agent-capabilities-status.md)按回合选择，[服务启动与授权](mcp-status.md)单独管理。[内置 UI 插件](../plugin-development.md)随应用编译，主窗与次窗按声明加载，宿主提供智能体连接，业务工具由插件定义。 |
+| 数据与扩展 | [数据目录](runtime-status.md)独立于官方 Codex，[凭据](credentials-status.md)与普通配置分开。[内置技能](agent-capabilities-status.md#随包技能的职责)随客户端更新、按需启用。插件包与技能按回合选择，[服务启动与授权](mcp-status.md)单独管理。[内置 UI 插件](../plugin-development.md)随应用编译，主窗与次窗按声明加载，宿主提供智能体连接，业务工具由插件定义。 |
 
 ## 项目级风险
 

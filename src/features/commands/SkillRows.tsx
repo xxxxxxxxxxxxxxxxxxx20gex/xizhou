@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { ChevronRight, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import type { CatalogSource } from "./CatalogTabs";
@@ -42,21 +42,25 @@ function standaloneRows({ installed, others }: ManagedSkills, source: CatalogSou
 const scopeLabels = { repo: "项目", admin: "管理员", system: "系统", user: null };
 
 export function SkillSwitch({ skill, skills, showOwner }: {
-  skill: SkillMetadata; skills: ManagedSkills; showOwner?: boolean;
+  skill: SkillMetadata | Builtin; skills: ManagedSkills; showOwner?: boolean;
 }): ReactElement | null {
-  const member = builtinPlugins.member(skill);
-  if (skill.pluginId && !member) {
+  const first = !("path" in skill);
+  const member = first ? undefined : builtinPlugins.member(skill);
+  if (!first && skill.pluginId && !member) {
     return showOwner ? <span className="skill-scope-badge">由插件管理</span> : null;
   }
-  const label = member?.title ?? skill.name;
+  const label = first ? skill.id : member?.title ?? skill.name;
+  const enabled = !first && skill.enabled;
+  const disabled = skills.busy || (first && !skills.loadedSkills);
   return <button type="button" className="skill-enable-switch" role="switch" aria-label={label + " 启用状态"}
-    title={skill.enabled ? "关闭技能" : "启用技能"} aria-checked={skill.enabled} aria-disabled={skills.busy}
-    onClick={() => { if (!skills.busy) void skills.toggle(skill); }}><span /></button>;
+    title={enabled ? "关闭技能" : "启用技能"} aria-checked={enabled} aria-disabled={disabled}
+    onClick={() => { if (!disabled) void skills.toggle(skill); }}><span /></button>;
 }
 
 function SkillCard({ row, skills, codexHome, onOpen }: Props & { row: Row }): ReactElement {
   const { skill, builtin, info: { title, description, Icon } } = row;
   const update = builtin && skill ? skills.updates[builtin.id] : undefined;
+  const target = skill ?? builtin;
   const scope = skill && !skill.pluginId && scopeLabels[skill.scope];
   const summary = <>
     <span className="skill-management-icon"><Icon aria-hidden="true" /></span>
@@ -77,12 +81,10 @@ function SkillCard({ row, skills, codexHome, onOpen }: Props & { row: Row }): Re
         {skills.updated === row.id && update?.state === "current" && <span role="status" className="skill-scope-badge">已更新</span>}
         {update && builtin && <SkillUpdateAction title={builtin.title} installedTitle={title} update={update}
           busy={skills.busy} onUpdate={() => void skills.updateBuiltin(builtin.id, update)} />}
-        {localFolder(skill, codexHome) && <CompactIconButton className="skill-management-remove" icon={<Trash2 aria-hidden="true" />}
+        {!builtin && localFolder(skill, codexHome) && <CompactIconButton className="skill-management-remove" icon={<Trash2 aria-hidden="true" />}
           label={"卸载" + title} title={"卸载" + title + "（可恢复）"} disabled={skills.busy} onClick={() => void skills.uninstall(skill)} />}
-        <SkillSwitch skill={skill} skills={skills} showOwner />
       </>}
-      {!skill && builtin && <button type="button" className="skill-management-install" aria-label={"安装" + title}
-        disabled={skills.busy} onClick={() => void skills.installBuiltin(builtin.command)}><Plus aria-hidden="true" />安装</button>}
+      {target && <SkillSwitch skill={target} skills={skills} showOwner />}
     </div>
   </article>;
 }

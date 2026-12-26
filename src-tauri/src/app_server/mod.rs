@@ -140,6 +140,7 @@ pub fn app_server_start(
     let executable = resolve_codex_executable()?;
     let codex_home = resolve_codex_home(&app)?;
     let previous_homes = crate::codex_home::previous_homes(&codex_home)?;
+    crate::builtin_skills::refresh_builtins(&app, &codex_home);
     let personal_plugins = crate::plugin_packages::installed(&codex_home);
     let catalog_path = if multi {
         crate::catalog::combined_catalog(&codex_home, &executable, &settings.channels)?

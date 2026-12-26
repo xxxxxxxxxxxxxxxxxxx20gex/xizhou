@@ -3,8 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { errorMessage } from "../../shared/errors";
-import type { CatalogSource } from "./CatalogTabs";
-import { builtins, classifySkills, type Builtin } from "./skillCatalog";
+import { classifySkills, type Builtin } from "./skillCatalog";
 import type { SkillUpdate } from "./SkillUpdateAction";
 
 export interface SkillManagementOptions {
@@ -68,35 +67,29 @@ export function useManagedSkills(
     }
   }
 
-  function toggle(skill: SkillMetadata) {
+  function toggle(target: SkillMetadata | Builtin) {
     return run(async () => {
-      const enabled = await setEnabled(skill.path, !skill.enabled);
-      setSkills(items => items?.map(item => item.path === skill.path ? { ...item, enabled } : item));
-      if (enabled === skill.enabled) setError("配置已保存，但有效状态受上层策略限制。");
+      const first = !("path" in target);
+      const path = first
+        ? await invoke<string>("prepare_builtin_skill", { name: target.id, codexHome })
+        : target.path;
+      const next = first || !target.enabled;
+      try {
+        const enabled = await setEnabled(path, next);
+        setSkills(items => items?.map(item => item.path === path ? { ...item, enabled } : item));
+        if (enabled !== next) setError("配置已保存，但有效状态受上层策略限制。");
+      } finally {
+        if (first) onChanged();
+      }
     });
   }
 
-  function importLocal(onImported: (source: CatalogSource) => void) {
+  function importLocal(onImported: () => void) {
     return run(async () => {
       const selected = await open({ directory: true, multiple: false, title: "选择包含 SKILL.md 的 Skill 目录" });
       if (typeof selected !== "string") return;
       await invoke("install_local_skill", { source: selected });
-      // The installer keeps the folder name, which can match an uninstalled bundled skill.
-      const folder = selected.split(/[\\/]/).filter(Boolean).pop()?.toLowerCase();
-      onImported(builtins.some(item => item.id === folder) ? "系统内置" : "个人");
-      onChanged();
-    });
-  }
-
-  function installBuiltin(command: Builtin["command"]) {
-    setUpdated("");
-    return run(async () => {
-      const path = await invoke<string>(command);
-      try {
-        if (await setEnabled(path, false)) setError("技能已安装，但有效状态仍为启用，请检查上层配置。");
-      } catch (value) {
-        setError(`技能已安装，但默认关闭失败，请检查开关状态：${errorMessage(value)}`);
-      }
+      onImported();
       onChanged();
     });
   }
@@ -127,7 +120,7 @@ export function useManagedSkills(
   return {
     ...catalog, loadedSkills, loadError, selectedSkill, setSelectedPath,
     updates, checkError, updated, busy, error, clearError: () => setError(""),
-    toggle, importLocal, installBuiltin, updateBuiltin, uninstall,
+    toggle, importLocal, updateBuiltin, uninstall,
   };
 }
 

@@ -31,6 +31,9 @@ fn owned_skill(root: &Path, skill_path: &Path) -> Result<PathBuf, String> {
     if resolved.parent() != Some(root.as_path()) || resolved.file_name().is_none_or(|s| s.to_string_lossy().starts_with('.')) {
         return Err("只能卸载栖舟用户技能目录中的独立技能，不能卸载项目、系统或插件技能".into());
     }
+    if crate::builtin_skills::reserved(&resolved.file_name().unwrap().to_string_lossy()) {
+        return Err("内置技能可关闭，不能卸载".into());
+    }
     Ok(resolved)
 }
 
@@ -73,6 +76,7 @@ pub fn install_local_skill(app: AppHandle, source: PathBuf) -> Result<(), String
     plain_directory(&source)?;
     if !source.join("SKILL.md").is_file() { return Err("所选目录缺少 SKILL.md".into()); }
     let name = source.file_name().and_then(|s| s.to_str()).ok_or("技能目录名称无效")?;
+    if crate::builtin_skills::reserved(name) { return Err("该目录名由内置技能使用，请改名后导入".into()); }
     if name.starts_with('.') { return Err("不能安装隐藏目录或系统技能目录".into()); }
     let home = crate::codex_home::resolve_codex_home(&app)?;
     let root = home.join("skills");
@@ -111,8 +115,9 @@ mod tests {
     fn ownership_requires_direct_non_system_child() {
         let temporary = std::env::temp_dir().join(format!("cs-skill-test-{}", chrono::Utc::now().timestamp_nanos_opt().unwrap()));
         let root = temporary.join("skills");
-        for child in ["demo", ".system", "nested/demo"] { fs::create_dir_all(root.join(child)).unwrap(); }
+        for child in ["demo", "AMAP", ".system", "nested/demo"] { fs::create_dir_all(root.join(child)).unwrap(); }
         assert!(owned_skill(&root, &root.join("demo/SKILL.md")).is_ok());
+        assert!(owned_skill(&root, &root.join("AMAP/SKILL.md")).is_err());
         assert!(owned_skill(&root, &root.join(".system/SKILL.md")).is_err());
         assert!(owned_skill(&root, &root.join("nested/demo/SKILL.md")).is_err());
         assert!(owned_skill(&root, &temporary.join("SKILL.md")).is_err());

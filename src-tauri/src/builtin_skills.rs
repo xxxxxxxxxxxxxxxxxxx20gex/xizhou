@@ -1,18 +1,35 @@
-use crate::skill_files::{backup_skill, copy_skill, plain_directory, skill_entries};
+use crate::skill_files::{backup_skill, plain_directory, plain_metadata, skill_entries};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use tauri::{AppHandle, Manager};
 
-pub const SKILL_NAME: &str = "image-gen";
-pub const CS_DOCS_SKILL_NAME: &str = "cs-docs";
+// Use the same file list for installed resources and the Debug source fallback.
+type Entries = BTreeMap<PathBuf, bool>;
+static BUILTINS: LazyLock<BTreeMap<String, Entries>> = LazyLock::new(|| {
+    let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    let mut skills = BTreeMap::<String, Entries>::new();
+    for path in config["bundle"]["resources"].as_array().unwrap() {
+        if let Some((name, file)) = path.as_str().unwrap().strip_prefix("../bundled/skills/")
+            .and_then(|path| path.split_once('/')) {
+            let files = skills.entry(name.to_owned()).or_default();
+            let path = Path::new(file);
+            for dir in path.ancestors().skip(1).filter(|dir| !dir.as_os_str().is_empty()) {
+                files.insert(dir.to_owned(), true);
+            }
+            files.insert(path.to_owned(), false);
+        }
+    }
+    skills
+});
 
-const DOC_AUDIT: &str = "project-doc-audit";
-const BUILTINS: &[&str] = &[
-    SKILL_NAME, CS_DOCS_SKILL_NAME, "amap", "project-management-docs", DOC_AUDIT, "local-credential-memory",
-];
+pub(crate) fn reserved(name: &str) -> bool {
+    BUILTINS.keys().any(|id| id.eq_ignore_ascii_case(name))
+}
+
 const BASELINE: &str = ".xizhou-builtin.sha256";
 
 fn resolve_source(resource_root: &Path, skill_name: &str, development_root: Option<&Path>) -> Result<PathBuf, String> {
@@ -59,9 +76,13 @@ pub enum Update {
 
 // Hash relative names and content separately so a rename or empty directory counts as a change.
 fn snapshot(dir: &Path) -> Result<(String, Option<String>), String> {
+    fingerprint(dir, skill_entries(dir)?)
+}
+
+fn fingerprint(dir: &Path, entries: impl IntoIterator<Item = (PathBuf, bool)>) -> Result<(String, Option<String>), String> {
     let mut hash = Sha256::new();
     let mut baseline = None;
-    for (relative, directory) in skill_entries(dir)? {
+    for (relative, directory) in entries {
         let path = dir.join(&relative);
         if relative == Path::new(BASELINE) {
             let value = fs::read_to_string(path).map_err(|e| format!("无法读取安装记录：{e}"))?;
@@ -80,12 +101,20 @@ fn snapshot(dir: &Path) -> Result<(String, Option<String>), String> {
     Ok((format!("{:x}", hash.finalize()), baseline))
 }
 
-fn package_hash(bundled_dir: &Path) -> Result<String, String> {
-    let (bundled, marker) = snapshot(bundled_dir)?;
-    if marker.is_some() || !bundled_dir.join("SKILL.md").is_file() {
-        return Err("随包技能格式无效".into());
+fn package_entries(source: &Path) -> Result<&'static Entries, String> {
+    let name = source.file_name().and_then(|s| s.to_str()).ok_or("技能目录名称无效")?;
+    let entries = BUILTINS.get(name).ok_or("未知的内置技能")?;
+    plain_directory(source)?;
+    for (path, directory) in entries {
+        if plain_metadata(&source.join(path))?.is_dir() != *directory {
+            return Err("内置技能资源格式无效".into());
+        }
     }
-    Ok(bundled)
+    Ok(entries)
+}
+
+fn package_hash(source: &Path) -> Result<String, String> {
+    Ok(fingerprint(source, package_entries(source)?.clone())?.0)
 }
 
 fn check(installed_dir: &Path, bundled: &str) -> Result<Update, String> {
@@ -103,25 +132,31 @@ fn check(installed_dir: &Path, bundled: &str) -> Result<Update, String> {
 fn stage(home: &Path, source: &Path) -> Result<(tempfile::TempDir, String), String> {
     let staging = tempfile::Builder::new().prefix(".skill-").tempdir_in(home).map_err(|e| e.to_string())?;
     let pending = staging.path().join("new");
-    copy_skill(source, &pending)?;
-    let hash = package_hash(&pending)?;
+    fs::create_dir(&pending).map_err(|e| e.to_string())?;
+    for (file, directory) in package_entries(source)? {
+        let target = pending.join(file);
+        if *directory { fs::create_dir(target).map_err(|e| e.to_string())?; }
+        else { fs::copy(source.join(file), target).map_err(|e| format!("复制技能文件失败：{e}"))?; }
+    }
+    let hash = snapshot(&pending)?.0;
     fs::write(pending.join(BASELINE), &hash).map_err(|e| format!("写入技能安装记录失败：{e}"))?;
     Ok((staging, hash))
 }
 
-fn install(app: AppHandle, skill_name: &str, label: &str) -> Result<String, String> {
-    let source = source(&app, skill_name)?;
-    let home = crate::codex_home::resolve_codex_home(&app)?;
-    let root = home.join("skills");
-    fs::create_dir_all(&root).map_err(|error| format!("创建 Skill 目录失败：{error}"))?;
-    plain_directory(&root)?;
-    let destination = root.join(skill_name);
-    if destination.exists() {
-        return Err(format!("{label} Skill 已安装"));
-    }
-    let (staging, _) = stage(&home, &source)?;
-    fs::rename(staging.path().join("new"), &destination).map_err(|error| format!("完成 Skill 安装失败：{error}"))?;
-    Ok(destination.join("SKILL.md").to_string_lossy().into_owned())
+#[tauri::command]
+pub async fn prepare_builtin_skill(app: AppHandle, codex_home: PathBuf, name: String) -> Result<String, String> {
+    if !BUILTINS.contains_key(&name) { return Err("未知的内置技能".into()); }
+    tauri::async_runtime::spawn_blocking(move || {
+        let home = checked_home(&app, &codex_home)?;
+        let root = home.join("skills");
+        fs::create_dir_all(&root).map_err(|error| format!("创建技能目录失败：{error}"))?;
+        plain_directory(&root)?;
+        let destination = root.join(&name);
+        if destination.exists() { return Err("该目录已有技能，请刷新后再试".into()); }
+        let (staging, _) = stage(&home, &source(&app, &name)?)?;
+        fs::rename(staging.path().join("new"), &destination).map_err(|e| format!("准备内置技能失败：{e}"))?;
+        Ok(destination.join("SKILL.md").to_string_lossy().into_owned())
+    }).await.map_err(|e| e.to_string())?
 }
 
 fn checked_home(app: &AppHandle, expected: &Path) -> Result<PathBuf, String> {
@@ -139,7 +174,7 @@ pub async fn builtin_skill_updates(app: AppHandle, codex_home: PathBuf) -> Resul
         let mut updates = BTreeMap::new();
         if !root.try_exists().map_err(|e| e.to_string())? { return Ok(updates); }
         plain_directory(&root)?;
-        for &name in BUILTINS {
+        for name in BUILTINS.keys() {
             let installed = root.join(name);
             if !installed.try_exists().map_err(|e| e.to_string())? { continue; }
             let status = source(&app, name).and_then(|dir| check(&installed, &package_hash(&dir)?))
@@ -174,9 +209,35 @@ fn replace(home: &Path, target: &Path, pending: &Path, bundled: &str, expected: 
     Ok(())
 }
 
+fn refresh_tracked(home: &Path, installed: &Path, source: &Path) -> Result<(), String> {
+    let hash = package_hash(source)?;
+    let baseline = installed.join(BASELINE);
+    if !plain_metadata(&baseline)?.is_file() { return Err("技能安装记录无效".into()); }
+    let previous = fs::read_to_string(baseline).map_err(|e| e.to_string())?;
+    if previous == hash { return Ok(()); }
+    let expected = check(installed, &hash)?;
+    if matches!(expected, Update::Available { .. }) {
+        let (staging, staged) = stage(home, source)?;
+        replace(home, installed, &staging.path().join("new"), &staged, &expected)?;
+    }
+    Ok(())
+}
+
+// Update before Core indexes skills. A broken optional skill must not block other tasks.
+pub fn refresh_builtins(app: &AppHandle, home: &Path) {
+    let root = home.join("skills");
+    if !root.exists() || plain_directory(&root).is_err() { return; }
+    for name in BUILTINS.keys() {
+        let installed = root.join(name);
+        if !installed.join(BASELINE).exists() { continue; }
+        let result = plain_directory(&installed).and_then(|()| refresh_tracked(home, &installed, &source(app, name)?));
+        if let Err(error) = result { eprintln!("内置技能 {name} 更新失败：{error}"); }
+    }
+}
+
 #[tauri::command]
 pub async fn update_builtin_skill(app: AppHandle, codex_home: PathBuf, name: String, expected: Update) -> Result<(), String> {
-    if !BUILTINS.contains(&name.as_str()) { return Err("仅可更新栖舟随包技能".into()); }
+    if !BUILTINS.contains_key(&name) { return Err("仅可更新栖舟随包技能".into()); }
     tauri::async_runtime::spawn_blocking(move || {
         let home = checked_home(&app, &codex_home)?;
         plain_directory(&home.join("skills"))?;
@@ -185,51 +246,22 @@ pub async fn update_builtin_skill(app: AppHandle, codex_home: PathBuf, name: Str
     }).await.map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
-pub fn install_builtin_skill(app: AppHandle) -> Result<String, String> {
-    install(app, SKILL_NAME, "image-gen")
-}
-
-#[tauri::command]
-pub fn install_builtin_cs_docs(app: AppHandle) -> Result<String, String> {
-    install(app, CS_DOCS_SKILL_NAME, "cs-docs")
-}
-
-#[tauri::command]
-pub fn install_builtin_amap(app: AppHandle) -> Result<String, String> {
-    install(app, "amap", "高德地图")
-}
-
-#[tauri::command]
-pub fn install_builtin_project_docs(app: AppHandle) -> Result<String, String> {
-    install(app, "project-management-docs", "项目文档管理")
-}
-
-#[tauri::command]
-pub fn install_builtin_project_doc_audit(app: AppHandle) -> Result<String, String> {
-    install(app, DOC_AUDIT, "项目文档质量治理规范")
-}
-
-#[tauri::command]
-pub fn install_builtin_credentials(app: AppHandle) -> Result<String, String> {
-    install(app, "local-credential-memory", "凭证管理")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn fixture(tracked: bool) -> (tempfile::TempDir, PathBuf, PathBuf) {
         let root = tempfile::tempdir().unwrap();
-        let source = root.path().join("bundle");
+        let source = root.path().join("cs-docs");
         let installed = root.path().join("skills/amap");
         fs::create_dir_all(installed.join("scripts")).unwrap();
         fs::write(installed.join("SKILL.md"), "old").unwrap();
         fs::write(installed.join("scripts/old.py"), "old").unwrap();
         if tracked {
-            fs::write(installed.join(BASELINE), package_hash(&installed).unwrap()).unwrap();
+            fs::write(installed.join(BASELINE), snapshot(&installed).unwrap().0).unwrap();
         }
-        fs::create_dir(&source).unwrap();
+        fs::create_dir_all(source.join("agents")).unwrap();
+        fs::write(source.join("agents/openai.yaml"), "test").unwrap();
         fs::write(source.join("SKILL.md"), "new").unwrap();
         (root, source, installed)
     }
@@ -308,20 +340,38 @@ mod tests {
     }
 
     #[test]
-    fn packaged_skills_install_without_development_source() {
+    fn packaged_skills_use_only_the_manifest_and_preserve_local_edits() {
         let root = tempfile::tempdir().unwrap();
-        for &name in BUILTINS {
+        assert_eq!(BUILTINS.len(), 6);
+        for name in BUILTINS.keys() {
             let packaged = root.path().join("_up_/bundled/skills").join(name);
-            fs::create_dir_all(packaged.join("scripts")).unwrap();
-            fs::write(packaged.join("SKILL.md"), "packaged skill").unwrap();
-            fs::write(packaged.join("scripts/helper.py"), "helper").unwrap();
+            let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../bundled/skills").join(name);
+            fs::create_dir_all(&packaged).unwrap();
+            for (path, directory) in package_entries(&src).unwrap() {
+                if *directory { fs::create_dir(packaged.join(path)).unwrap(); }
+                else { fs::copy(src.join(path), packaged.join(path)).unwrap(); }
+            }
             let source = resolve_source(root.path(), name, None).unwrap();
-            assert_eq!(source, packaged);
+            let expected = package_hash(&source).unwrap();
+            fs::write(source.join(".env.local"), "private fixture").unwrap();
             let (staged, hash) = stage(root.path(), &source).unwrap();
             let installed = staged.path().join("new");
+            assert_eq!(hash, expected);
             assert_eq!(check(&installed, &hash).unwrap(), Update::Current);
-            assert_eq!(fs::read_to_string(installed.join("scripts/helper.py")).unwrap(), "helper");
+            assert!(!installed.join(".env.local").exists());
         }
+    }
+
+    #[test]
+    fn startup_refresh_only_replaces_untouched_tracked_copies() {
+        let (root, source, installed) = fixture(true);
+        refresh_tracked(root.path(), &installed, &source).unwrap();
+        assert_eq!(check(&installed, &package_hash(&source).unwrap()).unwrap(), Update::Current);
+        fs::write(installed.join("SKILL.md"), "local").unwrap();
+        fs::write(source.join("SKILL.md"), "next").unwrap();
+        refresh_tracked(root.path(), &installed, &source).unwrap();
+        assert_eq!(fs::read_to_string(installed.join("SKILL.md")).unwrap(), "local");
+        assert_eq!(fs::read_dir(root.path().join("uninstalled-skills")).unwrap().count(), 1);
     }
 
     #[test]
