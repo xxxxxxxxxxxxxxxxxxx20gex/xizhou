@@ -4,7 +4,7 @@ import type { Model } from "../../generated/app-server/v2/Model";
 import { errorMessage } from "../../shared/errors";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import { modelPreferences } from "./modelPreferences";
-import { effortLabel, ReasoningEffort } from "./ReasoningEffort";
+import { effortLabel, ReasoningEffort, type EffortHandle } from "./ReasoningEffort";
 import type { ModelSettings, ProviderSettings } from "./types";
 
 interface Props {
@@ -23,8 +23,9 @@ export function EffortPicker({ model, settings, disabled, busy, loadMetadata, on
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const root = useDismissiblePopover<HTMLDivElement>({ open, onClose: () => { if (!saving) setOpen(false); } });
-  const restoreFocus = useRef(false);
+  const control = useRef<EffortHandle>(null);
+  const root = useDismissiblePopover<HTMLDivElement>({ open, onClose: dismiss });
+  const restoreFocus = useRef<HTMLElement | null>(null);
   const { originalId: id, protocol, provider, channelId } = model.route!;
   const native = protocol === "responses";
   const channel = settings.channels.find(item => item.id === channelId);
@@ -43,18 +44,31 @@ export function EffortPicker({ model, settings, disabled, busy, loadMetadata, on
   }, [open, native, meta, provider, id, loadMetadata]);
 
   useEffect(() => {
-    if (!open && restoreFocus.current) {
-      restoreFocus.current = false;
-      trigger.current?.focus({ preventScroll: true });
+    if (open && (loading || saving)) return;
+    const target = restoreFocus.current ?? (open ? root.current?.querySelector("input") : null);
+    restoreFocus.current = null;
+    if (target?.isConnected && (document.activeElement === document.body || root.current?.contains(document.activeElement))) {
+      target.focus({ preventScroll: true });
     }
-    if (open && !loading && !saving) root.current?.querySelector("input")?.focus({ preventScroll: true });
   }, [open, root, loading, saving]);
 
   if (!channel || (!native && route?.protocol !== protocol) || (!efforts.length && !open)) return null;
   const blocked = disabled || (!native && busy);
-  async function apply(next: string | null, keyboard: boolean) {
+  function dismiss(reason: "escape" | "outside") {
+    if (saving) return;
+    const pending = reason === "outside" ? control.current?.takePending() : undefined;
+    if (pending === undefined || blocked) setOpen(false);
+    else void apply(pending, "outside");
+  }
+
+  async function apply(next: string | null, source: "keyboard" | "select" | "outside") {
     if (blocked || saving || loading) return;
     if (next !== value || error) {
+      // Inert drops focus during a slow save. Tab may already have moved off the slider.
+      const focused = document.activeElement;
+      if (source === "keyboard" && focused instanceof HTMLElement && root.current?.contains(focused)) {
+        restoreFocus.current = focused;
+      }
       setSaving(true);
       try {
         if (!await onApply(next)) return;
@@ -64,8 +78,8 @@ export function EffortPicker({ model, settings, disabled, busy, loadMetadata, on
         return;
       } finally { setSaving(false); }
     }
-    if (!keyboard) {
-      restoreFocus.current = true;
+    if (source !== "keyboard") {
+      restoreFocus.current = source === "select" ? trigger.current : null;
       setOpen(false);
     }
   }
@@ -74,13 +88,14 @@ export function EffortPicker({ model, settings, disabled, busy, loadMetadata, on
     <button ref={trigger} type="button" className="effort-trigger" aria-haspopup="dialog" aria-expanded={open}
       disabled={blocked || saving} title={!native && busy ? "任务完成后可调整渠道推理强度" : "推理强度"}
       aria-label={`推理强度：${effortLabel(value)}`} onClick={() => {
+        if (open) return dismiss("outside");
         onOpen();
         setError("");
-        setOpen(!open);
+        setOpen(true);
       }}><SlidersHorizontal aria-hidden="true" />{effortLabel(value)}</button>
     {open && <div className="model-picker-popover effort-popup" role="dialog" aria-label={`${id} 推理强度`}>
       <div inert={blocked || saving || loading} aria-busy={saving || loading}>
-        {efforts.length ? <ReasoningEffort levels={efforts} value={value} onChange={apply} deferKeyboard={!native}
+        {efforts.length ? <ReasoningEffort ref={control} levels={efforts} value={value} onChange={apply} deferKeyboard={!native}
           scope={saving ? "正在应用…" : loading ? "正在读取…" : native ? "当前对话" : "渠道共用"} />
           : <span>该型号没有可调档位</span>}
       </div>

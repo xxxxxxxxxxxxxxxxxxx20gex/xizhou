@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useState, type Ref } from "react";
 import "./reasoningEffort.css";
 
 const names: Record<string, string> = {
@@ -10,17 +10,22 @@ export function effortLabel(value: string | null) {
   return value ? names[value] ?? value : "默认";
 }
 
+export interface EffortHandle {
+  takePending: () => string | null | undefined;
+}
+
 interface Props {
+  ref?: Ref<EffortHandle>;
   levels: string[];
   value: string | null;
   scope?: string;
   deferKeyboard?: boolean;
-  onChange: (value: string | null, keyboard: boolean) => void;
+  onChange: (value: string | null, source: "keyboard" | "select") => void;
 }
 
 const adjustmentKeys = new Set(["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Home", "End", "PageUp", "PageDown"]);
 
-export function ReasoningEffort({ levels, value, scope, deferKeyboard, onChange }: Props) {
+export function ReasoningEffort({ ref, levels, value, scope, deferKeyboard, onChange }: Props) {
   const steps = [null, ...levels];
   const [gesture, setGesture] = useState<"pointer" | "keyboard" | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
@@ -28,7 +33,7 @@ export function ReasoningEffort({ levels, value, scope, deferKeyboard, onChange 
 
   const commitKeys = useEffectEvent((position: number) => {
     setPreview(null);
-    onChange(steps[position], true);
+    onChange(steps[position], "keyboard");
   });
 
   // Compatibility routes restart the runtime. Coalesce consecutive key presses.
@@ -43,12 +48,20 @@ export function ReasoningEffort({ levels, value, scope, deferKeyboard, onChange 
     setPreview(null);
   }
 
+  useImperativeHandle(ref, () => ({
+    takePending() {
+      if (gesture || preview === null) return;
+      setPreview(null);
+      return steps[preview];
+    },
+  }));
+
   function finish(input: HTMLInputElement, kind: "pointer" | "keyboard") {
     if (gesture !== kind) return;
     setGesture(null);
     if (kind === "keyboard" && deferKeyboard) return;
     setPreview(null);
-    onChange(steps[input.valueAsNumber], kind === "keyboard");
+    onChange(steps[input.valueAsNumber], kind === "keyboard" ? "keyboard" : "select");
   }
 
   return <div className="effort-control" role="group" aria-label="推理强度">
@@ -68,7 +81,7 @@ export function ReasoningEffort({ levels, value, scope, deferKeyboard, onChange 
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onPointerUp={event => finish(event.currentTarget, "pointer")}
-        onPointerCancel={cancel} onLostPointerCapture={cancel} onBlur={cancel}
+        onPointerCancel={cancel} onLostPointerCapture={cancel} onBlur={() => { if (gesture) cancel(); }}
         onKeyDown={event => {
           if (adjustmentKeys.has(event.key)) setGesture("keyboard");
         }}
@@ -78,12 +91,12 @@ export function ReasoningEffort({ levels, value, scope, deferKeyboard, onChange 
         onChange={event => {
           const next = event.currentTarget.valueAsNumber;
           if (gesture) setPreview(next);
-          else onChange(steps[next], true);
+          else onChange(steps[next], "keyboard");
         }} />
     </div>
     <div className="effort-labels">
       {steps.map((level, i) => <button type="button" key={level ?? "default"} title={level ?? "恢复默认"}
-        aria-pressed={index === i} onClick={() => onChange(level, false)}>{effortLabel(level)}</button>)}
+        aria-pressed={index === i} onPointerDown={cancel} onClick={() => { cancel(); onChange(level, "select"); }}>{effortLabel(level)}</button>)}
     </div>
   </div>;
 }

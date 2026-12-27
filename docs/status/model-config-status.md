@@ -2,7 +2,7 @@
 
 - 模块职责：管理渠道、模型清单、路由身份和回答参数。凭据持久化与补偿见[凭据安全](credentials-status.md)。
 - 当前状态：新对话可选择当前激活渠道已添加的对话模型。主会话独立选择，[临时侧聊](side-chat-status.md)和[插件对话](../plugin-development.md#插件对话)可跟随主对话或独立选模。
-- 最近变更：保存模型设置如需重启执行核心且可能清空临时侧聊，写盘前可取消。
+- 最近变更：兼容快调在方向键松开后保留选择，切走焦点或点击外部不会漏存，Esc 可取消尚未提交的选择。
 - 当前接口：`ProviderChannelsPanel`、`ModelSettingsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence`、`test_channel_connection(baseUrl, channelId, secret, requestId)` 和 `cancel_channel_probe(id)`。
 - 最后更新：2026-12-28
 

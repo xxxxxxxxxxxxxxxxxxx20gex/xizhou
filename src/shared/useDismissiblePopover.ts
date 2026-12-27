@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
 
+type Dismissal = "escape" | "outside";
+
 interface Options {
   open: boolean;
-  onClose: () => void;
+  onClose: (reason: Dismissal) => void;
   returnFocus?: boolean;
   isInside?: (target: Node) => boolean;
 }
@@ -11,7 +13,7 @@ interface Options {
 export function useDismissiblePopover<T extends HTMLElement>({ open, onClose, returnFocus = true, isInside }: Options) {
   const rootRef = useRef<T>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
-  const dismissalReasonRef = useRef<"escape" | "outside" | null>(null);
+  const dismissalReasonRef = useRef<Dismissal | null>(null);
   const onCloseRef = useRef(onClose);
   const isInsideRef = useRef(isInside);
   onCloseRef.current = onClose;
@@ -26,14 +28,14 @@ export function useDismissiblePopover<T extends HTMLElement>({ open, onClose, re
       if (!(target instanceof Node) || rootRef.current?.contains(target) || isInsideRef.current?.(target)
         || (target instanceof Element && target.closest(".explorer-context-menu"))) return;
       dismissalReasonRef.current = "outside";
-      onCloseRef.current();
+      onCloseRef.current("outside");
     }
     function dismissOnEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       if (event.target instanceof Element && event.target.closest(".explorer-context-menu")) return;
       event.preventDefault();
       dismissalReasonRef.current = "escape";
-      onCloseRef.current();
+      onCloseRef.current("escape");
     }
     document.addEventListener("pointerdown", dismissOnOutsidePointer, true);
     document.addEventListener("keydown", dismissOnEscape, true);

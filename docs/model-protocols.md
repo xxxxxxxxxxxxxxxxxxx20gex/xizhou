@@ -55,7 +55,7 @@
 | GLM | 智谱[思考模式](https://docs.bigmodel.cn/cn/guide/capabilities/thinking)中 GLM-5.3、5.4 及 5.3 Flash、FlashX 的 Chat 区分 low、high、max，5.2 用 none、high、max。智谱 [Responses](https://docs.bigmodel.cn/api-reference/response/创建-response) 将 low、medium 映射为 high，将 xhigh 映射为 max。 | 智谱 Responses 仅列 high、max，Messages 使用默认值。百炼 GLM-5.3 三种接口都提供 low、high、max。百炼 GLM-5.2 提供 high、max，Responses 另可选 none。 |
 | 千问 | 百炼 `qwen4-max` 的有效推理档位是 low、high、xhigh，`qwen3.8-max` 和 `qwen3.8-flash` 是 low、medium、xhigh。 | Chat 与 Responses 另可选 none，3.8 的 max-0902、2.4t-a95b、27b 同样支持这两种接口的档位。3.6 Flash 仅在 Chat 开放分档。GLM 和千问均不展示 GPT 的摘要、详细程度或服务层级控件。 |
 
-主输入框仅为本地已知档位的型号提供快调。打开 Responses 快调时按 Provider 读取 Core 元数据，精确命中的空档位列表同样有效。其他原生型号可通过高级设置读取 Core 目录。点选档位或松开滑块生效。原生快调复用待发送的模型选择，保留渠道默认型号。兼容快调合并连续按键，停顿 350 毫秒后只保存最终档位。
+主输入框仅为本地已知档位的型号提供快调。打开 Responses 快调时按 Provider 读取 Core 元数据，精确命中的空档位列表同样有效。其他原生型号可通过高级设置读取 Core 目录。点选档位或松开滑块生效。原生快调复用待发送的模型选择，保留渠道默认型号。兼容快调合并连续按键，松键后停顿 350 毫秒只提交最终档。Tab 保留待提交的选择，点击外部立即提交，Esc 取消尚未提交的选择。
 
 原生 Responses 选「默认」使用该型号在 Core 中的默认强度。`effort: null` 单独发送会沿用旧档，因此[发送适配](../src/features/runtime/sessionInput.ts)在应用默认档时用 `collaborationMode.settings.reasoning_effort: null` 清除覆盖。主会话只在有待应用选择时重置，侧聊按本线程上一档判断。计划发送保留 `plan`，普通续聊无需重复重置。压缩和审查前用 `thread/settings/update` 应用待选参数。
 

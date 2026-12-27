@@ -102,7 +102,12 @@ window.show = (kind) => {
       return React.createElement("div",{className:"composer-actions",style:{position:"fixed",bottom:32,right:90}},
         React.createElement("div",{className:"model-picker-anchor"},
           React.createElement(EffortPicker,{model:createModelDirectory(settings).defaultModel,settings,
-            onOpen:noop,onApply:async value=>{window.changes.push(value);setEffort(value);return true;}})));
+            onOpen:noop,onApply:async value=>{
+              window.changes.push(value);
+              await new Promise(resolve => setTimeout(resolve, 35));
+              setEffort(value);
+              return true;
+            }})));
     }
     root.render(React.createElement(EffortHost));
     return;
@@ -218,7 +223,7 @@ try {
       assert.equal(await slider.getAttribute("aria-valuetext"), "最大");
       assert.deepEqual(await page.evaluate(() => window.changes), []);
       await page.keyboard.up("End");
-      await page.waitForFunction(() => window.changes.length > 0);
+      await page.getByRole("button", {name:"推理强度：最大"}).waitFor();
       assert.deepEqual(await page.evaluate(() => window.changes), ["max"]);
       await page.keyboard.press("Escape");
       await trigger.click();
@@ -236,6 +241,25 @@ try {
       await trigger.click();
       await page.locator(".effort-popup").getByTitle("恢复默认").click();
       assert.deepEqual(await page.evaluate(() => window.changes), ["max","medium",null]);
+      await trigger.click();
+      await slider.press("ArrowRight");
+      await page.keyboard.press("Tab");
+      await page.getByRole("button", {name:"推理强度：低"}).waitFor();
+      assert.deepEqual(await page.evaluate(() => window.changes), ["max","medium",null,"low"], "Tab keeps released keys");
+      assert.equal(await page.evaluate(() => document.activeElement.title), "恢复默认", "saving respects the new focus");
+      await slider.press("ArrowRight");
+      await page.mouse.click(10, 10);
+      await page.locator(".effort-popup").waitFor({ state: "hidden" });
+      assert.deepEqual(await page.evaluate(() => window.changes), ["max","medium",null,"low","medium"], "outside click commits once");
+      await trigger.click();
+      await slider.press("End");
+      await page.keyboard.press("Escape");
+      await trigger.click();
+      assert.equal(await slider.getAttribute("aria-valuetext"), "中");
+      await slider.press("ArrowRight");
+      await page.locator(".effort-popup").getByTitle("low").click();
+      await page.waitForTimeout(400);
+      assert.deepEqual(await page.evaluate(() => window.changes), ["max","medium",null,"low","medium","low"], "Escape cancels and a click supersedes pending keys");
       for (const kind of ["providers", "advanced"]) {
         await page.evaluate((view) => window.show(view), kind);
         await assertSurface(kind, viewport);

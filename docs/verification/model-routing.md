@@ -15,7 +15,7 @@
 | 默认模型列表 | 2026-12-23，`test:channel-layout`、Windows Debug | Chrome 四尺寸双主题对比开合、千项列表翻页和偏好行数变化前后的弹窗与按钮坐标，覆盖方向键、Tab、Esc、外部点击和焦点恢复。WebView2 实测展开、收起、切换模型后，选模、取消和保存按钮位置及尺寸一致。关闭时放弃草稿，未写入真实配置。 |
 | 原生推理强度 | 2026-12-28，[会话用例](../../src/features/runtime/conversationRouting.test.tsx)、[隔离探针](../../tests/scripts/probe-runtime-upgrade.mjs) | 单测覆盖同型号恢复默认、切换型号、显式关闭、计划发送、跟随主会话的侧聊与线程操作。Core 0.177.4 经回环端点分别核对 `turn/start` 和 `thread/settings/update`，从 high 重置后请求使用 `model/list` 给出的默认档。 |
 | 重启前保留侧聊 | 2026-12-28，原位 Debug、[保存测试](../../src/features/models/useProviderSettingsSave.test.tsx) | Windows 实窗收起带草稿的侧聊，改回答详细程度后取消重启。设置文件未变，编辑选择和侧聊草稿保留。单测覆盖其他主会话、空白标签、无需重启、取消后重试与确认继续。未在用户数据上实际执行清空。 |
-| 回答偏好与保存 | 2026-12-28，原位 Debug、Vitest、`test:composer-layout`、`test:channel-layout` | Chrome 四尺寸双主题覆盖输入框八档快调、切换前后按钮位置、点选与恢复默认、多次按键合并、拖动只在松手时提交。高级设置切换型号底栏位置稳定。单测覆盖读取原生元数据、首发强度、默认和关闭的区别、同值跳过、保存失败和重试。WebView2 核对原生档位点选生效、浮层关闭及按钮位置不变，已恢复原档。未发付费推理请求。 |
+| 回答偏好与保存 | 2026-12-28，原位 Debug、Vitest、`test:composer-layout`、`test:channel-layout` | Chrome 四尺寸双主题覆盖输入框八档快调、切换前后按钮位置、点选与恢复默认、多次按键合并、拖动只在松手时提交。兼容快调另验延迟保存时 Tab 焦点、点击外部只提交一次、Esc 取消及改点其他档位。高级设置切换型号底栏位置稳定。单测覆盖读取原生元数据、首发强度、默认和关闭的区别、同值跳过、保存失败和重试。WebView2 核对原生档位点选生效、浮层关闭及按钮位置不变，已恢复原档。未发付费推理请求。 |
 | 首选协议与旧配置 | 2026-12-27，Chrome 四尺寸双主题、原位 Debug | [浏览器场景](../../tests/scripts/check-channel-layout.mjs)核对修改、刷新和保存。Windows 客户端接入仅返回 ID 的 `gpt-6-astra` 和只标 Chat 的 `gpt-6.3-astra`，两者均首选 Responses。将后者改成 Chat，刷新保留选择。`gpt-5.3-codex` 只有固定接口。未保存真实配置或测试实站推理。 |
 | 协议菜单 | 2026-12-27，Chrome、WebView2 | 四尺寸双主题验证展开、选项边界、键鼠交替、Esc 收起、回车提交及底栏位置。窄窗另验靠底展开、外部点击和保留搜索。原位 Debug 在模拟渠道展开 Gemini 并改选 Chat，刷新后保留，取消后配置未变。 |
 
