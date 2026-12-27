@@ -6,7 +6,9 @@ Windows 发布机在本地打包、签名并验签，再把安装器、同名 `.
 
 维护者在已配置分发任务的 Windows 发布机上，用 GitHub CLI 登录具有发布权限的账号。仅构建客户端或手动发布时，看[单独打包与手工恢复](#单独打包与手工恢复)。
 
-同步 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` 的版本。运行 `cargo check --manifest-path src-tauri/Cargo.toml` 后核对 `src-tauri/Cargo.lock`。准备 `docs/releases/vX.Y.Z.md`，核对[随包许可](../licenses/README.md)，通过[质量门禁](../tests/scripts/README.md#日常检查)后将候选提交推送到 `main`，保持工作区干净。
+同步 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` 的版本。运行 `cargo check --manifest-path src-tauri/Cargo.toml` 后核对 `src-tauri/Cargo.lock`。准备 `docs/releases/vX.Y.Z.md`，核对[随包许可](../licenses/README.md)。
+
+发布前将[使用指南](user-guide.md)的适用版本与安装包对齐，核对[首页](../README.md)和[文档地图](README.md)中的正式版链接指向本次标签。通过[质量门禁](../tests/scripts/README.md#日常检查)后将候选提交推送到 `main`，保持工作区干净。发布后首次写入未发布功能时，将 `main` 的指南标为开发版，保留正式版标签入口。
 
 ```powershell
 pnpm release:publish --check     # 可选预检，只读远端并记本地日志

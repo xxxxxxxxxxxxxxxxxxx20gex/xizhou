@@ -35,7 +35,7 @@
 
 1. **安装栖舟**　在 [GitHub Releases](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/latest) 下载 `x64-setup.exe` 结尾的安装包，按向导安装。下载慢时可用[官网备用下载](https://xizhou.doublell.online/#backup)。
 2. <a name="配置-gpt--deepseek"></a>**配置渠道**　打开「设置 → 模型渠道」，编辑已有渠道或点「新增渠道」。选择云驿、OpenAI 或 DeepSeek 预设，也可填写中转站地址。输入自己的 API Key。
-3. **选择模型**　填写密钥后会自动获取模型。若列表未打开，点「获取模型」或「选择模型」。勾选常用模型，用星标指定默认项。点「保存渠道」，回到列表选中渠道左侧的圆圈。没有模型目录时可[手动添加模型 ID](docs/user-guide.md#配置-gpt--deepseek)。
+3. **选择模型**　若列表未打开，点「获取模型」或「选择模型」。勾选常用模型，用星标指定默认项。点「保存渠道」，回到列表选中渠道左侧的圆圈。没有模型目录时可[手动添加模型 ID][channel-guide]。
 4. <a name="创建第一条对话"></a>**打开项目**　按 `Ctrl+N` 新建对话，选择项目文件夹，在输入框下方选择模型和权限。
 
 **第一次建议选「只读」。** 启动时默认「完全访问」，AI 可读写本机文件并联网，无需逐次批准。选好权限后，可以这样问。
@@ -55,7 +55,7 @@
 | [![查看文件变更和海报原图][file-preview]](docs/assets/file-preview.webp) | [![查看桌宠工坊原图][workshop]](docs/assets/workshop.webp) |
 | 选用支持图片的模型。打开截图，点「编辑草图」圈出天空，写下「加几只海鸟，保留落日和小船」。改完打开文件看效果。 | 在工坊拖动节点，让小狗在执行时敲键盘、等你确认时抬头。还可以导入自己的 GIF，或让 AI 编排动作。 |
 
-- **切换模型**　可保存多个[模型渠道](docs/user-guide.md#配置-gpt--deepseek)。新对话从当前渠道选模型，首条消息发出后只显示同协议模型。换协议时新建对话。
+- **切换模型**　可保存多个[模型渠道][channel-guide]。新对话从当前渠道选模型，首条消息发出后只显示同协议模型。换协议时新建对话。
 - **并行处理任务**　切换项目时，原任务继续运行。按 `Ctrl+Alt+S` 打开[只读侧聊](docs/user-guide.md#在同一个项目里继续工作)，讨论细节不会写回主对话。
 - **调用插件与技能**　输入 `@` 搜索文件、文件夹、插件或技能。例如，用 `@办公` 引用栖舟办公，按需选用文档和表格技能。还可通过 [MCP](docs/user-guide.md#mcp-服务器) 连接外部工具。
 
@@ -95,10 +95,11 @@
 
 ## 文档与开发
 
-- [使用指南](docs/user-guide.md)涵盖安装更新、渠道配置、插件管理与数据迁移。[桌宠素材仅供非商用](licenses/MALTESE-NOTICE.txt)。
+- [v0.7.0 正式版使用指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.7.0/docs/user-guide.md) · [开发版使用指南](docs/user-guide.md) · [桌宠素材仅供非商用](licenses/MALTESE-NOTICE.txt)
 - [从源码运行](docs/development.md#从源码运行)介绍 Windows 开发环境和内核准备步骤。仓库不包含 Codex 可执行文件。
 - [内置插件开发](docs/plugin-development.md)说明如何接入自己的工具和界面。[项目文档](docs/README.md)按模块整理了架构图、设计决策和验证方法。
 
+[channel-guide]: https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.7.0/docs/user-guide.md#配置-gpt--deepseek
 [file-preview]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/previews/file-preview.webp
 [workshop]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/previews/workshop.webp
 [workbench]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/diagrams/workbench.svg

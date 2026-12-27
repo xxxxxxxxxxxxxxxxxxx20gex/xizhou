@@ -1,8 +1,8 @@
-# 栖舟使用指南
+# 栖舟使用指南（main 开发版）
+
+使用 Windows 安装包请查阅 [v0.7.0 正式版指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.7.0/docs/user-guide.md) · [v0.7.0 更新说明](releases/v0.7.0.md) · [v0.6.0 使用指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.6.0/docs/user-guide.md)
 
 [安装与更新](#下载-windows-安装包) · [配置模型](#配置-gpt--deepseek) · [开始对话](#创建第一条对话) · [图解示例](#从一张草图到一次改动) · [插件](#管理扩展) · [桌宠](#可选桌宠) · [隐私](#隐私与数据传输) · [数据迁移](#默认路径与隔离)
-
-适用于栖舟 v0.7.0。[查看本版更新](releases/v0.7.0.md) · [v0.6.0 使用指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.6.0/docs/user-guide.md)
 
 ## 快速开始
 

@@ -1,11 +1,11 @@
 # 栖舟文档地图
 
-[使用指南](user-guide.md) · [开发指南](development.md) · [文档维护约定](../AGENTS.md#文档治理)
+[正式版使用指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.7.0/docs/user-guide.md) · [开发版使用指南](user-guide.md) · [开发指南](development.md) · [文档维护约定](../AGENTS.md#文档治理)
 
 ## 从任务开始
 
 - 提交或复查改动：[提交粒度、标题与验证依据](../AGENTS.md#提交与复查) · [分支与发布](../AGENTS.md#分支与发布)。
-- 安装、配置或恢复数据：[快速开始](user-guide.md#快速开始) · [对应版本的安装说明](status/testing-release-status.md#最近发布) · [默认路径与隔离](user-guide.md#默认路径与隔离) · [Windows 安装兼容](../src-tauri/installer/README.md)。
+- 安装、配置或恢复数据：[正式版快速开始](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.7.0/docs/user-guide.md#快速开始) · [对应版本的安装说明](status/testing-release-status.md#最近发布) · [默认路径与隔离](user-guide.md#默认路径与隔离) · [Windows 安装兼容](../src-tauri/installer/README.md)。
 - 换机开发、更新内核或准备发布：[从源码运行](development.md#从源码运行) · [升级内核](development.md#升级内核) · [发布 Windows 安装包](windows-release.md) · [打包隐私检查](windows-release.md#打包隐私检查) · [排查和续发](windows-release.md#排查和续发)。
 - 接手跨模块工作：[项目总状态](status/PROJECT_STATUS.md)。核对某项能力是否已交付时，分开看[全量门禁结果](status/PROJECT_STATUS.md#完整验证基线)、[专项覆盖与限制](status/testing-release-status.md#专项覆盖与边界)和[发布记录](status/testing-release-status.md#最近发布)。
 - 排查会话问题可从[输入与历史编辑](status/timeline-status.md#输入确认与历史编辑)、[定位与已读](status/timeline-status.md#历史读取与定位)、[队列与引导](status/workspace-thread-status.md#排队与引导)、[临时侧聊](status/side-chat-status.md)或[后台提醒](status/ui-shell-status.md#后台任务提醒)进入。复测环境见[对话能力隔离核对](status/testing-release-status.md#对话能力隔离核对)。
