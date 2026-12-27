@@ -89,6 +89,42 @@ describe("channel directory discovery", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
+  it("drops queued automatic work when the window is hidden", async () => {
+    edit();
+    type("fixture");
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    try {
+      document.dispatchEvent(new Event("visibilitychange"));
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await advance(900);
+      expect(invoke).not.toHaveBeenCalled();
+    } finally {
+      hidden.mockRestore();
+    }
+  });
+
+  it.each(["back", "close", "save"])("cancels the pending supplement on %s", async mode => {
+    let finish!: (value: ReturnType<typeof report>) => void;
+    vi.mocked(invoke).mockImplementationOnce((_, args) => {
+      (args as { onPrimary: IpcChannel<DiscoveredModel[]> }).onPrimary.onmessage([first]);
+      return new Promise(resolve => { finish = resolve; });
+    });
+    edit();
+    type("fixture");
+    await advance(900);
+    if (mode === "back") click("返回编辑");
+    if (mode === "close") cleanup();
+    if (mode === "save") {
+      fireEvent.click(screen.getByLabelText("first"));
+      click("保存渠道");
+    }
+    await act(async () => finish(report([first, second])));
+    expect(invoke).toHaveBeenCalledTimes(2);
+    expect(invoke).toHaveBeenLastCalledWith("cancel_channel_probe", { id: 1 });
+    expect(screen.queryByLabelText("second")).toBeNull();
+  });
+
   it("shows a failed automatic request once and allows explicit retry", async () => {
     vi.mocked(invoke).mockRejectedValueOnce(new Error("连接超时"));
     edit();
@@ -130,11 +166,12 @@ describe("channel directory discovery", () => {
     expect(screen.queryByLabelText("second")).toBeNull();
     await advance(900);
     await act(async () => finish(report([second])));
-    const current = vi.mocked(invoke).mock.calls[1][1] as { onPrimary: IpcChannel<DiscoveredModel[]> };
+    expect(invoke).toHaveBeenNthCalledWith(2, "cancel_channel_probe", { id: late.id });
+    const current = vi.mocked(invoke).mock.calls[2][1] as { onPrimary: IpcChannel<DiscoveredModel[]> };
     await act(async () => current.onPrimary.onmessage([second]));
     expect(screen.getByLabelText("first")).toBeTruthy();
     expect(screen.queryByLabelText("second")).toBeNull();
-    expect(invoke).toHaveBeenCalledTimes(2);
+    expect(invoke).toHaveBeenCalledTimes(3);
   });
 
   it("shows all models when public metadata reclassifies the last item of the current category", async () => {

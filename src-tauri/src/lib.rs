@@ -40,6 +40,7 @@ pub fn run() {
         .manage(AppServerState::default())
         .manage(plugin_packages::Staging::default())
         .manage(application_update::DownloadState::default())
+        .manage(channel_probe::ProbeState::default())
         .setup(move |app| {
             let window = app.get_webview_window("main").ok_or("主窗口不存在")?;
             #[cfg(windows)]
@@ -84,6 +85,7 @@ pub fn run() {
             codex_home::storage_info,
             codex_home::cleanup_storage,
             channel_probe::test_channel_connection,
+            channel_probe::cancellation::cancel_channel_probe,
             config::load_model_settings,
             config::save_model_settings,
             config::load_personalization_settings,

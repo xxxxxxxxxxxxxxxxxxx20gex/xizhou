@@ -2,13 +2,14 @@
 
 - 模块职责：管理渠道、模型清单、路由身份和回答参数。凭据持久化与补偿见[凭据安全](credentials-status.md)。
 - 当前状态：新对话可选择当前激活渠道已添加的对话模型。主会话独立选择，[临时侧聊](side-chat-status.md)和[插件对话](../plugin-development.md#插件对话)可跟随主对话或独立选模。
-- 最近变更：填写新密钥后自动获取模型，密钥目录先显示，公开目录补充期间可勾选和保存。
-- 当前接口：`ProviderChannelsPanel`、`ModelSettingsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence`、`test_channel_connection(baseUrl, channelId, secret, onPrimary)`。
+- 最近变更：主窗口中止已过期的目录请求，返回编辑时保留同一渠道的首批结果。
+- 当前接口：`ProviderChannelsPanel`、`ModelSettingsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence`、`test_channel_connection(baseUrl, channelId, secret, onPrimary)` 和 `cancel_channel_probe(id)`。
 - 最后更新：2026-12-27
 
 ## 目录与参数
 
-- [渠道编辑](../../src/features/models/ProviderChannelsPanel.tsx)粘贴密钥后等 120 毫秒，键入停顿 700 毫秒后获取。回车或点击「获取模型」立即执行并取消排队的请求。打开已有渠道不自动请求。
+- [渠道编辑](../../src/features/models/ProviderChannelsPanel.tsx)粘贴密钥后等 120 毫秒，键入停顿 700 毫秒后获取。回车或点击「获取模型」立即执行并取消排队的请求。打开已有渠道不自动请求。窗口隐藏时取消排队的自动获取，恢复后不补发。
+- 主窗口只有一个渠道编辑器。更换密钥或地址、返回、保存和退出编辑都会用 `onPrimary.id` [取消在途请求](../../src-tauri/src/channel_probe/cancellation.rs)。新请求替换旧请求，迟到的取消和结果不会影响新请求。
 - [目录获取](../../src-tauri/src/channel_probe.rs)复用 HTTP 连接池，鉴权仅随当前请求发送。默认向渠道根地址下的 `/models` 发送 Bearer。已识别的原生地址优先使用对应目录。标准接口不兼容时，可按顺序尝试同站 Claude 和 Gemini 目录。遇限流即停，仅本机允许 HTTP，不跟随重定向。总时限 20 秒，单次目录最多 10 页、4 MiB、1000 项。
 - [解析](../../src-tauri/src/channel_probe/directory.rs)读取 `data[].id`、`models[].slug` 或 `models[].name`。百炼不限定用途，分页读取 `output.models[].model`，保留厂商字段。含 `supported_endpoint_types` 时，先用 `onPrimary` 返回密钥目录，再用无凭据请求补充同站同前缀的 `/api/pricing`，最多额外占用剩余时限中的 4 秒。按大小写敏感的 ID 合并。仅公开项保留 `publicOnly`，补充失败保留密钥目录，不做计费试探。
 - [用途分类](../../src-tauri/src/channel_probe/category.rs)依次参考类型与输出模态、能力与标签、专用接口、已知型号和对话协议。声明对话能力时，单独的图片、视频或音频标签也可能描述输入。明确的媒体生成用途仍按专用模型处理。每个 ID 只计入一个类别，用途字段 `category` 只供目录展示。`toolOnly` 控制非对话项禁选，无法辨认的别名归入「其他」并保留原有选择能力。公开目录补充的规则见[协议依据](../model-protocols.md#一个模型支持多种接口时)。
@@ -26,7 +27,7 @@
 - 恢复时取内核权威模型，缺失时读取线程模型。结合 `thread.modelProvider` 确认原站和协议。原生绑定的渠道不可用时需恢复原渠道或新建。旧版无渠道标识的历史仅在所有匹配项协议一致时允许手动选择目的地。
 - 主会话首轮发送前可跨协议选择，发送后按协议过滤。键盘操作和暂存校验使用同一限制。侧聊按[历史来源](side-chat-status.md)判断。高级设置仅编辑当前激活渠道，从其他渠道或兼容接口进入时显示该渠道默认模型，保存时指定新对话默认，独立插件请求可以跨协议选模。
 - [会话选择](../../src/features/runtime/useConversationModel.ts)在提交前暂存，最多 64 份，超限移除最早的未提交选择。下次手动发送生效。仅当兼容或旧路由会话可显式换站时，提示历史将发给新渠道。切换激活渠道不会移动已有会话。
-- 多渠道、移除渠道或替换地址后，`routed` 保持开启。旧单站 ID 在多站目录中可确定协议时需重选渠道，无法确定时须恢复原模型或新建。修改地址清空目录和密钥草稿，保留原地址时可更换密钥。修改连接或退出编辑会作废在途目录请求。
+- 多渠道、移除渠道或替换地址后，`routed` 保持开启。旧单站 ID 在多站目录中可确定协议时需重选渠道，无法确定时须恢复原模型或新建。修改地址清空目录和密钥草稿，保留原地址时可更换密钥。
 - [保存](../../src/features/models/useProviderSettingsSave.ts)拒绝并发写入，后端检查预期快照。持久化失败保留草稿，已保存但重启失败时用已落盘的配置重试同步。无可用密钥时停止内核。
 - [重启判断](../../src/features/models/gatewayModels.ts)取决于渠道增删、身份、厂商、地址、密钥、目录种类、回答详细程度和兼容组件路由。涉及这些变化时，等任务结束再保存。只切换激活渠道、重命名渠道或在已有网关清单中改默认项时，无需重启。
 - 增删模型 ID 只有在单渠道、`routed` 未开启且改动前后所有模型都只走 Responses 时才免重启。启用渠道标识后，厂商默认目录（`vendorDefault`）的默认模型 ID 也参与路由，改动需重启。

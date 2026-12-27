@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useRef, useState, type Ref } from "react";
 import { Channel as IpcChannel, invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { AlertTriangle, Check, ExternalLink, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
@@ -74,13 +74,24 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   const [busy, setBusy] = useState(false);
   const [probe, setProbe] = useState<ChannelProbe | null>(null);
   const [probing, setProbing] = useState<"auto" | "manual" | null>(null);
-  const probeRequest = useRef(0);
+  const probeRequest = useRef<IpcChannel<DiscoveredModel[]> | null>(null);
   const probeTimer = useRef<number | undefined>(undefined);
 
-  useEffect(() => () => {
+  const cancelProbe = useCallback(() => {
     window.clearTimeout(probeTimer.current);
-    probeRequest.current++;
+    const request = probeRequest.current;
+    probeRequest.current = null;
+    if (request) void invoke("cancel_channel_probe", { id: request.id })
+      .catch(() => console.warn("模型目录请求取消失败"));
   }, []);
+  useEffect(() => {
+    const hide = () => { if (document.hidden) window.clearTimeout(probeTimer.current); };
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      cancelProbe();
+    };
+  }, [cancelProbe]);
 
   const current = activeChannel(settings);
   const existing = settings.channels.find(channel => channel.id === draft?.id) ?? null;
@@ -106,8 +117,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   }
 
   function resetProbe() {
-    window.clearTimeout(probeTimer.current);
-    probeRequest.current++;
+    cancelProbe();
     setProbing(null);
     setProbe(null);
   }
@@ -159,7 +169,9 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     resetProbe();
     if (draft.directory) setDraft({ ...draft, directory: undefined });
     if (!value.trim() || !draft.baseUrl.trim() || !isTauri()) return;
-    probeTimer.current = window.setTimeout(() => void testConnection(value), pasted ? 120 : 700);
+    probeTimer.current = window.setTimeout(() => {
+      if (!document.hidden) void testConnection(value);
+    }, pasted ? 120 : 700);
   }
 
   function selectModels() {
@@ -181,7 +193,8 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       return;
     }
     setStatus("");
-    const request = ++probeRequest.current;
+    const request = new IpcChannel<DiscoveredModel[]>(receive);
+    probeRequest.current = request;
     setProbing(typedKey ? "auto" : "manual");
     setProbe(null);
     let shown = false;
@@ -202,7 +215,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
         baseUrl,
         channelId: draft.isNew ? null : draft.id,
         secret: (typedKey ?? apiKey).trim() || null,
-        onPrimary: new IpcChannel<DiscoveredModel[]>(receive),
+        onPrimary: request,
       });
       if (request !== probeRequest.current) return;
       const ok = report.status >= 200 && report.status < 300 && report.modelCount != null;
@@ -214,7 +227,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       if (request === probeRequest.current) setProbe({ ok: false, message: errorMessage(error) });
     } finally {
       if (request === probeRequest.current) {
-        probeRequest.current++;
+        probeRequest.current = null;
         setProbing(null);
       }
     }

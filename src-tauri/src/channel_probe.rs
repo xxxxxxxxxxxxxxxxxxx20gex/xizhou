@@ -5,7 +5,9 @@ use crate::config::{
     gateway::{self, Protocol},
     key_for_destination,
 };
+pub use cancellation::ProbeState;
 use directory::{Directory, DiscoveredModel};
+pub(crate) mod cancellation;
 mod category;
 mod directory;
 #[cfg(test)]
@@ -99,20 +101,29 @@ pub(crate) fn install_crypto_provider() {
 #[tauri::command]
 pub async fn test_channel_connection(
     app: tauri::AppHandle,
+    webview: tauri::Webview,
+    state: tauri::State<'_, ProbeState>,
     base_url: String,
     channel_id: Option<String>,
     secret: Option<String>,
     on_primary: tauri::ipc::Channel<Vec<DiscoveredModel>>,
 ) -> Result<ChannelProbeReport, String> {
-    let api_key = resolve_secret(secret, || {
-        let id = channel_id.as_deref().ok_or("请先填写 API Key")?;
-        key_for_destination(&app, id, &base_url)
-    })?;
-    discover(&base_url, &api_key, |models| {
-        // The command result still carries the full directory if the preview cannot be delivered.
-        let _ = on_primary.send(models.to_vec());
-    })
-    .await
+    if webview.label() != "main" {
+        return Err("只能从主窗口获取模型".into());
+    }
+    state
+        .run(on_primary.id(), async {
+            let api_key = resolve_secret(secret, || {
+                let id = channel_id.as_deref().ok_or("请先填写 API Key")?;
+                key_for_destination(&app, id, &base_url)
+            })?;
+            discover(&base_url, &api_key, |models| {
+                // The final report also carries these models if the preview cannot be delivered.
+                let _ = on_primary.send(models.to_vec());
+            })
+            .await
+        })
+        .await
 }
 
 // The catalog endpoint and the inference protocol are separate contracts.
