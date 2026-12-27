@@ -414,12 +414,21 @@ describe("agentSessionReducer", () => {
       modelContextWindow: 128_000,
     };
 
-    const state = agentSessionReducer(initialAgentSessionState, {
+    const request = Symbol();
+    const opened = agentSessionReducer(initialAgentSessionState, { type: "loadThread", thread: thread(), summaryRequest: request });
+    const state = agentSessionReducer(opened, {
       type: "tokenUsageUpdated",
       notification: { threadId: "thread-1", turnId: "turn-1", tokenUsage },
     });
 
     expect(state.tokenUsage).toEqual(tokenUsage);
+    const late = agentSessionReducer(state, {
+      type: "savedThreadSummary", request, summary: { permission: "read", tokenUsage: {
+        last: { totalTokens: 99_000 }, total: { totalTokens: 150_000 }, modelContextWindow: 128_000,
+      } },
+    });
+    expect(late.tokenUsage).toBe(tokenUsage);
+    expect(late.savedPermission).toBe("read");
   });
 
   it("keeps only the latest 200 turns with their original file changes", () => {
@@ -619,8 +628,11 @@ describe("agentSessionReducer", () => {
   });
 
   it("keeps saved access separate from active permissions and ignores late hints", () => {
-    const loaded = agentSessionReducer(initialAgentSessionState, { type: "loadThread", thread: thread() });
-    const saved = { type: "savedPermission", threadId: "thread-1", mode: "full" } as const;
+    const request = Symbol();
+    const loaded = agentSessionReducer(initialAgentSessionState, { type: "loadThread", thread: thread(), summaryRequest: request });
+    const saved = { type: "savedThreadSummary", request, summary: { permission: "full", tokenUsage: {
+      last: { totalTokens: 8 }, total: { totalTokens: 40 }, modelContextWindow: null,
+    } } } as const;
     const preview = agentSessionReducer(loaded, saved);
     expect(preview.savedPermission).toBe("full");
     expect(preview.threadSettings).toBeNull();
@@ -631,7 +643,12 @@ describe("agentSessionReducer", () => {
     expect(agentSessionReducer(activated, saved)).toBe(activated);
     const next = agentSessionReducer(preview, { type: "loadThread", thread: createThread("other") });
     expect(next.savedPermission).toBeUndefined();
+    expect(next.tokenUsage).toBeNull();
     expect(agentSessionReducer(next, saved)).toBe(next);
+    const reopened = agentSessionReducer(next, { type: "loadThread", thread: thread(), summaryRequest: Symbol() });
+    expect(agentSessionReducer(reopened, saved)).toBe(reopened);
+    const reverted = agentSessionReducer(loaded, { type: "loadThread", thread: thread() });
+    expect(agentSessionReducer(reverted, saved)).toBe(reverted);
   });
 
   it("updates authoritative settings and goals only for the loaded thread", () => {

@@ -79,7 +79,7 @@ pub fn run() {
             app_server::prepare_model_bridge,
             app_server::app_server_stop,
             app_server::thread_title::generate_thread_title,
-            app_server::saved_permission::read_saved_thread_permission,
+            app_server::saved_thread::read_saved_thread_summary,
             attachments::save_pasted_image,
             codex_home::set_codex_home,
             codex_home::storage_info,

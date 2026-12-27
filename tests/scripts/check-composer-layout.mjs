@@ -79,6 +79,11 @@ try {
         supportedReasoningEfforts:["low","medium","high","xhigh","max","ultra","persistent"].map(reasoningEffort=>({reasoningEffort}))}];
       return React.createElement(EffortPicker,{model,settings,loadMetadata,onOpen:()=>{},onApply:async next=>setEffort(next)});
     }
+    function ContextMeter() {
+      const [usage,setUsage]=React.useState(null);
+      window.setUsage=setUsage;
+      return React.createElement(ContextUsageControl,{usage,running:true,onCompact:async()=>{}});
+    }
     function Fixture() { const [editing,onEditing]=React.useState(null); const inputRef=React.useRef(null); const [path,setPath]=React.useState(null); window.setProjectPath=setPath; return React.createElement("div",{className:"fixture-center"},React.createElement("div",{className:"composer-wrap"},
       React.createElement(WorkspaceSelector,{path,disabled:false,onChange:setPath,onError:()=>{}}),
       React.createElement(RuntimeNoticeBanner,{store,onShowStatus:()=>{}}),
@@ -93,7 +98,7 @@ try {
           React.createElement("div",{className:"composer-tools"},
             React.createElement(ComposerAddMenu,{hasThread:true,running:true,onSelectPaths:()=>{},onCommand:()=>{},onError:()=>{},onOpen:()=>{}}),
             React.createElement(PermissionModeSelector,{loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:"workspace",reviewer:"user",onChange:()=>{},onReviewerChange:()=>{}}),
-            React.createElement(ContextUsageControl,{usage:{last:{totalTokens:12000},total:{totalTokens:85000},modelContextWindow:100000},running:true,onCompact:async()=>{}})),
+            React.createElement(ContextMeter)),
           React.createElement("div",{className:"composer-actions"},
             React.createElement("div",{className:"model-picker-anchor"},React.createElement("button",{className:"model-button"},React.createElement("span",null,"gpt-6.3-astra"),"⌄"),React.createElement(Efforts)),
             React.createElement(TaskControls)))))); }
@@ -199,7 +204,14 @@ try {
       await draft.fill('');
       assert.equal(await draft.evaluate(el => el.clientHeight), 64);
       const usage = page.locator('.context-usage');
+      await page.evaluate(()=>window.setUsage(null));
+      await page.getByRole('button',{name:/暂无用量记录/}).waitFor();
+      assert.equal(await usage.innerText(),'—');
+      const beforeUsage = await composer.boundingBox();
+      await page.evaluate(()=>window.setUsage({last:{totalTokens:12000},total:{totalTokens:85000},modelContextWindow:100000}));
+      await page.getByRole('button',{name:/12,000 \/ 100,000 tokens/}).waitFor();
       assert.equal(await usage.innerText(),'12%');
+      assert.deepEqual(await composer.boundingBox(),beforeUsage);
       await usage.hover();
       await page.getByRole('tooltip').filter({hasText:'85,000'}).waitFor({timeout:2000});
     }

@@ -2,9 +2,9 @@
 
 - 模块职责：管理项目目录、历史列表、主会话生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
-- 最近变更：精简新会话的宿主说明，保留客户端与模型身份边界，明确本地文件和目录使用绝对路径链接。
-- 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
-- 最后更新：2026-12-26
+- 最近变更：重启后打开历史会话可恢复上次上下文占用、窗口大小与会话累计用量，不增加订阅或模型请求。
+- 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`read_saved_thread_summary`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
+- 最后更新：2026-12-28
 
 ## 目录与历史
 
@@ -25,9 +25,10 @@
 
 - 打开时核对目标 ID、主会话来源和通知跳转的可见范围，失败保留原会话、草稿和阅读位置。切换成功后在后台退订上一空闲会话，切回时只等待目标自己的退订。退订和队列同步失败单独记录。
 - [历史行](../../src/features/threads/ThreadHistoryList.tsx)立即标记 `aria-busy`，切换期间拦截重复打开和排序，保留手形指针与键盘焦点。超过 200 ms 才在原操作区显示「打开中」，完成或失败时取消提示。
-- 打开未加载的历史时并行读取本地消息与[上次保存的权限标识](approvals-status.md)，正文不等待标识。打开权限菜单、访问会话 MCP 或继续执行时才[恢复订阅](../../src/features/runtime/useThreadSubscriptions.ts)。运行中或已订阅的会话保持同步。
+- 打开未加载的历史时，正文和[本地摘要](../../src-tauri/src/app_server/saved_thread.rs)并行读取。摘要按会话 ID 查询当前数据目录的索引，提供[上次保存的权限标识](approvals-status.md)和上下文用量。正文不等待摘要，也不因其缺失而中断。打开权限菜单、访问会话 MCP 或继续执行时才[恢复订阅](../../src/features/runtime/useThreadSubscriptions.ts)。运行中或已订阅的会话保持同步。
 - [打开会话](../../src/features/runtime/useThreadController.ts)时，对未订阅且未运行的目标用 `thread/read(includeTurns: false)` 取最新状态。若为 `notLoaded`，直接按[存储格式读取最近 16 轮](timeline-status.md)，队列和目标按 ID 读取。检查耗时时先区分读取元数据、分页和界面绘制。纯阅读不应触发 `thread/resume`。
 - 已加载的会话用 `thread/resume` 同步权限和 `initialTurnsPage`。从阅读转到执行时只恢复元数据和权限，同一会话的并发操作共用一次请求，不替换历史页和待确认消息。切走后释放迟到的空闲订阅，重置时丢弃旧连接结果。普通分叉仍用 `thread/fork(lastTurnId, excludeTurns: true)` 再分页读取，不能假定[后台迁移](../decisions/ADR-005-native-history-migration.md)已经完成。
+- [上下文用量](../../src-tauri/src/app_server/saved_thread/usage.rs)取当前会话文件中最近的有效 `token_count.info`。从末尾 16 KiB 起分块回读，最多 2 MiB，遇到压缩或回滚边界即停止。只返回当前、累计和窗口三个数值。若记录超出范围或分叉仅引用父历史，等待内核下次上报。已加载会话缺实时数据时也可补读。切换、重开或回退会废弃旧查询，当前回合的实时用量优先。
 - 活动目标在回合之间保留订阅，结束后再释放后台空闲会话。恢复时先收到完成事件也不提前退订。退订失败保留订阅记录，日志不含会话正文或服务端原始错误。
 - [实时回合](../../src/features/runtime/liveTurns.ts)为最近 12 个主会话各保留一轮增量，恢复时与回执按 ID 合并。进程重置后清空，不据磁盘未完成标记开放停止或引导。断线时保留草稿并提示重新连接核对。审批只处理[当前展示的请求](approvals-status.md)。
 
@@ -80,6 +81,6 @@
 
 - 已知问题：断线后不能自动恢复任务。大型目录监听、源端分段读取和真实桌面文件定位仍缺完整验收。
 - 下一步：用真实长会话和允许通知的 Windows 环境复查后台切回，另验证大项目文件浏览。
-- 验证证据：2026-12-22，[历史阅读](../../src/features/runtime/threadReading.test.tsx)与[生命周期](../../src/features/runtime/threadLifecycle.test.tsx)覆盖身份不匹配、并发激活、重置、退订和迟到响应。改动订阅或队列时复测[断线与编辑期间出队](testing-release-status.md#对话能力隔离核对)。
+- 验证证据：[本地用量与首屏](../verification/conversation.md#首屏与切换)覆盖冷启动、已加载会话与实时通知优先。2026-12-22，[历史阅读](../../src/features/runtime/threadReading.test.tsx)与[生命周期](../../src/features/runtime/threadLifecycle.test.tsx)覆盖身份不匹配、并发激活、重置、退订和迟到响应。改动订阅或队列时复测[断线与编辑期间出队](testing-release-status.md#对话能力隔离核对)。
 - 2026-12-19，预览回归覆盖中文和四字节字符跨截断点。另见[文件预览](../verification/conversation.md#侧聊与预览)、[已读回执](../verification/conversation.md#历史与阅读)和[目录迁移与排序](../verification/desktop.md#工作目录与会话列表)。
 - 相关决策：[运行数据隔离](../decisions/ADR-002-isolated-runtime-data.md)。

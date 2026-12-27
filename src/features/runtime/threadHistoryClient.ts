@@ -5,15 +5,21 @@ import type { ThreadTurnsListResponse } from "../../generated/app-server/v2/Thre
 import type { AppServerClient } from "./appServerClient";
 import { errorMessage } from "../../shared/errors";
 import { threadPermissions, type PermissionDisplayMode } from "../approvals/permissionModes";
+import type { ContextUsage } from "../threads/contextUsage";
 
 type ListTurns = (params: ThreadTurnsListParams) => Promise<ThreadTurnsListResponse>;
 
-// thread/read omits permissions for unloaded threads. Never resume just to paint the badge.
-export async function readSavedPermission(threadId: string, log: (message: string) => void) {
+export interface SavedThreadSummary {
+  permission: PermissionDisplayMode | null;
+  tokenUsage: ContextUsage | null;
+}
+
+// thread/read doesn't include permissions or usage. Never resume just to paint the toolbar.
+export async function readSavedThreadSummary(threadId: string, log: (message: string) => void) {
   try {
-    return await invoke<PermissionDisplayMode | null>("read_saved_thread_permission", { threadId });
+    return await invoke<SavedThreadSummary | null>("read_saved_thread_summary", { threadId });
   } catch {
-    log("未能读取已保存的会话权限，打开权限菜单时将向内核核对。");
+    log("未能读取已保存的会话权限和上下文用量。");
     return null;
   }
 }

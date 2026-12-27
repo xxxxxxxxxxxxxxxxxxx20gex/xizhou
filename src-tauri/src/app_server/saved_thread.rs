@@ -5,6 +5,15 @@ use serde::Serialize;
 use serde_json::Value;
 use std::{path::Path, time::Duration};
 
+mod usage;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedThreadSummary {
+    permission: Option<SavedPermission>,
+    token_usage: Option<usage::TokenUsage>,
+}
+
 // A label for the last persisted sandbox, never a profile to send to Core.
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -66,33 +75,42 @@ fn scope(policy: &Value, cwd: &str) -> Option<SavedPermission> {
     })
 }
 
-fn read_index(home: &Path, id: &str) -> rusqlite::Result<Option<SavedPermission>> {
+fn read_index(home: &Path, id: &str) -> rusqlite::Result<Option<SavedThreadSummary>> {
     let db = Connection::open_with_flags(
         home.join("state_5.sqlite"),
         OpenFlags::SQLITE_OPEN_READ_ONLY,
     )?;
     db.busy_timeout(Duration::ZERO)?;
     db.pragma_update(None, "trusted_schema", false)?;
-    db.query_row(
-        "SELECT sandbox_policy, cwd FROM threads WHERE id = ?1",
-        [id],
-        |row| {
-            let policy: String = row.get(0)?;
-            let cwd: String = row.get(1)?;
-            Ok(serde_json::from_str(&policy)
-                .ok()
-                .and_then(|p| scope(&p, &cwd)))
-        },
-    )
-    .optional()
-    .map(Option::flatten)
+    let row = db
+        .query_row(
+            "SELECT sandbox_policy, cwd, rollout_path FROM threads WHERE id = ?1",
+            [id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            },
+        )
+        .optional()?;
+    Ok(row.map(|(policy, cwd, path)| SavedThreadSummary {
+        permission: serde_json::from_str(&policy)
+            .ok()
+            .and_then(|p| scope(&p, &cwd)),
+        token_usage: usage::read(home, id, Path::new(&path)).unwrap_or_else(|error| {
+            eprintln!("无法读取历史上下文用量：{:?}", error.kind());
+            None
+        }),
+    }))
 }
 
 #[tauri::command]
-pub async fn read_saved_thread_permission(
+pub async fn read_saved_thread_summary(
     state: State<'_, AppServerState>,
     thread_id: String,
-) -> Result<Option<SavedPermission>, String> {
+) -> Result<Option<SavedThreadSummary>, String> {
     let home = {
         let session = state.session.lock().map_err(|_| "运行环境不可用")?;
         let Some(session) = session.as_ref() else {
@@ -103,7 +121,7 @@ pub async fn read_saved_thread_permission(
     tauri::async_runtime::spawn_blocking(move || read_index(&home, &thread_id))
         .await
         .map_err(|e| e.to_string())?
-        .map_err(|e| format!("无法读取会话权限索引：{e}"))
+        .map_err(|e| format!("无法读取会话索引：{e}"))
 }
 
 #[cfg(test)]
@@ -120,13 +138,17 @@ mod tests {
         let db = Connection::open(&path).unwrap();
         db.execute_batch(
             r#"
-            CREATE TABLE threads(id TEXT PRIMARY KEY, sandbox_policy TEXT, cwd TEXT);
-            INSERT INTO threads VALUES ('a','{"type":"disabled"}','project'),
+            CREATE TABLE threads(id TEXT PRIMARY KEY, sandbox_policy TEXT, cwd TEXT, rollout_path TEXT DEFAULT '');
+            INSERT INTO threads(id,sandbox_policy,cwd) VALUES ('a','{"type":"disabled"}','project'),
                 ('b','{"type":"read-only"}','project'), ('c','invalid','project');
         "#,
         )
         .unwrap();
-        let read = |id| read_index(home.path(), id).unwrap();
+        let read = |id| {
+            read_index(home.path(), id)
+                .unwrap()
+                .and_then(|row| row.permission)
+        };
         assert_eq!(read("a"), Some(Full));
         assert_eq!(read("b"), Some(Read));
         assert_eq!(read("c"), None);
@@ -137,6 +159,40 @@ mod tests {
         )
         .unwrap();
         assert_eq!(read("a"), Some(Workspace));
+    }
+
+    #[test]
+    fn returns_only_the_selected_threads_permission_and_usage_even_if_one_is_missing() {
+        let home = tempfile::tempdir().unwrap();
+        let db = Connection::open(home.path().join("state_5.sqlite")).unwrap();
+        db.execute_batch("CREATE TABLE threads(id TEXT PRIMARY KEY, sandbox_policy TEXT, cwd TEXT, rollout_path TEXT)").unwrap();
+        let dir = home.path().join("sessions");
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("rollout-date-a_revision.jsonl");
+        std::fs::write(&path, r#"{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":33800},"last_token_usage":{"total_tokens":22400},"model_context_window":258400},"rate_limits":{"other":0}}}"#).unwrap();
+        for id in ["a", "b"] {
+            db.execute(
+                "INSERT INTO threads VALUES (?1, 'invalid', 'project', ?2)",
+                (id, path.to_str().unwrap()),
+            )
+            .unwrap();
+        }
+        let summary = |id| serde_json::to_value(read_index(home.path(), id).unwrap()).unwrap();
+        assert_eq!(
+            summary("a"),
+            json!({
+                "permission": null,
+                "tokenUsage": { "total": {"totalTokens":33800}, "last": {"totalTokens":22400}, "modelContextWindow":258400 }
+            })
+        );
+        assert!(summary("b")["tokenUsage"].is_null());
+        db.execute(
+            "UPDATE threads SET sandbox_policy = ?1 WHERE id = 'a'",
+            [r#"{"type":"disabled"}"#],
+        )
+        .unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(summary("a"), json!({"permission":"full","tokenUsage":null}));
     }
 
     #[test]

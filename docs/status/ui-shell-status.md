@@ -2,9 +2,9 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
-- 最近变更：主窗口收起后同步隐藏 WebView2，降低其内存目标并暂停每小时的更新检查。
+- 最近变更：重开历史会话恢复上次用量，缺记录时不再显示为零。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
-- 最后更新：2026-12-27
+- 最后更新：2026-12-28
 
 ## 内置 UI 插件与桌宠
 
@@ -72,7 +72,7 @@
 - 切换会话时，[临时锁定](../../src/shared/threadButtonState.ts)的新建对话、项目、权限和侧聊按钮保留原配色，业务禁用仍置灰。主会话和右侧面板同帧切换。
 - 任务运行且有草稿时，点击停止键左侧的时钟箭头或按 Enter 排队。悬停箭头或聚焦后按上下键可在输入框上方选择排队或立即引导。方向键跳过禁用项，Escape 或外部点击关闭。
 - 失败队列项可恢复编辑或丢弃本地副本，不提供引导。继续发送仅统计原生队列和正在提交的消息。
-- 已建会话的工具栏显示上下文占比，悬停或键盘聚焦可查看用量与会话累计。空闲时点击可请求压缩，运行中与请求未完成时仅可查看。
+- 已建会话的[上下文控件](../../src/features/threads/ContextUsageControl.tsx)显示当前用量占窗口上限的百分比，悬停或键盘聚焦可查看具体数值和会话累计。[打开历史](workspace-thread-status.md#打开与订阅)后若窗口未知，保留已知计数，百分比显示「—」。完全没有记录时显示「暂无用量记录」。空闲时点击可请求压缩，运行中与请求未完成时仅可查看。
 - [useComposerSubmission](../../src/features/composer/useComposerSubmission.ts) 协调输入、引导、斜杠命令与编辑，`useComposerDraft` 管理草稿版本。
 - 功能首页、项目文件和侧聊在窗口内分别记住宽度。侧聊的快捷键、焦点与标签切换见[侧聊交互](side-chat-status.md#标签与释放)。
 - 三栏并排时主对话至少保留 440 px。右栏被窗口挤窄后，左分隔线仍能从当前位置双向拖动或用方向键每次移动 16 px。调左栏不覆盖右栏的偏好宽度。

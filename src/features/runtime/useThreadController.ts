@@ -15,7 +15,7 @@ import type { TurnCompletedNotification } from "../../generated/app-server/v2/Tu
 import type { TurnStartedNotification } from "../../generated/app-server/v2/TurnStartedNotification";
 import { errorMessage } from "../../shared/errors";
 import type { ApprovalReviewerMode, PermissionMode } from "../approvals/permissionModes";
-import { readSavedPermission, resumeWithHistory } from "./threadHistoryClient";
+import { readSavedThreadSummary, resumeWithHistory } from "./threadHistoryClient";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { AppServerClient } from "./appServerClient";
 import type { AgentSessionAction, HistoryAnchor } from "./sessionState";
@@ -333,7 +333,7 @@ export function useThreadController(props: Props) {
         mode = activeHistory.find(row => row.id === threadId)?.historyMode;
       }
       // Reading a dormant thread must not launch an agent or its MCP servers.
-      const savedPermission = local && readSavedPermission(threadId, onRuntimeLog);
+      let saved = local && readSavedThreadSummary(threadId, onRuntimeLog);
       const { thread: openedThread, permissions, history } = local
         ? { ...await client.hydrateThreadHistory(local, undefined), permissions: undefined }
         : await resumeWithHistory(client, threadId, mode);
@@ -353,9 +353,12 @@ export function useThreadController(props: Props) {
       applyThreadRuntimeState(openedThread);
       if (activeTurn(openedThread) && !isThreadRunning(threadId)) setError("仅恢复了历史，任务状态待核对。请检查最近回复后再操作。");
       setSubmitting(false);
-      dispatch({ type: "loadThread", thread: openedThread, permissions, live, history: focus ? { older: history?.older ?? null, focus } : history });
-      void savedPermission?.then(mode => {
-        if (mode && isCurrent()) dispatch({ type: "savedPermission", threadId, mode });
+      // Resuming an already loaded thread doesn't replay its last usage notification.
+      if (!saved && !openedThread.ephemeral && !live?.tokenUsage) saved = readSavedThreadSummary(threadId, onRuntimeLog);
+      dispatch({ type: "loadThread", thread: openedThread, permissions, live, summaryRequest: saved && token,
+        history: focus ? { older: history?.older ?? null, focus } : history });
+      void saved?.then(summary => {
+        if (summary && isCurrent()) dispatch({ type: "savedThreadSummary", request: token, summary });
       });
       syncQueue(openedThread.id);
       void unsubscribeIfIdle(previousThreadId);

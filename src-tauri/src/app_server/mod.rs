@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Emitter, State};
 
 pub mod thread_title;
-pub mod saved_permission;
+pub mod saved_thread;
 pub(crate) mod bridge;
 mod diagnostics;
 mod providers;

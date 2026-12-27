@@ -339,11 +339,22 @@ try {
   assert.equal(requests.length, readsBeforeOpening);
   assert.equal(catalogReads, readsBeforeResume);
   console.log("PASS local history, item, goal and queue reads without loading the agent or contacting the gateway");
+  // The desktop toolbar reads just these fields from the private, isolated fixture.
+  const records = (await readFile(dormant.thread.path, "utf8")).trimEnd().split("\n").map(line => JSON.parse(line));
+  const info = records.findLast(row => row.type === "event_msg" && row.payload.type === "token_count" && row.payload.info)?.payload.info;
+  assert(info?.last_token_usage.total_tokens > 0 && info.model_context_window > 0);
+  assert(info.total_token_usage.total_tokens > info.last_token_usage.total_tokens);
+  assert(!client.events.some(e => e.method === "thread/tokenUsage/updated" && e.params.threadId === thread.id));
   const gatewayResume = await client.rpc("thread/resume", {
     threadId: thread.id, excludeTurns: true,
     initialTurnsPage: { limit: 16, sortDirection: "desc", itemsView: "summary" },
   });
   assert.equal(gatewayResume.thread.id, thread.id);
+  const { tokenUsage } = await waitEvent("thread/tokenUsage/updated", p => p.threadId === thread.id);
+  assert.equal(tokenUsage.total.totalTokens, info.total_token_usage.total_tokens);
+  assert.equal(tokenUsage.last.totalTokens, info.last_token_usage.total_tokens);
+  assert.equal(tokenUsage.modelContextWindow, info.model_context_window);
+  console.log("PASS saved context, cumulative usage and window match the resumed Core notification");
   assert(gatewayResume.initialTurnsPage.data.length > 0);
   assert.equal(catalogReads, readsBeforeResume, "opening saved history must not fetch the gateway catalog");
   await client.stop();

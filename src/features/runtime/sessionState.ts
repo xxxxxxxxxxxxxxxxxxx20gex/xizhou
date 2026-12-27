@@ -14,7 +14,7 @@ import type { ThreadSettings } from "../../generated/app-server/v2/ThreadSetting
 import type { ThreadGoal } from "../../generated/app-server/v2/ThreadGoal";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { ThreadStatus } from "../../generated/app-server/v2/ThreadStatus";
-import type { ThreadTokenUsage } from "../../generated/app-server/v2/ThreadTokenUsage";
+import type { SavedThreadSummary } from "./threadHistoryClient";
 import type { ThreadTokenUsageUpdatedNotification } from "../../generated/app-server/v2/ThreadTokenUsageUpdatedNotification";
 import type { ItemGuardianApprovalReviewCompletedNotification } from "../../generated/app-server/v2/ItemGuardianApprovalReviewCompletedNotification";
 import type { ItemGuardianApprovalReviewStartedNotification } from "../../generated/app-server/v2/ItemGuardianApprovalReviewStartedNotification";
@@ -40,7 +40,8 @@ export interface AgentSessionState {
   plansByTurnId: Record<string, TurnPlanUpdatedNotification>;
   activeItemTurnIds: Record<string, string>;
   mcpProgressByItemId: Record<string, McpToolCallProgressNotification>;
-  tokenUsage: ThreadTokenUsage | null;
+  tokenUsage: SavedThreadSummary["tokenUsage"];
+  summaryRequest?: symbol;
   threadSettings: ThreadSettings | ThreadPermissions | null;
   savedPermission?: PermissionDisplayMode;
   threadGoal: ThreadGoal | null;
@@ -71,9 +72,9 @@ export type AgentSessionAction =
   | { type: "clear" }
   | { type: "focusHistory"; focus: HistoryAnchor }
   | { type: "clearLiveProgress" }
-  | { type: "loadThread"; thread: Thread; pendingClientId?: string; live?: AgentSessionState; history?: AgentSessionState["history"]; permissions?: ThreadPermissions }
+  | { type: "loadThread"; thread: Thread; pendingClientId?: string; live?: AgentSessionState; history?: AgentSessionState["history"]; permissions?: ThreadPermissions; summaryRequest?: symbol }
   | { type: "updateThread"; thread: Thread; permissions?: ThreadPermissions }
-  | { type: "savedPermission"; threadId: string; mode: PermissionDisplayMode }
+  | { type: "savedThreadSummary"; request: symbol; summary: SavedThreadSummary }
   | { type: "threadSectionChanged"; threadId: string; section: Thread["section"]; sectionEnteredAt: Thread["sectionEnteredAt"] }
   | { type: "renameThread"; threadId: string; name: string | null }
   | { type: "threadStatusChanged"; threadId: string; status: ThreadStatus }
@@ -235,15 +236,21 @@ export function agentSessionReducer(
         activeItemTurnIds: action.live?.activeItemTurnIds ?? {},
         mcpProgressByItemId: action.live?.mcpProgressByItemId ?? {},
         tokenUsage: action.live?.tokenUsage ?? null,
+        summaryRequest: action.summaryRequest,
         threadSettings: action.permissions ?? (state.thread?.id === action.thread.id ? state.threadSettings : null),
         threadGoal: state.thread?.id === action.thread.id ? state.threadGoal : null,
         processEventsByTurnId: action.live?.processEventsByTurnId ?? {},
       };
     }
-    case "savedPermission":
-      return state.thread?.id === action.threadId && !state.threadSettings
-        ? { ...state, savedPermission: action.mode }
-        : state;
+    case "savedThreadSummary":
+      // Switching back to the same ID or reverting it starts a different history read.
+      if (state.summaryRequest !== action.request) return state;
+      return {
+        ...state,
+        summaryRequest: undefined,
+        savedPermission: state.threadSettings ? undefined : action.summary.permission ?? undefined,
+        tokenUsage: state.tokenUsage ?? action.summary.tokenUsage,
+      };
     case "updateThread":
       return state.thread?.id === action.thread.id
         ? { ...state, thread: { ...action.thread, turns: [] }, threadSettings: action.permissions ?? state.threadSettings }
