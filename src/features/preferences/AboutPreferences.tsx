@@ -71,8 +71,8 @@ export function AboutPreferences({ updates, blockedReason, acquireRuntimeChange,
     </div>
     <div className="preferences-group">
       <div className="preferences-toggle-row">
-        <span>每天自动检查更新</span>
-        <button type="button" role="switch" className="skill-enable-switch" aria-label="每天自动检查更新" aria-checked={autoCheck} onClick={() => updates.setAutoCheck(!autoCheck)}><span /></button>
+        <span>每小时自动检查更新</span>
+        <button type="button" role="switch" className="skill-enable-switch" aria-label="每小时自动检查更新" aria-checked={autoCheck} onClick={() => updates.setAutoCheck(!autoCheck)}><span /></button>
       </div>
       <div className="preferences-toggle-row">
         <span>自动下载新版本</span>

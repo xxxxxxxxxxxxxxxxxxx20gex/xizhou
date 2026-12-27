@@ -2,13 +2,14 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
-- 最近变更：主窗按插件声明加载状态与挂件，桌宠已关闭时延后到首次打开管理页。
+- 最近变更：更新检查按小时调度，主窗口隐藏期间暂停计时。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
-- 最后更新：2026-12-26
+- 最后更新：2026-12-27
 
 ## 内置 UI 插件与桌宠
 
 - 左栏「插件」中的插件包、技能和 MCP 各自保留[来源标签](../../src/features/commands/CatalogTabs.tsx)与搜索词，支持方向键、Home 和 End 切换。点[栖舟办公](agent-capabilities-status.md#技能来源与能力边界)查看成员，Esc 逐层返回并恢复焦点。服务表单与刷新规则见[MCP 服务](mcp-status.md)。
+- 主窗按插件声明加载状态与挂件，桌宠已关闭时延后到首次打开管理页。
 - [应用注册表](../../src/pluginRegistry.tsx)将可信编译期模块按序传给[插件宿主](../../src/plugins/host.tsx)，[工作台](../../src/features/app/AgentPluginPage.tsx)负责提供模型选择与智能体调用。宿主不依赖具体插件或模型页面。主工作台和各插件平级，页面及挂件通过 Portal 挂载。主窗模块与独立窗口分别加载。宿主在 Provider 卸载时清理剩余订阅，纯本地页面可声明不接收智能体和模型选择回调。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
 - [开发规范](../plugin-development.md)约定版本、挂载点、事件和原生权限。当前正式插件为[桌宠](../../src/features/desktopPet/README.md)；双插件夹具仅在测试中使用。
 - 宿主支持插件在切换会话时保留编辑页，隐藏期间不接收输入，显式退出解除保留。插件负责暂停预览和处理在途任务。桌宠的[编排与播放](../../src/features/desktopPet/README.md#维护与验证)、[验收边界](../verification/desktop-pet.md)由插件维护。
@@ -41,7 +42,7 @@
 [Tauri Updater](../../src-tauri/tauri.conf.json) 从 GitHub Releases 获取清单和安装包。失败时可重试，也可按[使用指南](../user-guide.md#下载-windows-安装包)手动下载安装。
 
 - 发现新版本时，设置旁出现下载按钮。点击打开「关于」并发起下载，下载中显示进度环，就绪或失败后点击只查看详情。进度单独订阅，不触发工作台逐帧更新。
-- [更新控制器](../../src/features/preferences/useUpdateNotice.ts)随主窗口运行。默认自动检查、不开启自动下载；启动后延迟 20 秒检查，窗口隐藏时跳过，恢复可见时按间隔判断。自动检查按应用版本限频 24 小时，失败也限频。手动检查只展示结果；下载前重新检查，目标版本变化需重新确认。安装只由用户点击触发，核对主会话、侧聊、插件任务、待发队列与沙箱，期间暂停提交，失败后恢复并显示错误。
+- [更新控制器](../../src/features/preferences/useUpdateNotice.ts)随主窗口运行。默认自动检查，自动下载默认关闭。同一版本按上次发起检查的时间安排下一次，间隔一小时，启动后至少等待 20 秒。手动检查和失败也重新计时。关闭检查或窗口隐藏时撤销定时器，恢复后若已到期只补查一次。手动检查只展示结果。下载前重新检查，目标版本变化需重新确认。安装只由用户点击触发，核对主会话、侧聊、插件任务、待发队列与沙箱，期间暂停提交，失败后恢复并显示错误。
 
 ## 后台任务提醒
 

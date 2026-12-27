@@ -5,7 +5,7 @@ import { APP_VERSION } from "../../shared/appVersion";
 import { errorMessage } from "../../shared/errors";
 
 const STORAGE_KEY = "xizhou.update-check";
-const INTERVAL = 24 * 60 * 60 * 1000;
+const INTERVAL = 60 * 60 * 1000;
 type UpdateTask = { rid?: number; cancelled?: boolean };
 type Phase = "idle" | "checking" | "current" | "downloading" | "cancelling" | "ready" | "installing";
 type Progress = [received: number, total: number | null];
@@ -58,6 +58,7 @@ function createProgress() {
 
 export function useUpdateNotice() {
   const [cache, setCache] = useState(readCache);
+  const [startup] = useState(() => Date.now() + 20_000);
   const cacheRef = useRef(cache);
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
@@ -159,17 +160,22 @@ export function useUpdateNotice() {
   }
 
   useEffect(() => {
-    if (!isTauri()) return;
-    const tick = () => void run("background");
-    const start = window.setTimeout(tick, 20_000);
-    const interval = window.setInterval(tick, 60 * 60 * 1000);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      window.clearTimeout(start);
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", tick);
+    if (!isTauri() || !cache.autoCheck || (phase !== "idle" && phase !== "current")) return;
+    let timer: number | undefined;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const remaining = Math.max(startup, cache.checkedAt + INTERVAL) - Date.now();
+      if (remaining <= 0) void run("background");
+      else timer = window.setTimeout(schedule, remaining);
     };
-  }, [run]);
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [cache.autoCheck, cache.checkedAt, phase, run, startup]);
 
   useEffect(() => () => {
     const task = active.current;

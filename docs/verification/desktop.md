@@ -11,6 +11,7 @@
 | 截图留存 | 2026-12-15，Chrome 四尺寸 | `test:soft-notebook-layout` 默认不落盘，`test:history-projects` 指定目录重复运行覆盖同名截图。 |
 | 主题与共用界面 | 2026-12-15，`test:soft-notebook-layout` | Chrome 四尺寸深浅主题覆盖技能、详情、斜杠菜单、设置、空状态和 Portal；对比度、系统主题切换、焦点、Escape／外部点击、文字下限通过。技能列表检查更新、卸载、开关的键盘顺序及旧副本确认框的取消焦点和 Escape 返回，并在 360px 内容宽度下复查标题对齐、操作区命中及长名称。使用真实子组件与模拟 IPC，不代表 WebView2 端到端更新。 |
 | Windows 托盘 | 2026-12-17，Vitest、`check-studio-workspace.mjs`、`pnpm tauri build --debug --no-bundle` | Chrome 五尺寸双主题回归；隔离 WebView2 验证 ×、系统关闭、托盘左键消息和原生退出命令，隐藏或最小化后重复启动恢复原 PID、窗口及草稿。移除测试图标后关窗退到任务栏，重启入口仍可恢复。未实测通知区物理点击、正式版共存或真实任务持续执行。 |
+| 自动检查 | 2026-12-27，`useUpdateNotice.test.tsx`、`test:channel-layout`、原位 Debug | 模拟时钟验证每小时边界、手动与失败检查重新计时、系统时钟回拨、关闭开关和隐藏跨过多个周期后只补查一次。Chrome 四尺寸双主题核对开关与模拟下载。WebView2 核对「关于」入口，未在真实网络执行安装。 |
 | 侧栏更新入口 | 2026-12-22，Vitest、`test:studio-workspace`、`test:channel-layout` | 验证设置与下载分开、进度变化、再次点击不重复下载或直接安装。使用模拟更新，未连接发布服务或安装。 |
 | 退出与更新 | 2026-12-19，Vitest、Rust 单测、Chrome 模拟 IPC、PowerShell | 验证自动检查限频、下载开关、版本变化、取消与迟到结果、关闭设置后保留、安装前任务与队列及沙箱保护、失败释放暂停、暂存摘要检查、存储锁与退出互斥。用 v0.4.0 资料在临时目录生成清单，核对中文摘要、备份提醒与缺失文档报错。未实测原生网络下载、覆盖安装或大库迁移中退出。 |
 | 新建对话 | 2026-12-24，`test:studio-workspace`、原位 Debug | Chrome 五尺寸双主题覆盖 `Ctrl+N`、弹窗拦截和草稿保留。WebView2 核对启动与工作台。系统锁屏，未验证原生快捷键。 |

@@ -39,9 +39,9 @@ it("checks after startup, closes native resource and persists a low-frequency no
   view.unmount();
   const second = renderHook(useUpdateNotice);
   expect(second.result.current.version).toBe("0.4.0");
-  await advance(23 * 60 * 60 * 1000);
+  await advance(3_599_999);
   expect(check).toHaveBeenCalledOnce();
-  await advance(60 * 60 * 1000);
+  await advance(1);
   expect(check).toHaveBeenCalledTimes(2);
   expect(second.result.current.version).toBeNull();
 });
@@ -51,8 +51,44 @@ it("throttles failures without displaying an error or retrying on visibility cha
   renderHook(useUpdateNotice);
   await advance(20_000);
   act(() => document.dispatchEvent(new Event("visibilitychange")));
-  await advance(3 * 60 * 60 * 1000);
+  await advance(3_599_999);
   expect(check).toHaveBeenCalledOnce();
+  await advance(1);
+  expect(check).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the next check scheduled when the system clock moves back", async () => {
+  renderHook(useUpdateNotice);
+  await advance(20_000);
+  vi.setSystemTime(Date.now() - 5_000);
+  await advance(3_600_000);
+  expect(check).toHaveBeenCalledOnce();
+  await advance(5_000);
+  expect(check).toHaveBeenCalledTimes(2);
+});
+
+it("schedules from a manual check, sleeps while hidden and catches up only once", async () => {
+  const view = renderHook(useUpdateNotice);
+  await advance(20_000);
+  await advance(25 * 60_000);
+  await act(() => view.result.current.run("manual"));
+  await advance(3_599_999);
+  expect(check).toHaveBeenCalledTimes(2);
+  await advance(1);
+  expect(check).toHaveBeenCalledTimes(3);
+  const visibility = (hidden: boolean) => act(async () => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await visibility(true);
+  await advance(6 * 3_600_000);
+  expect(check).toHaveBeenCalledTimes(3);
+  await visibility(false);
+  await visibility(false);
+  expect(check).toHaveBeenCalledTimes(4);
+  act(() => view.result.current.setAutoCheck(false));
+  await advance(6 * 3_600_000);
+  expect(check).toHaveBeenCalledTimes(4);
 });
 
 it("ignores previous app versions and invalid future timestamps", async () => {
