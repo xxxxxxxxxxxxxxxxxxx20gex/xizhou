@@ -1,3 +1,4 @@
+import { channelRoot } from "./channels";
 import { compatibleProtocols } from "./compatibleServices";
 import type { Channel, DiscoveredModel, ModelProtocol, ModelRoute } from "./types";
 
@@ -48,8 +49,7 @@ interface ProtocolRule {
 }
 
 // Unknown IDs may use the configured service paths, but only their selected protocol is registered.
-function protocolRule(id: string, baseUrl: string): ProtocolRule | undefined {
-  const root = baseUrl.trim().replace(/\/+$/, "");
+function protocolRule(id: string, root: string): ProtocolRule | undefined {
   if (/^https:\/\/api\.openai\.com(\/v1)?$/i.test(root)) {
     return { options: responsesOnly.has(id) ? ["responses"] : ["responses", "chat"],
       verified: responsesOnly.has(id) || openAIChat.has(id) };
@@ -85,9 +85,10 @@ function defaultProtocol(id: string, connection: Connection, google: boolean): M
 
 export function routeFor(item: DiscoveredModel, connection: Connection, override?: ModelProtocol): ModelRoute {
   const { id } = item;
-  const google = item.googleAuth || id.startsWith("models/") || /\/v1beta\/?$/.test(connection.baseUrl)
-    || /^https:\/\/generativelanguage\.googleapis\.com(\/|$)/i.test(connection.baseUrl);
-  const rule = protocolRule(id, connection.baseUrl);
+  const root = channelRoot(connection.baseUrl);
+  const google = item.googleAuth || id.startsWith("models/") || root.endsWith("/v1beta")
+    || /^https:\/\/generativelanguage\.googleapis\.com(\/|$)/i.test(root);
+  const rule = protocolRule(id, root);
   const protocols = rule?.options.filter(p => acceptsModel(p, id));
   const protocol = override ?? protocols?.[0] ?? defaultProtocol(id, connection, google);
   const multi = rule?.verified && protocols && protocols.length > 1 && protocols.includes(protocol);
@@ -99,6 +100,6 @@ export function routeFor(item: DiscoveredModel, connection: Connection, override
 }
 
 export function protocolOptions(route: ModelRoute, connection: Connection): ModelProtocol[] {
-  const options = protocolRule(route.id, connection.baseUrl)?.options ?? (Object.keys(protocolLabels) as ModelProtocol[]);
+  const options = protocolRule(route.id, channelRoot(connection.baseUrl))?.options ?? (Object.keys(protocolLabels) as ModelProtocol[]);
   return options.filter(p => acceptsModel(p, route.id));
 }

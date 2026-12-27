@@ -4,7 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { AlertTriangle, Check, ExternalLink, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
 import { CompactIconButton } from "../../shared/CompactIconButton";
-import { VENDORS, activeChannel, createChannel, generateChannelId, vendorDescriptor } from "./channels";
+import { VENDORS, activeChannel, channelRoot, createChannel, generateChannelId, vendorDescriptor } from "./channels";
 import { channelFromDraft, editChannel, refreshDirectory, type ChannelDraft } from "./channelDraft";
 import type { Channel, ChannelSecretChange, DiscoveredModel, ProviderSettings, VendorId } from "./types";
 import { GatewayDirectory } from "./GatewayDirectory";
@@ -37,10 +37,6 @@ interface ChannelProbe {
 
 function isTauri() {
   return "__TAURI_INTERNALS__" in window;
-}
-
-function destination(url: string) {
-  return url.trim().replace(/\/+$/, "");
 }
 
 const yunyi = vendorDescriptor("yunyi");
@@ -97,7 +93,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
 
   const current = activeChannel(settings);
   const existing = settings.channels.find(channel => channel.id === draft?.id) ?? null;
-  const changedAddress = existing && draft && destination(existing.baseUrl) !== destination(draft.baseUrl);
+  const changedAddress = existing && draft && channelRoot(existing.baseUrl) !== channelRoot(draft.baseUrl);
   const hasStoredKey = !!existing && keyedChannels.includes(existing.id);
   const needsKey = !!changedAddress && hasStoredKey && !apiKey.trim();
 
@@ -149,12 +145,13 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   function changeAddress(baseUrl: string) {
     if (!draft) return;
     resetProbe();
-    if (destination(baseUrl) === destination(draft.baseUrl)) {
+    const root = channelRoot(baseUrl);
+    if (root === channelRoot(draft.baseUrl)) {
       setDraft({ ...draft, baseUrl });
       return;
     }
     setApiKey("");
-    const restored = existing && destination(baseUrl) === destination(existing.baseUrl);
+    const restored = existing && root === channelRoot(existing.baseUrl);
     const next = { ...draft, baseUrl, directory: undefined,
       models: restored ? editChannel(existing).models : [], modelId: restored ? existing.conversation.modelId : "" };
     if (draft.isNew && draft.vendor === "yunyi" && !channelAddress(baseUrl).isYunyi) {

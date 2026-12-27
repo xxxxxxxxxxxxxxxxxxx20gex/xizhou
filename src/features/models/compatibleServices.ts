@@ -1,4 +1,5 @@
 import services from "./compatibleServices.json";
+import { channelRoot } from "./channels";
 import type { ModelProtocol } from "./types";
 
 // Model Studio publishes separate compatibility lists for Responses and Messages.
@@ -81,7 +82,7 @@ export function compatibleEfforts(root: string, id: string, protocol: ModelProto
     const levels = ["low", id === "qwen4-max" ? "high" : "medium", "xhigh"];
     return protocol === "claude" ? levels : ["none", ...levels];
   }
-  const service = compatibleService(root.trim().replace(/\/+$/, ""))?.service;
+  const service = compatibleService(channelRoot(root))?.service;
   if (protocol === "chat") {
     if (id === "glm-5.3-flash" || id === "glm-5.3-flashx") return ["low", "high", "max"];
     if (id === "glm-5.2" && service === services.bigmodel) return ["none", "high", "max"];

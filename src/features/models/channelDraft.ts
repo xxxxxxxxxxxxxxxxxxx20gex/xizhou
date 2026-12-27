@@ -1,4 +1,4 @@
-import { defaultConversation } from "./channels";
+import { channelRoot, defaultConversation } from "./channels";
 import type { Channel, DiscoveredModel, ModelRoute } from "./types";
 
 export interface ChannelDraft extends Pick<Channel, "id" | "vendor" | "name" | "baseUrl"> {
@@ -23,7 +23,7 @@ export function refreshDirectory(draft: ChannelDraft, directory: DiscoveredModel
 export function channelFromDraft(draft: ChannelDraft, existing: Channel | null): Channel {
   const { modelId } = draft;
   const previous = existing?.catalog.kind === "gateway" && existing.id === draft.id
-    && existing.baseUrl.trim().replace(/\/+$/, "") === draft.baseUrl.trim().replace(/\/+$/, "")
+    && channelRoot(existing.baseUrl) === channelRoot(draft.baseUrl)
     ? new Map(existing.catalog.models.map(route => [route.id, route])) : undefined;
   // Only previously configured protocols may be needed by existing threads after a manual switch.
   const models = draft.models.map(route => {

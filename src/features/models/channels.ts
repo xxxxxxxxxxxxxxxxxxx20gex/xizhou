@@ -26,6 +26,10 @@ export function vendorDescriptor(vendor: VendorId): VendorDescriptor {
   return VENDORS.find((descriptor) => descriptor.id === vendor) ?? VENDORS[0];
 }
 
+export function channelRoot(baseUrl: string) {
+  return baseUrl.trim().replace(/\/+$/, "");
+}
+
 export function defaultConversation(): ModelSettings {
   return {
     modelId: "",

@@ -2,7 +2,7 @@
 
 - 模块职责：管理渠道、模型清单、路由身份和回答参数。凭据持久化与补偿见[凭据安全](credentials-status.md)。
 - 当前状态：新对话可选择当前激活渠道已添加的对话模型。主会话独立选择，[临时侧聊](side-chat-status.md)和[插件对话](../plugin-development.md#插件对话)可跟随主对话或独立选模。
-- 最近变更：渠道仅读取当前凭据的模型目录，栖舟按原厂型号决定可选协议。旧配置可就地改选，刷新保留首选。
+- 最近变更：首发前手选的模型跟随同渠道最新首选协议。手动添加 Gemini 模型时，地址首尾空白和末尾斜杠不影响协议与鉴权。
 - 当前接口：`ProviderChannelsPanel`、`ModelSettingsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence`、`test_channel_connection(baseUrl, channelId, secret, requestId)` 和 `cancel_channel_probe(id)`。
 - 最后更新：2026-12-27
 

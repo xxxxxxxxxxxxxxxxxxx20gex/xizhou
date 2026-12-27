@@ -83,6 +83,19 @@ describe("local protocol rules", () => {
     }
   });
 
+  it.each(["Pro", "gemini-3.8-flash"])("uses the same Gemini auth for manually added %s across equivalent roots", id => {
+    const root = "https://relay.test/proxy/v1beta";
+    const expected = select(id, root);
+    expect(expected).toMatchObject({ protocol: "gemini", googleAuth: true });
+    for (const baseUrl of [root + " ", "  " + root + "/ ", root + "//"]) {
+      const draft = { ...editChannel(relay), baseUrl, modelId: id, models: [select(id, baseUrl)] };
+      const saved = channelFromDraft(draft, null);
+      expect(saved.catalog).toEqual({ kind: "gateway", models: [expected] });
+      expect(protocolOptions(expected, draft)).toEqual(protocolOptions(expected, saved));
+    }
+    expect(select(id, relay.baseUrl).googleAuth).toBeUndefined();
+  });
+
   it("preserves configured alternatives and effort when undoing an edit", () => {
     const id = "custom";
     const saved: ModelRoute = { id, protocol: "chat", protocols: ["claude", "chat"], effort: "high" };
