@@ -5328,6 +5328,7 @@ dependencies = [
  "futures-util",
  "gif",
  "keyring",
+ "regex",
  "reqwest",
  "rusqlite",
  "rustls",

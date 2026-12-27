@@ -13,6 +13,7 @@ use tauri::{AppHandle, Emitter, State};
 pub mod thread_title;
 pub mod saved_permission;
 pub(crate) mod bridge;
+mod diagnostics;
 mod providers;
 use providers::Providers;
 use std::sync::Arc;
@@ -160,11 +161,13 @@ pub fn app_server_start(
     let mut arguments = app_server_arguments(channel, catalog_path.as_deref(), multi)?;
     let providers = Arc::new(Providers::new(settings, keys, application.with_file_name("xizhou-bridge.exe"))?);
     let native_providers = providers.configure(&mut command, &codex_home, &mut arguments)?;
+    let log_providers = Arc::downgrade(&providers);
+    let mcp_env = crate::mcp_credentials::read_environment(&codex_home)?;
     command
         .args(arguments)
         .current_dir(process_directory)
         .env("CODEX_HOME", &codex_home)
-        .envs(crate::mcp_credentials::read_environment(&codex_home)?)
+        .envs(&mcp_env)
         .env("PATH", tool_path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -234,7 +237,14 @@ pub fn app_server_start(
     let log_process = process;
     std::thread::spawn(move || {
         for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-            let _ = app.emit("app-server://log", AppServerOutput::new(log_process, line));
+            let Some(providers) = log_providers.upgrade() else {
+                break;
+            };
+            let secrets = providers
+                .log_secrets()
+                .chain(mcp_env.values().map(String::as_str));
+            let line = diagnostics::redact(&line, secrets);
+            let _ = app.emit_to("main", "app-server://log", AppServerOutput::new(log_process, line));
         }
     });
 

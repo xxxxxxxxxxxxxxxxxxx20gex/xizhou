@@ -125,6 +125,11 @@ impl Providers {
         })
     }
 
+    pub(super) fn log_secrets(&self) -> impl Iterator<Item = &str> {
+        self.keys.values().map(String::as_str)
+            .chain([self.compat.token.as_str(), self.legacy.token.as_str()])
+    }
+
     pub fn configure(
         &self,
         command: &mut Command,
