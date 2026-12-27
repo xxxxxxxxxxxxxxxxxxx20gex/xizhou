@@ -21,9 +21,21 @@ fn probe_named_gateway() -> Result<(), String> {
     }
     let key =
         crate::credentials::read_channel_secret(&channel.id)?.ok_or("No channel credential")?;
-    let report = tauri::async_runtime::block_on(discover(&channel.base_url, &key))
-        .map_err(|_| "Directory request failed")?;
-    println!("status={} models={:?}", report.status, report.model_count);
+    let started = std::time::Instant::now();
+    let report = tauri::async_runtime::block_on(discover(&channel.base_url, &key, |models| {
+        println!(
+            "primary_ms={} models={}",
+            started.elapsed().as_millis(),
+            models.len()
+        );
+    }))
+    .map_err(|_| "Directory request failed")?;
+    println!(
+        "total_ms={} status={} models={:?}",
+        started.elapsed().as_millis(),
+        report.status,
+        report.model_count
+    );
     println!(
         "public_only={} tools={}",
         report.models.iter().filter(|m| m.public_only).count(),

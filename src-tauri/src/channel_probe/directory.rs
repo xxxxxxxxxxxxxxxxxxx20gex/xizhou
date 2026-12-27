@@ -58,6 +58,16 @@ fn owner_label(value: &Value) -> Option<String> {
 
 // Never import remote descriptions, instructions, permissions or tool schemas.
 impl Directory {
+    pub fn contains_secret(&self, key: &str) -> bool {
+        self.models.iter().any(|model| {
+            model.id.contains(key)
+                || model
+                    .owner
+                    .as_ref()
+                    .is_some_and(|owner| owner.contains(key))
+        })
+    }
+
     pub fn append(&mut self, body: &[u8]) -> Option<Option<String>> {
         let root: Value = serde_json::from_slice(body).ok()?;
         if !root["error"].is_null() || root["success"] == false {
@@ -66,13 +76,16 @@ impl Directory {
         self.parse(&root, false)
     }
 
-    pub fn supplement(&mut self, body: &[u8]) -> Option<()> {
+    pub fn supplement(&mut self, body: &[u8], key: &str) -> Option<()> {
         let root: Value = serde_json::from_slice(body).ok()?;
         if root["success"] != true || !root["error"].is_null() {
             return None;
         }
         let mut public = Self::default();
         public.parse(&root, true)?;
+        if public.contains_secret(key) {
+            return None;
+        }
         for item in public.models {
             if let Some(index) = self.indexes.get(&item.id) {
                 let existing = &mut self.models[*index];
@@ -399,6 +412,7 @@ mod tests {
             {"model_name":"reader","tags":"语音合成"}
         ]}"#
             .as_bytes(),
+            "fixture-key",
         )
         .unwrap();
         assert_eq!(list.models.len(), 3);
@@ -436,6 +450,7 @@ mod tests {
             {"model_name":"A","supported_endpoint_types":["anthropic","openai"]},
             {"model_name":"gemini-3-pro-image","supported_endpoint_types":["gemini","openai"]},{}
         ]}"#,
+            "fixture-key",
         )
         .unwrap();
         assert_eq!(list.models.len(), 3);
@@ -444,7 +459,10 @@ mod tests {
         assert_eq!(list.models[0].owner.as_deref(), Some("Vendor"));
         assert!(list.models[1].public_only && list.models[2].tool_only);
         assert_eq!(list.models[1].protocols, [Protocol::Claude, Protocol::Chat]);
-        assert!(list.supplement(br#"{"success":false,"data":[]}"#).is_none());
+        assert!(
+            list.supplement(br#"{"success":false,"data":[]}"#, "fixture-key")
+                .is_none()
+        );
     }
 
     #[test]
@@ -459,6 +477,7 @@ mod tests {
             {"model_name":"text","supported_endpoint_types":["image-generation"]},
             {"model_name":"art","supported_endpoint_types":["image-generation"]}
         ]}"#,
+            "fixture-key",
         )
         .unwrap();
         assert!(!list.models[0].tool_only);

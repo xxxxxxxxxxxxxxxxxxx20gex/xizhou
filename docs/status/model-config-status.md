@@ -2,17 +2,19 @@
 
 - 模块职责：管理渠道、模型清单、路由身份和回答参数。凭据持久化与补偿见[凭据安全](credentials-status.md)。
 - 当前状态：新对话可选择当前激活渠道已添加的对话模型。主会话独立选择，[临时侧聊](side-chat-status.md)和[插件对话](../plugin-development.md#插件对话)可跟随主对话或独立选模。
-- 最近变更：首次配置和旧版未使用的预设统一为云驿。已配置中转站保留原路由，渠道列表和编辑页按实际地址修正错配的预设名。
-- 当前接口：`ProviderChannelsPanel`、`ModelSettingsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence`、`test_channel_connection(baseUrl, channelId, secret)`。
-- 最后更新：2026-12-26
+- 最近变更：填写新密钥后自动获取模型，密钥目录先显示，公开目录补充期间可勾选和保存。
+- 当前接口：`ProviderChannelsPanel`、`ModelSettingsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence`、`test_channel_connection(baseUrl, channelId, secret, onPrimary)`。
+- 最后更新：2026-12-27
 
 ## 目录与参数
 
-- [目录获取](../../src-tauri/src/channel_probe.rs)只在用户点击时请求。默认向渠道根地址下的 `/models` 发送 Bearer。已识别的原生地址优先使用对应目录。标准接口不兼容时，可按顺序尝试同站 Claude 和 Gemini 目录。遇限流即停，仅本机允许 HTTP，不跟随重定向。总时限 20 秒，单次目录最多 10 页、4 MiB、1000 项。
-- [解析](../../src-tauri/src/channel_probe/directory.rs)读取 `data[].id`、`models[].slug` 或 `models[].name`。百炼不限定用途，分页读取 `output.models[].model`，保留厂商字段。含 `supported_endpoint_types` 时，用无凭据请求补充同站同前缀的 `/api/pricing`，最多额外占用剩余时限中的 4 秒。按大小写敏感的 ID 合并。仅公开项保留 `publicOnly`，补充失败保留密钥目录，不做计费试探。
+- [渠道编辑](../../src/features/models/ProviderChannelsPanel.tsx)粘贴密钥后等 120 毫秒，键入停顿 700 毫秒后获取。回车或点击「获取模型」立即执行并取消排队的请求。打开已有渠道不自动请求。
+- [目录获取](../../src-tauri/src/channel_probe.rs)复用 HTTP 连接池，鉴权仅随当前请求发送。默认向渠道根地址下的 `/models` 发送 Bearer。已识别的原生地址优先使用对应目录。标准接口不兼容时，可按顺序尝试同站 Claude 和 Gemini 目录。遇限流即停，仅本机允许 HTTP，不跟随重定向。总时限 20 秒，单次目录最多 10 页、4 MiB、1000 项。
+- [解析](../../src-tauri/src/channel_probe/directory.rs)读取 `data[].id`、`models[].slug` 或 `models[].name`。百炼不限定用途，分页读取 `output.models[].model`，保留厂商字段。含 `supported_endpoint_types` 时，先用 `onPrimary` 返回密钥目录，再用无凭据请求补充同站同前缀的 `/api/pricing`，最多额外占用剩余时限中的 4 秒。按大小写敏感的 ID 合并。仅公开项保留 `publicOnly`，补充失败保留密钥目录，不做计费试探。
 - [用途分类](../../src-tauri/src/channel_probe/category.rs)依次参考类型与输出模态、能力与标签、专用接口、已知型号和对话协议。声明对话能力时，单独的图片、视频或音频标签也可能描述输入。明确的媒体生成用途仍按专用模型处理。每个 ID 只计入一个类别，用途字段 `category` 只供目录展示。`toolOnly` 控制非对话项禁选，无法辨认的别名归入「其他」并保留原有选择能力。公开目录补充的规则见[协议依据](../model-protocols.md#一个模型支持多种接口时)。
 - [草稿](../../src/features/models/channelDraft.ts)在添加和刷新时调用[协议选择](../../src/features/models/modelProtocols.ts)。厂商依据、目录声明、兼容地址、Gemini 路径限制和覆盖顺序见[模型协议](../model-protocols.md)。手动覆盖、历史未标来源项、缺失项及顺序保留。筛选后批量操作只作用于当前视图和搜索的交集，取消编辑不写盘。
-- [渠道编辑](../../src/features/models/ProviderChannelsPanel.tsx)获取到非空目录后进入[选模页](../../src/features/models/GatewayDirectory.tsx)。两页共享并可保存同一份草稿，返回编辑保留连接、已选模型、协议和默认项。目录仅在当前草稿内复用，改地址或密钥后重新获取。刷新期间返回会忽略迟到的结果。分类计数包含保留的本地项，不随搜索变化。星标用于指定本渠道的默认模型，悬停或聚焦时提示当前状态或可执行的操作。仅含非对话项的目录也能浏览。选择时优先精确匹配原始 ID，避免误选仅大小写不同的条目。空目录或请求失败保留当前选择和上次有效目录。见[使用说明](../user-guide.md#配置-gpt--deepseek)。
+- 获取到非空目录后进入[选模页](../../src/features/models/GatewayDirectory.tsx)。自动获取时若焦点已移到其他控件，留在编辑页，通过「选择模型」打开目录。补充结果沿用当前搜索、勾选和手动协议，当前分类消失时回到全部。返回编辑保留同一份草稿和已获取的目录，忽略迟到结果。
+- 分类计数包含保留的本地项，不随搜索变化。星标用于指定本渠道的默认模型，悬停或聚焦时提示当前状态或可执行的操作。仅含非对话项的目录也能浏览。选择时优先精确匹配原始 ID，避免误选仅大小写不同的条目。空目录或请求失败保留当前选择和上次有效目录。见[使用说明](../user-guide.md#配置-gpt--deepseek)。
 - [模型清单](../../src/features/models/modelDirectory.ts)在新对话列激活渠道的勾选项。已发送的原生会话只列原渠道支持 Responses 的模型。缺少凭据不从别站补齐。每批 50 项，首批之外的当前项也可见。旧单站原生预设只列已保存的默认模型，添加第二站时保留默认和当前原生选择。
 - 仅高级设置选到 Responses 时，通过 `modelProvider/list` 确认所选渠道的 Provider 并按该身份分页读取 `model/list`，失败不影响本机清单。其他协议按[已核对的接口能力](../model-protocols.md#高级设置与请求字段)提供推理档位，选择保存在对应路由，切回默认即移除。
 

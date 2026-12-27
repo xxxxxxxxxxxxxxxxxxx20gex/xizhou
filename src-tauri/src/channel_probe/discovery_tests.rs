@@ -27,7 +27,14 @@ fn probe(replies: &[(u16, &str)]) -> (ChannelProbeReport, Vec<String>) {
             }
             requests
         });
-        let report = tauri::async_runtime::block_on(discover(&base, "fixture-key")).unwrap();
+        let report = tauri::async_runtime::block_on(discover(&base, "fixture-key", |models| {
+            assert!(
+                !serde_json::to_string(models)
+                    .unwrap()
+                    .contains("fixture-key")
+            );
+        }))
+        .unwrap();
         (report, worker.join().unwrap())
     })
 }
@@ -40,6 +47,11 @@ fn supplement_is_anonymous_local_and_optional() {
             200,
             r#"{"success":true,"data":[{"model_name":"Claude","supported_endpoint_types":["Anthropic"]}]}"#,
             2,
+        ),
+        (
+            200,
+            r#"{"success":true,"data":[{"model_name":"other","owned_by":"fixture-key"}]}"#,
+            1,
         ),
         (404, "", 1),
         (200, "<html>no directory</html>", 1),
@@ -55,6 +67,80 @@ fn supplement_is_anonymous_local_and_optional() {
             assert!(report.models[1].public_only);
             assert_eq!(report.models[1].protocols, [Protocol::Claude]);
         }
+    }
+}
+
+#[test]
+fn shows_primary_before_the_anonymous_lookup_and_reuses_the_connection() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}/v1", listener.local_addr().unwrap());
+    let (ready, preview) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        for (index, body) in [
+            r#"{"data":[{"id":"gpt-a","supported_endpoint_types":["responses"]}]}"#,
+            r#"{"success":true,"data":[{"model_name":"second"}]}"#,
+            r#"{"data":[{"id":"second"}]}"#,
+        ]
+        .iter()
+        .enumerate()
+        {
+            let headers = (&mut reader)
+                .lines()
+                .map_while(Result::ok)
+                .take_while(|line| !line.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n")
+                .to_ascii_lowercase();
+            match index {
+                0 => assert!(headers.contains("authorization: bearer fixture-a")),
+                1 => {
+                    assert!(headers.starts_with("get /api/pricing "));
+                    assert!(!headers.contains("authorization") && !headers.contains("fixture-a"));
+                    assert_eq!(
+                        preview.recv_timeout(Duration::from_secs(2)).unwrap(),
+                        "gpt-a"
+                    );
+                }
+                _ => {
+                    assert!(headers.contains("authorization: bearer fixture-b"));
+                    assert!(!headers.contains("fixture-a"));
+                }
+            }
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{}",
+                body.len(),
+                body
+            )
+            .unwrap();
+        }
+    });
+    let report = tauri::async_runtime::block_on(discover(&base, "fixture-a", |items| {
+        assert_eq!(items.len(), 1);
+        ready.send(items[0].id.clone()).unwrap();
+    }))
+    .unwrap();
+    assert_eq!(report.model_count, Some(2));
+    let next =
+        tauri::async_runtime::block_on(discover(&base, "fixture-b", |_| unreachable!())).unwrap();
+    assert_eq!(next.model_count, Some(1));
+    worker.join().unwrap();
+}
+
+#[test]
+fn never_previews_a_directory_echoing_the_key() {
+    for row in [
+        r#"{"id":"fixture-key","supported_endpoint_types":["chat"]}"#,
+        r#"{"id":"A","owned_by":"fixture-key","supported_endpoint_types":["chat"]}"#,
+    ] {
+        let (report, requests) = probe(&[(200, &format!(r#"{{"data":[{row}]}}"#)), (429, "")]);
+        assert!(!requests.iter().any(|r| r.contains("/api/pricing")));
+        assert!(report.models.is_empty());
     }
 }
 

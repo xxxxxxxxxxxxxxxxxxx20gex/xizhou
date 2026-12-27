@@ -22,8 +22,7 @@ interface Props {
 export function GatewayDirectory({ draft, picking, onChange }: Props) {
   const { models, modelId } = draft;
   const directory = picking ? draft.directory : undefined;
-  const [view, setView] = useState<View>(() => directory?.some(item => item.category === "language") ? "language" : "all");
-  const onlySelected = view === "selected";
+  const [requestedView, setView] = useState<View>(() => directory?.some(item => item.category === "language") ? "language" : "all");
   // Keep local entries available for re-selection until this editor or directory is replaced.
   const [local, setLocal] = useState(() => new Map(models.map(model => [model.id, model])));
   const checked = new Map(models.map(model => [model.id, model]));
@@ -41,6 +40,9 @@ export function GatewayDirectory({ draft, picking, onChange }: Props) {
       : route.source === "directory" && !protocolOptions(route, draft).length ? "接口不兼容" : "";
     return { ...item, category, route, unavailable };
   });
+  // 公开目录可能修正用途，当前分类消失后回到全部。
+  const view = requestedView === "all" || requestedView === "selected" || counts[requestedView] ? requestedView : "all";
+  const onlySelected = view === "selected";
   const { query, search, visible, matches, totalMatches, reset, more, onScroll } = useModelSearch(
     choices, item => directory && item.owner ? item.id + " " + item.owner : item.id,
     item => view === "all" || (onlySelected ? checked.has(item.id) : item.category === view),

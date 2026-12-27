@@ -8,7 +8,10 @@ import { ProviderChannelsPanel } from "./ProviderChannelsPanel";
 import { createChannel } from "./channels";
 import type { Channel, DiscoveredModel, ProviderSettings } from "./types";
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
+vi.mock("@tauri-apps/api/core", async importOriginal => ({
+  ...await importOriginal<typeof import("@tauri-apps/api/core")>(),
+  invoke: vi.fn(async () => undefined),
+}));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(async () => undefined) }));
 
 const yunyi = createChannel("yunyi", []);
@@ -46,7 +49,7 @@ function savedSettings(onSave: ReturnType<typeof createOnSave>) {
 }
 
 beforeEach(() => {
-  Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
+  Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: { transformCallback: () => 1 } });
   vi.mocked(invoke).mockReset();
 });
 
@@ -124,6 +127,7 @@ describe("ProviderChannelsPanel", () => {
     click("获取模型");
     fireEvent.click(await screen.findByLabelText("plain-ID"));
     expect(invoke).toHaveBeenCalledWith("test_channel_connection", {
+      onPrimary: expect.anything(),
       baseUrl: yunyi.baseUrl, channelId: null, secret: "new-fixture",
     });
     click("保存渠道");
@@ -196,6 +200,7 @@ describe("ProviderChannelsPanel", () => {
     click("获取模型");
     await screen.findByText("读取完成");
     expect(invoke).toHaveBeenCalledWith("test_channel_connection", {
+      onPrimary: expect.anything(),
       baseUrl: "https://example.test/v1", channelId: null, secret: "test-only-key",
     });
     expect(screen.getByRole("button", { name: "大语言 3" }).getAttribute("aria-pressed")).toBe("true");

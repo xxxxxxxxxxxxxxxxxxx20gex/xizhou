@@ -35,7 +35,7 @@
 
 1. **安装栖舟**　在 [GitHub Releases](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/latest) 下载 `x64-setup.exe` 结尾的安装包，按向导安装。下载慢时可用[官网备用下载](https://xizhou.doublell.online/#backup)。
 2. <a name="配置-gpt--deepseek"></a>**配置渠道**　打开「设置 → 模型渠道」，编辑已有渠道或点「新增渠道」。选择云驿、OpenAI 或 DeepSeek 预设，也可填写中转站地址。输入自己的 API Key。
-3. **选择模型**　点「获取模型」，勾选常用模型，用星标指定默认项。点「保存渠道」，回到列表选中渠道左侧的圆圈。没有模型目录时可[手动添加模型 ID](docs/user-guide.md#配置-gpt--deepseek)。
+3. **选择模型**　填写密钥后会自动获取模型。若列表未打开，点「获取模型」或「选择模型」。勾选常用模型，用星标指定默认项。点「保存渠道」，回到列表选中渠道左侧的圆圈。没有模型目录时可[手动添加模型 ID](docs/user-guide.md#配置-gpt--deepseek)。
 4. <a name="创建第一条对话"></a>**打开项目**　按 `Ctrl+N` 新建对话，选择项目文件夹，在输入框下方选择模型和权限。
 
 **第一次建议选「只读」。** 启动时默认「完全访问」，AI 可读写本机文件并联网，无需逐次批准。选好权限后，可以这样问。

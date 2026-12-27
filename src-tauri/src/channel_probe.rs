@@ -5,7 +5,7 @@ use crate::config::{
     gateway::{self, Protocol},
     key_for_destination,
 };
-use directory::Directory;
+use directory::{Directory, DiscoveredModel};
 mod category;
 mod directory;
 #[cfg(test)]
@@ -23,7 +23,7 @@ pub struct ChannelProbeReport {
     pub endpoint: String,
     pub status: u16,
     pub model_count: Option<usize>,
-    pub models: Vec<directory::DiscoveredModel>,
+    pub models: Vec<DiscoveredModel>,
     pub message: String,
 }
 
@@ -102,12 +102,17 @@ pub async fn test_channel_connection(
     base_url: String,
     channel_id: Option<String>,
     secret: Option<String>,
+    on_primary: tauri::ipc::Channel<Vec<DiscoveredModel>>,
 ) -> Result<ChannelProbeReport, String> {
     let api_key = resolve_secret(secret, || {
         let id = channel_id.as_deref().ok_or("请先填写 API Key")?;
         key_for_destination(&app, id, &base_url)
     })?;
-    discover(&base_url, &api_key).await
+    discover(&base_url, &api_key, |models| {
+        // The command result still carries the full directory if the preview cannot be delivered.
+        let _ = on_primary.send(models.to_vec());
+    })
+    .await
 }
 
 // The catalog endpoint and the inference protocol are separate contracts.
@@ -132,17 +137,25 @@ fn directory_target(base: &str) -> (String, Protocol) {
     }
 }
 
-async fn discover(base: &str, key: &str) -> Result<ChannelProbeReport, String> {
+async fn discover(
+    base: &str,
+    key: &str,
+    on_primary: impl Fn(&[DiscoveredModel]) + Sync,
+) -> Result<ChannelProbeReport, String> {
     let base = base.trim().trim_end_matches('/');
     let started = std::time::Instant::now();
     let (catalog, native) = directory_target(base);
-    let client = client()?;
+    // 密钥仅随每次目录请求传入。复用连接池，匿名补充请求不继承认证头。
+    static CLIENT: std::sync::LazyLock<Result<reqwest::Client, String>> =
+        std::sync::LazyLock::new(client);
+    let client = CLIENT.clone()?;
     let first = fetch_directory(
         &client,
         models_endpoint(&catalog, native)?,
         key,
         native,
         started,
+        &on_primary,
     )
     .await?;
     if native == Protocol::Responses
@@ -152,7 +165,8 @@ async fn discover(base: &str, key: &str) -> Result<ChannelProbeReport, String> {
     {
         for protocol in [Protocol::Claude, Protocol::Gemini] {
             let endpoint = models_endpoint(base, protocol)?;
-            let report = fetch_directory(&client, endpoint, key, protocol, started).await?;
+            let report =
+                fetch_directory(&client, endpoint, key, protocol, started, &on_primary).await?;
             if report.model_count.is_some()
                 || !matches!(report.status, 200 | 400 | 401 | 403 | 404 | 405)
             {
@@ -191,14 +205,18 @@ async fn read_body(mut response: reqwest::Response, total: &mut usize) -> Result
 }
 
 // Same installation prefix, fixed path, no credentials or gateway-provided URLs.
-async fn public_catalog(endpoint: &str, remaining: Duration, total: &mut usize) -> Option<Vec<u8>> {
+async fn public_catalog(
+    client: &reqwest::Client,
+    endpoint: &str,
+    remaining: Duration,
+    total: &mut usize,
+) -> Option<Vec<u8>> {
     let base = endpoint.strip_suffix("/models")?;
     let root = base
         .strip_suffix("/v1")
         .or_else(|| base.strip_suffix("/v1beta"))
         .unwrap_or(base);
-    let response = client()
-        .ok()?
+    let response = client
         .get(format!("{root}/api/pricing"))
         .timeout(remaining.min(Duration::from_secs(4)))
         .send()
@@ -216,6 +234,7 @@ async fn fetch_directory(
     api_key: &str,
     protocol: Protocol,
     started: std::time::Instant,
+    on_primary: &(impl Fn(&[DiscoveredModel]) + Sync),
 ) -> Result<ChannelProbeReport, String> {
     let paged = endpoint
         .strip_suffix("/models")
@@ -275,31 +294,7 @@ async fn fetch_directory(
             cursor = next;
             continue;
         }
-        let mut partial = false;
-        if valid && protocol != Protocol::Responses {
-            for item in &mut directory.models {
-                item.catalog_protocol.get_or_insert(protocol);
-                if protocol == Protocol::Gemini {
-                    item.google_auth = true;
-                }
-            }
-        }
-        if valid && directory.has_endpoint_hints {
-            let remaining = PROBE_TIMEOUT.saturating_sub(started.elapsed());
-            partial = remaining.is_zero()
-                || public_catalog(&endpoint, remaining, &mut total)
-                    .await
-                    .and_then(|body| directory.supplement(&body))
-                    .is_none();
-        }
-        if !valid
-            || directory.models.iter().any(|m| {
-                m.id.contains(api_key)
-                    || m.owner
-                        .as_ref()
-                        .is_some_and(|owner| owner.contains(api_key))
-            })
-        {
+        if !valid || directory.contains_secret(api_key) {
             return Ok(ChannelProbeReport {
                 endpoint,
                 status,
@@ -307,6 +302,24 @@ async fn fetch_directory(
                 models: vec![],
                 message: describe_probe(status, None),
             });
+        }
+        let mut partial = false;
+        if protocol != Protocol::Responses {
+            for item in &mut directory.models {
+                item.catalog_protocol.get_or_insert(protocol);
+                if protocol == Protocol::Gemini {
+                    item.google_auth = true;
+                }
+            }
+        }
+        if directory.has_endpoint_hints {
+            on_primary(&directory.models);
+            let remaining = PROBE_TIMEOUT.saturating_sub(started.elapsed());
+            partial = remaining.is_zero()
+                || public_catalog(client, &endpoint, remaining, &mut total)
+                    .await
+                    .and_then(|body| directory.supplement(&body, api_key))
+                    .is_none();
         }
         let model_count = Some(directory.models.len());
         return Ok(ChannelProbeReport {
@@ -415,6 +428,7 @@ mod tests {
                 "fixture",
                 protocol,
                 std::time::Instant::now(),
+                &|_| panic!("unexpected supplement"),
             ))
             .unwrap();
             assert_eq!(report.models.len(), 2);

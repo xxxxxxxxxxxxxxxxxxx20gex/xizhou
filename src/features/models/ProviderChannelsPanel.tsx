@@ -1,5 +1,5 @@
-import { useRef, useState, type Ref } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useRef, useState, type Ref } from "react";
+import { Channel as IpcChannel, invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { AlertTriangle, Check, ExternalLink, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
@@ -73,8 +73,14 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [probe, setProbe] = useState<ChannelProbe | null>(null);
-  const [probing, setProbing] = useState(false);
+  const [probing, setProbing] = useState<"auto" | "manual" | null>(null);
   const probeRequest = useRef(0);
+  const probeTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => {
+    window.clearTimeout(probeTimer.current);
+    probeRequest.current++;
+  }, []);
 
   const current = activeChannel(settings);
   const existing = settings.channels.find(channel => channel.id === draft?.id) ?? null;
@@ -100,8 +106,9 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   }
 
   function resetProbe() {
+    window.clearTimeout(probeTimer.current);
     probeRequest.current++;
-    setProbing(false);
+    setProbing(null);
     setProbe(null);
   }
 
@@ -146,7 +153,23 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     setDraft(next);
   }
 
-  async function testConnection() {
+  function changeKey(value: string, pasted: boolean) {
+    setApiKey(value);
+    if (!draft || value.trim() === apiKey.trim()) return;
+    resetProbe();
+    if (draft.directory) setDraft({ ...draft, directory: undefined });
+    if (!value.trim() || !draft.baseUrl.trim() || !isTauri()) return;
+    probeTimer.current = window.setTimeout(() => void testConnection(value), pasted ? 120 : 700);
+  }
+
+  function selectModels() {
+    if (!draft?.directory) return void testConnection();
+    setStatus("");
+    setPicking(true);
+  }
+
+  async function testConnection(typedKey?: string) {
+    window.clearTimeout(probeTimer.current);
     if (!draft) return;
     const baseUrl = draft.baseUrl.trim();
     if (!baseUrl) {
@@ -159,29 +182,41 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     }
     setStatus("");
     const request = ++probeRequest.current;
-    setProbing(true);
+    setProbing(typedKey ? "auto" : "manual");
     setProbe(null);
+    let shown = false;
+    function receive(models: DiscoveredModel[]) {
+      if (request !== probeRequest.current || !models.length) return;
+      setDraft(current => current && refreshDirectory(current, models));
+      if (shown) return;
+      shown = true;
+      setProbing(null);
+      // 用户已转去编辑名称或手动选模时，只准备目录，不抢焦点。
+      const focus = document.activeElement;
+      if (typedKey && focus && focus !== document.body && focus.id !== "channel-key") return;
+      setRevision(value => value + 1);
+      setPicking(true);
+    }
     try {
       const report = await invoke<ChannelProbeReport>("test_channel_connection", {
         baseUrl,
         channelId: draft.isNew ? null : draft.id,
-        secret: apiKey.trim() ? apiKey : null,
+        secret: (typedKey ?? apiKey).trim() || null,
+        onPrimary: new IpcChannel<DiscoveredModel[]>(receive),
       });
       if (request !== probeRequest.current) return;
       const ok = report.status >= 200 && report.status < 300 && report.modelCount != null;
-      const models = report.models;
-      setProbe(ok && models?.length === 0
-        ? { ok: false, message: draft.directory ? "目录为空，保留上次结果。" : "目录为空，可手动添加模型。" }
+      if (ok && report.models?.length) receive(report.models);
+      setProbe(ok && report.models?.length === 0
+        ? { ok: false, message: !typedKey && draft.directory ? "目录为空，保留上次结果。" : "目录为空，可手动添加模型。" }
         : { ok, message: report.message });
-      if (ok && models?.length) {
-        setDraft(current => current && refreshDirectory(current, models));
-        setRevision(value => value + 1);
-        setPicking(true);
-      }
     } catch (error) {
       if (request === probeRequest.current) setProbe({ ok: false, message: errorMessage(error) });
     } finally {
-      if (request === probeRequest.current) setProbing(false);
+      if (request === probeRequest.current) {
+        probeRequest.current++;
+        setProbing(null);
+      }
     }
   }
 
@@ -260,7 +295,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
         {draft && !picking && channelAddress(draft.baseUrl).isYunyi && yunyiLink("云驿官网")}
         {draft && picking && <>
           <span className="channel-picker-name">{draft.name.trim() || channelAddress(draft.baseUrl).host}</span>
-          <button type="button" className="secondary-button" disabled={busy || probing} onClick={() => void testConnection()}>
+          <button type="button" className="secondary-button" disabled={busy || !!probing} onClick={() => void testConnection()}>
             <RefreshCw aria-hidden="true" />{probing ? "正在获取…" : "刷新模型"}
           </button>
         </>}
@@ -329,17 +364,16 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
             <div className="preferences-field">
               <label htmlFor="channel-key">API Key</label>
               <div className="channel-connection">
-                <input id="channel-key" type="password" value={apiKey} onChange={event => {
-                  resetProbe();
-                  setApiKey(event.target.value);
-                  if (draft.directory) setDraft({ ...draft, directory: undefined });
-                }} placeholder={hasStoredKey && !changedAddress ? "留空则继续使用已保存的密钥" : "填写此地址的 API Key"} autoComplete="off" />
-                <button type="button" className="secondary-button" disabled={probing || needsKey} autoFocus={!!draft.directory}
-                  onClick={() => {
-                    if (!draft.directory) return void testConnection();
-                    setStatus("");
-                    setPicking(true);
-                  }}>
+                <input id="channel-key" type="password" value={apiKey}
+                  onChange={event => changeKey(event.target.value, (event.nativeEvent as InputEvent).inputType === "insertFromPaste")}
+                  onKeyDown={event => {
+                    if (event.key === "Enter" && !event.nativeEvent.isComposing && !event.repeat && !probing && !needsKey) {
+                      event.preventDefault();
+                      selectModels();
+                    }
+                  }} placeholder={hasStoredKey && !changedAddress ? "留空则继续使用已保存的密钥" : "填写此地址的 API Key"} autoComplete="off" />
+                <button type="button" className="secondary-button" disabled={!!probing || needsKey} autoFocus={!!draft.directory}
+                  onClick={selectModels}>
                   {probing ? "正在获取…" : draft.directory ? "选择模型" : "获取模型"}
                 </button>
               </div>
@@ -357,7 +391,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
               : probe && <span className={`channel-probe ${probe.ok ? "ok" : "error"}`} role="status">
                 {probe.ok ? <Check aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}{probe.message}</span>}
             <button ref={backRef} type="button" className="secondary-button" disabled={busy} onClick={back}>{picking ? "返回编辑" : "取消"}</button>
-            <button type="button" className="primary-button" disabled={busy || probing || needsKey || (picking && !draft.models.length)} onClick={() => void saveDraft()}>
+            <button type="button" className="primary-button" disabled={busy || probing === "manual" || needsKey || (picking && !draft.models.length)} onClick={() => void saveDraft()}>
               {busy ? "正在保存" : "保存渠道"}</button>
           </div>
         </section>

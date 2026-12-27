@@ -43,7 +43,7 @@ Windows MXC 专项：在支持 MXC 的机器上为 `pnpm runtime:probe-upgrade` 
 
 | 目的 | 运行条件 |
 | --- | --- |
-| 只读模型目录 | `XIZHOU_PROBE_CHANNEL` 填当前激活的 HTTPS 渠道名。确认进程中未设置 `XIZHOU_PROBE_MODEL`。 |
+| 只读模型目录 | `XIZHOU_PROBE_CHANNEL` 填当前激活的 HTTPS 渠道名。确认进程中未设置 `XIZHOU_PROBE_MODEL`。有公开补充时，`primary_ms` 表示密钥目录就绪耗时。`total_ms` 为整次获取耗时，两者均从发起请求时计，不含输入等待与渲染。 |
 | 测试短回复，**可能计费** | 先用 `pnpm bridge:stage` 准备兼容组件。在上项渠道名基础上，设置 `XIZHOU_PROBE_MODEL` 为目录中的对话 ID，`XIZHOU_PROBE_PROTOCOL` 为 `responses`、`chat`、`claude` 或 `gemini`。目录检查通过后，经临时组件发一次流式请求。公开目录可见不保证有权调用。 |
 
 ```powershell
@@ -88,7 +88,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 | `pnpm test:explorer-menu-layout` | 1435 | 文件树上下文菜单与窗口边界。 |
 | `pnpm test:image-annotation-layout` | 1435 | 图片批注与草图编辑。 |
 | `pnpm test:pdf-preview` | 固定 1436 | **第三个参数必须是两页 PDF 的绝对路径**。真实 PDF.js 和 Worker 验证渲染、翻页、损坏文件和卸载。 |
-| `pnpm test:channel-layout` | 1435 | 渠道增删改与同步重试、五类计数与只读项、千项搜索和批选、返回编辑与勾选保留、协议选择和上游撤回。主对话及独立选模核对当前渠道、同名去重、键盘与焦点、默认项与回答偏好、弹窗和底栏稳定。另验「关于」的模拟下载、取消和安装失败恢复。 |
+| `pnpm test:channel-layout` | 1435 | 渠道增删改与同步重试、自动获取和延迟补充时保留搜索与勾选、五类计数与只读项、千项搜索和批选、返回编辑与勾选保留、协议选择和上游撤回。主对话及独立选模核对当前渠道、同名去重、键盘与焦点、默认项与回答偏好、弹窗和底栏稳定。另验「关于」的模拟下载、取消和安装失败恢复。 |
 | `pnpm test:mcp-layout` | 1435 | 列表刷新、表单校验位置、连接切换、两类请求头、窄窗滚动、刷新保留草稿、删除确认与关闭。 |
 | `pnpm test:workspace-dogs` | 1441 | 通过宿主验证欢迎页、停靠和悬浮窗，覆盖模拟导入、改名、删除、动作关联和规则恢复。[精灵图专项](pet-sprites.mjs)检查素材包菜单、键盘焦点与试用重试、小白连播与扩展时序、同规格换图与循环帧替换、编码失败重试、PNG 往返、保存时离开页面及停用后的跨窗同步。[双狗联动](pet-friends.mjs)核对精选来源、扩展帧边界、四尺寸双主题下的预览与动作区布局、按角色试播、动作模板与步骤、任务打断。悬浮菜单仅测右键和键盘命令触发，系统菜单另用 Windows Debug 验收。 |
 | `XIZHOU_TEST_WORKSHOP=1` 下运行 `pnpm test:workspace-dogs` | 1441 | [工坊专项](pet-workshop.mjs)使用真实内置 GIF；端口后可另传原版 GIF 目录。逐张解码、四尺寸双主题切页定位、管理页标题对齐与制作菜单键盘操作、拖放与连线、取消与替换、节点删除与撤销、编排默认展开、本地选模与恢复跟随、内嵌工坊切换会话、后台完成与焦点隔离、模拟插件对话连续编辑与撤销、取消、手改后切会话、冲突两种选择与撤销、失败恢复、工具条焦点与缩放、贴边和未接线试播、素材与整链预览、方案启用和文件往返、停用链引用的 2 秒 GIF 回读与 62 秒 GIF 导出拦截、错误恢复、实际播放器与模拟工作台信号。连播跨模板后进入画布，复测草稿定位、绑定冲突取消和确认替换。 |

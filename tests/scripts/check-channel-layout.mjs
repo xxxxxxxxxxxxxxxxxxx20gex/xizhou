@@ -313,8 +313,10 @@ try {
           assert.equal(await page.getByLabel("Base URL").inputValue(), "https://gateway.doublell.online/v1");
           assert.equal(await page.getByRole("link", {name:"云驿官网"}).getAttribute("href"), "https://gateway.doublell.online/");
           await page.evaluate(() => {
-            window.__TAURI_INTERNALS__ = { invoke: async (method) => {
+            window.directoryReads = 0;
+            window.__TAURI_INTERNALS__ = { transformCallback: () => 1, invoke: async (method, args) => {
               if (method !== "test_channel_connection") throw Error("unexpected IPC " + method);
+              window.directoryReads++;
               const models = [
                 {id:"approved-chat",category:"language",protocols:["chat","claude"],toolOnly:false,owner:"Example"},
                 {id:"gateway/"+"long-alias".repeat(12),category:"language",protocols:["responses"],toolOnly:false},
@@ -323,20 +325,29 @@ try {
                 {id:"clip",category:"video",protocols:[],toolOnly:true},
                 {id:"voice",category:"audio",protocols:[],toolOnly:true},
               ];
+              args.onPrimary.onmessage(models.slice(0, 2));
+              await new Promise(resolve => { window.completeCatalog = resolve; });
               return { status:200,modelCount:models.length,models,message:"已读取模型目录" };
             }};
           });
           await page.getByLabel("API Key").fill("fixture-only");
-          const fetchModels = page.getByRole("button",{name:"获取模型"});
           const saveChannel = page.getByRole("button",{name:"保存渠道",exact:true});
           const saveBounds = await saveChannel.boundingBox();
-          await fetchModels.click();
+          await page.getByRole("button",{name:"全部 2"}).waitFor();
+          const earlySearch = page.getByLabel("搜索或添加模型");
+          await earlySearch.fill("approved");
+          await page.getByLabel("approved-chat", {exact:true}).check();
+          assert(await saveChannel.isEnabled());
+          await page.evaluate(() => window.completeCatalog());
           await page.getByRole("button",{name:"全部 6"}).waitFor();
+          assert.equal(await earlySearch.inputValue(),"approved");
+          assert.equal(await page.evaluate(() => window.directoryReads),1);
+          await earlySearch.clear();
           const view = name => page.getByRole("button",{name,exact:true});
           assert.equal(await view("大语言 2").getAttribute("aria-pressed"), "true");
           assert(await page.locator(".gateway-views").evaluate(el=>el.scrollWidth<=el.clientWidth));
-          assert.equal(await page.locator(".gateway-row input:checked").count(),0);
-          await page.getByLabel("approved-chat", {exact:true}).check();
+          assert.equal(await page.locator(".gateway-row input:checked").count(),1);
+          assert(await page.getByLabel("approved-chat", {exact:true}).isChecked());
           const currentStar = view("approved-chat 默认模型");
           const currentHint = currentStar.getByRole("tooltip");
           await currentStar.hover();
