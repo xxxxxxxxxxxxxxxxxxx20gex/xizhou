@@ -1,4 +1,9 @@
 import { useEffect, useState } from "react";
+import { ChevronDown, Images, ListCollapse } from "lucide-react";
+import { ImageAttachmentPreview } from "../attachments/AttachmentGallery";
+import { ActivityDetails } from "./ActivityDetails";
+import { ConversationLink } from "./ConversationLink";
+import { localResourcePath } from "./conversationLinks";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { McpToolCallProgressNotification } from "../../generated/app-server/v2/McpToolCallProgressNotification";
 import { formatTurnDuration } from "./conversationTiming";
@@ -47,30 +52,62 @@ export function TurnWorkStatus({ active, startedAt, durationMs, retryingMessage 
   );
 }
 
+type ViewedImage = Extract<ThreadItem, { type: "imageView" }>;
+type ActivityBlock =
+  | Exclude<ThreadItem, { type: "commandExecution" | "imageView" }>
+  | { type: "commands"; items: Extract<ThreadItem, { type: "commandExecution" }>[] }
+  | { type: "images"; items: ViewedImage[] };
+
+function activityBlocks(items: ThreadItem[]) {
+  const blocks: ActivityBlock[] = [];
+  for (const item of items) {
+    const previous = blocks[blocks.length - 1];
+    if (item.type === "commandExecution") {
+      if (previous?.type === "commands") previous.items.push(item);
+      else blocks.push({ type: "commands", items: [item] });
+    } else if (item.type === "imageView") {
+      if (previous?.type === "images") previous.items.push(item);
+      else blocks.push({ type: "images", items: [item] });
+    } else blocks.push(item);
+  }
+  return blocks;
+}
+
+function ViewedImages({ items, active, readFile }: Pick<Props, "active" | "readFile"> & { items: ViewedImage[] }) {
+  return <ActivityDetails className="image-drawer" summary={<>
+    <Images aria-hidden="true" />
+    <span>{active ? "正在查看" : "已查看"} {items.length} 张图片</span>
+    <ChevronDown aria-hidden="true" />
+  </>}>
+    <div className="viewed-images">
+      {items.map(item => {
+        const path = localResourcePath(item.path);
+        const name = path?.split(/[\\/]/).pop() || item.path;
+        return <div key={item.id}>
+          {path && readFile && <ImageAttachmentPreview path={path} name={name} readFile={readFile} />}
+          <ConversationLink href={item.path} title={path ?? item.path}>{name}</ConversationLink>
+        </div>;
+      })}
+    </div>
+  </ActivityDetails>;
+}
+
 export function TurnActivityGroup({ items, active, turnId, activeItemTurnIds, mcpProgressByItemId, processEvents = [], readFile }: Props) {
-  const activeItem = [...items].reverse().find((item) => activeItemTurnIds[item.id] === turnId);
+  const isRunning = (item: ThreadItem) => active && activeItemTurnIds[item.id] === turnId;
+  const activeItem = active && [...items].reverse().find(isRunning);
   const activeProgress = activeItem ? mcpProgressByItemId[activeItem.id]?.message : null;
-  const activityBlocks: Array<ThreadItem | { type: "commandDrawer"; items: Extract<ThreadItem, { type: "commandExecution" }>[] }> = [];
-  let commandItems: Extract<ThreadItem, { type: "commandExecution" }>[] = [];
-  const flushCommands = () => {
-    if (commandItems.length === 0) return;
-    activityBlocks.push({ type: "commandDrawer", items: commandItems });
-    commandItems = [];
-  };
-  items.forEach((item) => {
-    if (item.type === "commandExecution") commandItems.push(item);
-    else {
-      flushCommands();
-      activityBlocks.push(item);
-    }
-  });
-  flushCommands();
 
   return (
     <section className="turn-activity-stream" role={active ? "status" : undefined} aria-live={active ? "polite" : undefined}>
       <div className="turn-activity-list">
-        {activityBlocks.map((item) => item.type === "commandDrawer" ? (
+        {activityBlocks(items).map((item) => item.type === "commands" ? (
           <CommandDrawer items={item.items} key={`command-drawer:${item.items[0].id}`} />
+        ) : item.type === "images" ? (
+          <ViewedImages key={item.items[0].id} items={item.items} active={item.items.some(isRunning)} readFile={readFile} />
+        ) : item.type === "contextCompaction" ? (
+          <div key={item.id} className="activity-note"><ListCollapse aria-hidden="true" />
+            {isRunning(item) ? "正在压缩上下文" : "上下文已压缩"}
+          </div>
         ) : item.type === "agentMessage" ? (
           <div key={item.id} data-message-id={item.id}>
             <MarkdownContent className="turn-commentary">{item.text}</MarkdownContent>

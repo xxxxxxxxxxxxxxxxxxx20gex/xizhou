@@ -1,38 +1,31 @@
-import { ChevronDown, Terminal } from "lucide-react";
+import { ChevronDown, SquareTerminal } from "lucide-react";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
-import { formatTurnDuration } from "./conversationTiming";
 import { ActivityDetails } from "./ActivityDetails";
 import { TurnActivityItem } from "./TurnActivityItem";
 
 type CommandItem = Extract<ThreadItem, { type: "commandExecution" }>;
 
-interface Props {
-  items: CommandItem[];
-}
+export function CommandDrawer({ items }: { items: CommandItem[] }) {
+  let failed = 0, declined = 0, running = 0;
+  for (const item of items) {
+    if (item.status === "failed") failed++;
+    if (item.status === "declined") declined++;
+    if (item.status === "inProgress") running++;
+  }
+  const executed = items.length - declined - running;
+  const label = [
+    running && `正在执行 ${running} 条命令`,
+    executed && `已执行 ${executed} 条命令`,
+    failed && `${failed} 条失败`,
+    declined && `${declined} 条${executed || running ? "" : "命令"}未执行`,
+  ].filter(Boolean).join(" · ");
 
-function drawerStatus(items: CommandItem[]) {
-  if (items.some((item) => item.status === "inProgress")) return "正在执行命令";
-  if (items.some((item) => item.status === "failed")) return "命令执行失败";
-  if (items.some((item) => item.status === "declined")) return "命令未执行";
-  return "运行了命令";
-}
-
-export function CommandDrawer({ items }: Props) {
-  if (items.length === 0) return null;
-  const command = items.length === 1 ? items[0] : null;
-  const meta = command?.durationMs === null || command?.durationMs === undefined
-    ? items.length > 1 ? `${items.length} 个命令` : ""
-    : formatTurnDuration(command.durationMs);
   return (
     <ActivityDetails className="command-drawer"
       summary={<>
-        <span className="activity-icon"><Terminal aria-hidden="true" /></span>
-        <span className="command-drawer-label">
-          <strong>{drawerStatus(items)}</strong>
-          {command && <code title={command.command}>{command.command}</code>}
-        </span>
-        {meta && <small>{meta}</small>}
-        <i><ChevronDown aria-hidden="true" /></i>
+        <SquareTerminal aria-hidden="true" />
+        <span className="command-drawer-label" title={items.length === 1 ? items[0].command : undefined}>{label}</span>
+        <ChevronDown aria-hidden="true" />
       </>}>
       <div className="command-drawer-list">
         {items.map((item) => <TurnActivityItem item={item} key={item.id} />)}

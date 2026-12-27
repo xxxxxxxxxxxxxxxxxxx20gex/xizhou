@@ -2,9 +2,9 @@
 
 - 模块职责：将主会话和侧聊的消息、计划、工具、命令与错误组织为多轮时间线。
 - 当前状态：[时间线](../../src/features/threads/ConversationTimeline.tsx)按需加载历史、回复与命令输出，浏览旧页时可返回最新。
-- 最近变更：主对话与侧聊可完整打开双引号内带空格的 Windows 路径，保留共享路径和隐藏目录的反斜杠。逗号或分号相隔的完整网址可分别打开。
+- 最近变更：按时间顺序合并相邻命令或看图操作，展开可查看命令、输出和图片。上下文压缩与公开摘要单独显示。
 - 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`ConversationLink`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
-- 最后更新：2026-12-24
+- 最后更新：2026-12-28
 
 ## 历史读取与定位
 
@@ -18,6 +18,8 @@
 ## 增量与按需渲染
 
 - [折叠的执行过程](../../src/features/threads/ActivityDetails.tsx)、命令列表和记录正文首次展开才创建。再次展开保留嵌套状态和已读输出。搜索命中的回合可直接定位到过程中的消息。
+- [活动行](../../src/features/threads/TurnActivityGroup.tsx)使用稳定 v2 的 `item/started`、`item/completed` 和回合明细。按 `commandExecution` 条目数分列运行、已执行和未执行，失败数属于已执行。连续 `imageView` 在展开后复用附件缩略图和预览。`contextCompaction` 无触发来源，不标注手动或自动。
+- 若有 `reasoning.summary`，展示首行，多段摘要可展开。没有通用命令进度标题，不根据命令文本合成标题。`agentMessage` 的 commentary 仍按原位置显示。
 - 草稿编辑不刷新整条时间线。[用户消息导航](../../src/features/threads/TimelineNavigation.tsx)按用户消息和可见位置更新。[摘要观察](../../src/features/threads/useSummaryFrame.ts)逐项解除，翻页后丢弃离开窗口的明细，迟到响应不清除新页或继续读取旧页。
 - [回复与计划增量](../../src/features/runtime/turnReconciliation.ts)共用回合、条目定位。测试覆盖增量先于回合到达，同 ID 异类消息不拼接，保留回复阶段及其他回合的引用。
 - 主会话和侧聊的[流式 Markdown](../../src/features/threads/ConversationTurn.tsx)按 40 ms 窗口合并追加内容。刷新和下一段文字同时到达时继续安排刷新，替换正文或结束回合立即显示完整结果。

@@ -194,7 +194,7 @@ describe("conversation timing", () => {
       aggregatedOutput: null, exitCode: null, durationMs: null,
     };
     const markup = renderTurn({ ...initial, items: [...initial.items, command], status: "inProgress", completedAt: null }, true);
-    const parts = ["测试", "正在处理", "回答", "正在执行命令", "生成中"];
+    const parts = ["测试", "正在处理", "回答", "正在执行 1 条命令", "生成中"];
     const offsets = parts.map(part => markup.indexOf(part));
     expect(offsets.every(index => index >= 0)).toBe(true);
     expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
@@ -240,7 +240,7 @@ describe("conversation timing", () => {
     const turn = { ...completedTurn(), items: [command] };
     const markup = renderTurn(turn);
 
-    expect(markup).toContain("运行了命令");
+    expect(markup).toContain("已执行 1 条命令");
     expect(markup).toContain("pnpm test");
     expect(markup).not.toContain("16 tests passed");
     expect(markup).toContain("已处理 8s");
@@ -279,7 +279,7 @@ describe("conversation timing", () => {
     expect(markup).toContain('class="command-drawer"');
     expect(markup).not.toContain('activity-command-card');
     expect(markup).toContain('class="turn-activity-stream" role="status"');
-    expect(markup).toContain("正在执行命令");
+    expect(markup).toContain("正在执行 1 条命令");
     expect(markup).not.toContain("<small>inProgress</small>");
   });
 
@@ -305,8 +305,7 @@ describe("conversation timing", () => {
     );
 
     expect((markup.match(/class="command-drawer"/g) ?? []).length).toBe(1);
-    expect(markup).toContain("正在执行命令");
-    expect(markup).toContain("2 个命令");
+    expect(markup).toContain("正在执行 1 条命令 · 已执行 1 条命令");
     expect(markup).not.toContain('class="command-drawer" open=""');
   });
 
@@ -400,7 +399,7 @@ describe("conversation timing", () => {
 
     expect(markup.indexOf("当前是什么模型")).toBeLessThan(markup.indexOf("用时 8秒"));
     expect(markup.indexOf("用时 8秒")).toBeLessThan(markup.indexOf("当前使用 GPT 模型。"));
-    expect(markup).not.toContain("已压缩会话上下文");
+    expect(markup).not.toContain("上下文已压缩");
   });
 
   it("renders multiple native process items as one continuous activity stream", () => {
@@ -441,7 +440,7 @@ describe("conversation timing", () => {
     );
 
     expect(markup).toContain("正在处理");
-    expect(markup).toContain("正在执行命令");
+    expect(markup).toContain("正在执行 1 条命令");
     expect(markup).not.toContain('class="turn-activity-group" open=""');
   });
 

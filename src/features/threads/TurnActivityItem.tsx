@@ -8,9 +8,8 @@ import {
   ChevronDown,
   Clock3,
   FilePenLine,
-  Image,
+  Lightbulb,
   ImagePlus,
-  ListCollapse,
   ListChecks,
   Plug,
   Search,
@@ -24,8 +23,10 @@ import { ImageAttachmentPreview } from "../attachments/AttachmentGallery";
 import { ConversationLink, ConversationText } from "./ConversationLink";
 import { localResourcePath } from "./conversationLinks";
 
+type ActivityItem = Exclude<ThreadItem, { type: "imageView" | "contextCompaction" }>;
+
 interface Props {
-  item: ThreadItem;
+  item: ActivityItem;
   readFile?: (path: string) => Promise<string>;
 }
 
@@ -39,9 +40,9 @@ function jsonPreview(value: unknown) {
   return text.length > 4_000 ? `${text.slice(0, 4_000)}\n…输出已截断` : text;
 }
 
-function activityIcon(item: ThreadItem) {
+function activityIcon(item: ActivityItem) {
   switch (item.type) {
-    case "reasoning": return null;
+    case "reasoning": return <Lightbulb aria-hidden="true" />;
     case "plan": return <ListChecks aria-hidden="true" />;
     case "commandExecution": return <Terminal aria-hidden="true" />;
     case "fileChange": return <FilePenLine aria-hidden="true" />;
@@ -50,9 +51,7 @@ function activityIcon(item: ThreadItem) {
     case "collabAgentToolCall":
     case "subAgentActivity": return <Bot aria-hidden="true" />;
     case "webSearch": return <Search aria-hidden="true" />;
-    case "imageView": return <Image aria-hidden="true" />;
     case "imageGeneration": return <ImagePlus aria-hidden="true" />;
-    case "contextCompaction": return <ListCollapse aria-hidden="true" />;
     case "hookPrompt": return <Zap aria-hidden="true" />;
     case "sleep": return <Clock3 aria-hidden="true" />;
     case "enteredReviewMode":
@@ -62,20 +61,23 @@ function activityIcon(item: ThreadItem) {
   }
 }
 
-function activityTitle(item: ThreadItem) {
+function summaryHeading(parts: string[]) {
+  const firstLine = parts.find(part => part.trim())?.trim().split("\n", 1)[0].trim();
+  return firstLine?.replace(/^\*\*(.+)\*\*$/, "$1");
+}
+
+function activityTitle(item: ActivityItem) {
   switch (item.type) {
-    case "reasoning": return item.summary.find((part) => part.trim()) ?? "分析过程";
+    case "reasoning": return summaryHeading(item.summary) || "分析过程";
     case "plan": return "执行计划";
-    case "commandExecution": return "运行命令";
+    case "commandExecution": return item.command;
     case "fileChange": return `编辑了 ${item.changes.length} 个文件`;
     case "mcpToolCall": return `调用工具 · ${item.server} / ${item.tool}`;
     case "dynamicToolCall": return `调用工具 · ${item.namespace ? `${item.namespace} / ` : ""}${item.tool}`;
     case "collabAgentToolCall": return `协作智能体 · ${item.tool}`;
     case "subAgentActivity": return `子智能体 · ${item.kind}`;
     case "webSearch": return `搜索网页 · ${item.query}`;
-    case "imageView": return "查看图片";
     case "imageGeneration": return "生成图片";
-    case "contextCompaction": return "已压缩会话上下文";
     case "hookPrompt": return "Hook 提示";
     case "sleep": return "等待";
     case "enteredReviewMode": return "进入代码审查";
@@ -110,7 +112,7 @@ function statusText(item: ThreadItem) {
 function ActivityBody({ item, readFile }: Props) {
   switch (item.type) {
     case "reasoning":
-      return item.content.length > 0 ? <pre><ConversationText>{item.content.join("\n")}</ConversationText></pre> : null;
+      return <pre><ConversationText>{[...item.summary, ...item.content].join("\n")}</ConversationText></pre>;
     case "plan":
       return <p><ConversationText>{item.text}</ConversationText></p>;
     case "commandExecution":
@@ -147,13 +149,6 @@ function ActivityBody({ item, readFile }: Props) {
       return <code>{item.agentPath || item.agentThreadId}</code>;
     case "webSearch":
       return <>{item.results && <pre><ConversationText verbatim>{jsonPreview(item.results)}</ConversationText></pre>}</>;
-    case "imageView": {
-      const path = localResourcePath(item.path);
-      return <>
-        {readFile && path && <ImageAttachmentPreview path={path} name={path.split(/[\\/]/).pop() || "图片"} readFile={readFile} />}
-        <code><ConversationLink href={item.path}>{path ?? item.path}</ConversationLink></code>
-      </>;
-    }
     case "imageGeneration": {
       const path = item.savedPath && localResourcePath(item.savedPath);
       return <>
@@ -169,7 +164,6 @@ function ActivityBody({ item, readFile }: Props) {
     case "enteredReviewMode":
     case "exitedReviewMode":
       return <p><ConversationText>{item.review}</ConversationText></p>;
-    case "contextCompaction":
     case "userMessage":
     case "agentMessage":
       return null;
@@ -194,16 +188,12 @@ function SavedOutput({ load }: { load: () => Promise<string> }) {
 export function TurnActivityItem({ item, readFile }: Props) {
   const readOutput = item.type === "commandExecution" ? (item as SavedCommand).readOutput : undefined;
   if (item.type === "userMessage" || item.type === "agentMessage") return null;
-  if (item.type === "reasoning" && item.content.length === 0) {
-    return <div className="activity-reasoning-note"><ConversationText>{item.summary.join("\n")}</ConversationText></div>;
+  if (item.type === "reasoning" && !item.content.length && item.summary.length === 1 && !item.summary[0].trim().includes("\n")) {
+    return <div className="activity-note activity-reasoning-note">
+      {activityIcon(item)}<span><ConversationText>{summaryHeading(item.summary) ?? ""}</ConversationText></span>
+    </div>;
   }
-  const expandable = item.type !== "contextCompaction";
-  if (!expandable) {
-    return <div className="activity-note"><span>{activityIcon(item)}</span>{activityTitle(item)}</div>;
-  }
-  const itemClass = item.type === "commandExecution"
-    ? " activity-command-card"
-    : item.type === "reasoning" ? " activity-reasoning-card" : "";
+  const itemClass = item.type === "commandExecution" ? " activity-command-card" : "";
   return (
     <ActivityDetails className={`activity-card${itemClass}`}
       summary={<>

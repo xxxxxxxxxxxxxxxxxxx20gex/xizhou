@@ -71,9 +71,11 @@ describe("ConversationTimeline native scroll controller", () => {
     expect(container.querySelector(".turn-commentary")?.textContent).toContain("开始检查");
     expect(container.querySelector(".activity-reasoning-note")?.textContent).toContain("检查完成");
     expect(container.textContent).toMatch(/开始检查.*检查完成/s);
-    expect(container.textContent).toContain("pnpm test");
+    expect(container.textContent).toContain("已执行 1 条命令");
+    expect(container.textContent).not.toContain("pnpm test");
     expect(container.querySelector(".activity-command-card")).toBeNull();
     toggle(".command-drawer", true);
+    expect(container.textContent).toContain("pnpm test");
     expect(container.textContent).not.toContain("16 tests passed");
     toggle(".activity-command-card", true);
     const body = screen.getByText("16 tests passed");

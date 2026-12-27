@@ -82,7 +82,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 | `pnpm test:composer-timeline-layout` | 1436 | 三档宽度下输入框与回合对齐，按输入区完整高度避让，拖高输入框后的导航命中、滚动轨道、最新回复避让与历史锚点。 |
 | `pnpm test:side-chat-layout` | 1436 | 空白及运行中新增侧聊、标签横滚与键盘切换、单独关闭、最窄侧栏按钮、消息操作悬停、输入框拖动与键盘调高、选模、恢复跟随、焦点、草稿与后台回复、收起、刷新确认与取消、重置、滚动和错误提示。 |
 | `pnpm test:async-question-layout` | 1436 | 异步选项和自由输入、提交锁定、已答气泡、回合状态顺序及键盘操作。 |
-| `pnpm test:terminal-layout` | 1435 | 折叠、键盘、字号与溢出。 |
+| `pnpm test:terminal-layout` | 1435 | 终端交互与命令折叠、看图分组和预览、键盘、字号与溢出。 |
 | `pnpm test:markdown-code-layout` | 1435 | 代码长行与换行、表头复制与焦点、表格对比度、流式横滚位置与 TSV 内容。 |
 | `pnpm test:file-citation-layout` | 1436 | Markdown 引用、附件提取和键盘激活；模拟文件打开。 |
 | `pnpm test:explorer-menu-layout` | 1435 | 文件树上下文菜单与窗口边界。 |
