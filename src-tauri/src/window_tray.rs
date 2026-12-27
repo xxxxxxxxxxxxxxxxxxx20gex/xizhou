@@ -4,16 +4,50 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
 };
 use tauri_plugin_dialog::DialogExt;
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    ICoreWebView2_19,
+};
+use windows::core::Interface;
 
 pub const MAIN_TRAY: &str = "xizhou.main";
 const SHOW: &str = "xizhou.tray.show";
 const QUIT: &str = "xizhou.tray.quit";
+
+// Tauri hides the parent HWND. Update WebView2 separately without suspending background tasks.
+fn set_webview_visible(main: &WebviewWindow, visible: bool) {
+    if let Err(error) = main.with_webview(move |webview| {
+        // SAFETY: with_webview runs on the owning UI thread. Earlier WebView2 versions
+        // without ICoreWebView2_19 can still hide and restore the main window.
+        unsafe {
+            let controller = webview.controller();
+            if let Err(error) = controller.SetIsVisible(visible) {
+                eprintln!("同步主窗口可见性失败：{error}");
+            }
+            let target = if visible {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+            } else {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+            };
+            if let Ok(view) = controller
+                .CoreWebView2()
+                .and_then(|view| view.cast::<ICoreWebView2_19>())
+                && let Err(error) = view.SetMemoryUsageTargetLevel(target)
+            {
+                eprintln!("调整主窗口内存目标失败：{error}");
+            }
+        }
+    }) {
+        eprintln!("无法访问主窗口 WebView：{error}");
+    }
+}
 
 pub fn show_main(app: &AppHandle) -> Result<(), String> {
     let main = app.get_webview_window("main").ok_or("主窗口不可用")?;
     if main.is_minimized().map_err(|e| e.to_string())? {
         main.unminimize().map_err(|e| e.to_string())?;
     }
+    set_webview_visible(&main, true);
     main.show().map_err(|e| e.to_string())?;
     // Explorer recreates the taskbar button after hiding, even if WebView2
     // never lost DOM focus. Ask the main view to reapply its current count.
@@ -102,7 +136,10 @@ pub fn install(main: &WebviewWindow) {
                 .is_some_and(|icon| matches!(icon.rect(), Ok(Some(_))));
             if available {
                 match window.hide() {
-                    Ok(()) => return,
+                    Ok(()) => {
+                        set_webview_visible(&window, false);
+                        return;
+                    }
                     Err(error) => eprintln!("隐藏主窗口失败：{error}"),
                 }
             }
