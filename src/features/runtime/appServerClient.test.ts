@@ -73,8 +73,29 @@ describe("AppServerClient", () => {
       }),
     ]);
     expect(transport.sent.filter((message) => message.method === "initialized")).toHaveLength(1);
+    expect(transport.sent.slice(-2)).toEqual([
+      { method: "initialized" },
+      { id: expect.any(Number), method: "remoteControl/disable", params: { ephemeral: true } },
+    ]);
     expect(client.connectionStatus).toBe("ready");
     expect(client.serverInfo?.codexHome).toBe("C:\\app\\codex-home");
+  });
+
+  it("keeps the local session usable if remote control is unavailable", async () => {
+    class LocalTransport extends FakeTransport {
+      override async send(line: string) {
+        if (JSON.parse(line).method === "remoteControl/disable") throw new Error("unsupported");
+        await super.send(line);
+      }
+    }
+    const transport = new LocalTransport();
+    const client = new AppServerClient(transport);
+    const log = vi.fn();
+    client.onLog(log);
+    await client.start();
+    await vi.waitFor(() => expect(log).toHaveBeenCalledOnce());
+    expect(client.connectionStatus).toBe("ready");
+    expect(transport.stopCount).toBe(0);
   });
 
   it("does not stop a process when startup was denied before acquiring it", async () => {

@@ -55,6 +55,7 @@ try {
     capabilities: { experimentalApi: true, requestAttestation: false },
   });
   child.stdin.write(`${JSON.stringify({ method: "initialized" })}\n`);
+  assert.equal((await request("remoteControl/disable", { ephemeral: true })).status, "disabled");
   const { thread } = await request("thread/start", { cwd: temporaryHome, approvalPolicy: "never", sandbox: "read-only" });
   const threadId = thread.id;
   await request("thread/settings/update", { threadId, model: "gpt-5.6-sol", effort: "high" });

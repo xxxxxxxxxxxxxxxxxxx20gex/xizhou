@@ -5,6 +5,8 @@ import { managedPackageName } from "../extensions/pluginPolicy";
 import { HISTORY_PAGE_SIZE, historyItemsView, hydrateThreadHistory as hydratePaginatedThreadHistory, relocatePastedImages } from "./threadHistoryClient";
 import type { SkillsConfigWriteParams } from "../../generated/app-server/v2/SkillsConfigWriteParams";
 import type { SkillsConfigWriteResponse } from "../../generated/app-server/v2/SkillsConfigWriteResponse";
+import type { RemoteControlDisableParams } from "../../generated/app-server/v2/RemoteControlDisableParams";
+import type { RemoteControlDisableResponse } from "../../generated/app-server/v2/RemoteControlDisableResponse";
 import type { InitializeResponse } from "../../generated/app-server/InitializeResponse";
 import type { CollaborationMode } from "../../generated/app-server/CollaborationMode";
 import type { FuzzyFileSearchParams } from "../../generated/app-server/FuzzyFileSearchParams";
@@ -554,6 +556,12 @@ export class AppServerClient {
       await this.send({ method: "initialized" });
       if (this.activeProcess !== process || this.connectionStatus !== "starting") throw new Error("app-server 在初始化期间退出");
       this.status = "ready";
+      // 栖舟只用本机 stdio。让本次 Core 停止等待 ChatGPT 远控认证，不改变账户偏好。
+      void this.request<RemoteControlDisableResponse>("remoteControl/disable", {
+        ephemeral: true,
+      } satisfies RemoteControlDisableParams).catch(() => {
+        if (this.activeProcess === process) this.logHandlers.forEach(log => log("未能关闭本次内核的远程控制等待。"));
+      });
     } catch (error) {
       const connectionError = asError(error);
       if (this.activeProcess) await this.transport.stop().catch(() => undefined);

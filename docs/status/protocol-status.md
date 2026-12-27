@@ -2,8 +2,8 @@
 
 - 模块职责：维护 app-server v2 调用面、生成类型和兼容门禁。
 - 当前状态：[生成类型](../../src/generated/app-server)与 `codex-cli 0.177.4` 的 `generate-ts --experimental` 对齐。初始化声明 `experimentalApi: true`。实验性的已读、队列编辑与调序、命令输出回读和正文搜索接口只通过协议客户端调用。已发布版本见[发布记录](testing-release-status.md#最近发布)。
-- 最近变更：会话选模复用 Provider 下的模型 ID 与既有回合设置。随包 Core 可在一个线程中按回合提交带来源的模型 ID，验证见[多协议验证](../verification/model-routing.md)。
-- 最后更新：2026-12-22
+- 最近变更：握手后通过原版 `remoteControl/disable` 传入 `ephemeral: true`，仅作用于栖舟启动的当前进程，不改账户偏好。
+- 最后更新：2026-12-27
 
 ## 插件与 MCP
 
@@ -13,6 +13,8 @@
 - 仅[临时插件对话](app-server-client-status.md#连接和消息归属)使用实验字段 `thread/start.dynamicTools` 和反向请求 `item/tool/call`。动态工具列表不能限制内核的全部工具。
 
 ## 历史读取与迁移
+
+- 会话选模复用 Provider 下的模型 ID 与既有回合设置。随包 Core 可在一个线程中按回合提交带来源的模型 ID，验证见[多协议验证](../verification/model-routing.md)。
 
 - `thread/search`、`thread/searchOccurrences` 只用于历史工具栏。正文不可用时保留标题，命中游标交给 `thread/turns/list`。见[隔离核对](testing-release-status.md#对话能力隔离核对)。
 - 权限与历史：未加载会话用 `thread/read` 和 `thread/turns/list` 读取，`thread/resume` 按需恢复 `activePermissionProfile`，已加载会话切回时同时取 `initialTurnsPage`。`permissionProfile/list` 提供项目可用档位。命名权限不能和 `sandbox` / `sandboxPolicy` 混传。见[审批](approvals-status.md)和[项目与线程](workspace-thread-status.md)。
@@ -25,6 +27,7 @@
 - [升级流程](../development.md#升级内核)：`protocol:generate` 在临时目录生成类型再同步到源码。`runtime:stage` 必须核对源码实际调用、订阅和已有生成文件，通过后才替换暂存文件组。完整门禁中的[四协议探针](../../tests/scripts/probe-model-bridge.mjs)使用已暂存的内核。新增类型仍需接入和验证。
 - 已知问题：`turn/settings/update` 默认受 `step_model_switching` 限制，产品不调用。`thread/settings/update` 在空闲线程可用，有对应更新通知。Core 会为栖舟主动开启的迁移实验参数发送一次开发功能提示，栖舟精确过滤该已知提示，其他 warning 仍进入诊断；AST 门禁只覆盖字面量调用，不能替代真实协议探针。无 CI 门禁。
 - 产品边界：`ThreadAttachment` 是 JSON 元数据接口；栖舟仍使用隔离 CODEX_HOME 中的本地图片存储，不假定 Core 会管理图片文件回收。账户、Gateway OAuth、Connector、插件市场及实时音频不接入。
+- 2026-12-27，`pnpm test:protocol-surface` 通过。[协议探针](../../tests/scripts/probe-protocol-runtime.mjs)在隔离 Core 0.177.4 上验证远控回执为 `disabled`，后续本地会话、队列与分页操作成功。客户端测试覆盖重复启动去重和接口失败后维持连接。
 - 验证证据：2026-12-21，`pnpm test:protocol-surface` 和原生输入序列化测试通过。插件工具往返、安装和多包引用见[原生插件验证](../verification/extensions.md#原生插件安装与按需选择)，分页、回退、分叉与冷恢复见[内核专项](testing-release-status.md#内核与系统集成)。
 - 下一步：真实 WebView2 的历史编辑与大型旧库迁移验收，再单独评估运行回合模型切换。
 - 相关决策：[ADR-003：Runtime 兼容更新](../decisions/ADR-003-compatible-runtime-updates.md)。

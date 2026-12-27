@@ -36,6 +36,9 @@ export class FakeTransport implements AppServerTransport {
   async send(line: string) {
     const message = JSON.parse(line) as SentMessage;
     this.sent.push(message);
+    if (message.method === "remoteControl/disable") {
+      this.emit({ id: message.id, result: { status: "disabled" } });
+    }
     if (message.method === "initialize" && message.id !== undefined) {
       this.emit({
         id: message.id,
