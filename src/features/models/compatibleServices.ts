@@ -82,7 +82,15 @@ export function compatibleEfforts(root: string, id: string, protocol: ModelProto
     const levels = ["low", id === "qwen4-max" ? "high" : "medium", "xhigh"];
     return protocol === "claude" ? levels : ["none", ...levels];
   }
+  if ((protocol === "chat" && id === "qwen3.6-flash")
+    || (protocol !== "claude" && ["qwen3.8-max-0902", "qwen3.8-2.4t-a95b", "qwen3.8-27b"].includes(id))) {
+    return ["none", "low", "medium", "xhigh"];
+  }
   const service = compatibleService(channelRoot(root))?.service;
+  if (service === services.bailian && responses && ["deepseek-v4-flash-0731", "deepseek-v4-pro-0813", "deepseek-v4.1-flash"].includes(id)) {
+    return ["none", "low", "high", "max"];
+  }
+  if (service === services.bailian && !responses && id === "kimi-k3.1-pro") return ["low", "medium", "high", "max"];
   if (protocol === "chat") {
     if (id === "glm-5.3-flash" || id === "glm-5.3-flashx") return ["low", "high", "max"];
     if (id === "glm-5.2" && service === services.bigmodel) return ["none", "high", "max"];

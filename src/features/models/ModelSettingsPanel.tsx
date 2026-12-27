@@ -4,6 +4,7 @@ import type { Model } from "../../generated/app-server/v2/Model";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import { useSettingsDialog } from "../../shared/useSettingsDialog";
 import { errorMessage } from "../../shared/errors";
+import { ReasoningEffort } from "./ReasoningEffort";
 import { modelPreferences } from "./modelPreferences";
 import { modelLabel, type ModelChoice } from "./modelDirectory";
 import { ModelChoices } from "./ModelChoices";
@@ -15,11 +16,6 @@ export interface AdvancedSettings {
   requiresRestart: boolean;
   routeEffort?: string | null;
 }
-
-const effortNames: Record<string, string> = {
-  none: "关闭", minimal: "极低", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最大",
-  ultra: "超强", persistent: "持续",
-};
 
 function PreferenceRow<T extends string | null>({ label, value, options, onChange }: {
   label: string;
@@ -84,14 +80,15 @@ export function ModelSettingsPanel({
   const protocol = selected?.protocol ?? "responses";
   const native = !!selected && protocol === "responses";
   const provider = selected?.defaults.route?.provider;
-  const [catalog, setCatalog] = useState<{ models: Model[]; error?: string }>();
+  const [loaded, setCatalog] = useState<{ provider?: string; models: Model[]; error?: string }>();
+  const catalog = loaded?.provider === provider ? loaded : undefined;
   useEffect(() => {
     if (!native || catalog || saving || saveError) return;
     let active = true;
     void loadMetadata(provider).then(items => {
-      if (active) setCatalog({ models: items });
+      if (active) setCatalog({ provider, models: items });
     }).catch(loadError => {
-      if (active) setCatalog({ models: [], error: `模型参数读取失败：${errorMessage(loadError)}` });
+      if (active) setCatalog({ provider, models: [], error: `模型参数读取失败：${errorMessage(loadError)}` });
     });
     return () => { active = false; };
   }, [native, provider, catalog, loadMetadata, saving, saveError]);
@@ -154,9 +151,7 @@ export function ModelSettingsPanel({
           </section>
           {(efforts.length > 0 || tiers.length > 0) && <section className="model-settings-group">
             <h3>回答偏好</h3>
-            {efforts.length > 0 && <PreferenceRow<string | null> label="推理强度" value={efforts.includes(effort ?? "") ? effort : null}
-              options={[{ id: null, name: "默认" }, ...efforts.map(id => ({ id, name: effortNames[id] ?? id, description: id }))]}
-              onChange={setEditedEffort} />}
+            {efforts.length > 0 && <ReasoningEffort levels={efforts} value={effort} onChange={setEditedEffort} />}
             {summary && <PreferenceRow<ModelSettings["reasoningSummary"]> label="推理摘要" value={draft.reasoningSummary}
               options={[{ id: null, name: "默认" }, { id: "auto", name: "自动" }, { id: "concise", name: "简洁" },
                 { id: "detailed", name: "详细" }, { id: "none", name: "关闭" }]}

@@ -23,6 +23,7 @@ import { ComposerIntentControl } from "./features/composer/ComposerIntentControl
 import { ComposerGoalStatus } from "./features/composer/ComposerGoalStatus";
 import { SlashCommandMenu } from "./features/commands/SlashCommandMenu";
 import { modelLabel } from "./features/models/modelDirectory";
+import { EffortPicker } from "./features/models/EffortPicker";
 import { ModelQuickPicker } from "./features/models/ModelQuickPicker";
 import { ModelSettingsPanel } from "./features/models/ModelSettingsPanel";
 import { PreferencesPanel } from "./features/preferences/PreferencesPanel";
@@ -97,7 +98,7 @@ function App() {
     setModelPickerOpen,
     settings, keyedChannels, directory,
     conversation,
-    saveAdvancedModelSettings,
+    saveAdvancedModelSettings, applyEffort,
     saveProviderSettings,
     providerSyncFailure,
     loadModels, listModels,
@@ -500,6 +501,10 @@ function App() {
                           <span>{modelLabel(conversation)}</span>
                           <ChevronDown className="chevron-icon" aria-hidden="true" />
                         </button>}
+                    {!needsModelSetup && session.modelProtocol !== null && conversation.route &&
+                      <EffortPicker key={JSON.stringify([session.thread?.id, conversation.route])} model={conversation} settings={settings}
+                        disabled={session.submitting || switchingThread} busy={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting}
+                        loadMetadata={listModels} onOpen={() => setModelPickerOpen(false)} onApply={applyEffort} />}
                     {modelPickerOpen && session.modelProtocol !== null && <ModelQuickPicker key={session.thread?.id} settings={conversation} protocol={session.modelProtocol} modelProvider={session.thread?.modelProvider} loadModels={loadModels} onChange={changeModelSettings} onAdvanced={() => { setModelPickerOpen(false); setSettingsOpen(true); }} onClose={() => setModelPickerOpen(false)} />}
                   </div>
                   <SendModeControl

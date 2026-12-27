@@ -90,6 +90,16 @@ function QuickHost({scope}) {
 window.show = (kind) => {
   window.chosen = null;
   window.finishRestart = null;
+  if (kind === "effort") {
+    const settings = {...singleRelay, channels:[{...singleRelay.channels[0],
+      conversation:{...conversation,modelId:"claude-opus-5-6"},
+      catalog:{kind:"gateway",models:[{id:"claude-opus-5-6",protocol:"claude"}]}}]};
+    root.render(React.createElement("div",{className:"composer-actions",style:{position:"fixed",bottom:32,right:90}},
+      React.createElement("div",{className:"model-picker-anchor"},
+        React.createElement(EffortPicker,{model:createModelDirectory(settings).defaultModel,settings,
+          onOpen:noop,onApply:async value=>{window.chosen=value;}}))));
+    return;
+  }
   if (kind === 'quick' || kind === '侧聊' || kind === '工坊') {
     root.render(React.createElement(QuickHost,{key:kind,scope:kind==="quick" ? "" : kind}));
     return;
@@ -134,6 +144,7 @@ const {PreferencesPanel} = await import("/src/features/preferences/PreferencesPa
 const {ModelQuickPicker} = await import("/src/features/models/ModelQuickPicker.tsx");
 const {ScopedModelPicker} = await import("/src/features/models/ScopedModelPicker.tsx");
 const {createModelDirectory} = await import("/src/features/models/modelDirectory.ts");
+const {EffortPicker} = await import("/src/features/models/EffortPicker.tsx");
 const {ModelSettingsPanel} = await import("/src/features/models/ModelSettingsPanel.tsx");
 const {useProviderSettingsSave} = await import("/src/features/models/useProviderSettingsSave.ts");
 const {RuntimeLogStore} = await import("/src/features/runtime/runtimeLogStore.ts");
@@ -188,6 +199,20 @@ try {
     await page.setViewportSize({ width, height });
     for (const theme of ["light", "dark"]) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      await page.evaluate(() => window.show("effort"));
+      const trigger = page.getByRole("button", {name:"推理强度：默认"});
+      await trigger.click();
+      const slider = page.getByRole("slider", {name:"推理强度"});
+      await slider.press("End");
+      assert.equal(await slider.getAttribute("aria-valuetext"), "最大");
+      assert.equal(await page.evaluate(() => window.chosen), null);
+      await screenshot(page, `effort-popup-${theme}-${width}.png`);
+      await page.keyboard.press("Escape");
+      await trigger.click();
+      assert.equal(await slider.getAttribute("aria-valuetext"), "默认");
+      await slider.press("ArrowRight");
+      await page.getByRole("button",{name:"保存到渠道模型"}).click();
+      assert.equal(await page.evaluate(() => window.chosen), "low");
       for (const kind of ["providers", "advanced"]) {
         await page.evaluate((view) => window.show(view), kind);
         await assertSurface(kind, viewport);
@@ -200,7 +225,7 @@ try {
           await dialog.getByRole("button", { name: "持续" }).click();
           await dialog.getByRole("button", { name: "快速" }).waitFor();
           const levels = dialog.getByRole("group", { name: "推理强度" });
-          assert(await levels.locator("button").evaluateAll(buttons=>buttons.length===8 && buttons.every(button=>
+          assert(await levels.locator(".effort-labels button").evaluateAll(buttons=>buttons.length===8 && buttons.every(button=>
             button.scrollWidth<=button.clientWidth && button.getBoundingClientRect().top===buttons[0].getBoundingClientRect().top
             && getComputedStyle(button).boxShadow==="none")));
           await screenshot(page, `efforts-${theme}-${width}.png`);

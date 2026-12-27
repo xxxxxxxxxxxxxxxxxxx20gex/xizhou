@@ -12,9 +12,10 @@ export function useConversationModel(
   { thread, threadSettings }: AgentSessionState, dispatch: Dispatch<AgentSessionAction>,
 ) {
   // A picker change is local until the next request. Never publish into a running turn.
-  const [pending, setPending] = useState(() => new Map<string, ModelSettings>());
+  const [pending, setPending] = useState(() => new Map<string, { model: ModelSettings; explicitEffort: boolean }>());
   const key = thread?.id ?? "";
-  const choice = pending.get(key);
+  const entry = pending.get(key);
+  const choice = entry?.model;
   const selected = !thread && directory && choice?.route?.channelId !== directory.activeChannelId ? undefined : choice;
   const authoritative = threadSettings && "model" in threadSettings ? threadSettings : null;
   const provider = thread?.modelProvider;
@@ -30,6 +31,9 @@ export function useConversationModel(
       // 首发前只固定渠道和型号，协议与参数取当前配置。
       const { channelId, originalId } = selected.route;
       active = directory.resolve(originalId, { channelId, originalId });
+      if (entry?.explicitEffort && active?.route?.protocol === "responses") {
+        active = { ...active, reasoningEffort: selected.reasoningEffort };
+      }
     } else {
       active = directory.current(selected, protocol, provider);
     }
@@ -46,12 +50,12 @@ export function useConversationModel(
   const notice = missing || (target && target.channelId !== previous?.route?.channelId
     ? "下次发送会将对话历史交给新渠道。" : "");
 
-  const choose = useCallback((model: ModelSettings | null) => {
+  const choose = useCallback((model: ModelSettings | null, explicitEffort = false) => {
     if (directory && model && protocol !== undefined && !directory.current(model, protocol, provider)) return;
     setPending(current => {
       const next = new Map(current);
       next.delete(key);
-      if (model) next.set(key, model);
+      if (model) next.set(key, { model, explicitEffort });
       if (next.size > 64) next.delete(next.keys().next().value!);
       return next;
     });
@@ -72,13 +76,13 @@ export function useConversationModel(
     dispatch({ type: "threadModelAccepted", threadId, model });
     if (selected) {
       setPending(current => {
-        if (current.get(key) !== selected) return current;
+        if (current.get(key) !== entry) return current;
         const next = new Map(current);
         next.delete(key);
         return next;
       });
     }
-  }, [dispatch, key, selected]);
+  }, [dispatch, entry, key, selected]);
 
   return {
     settings: value ?? defaultConversation(), persisted: id, protocol, notice, missing, choose, accepted, discardDraft,

@@ -114,14 +114,28 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     keyedChannels && { ids: keyedChannels, set: setKeyedChannels });
   const changeModelSettings = session.selectModel;
   const saveProviderSettings = providerSave.save;
-  async function saveAdvancedModelSettings({ conversation: next, channelId, requiresRestart, routeEffort }: AdvancedSettings) {
+  async function applyEffort(value: string | null) {
+    const route = conversation.route!;
+    if (route.protocol === "responses") {
+      session.selectModel({ ...conversation, reasoningEffort: value }, true);
+      return;
+    }
+    await saveModelPreferences(route.channelId, route.originalId, value, true);
+  }
+
+  async function saveModelPreferences(channelId: string, id: string, routeEffort: string | null | undefined,
+    requiresRestart: boolean, next?: AdvancedSettings["conversation"]) {
     const target = settings.channels.find((channel) => channel.id === channelId);
     if (!target) throw new Error("所选渠道不存在，请重新打开设置");
     const catalog = target.catalog;
     const updated = routeEffort !== undefined && catalog.kind === "gateway"
-      ? { ...catalog, models: catalog.models.map(route => route.id === next.modelId ? { ...route, effort: routeEffort ?? undefined } : route) }
+      ? { ...catalog, models: catalog.models.map(route => route.id === id ? { ...route, effort: routeEffort ?? undefined } : route) }
       : catalog;
-    await saveProviderSettings(replaceChannel(settings, { ...target, catalog: updated, conversation: next }), requiresRestart);
+    await saveProviderSettings(replaceChannel(settings, { ...target, catalog: updated, conversation: next ?? target.conversation }), requiresRestart);
+  }
+
+  async function saveAdvancedModelSettings({ conversation: next, channelId, requiresRestart, routeEffort }: AdvancedSettings) {
+    await saveModelPreferences(channelId, next.modelId, routeEffort, requiresRestart, next);
     const sameModel = conversation.route?.channelId === channelId && conversation.route.originalId === next.modelId
       && directory.isPrimaryChoice(conversation);
     if (sameModel && (session.thread || session.modelPending) && directory.protocolFor(conversation.modelId) === "responses") {
@@ -428,7 +442,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     settings, keyedChannels, directory,
     conversation,
     setSettings,
-    saveAdvancedModelSettings,
+    saveAdvancedModelSettings, applyEffort,
     saveProviderSettings,
     providerSyncFailure: providerSave.syncFailure,
     loadModels, listModels,

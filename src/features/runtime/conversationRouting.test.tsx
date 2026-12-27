@@ -31,6 +31,14 @@ const mixed = createModelDirectory({ ...providers, channels: [...channels, {
 }] });
 const claude = mixed.resolve("xz-three/custom")!;
 
+it("sends an explicit draft effort without changing the channel default", async () => {
+  const { result, send } = setup();
+  act(() => result.current.selectModel({ ...first, reasoningEffort: "xhigh" }, true));
+  await act(async () => { expect(await result.current.send("first")).toBe(true); });
+  expect(send.mock.lastCall?.[0].effort).toBe("xhigh");
+  expect(initial.defaultModel.reasoningEffort).toBe(settings.reasoningEffort);
+});
+
 function setup() {
   const view = renderHook(directory => useAgentSession(directory.defaultModel, "workspace", "user", "C:/work", undefined, true, undefined, directory),
     { initialProps: initial });

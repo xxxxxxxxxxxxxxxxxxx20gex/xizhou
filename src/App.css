@@ -260,7 +260,7 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .confirmation-dialog footer button { padding: 8px 13px; }
 .destructive-confirm-button { color: var(--surface-canvas); background: var(--accent-danger); }
 .danger-button { color: var(--accent-danger); }
-.settings-modal { display: grid; width: min(640px, 96vw); height: min(500px, 92vh); grid-template-rows: auto minmax(0,1fr) auto; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: var(--radius-dialog); background: var(--surface-panel); box-shadow: var(--shadow-popover); }
+.settings-modal { display: grid; width: min(640px, 96vw); height: min(540px, 92vh); grid-template-rows: auto minmax(0,1fr) auto; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: var(--radius-dialog); background: var(--surface-panel); box-shadow: var(--shadow-popover); }
 .settings-modal > header { display: flex; align-items: flex-start; justify-content: space-between; padding: 20px 22px 16px; border-bottom: 1px solid var(--border-subtle); }
 .eyebrow { color: var(--text-muted); font-size: var(--text-meta); font-weight: 500; letter-spacing: 0; }
 .settings-modal h2 { margin: var(--space-1) 0; color: var(--text-primary); font-size: var(--text-page-title); font-weight: 600; line-height: 20px; }

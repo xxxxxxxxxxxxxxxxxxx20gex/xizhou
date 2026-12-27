@@ -6,9 +6,31 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Model } from "../../generated/app-server/v2/Model";
 import type { Channel, ProviderSettings } from "./types";
 import { createModelDirectory } from "./modelDirectory";
+import { EffortPicker } from "./EffortPicker";
 import { ModelSettingsPanel } from "./ModelSettingsPanel";
 
 afterEach(cleanup);
+
+it("reads native levels on demand and keeps default distinct from disabled", async () => {
+  const channel = { ...openAiChannel, conversation: { ...conversation, modelId: "gpt-5.4" } };
+  const settings = { ...providerSettings, channels: [channel] };
+  const model = createModelDirectory(settings).defaultModel;
+  const read = vi.fn(async () => [{ ...(await loadModels())[0], model: "gpt-5.4" }]);
+  const apply = vi.fn(async () => {});
+  render(<EffortPicker model={model} settings={settings} disabled={false} busy={false}
+    onOpen={vi.fn()} loadMetadata={read} onApply={apply} />);
+  expect(read).not.toHaveBeenCalled();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "推理强度：关闭" })));
+  expect(read).toHaveBeenCalledWith("xz-openai-1");
+  expect(screen.queryByTitle("medium")).toBeNull();
+  fireEvent.click(screen.getByTitle("high"));
+  fireEvent.click(screen.getByTitle("恢复默认"));
+  expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe("默认");
+  expect(apply).not.toHaveBeenCalled();
+  await act(async () => fireEvent.click(screen.getByText("应用到当前对话")));
+  expect(apply).toHaveBeenCalledWith(null);
+  expect(apply).toHaveBeenCalledOnce();
+});
 
 const conversation = {
   modelId: "custom-model",

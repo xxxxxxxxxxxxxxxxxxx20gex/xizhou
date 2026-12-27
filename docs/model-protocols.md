@@ -47,13 +47,15 @@
 
 | 接口 | 官方契约 | 栖舟如何发送 |
 | --- | --- | --- |
-| [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create/) | `reasoning.effort` 档位因模型而异，`reasoning.summary` 可选 auto、concise、detailed，`text.verbosity` 可选 low、medium、high。服务层级另受账号限制。 | 优先采用 Core 精确匹配的强度和服务层级。摘要的「关闭」交给 Core 处理。回答详细程度沿用渠道设置。仅模型目录声明时显示 priority 或 flex。 |
+| [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create/) | `reasoning.effort` 档位因模型而异，`reasoning.summary` 可选 auto、concise、detailed，`text.verbosity` 可选 low、medium、high。服务层级另受账号限制。 | 优先采用 Core 精确匹配的强度和服务层级。缺少元数据时按[型号表](../src/features/models/modelPreferences.ts)回退，例如 [GPT-5](https://developers.openai.com/api/docs/models/gpt-5) 从 minimal 起，[GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) 支持 none 到 xhigh。摘要的「关闭」交给 Core 处理。回答详细程度沿用渠道设置。仅模型目录声明时显示 priority 或 flex。 |
 | [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) | `reasoning_effort` 与 `verbosity` 都在顶层。根据[推理指南](https://developers.openai.com/api/docs/guides/reasoning/)，GPT-6.3 Astra 在 Chat 支持 low、medium、high、xhigh，Responses 还支持 max。 | 只对已核对的型号提供强度。SDK 把显式选择映射为 `reasoning_effort`。不透传 Responses 摘要、详细程度或服务层级。 |
-| [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/effort) | `output_config.effort` 控制生成投入。Sonnet 5.6 和 Opus 5.6 支持 low、medium、high、xhigh、max。Opus 和 Sonnet 4.6 不支持 xhigh。 | 在转换后写入该字段并保留输出格式。让模型处理[自适应思考](https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive)，不代填 `thinking.budget_tokens`。 |
+| [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/effort) | `output_config.effort` 控制生成投入。Sonnet 5.6 和 Opus 5.6 支持 low、medium、high、xhigh、max。Opus 和 Sonnet 4.6 不支持 xhigh，Opus 4.5 仅低、中、高。 | 在转换后写入该字段并保留输出格式。让模型处理[自适应思考](https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive)，不代填 `thinking.budget_tokens`。 |
 | [Gemini GenerateContent](https://ai.google.dev/api/generate-content) | [思考等级表](https://ai.google.dev/gemini-api/docs/thinking)按型号区分。3 Pro Preview 仅 low、high，3 Flash Preview 还支持 minimal、medium。 | 通过 SDK 映射到 `generationConfig.thinkingConfig.thinkingLevel`。不将等级换算为 2.5 系列的 `thinkingBudget`，不启用 Interactions。 |
 | DeepSeek Flash、V4 Pro | [Responses 说明](https://api-docs.deepseek.com/guides/responses_api/)中摘要与详细程度不生效，服务层级不支持。[思考模式](https://api-docs.deepseek.com/guides/thinking_mode/)说明 Chat 和 Messages 的不同字段。 | 只显示强度。Chat 和 Messages 取 low、high、max。Responses 优先取 Core，缺元数据时提供 none、low、high、max。百炼的 `deepseek-v4-pro` 只区分 high 和 max，Responses 另可选 none。 |
 | GLM | 智谱[思考模式](https://docs.bigmodel.cn/cn/guide/capabilities/thinking)中 GLM-5.3、5.4 及 5.3 Flash、FlashX 的 Chat 区分 low、high、max，5.2 用 none、high、max。智谱 [Responses](https://docs.bigmodel.cn/api-reference/response/创建-response) 将 low、medium 映射为 high，将 xhigh 映射为 max。 | 智谱 Responses 仅列 high、max，Messages 使用默认值。百炼 GLM-5.3 三种接口都提供 low、high、max。百炼 GLM-5.2 提供 high、max，Responses 另可选 none。 |
-| 千问 | 百炼 `qwen4-max` 的有效推理档位是 low、high、xhigh，`qwen3.8-max` 和 `qwen3.8-flash` 是 low、medium、xhigh。 | 按精确 ID 提供档位，Chat 与 Responses 另可选 none。GLM 和千问均不展示 GPT 的摘要、详细程度或服务层级控件。 |
+| 千问 | 百炼 `qwen4-max` 的有效推理档位是 low、high、xhigh，`qwen3.8-max` 和 `qwen3.8-flash` 是 low、medium、xhigh。 | Chat 与 Responses 另可选 none，3.8 的 max-0902、2.4t-a95b、27b 同样支持这两种接口的档位。3.6 Flash 仅在 Chat 开放分档。GLM 和千问均不展示 GPT 的摘要、详细程度或服务层级控件。 |
+
+主输入框仅为本地已知档位的型号提供快调。打开 Responses 快调时按 Provider 读取 Core 元数据，精确命中的空档位列表同样有效。其他原生型号可通过高级设置读取 Core 目录。滑动只改草稿，确认原生强度后复用待发送的模型选择，不修改渠道默认型号。
 
 非 Responses 的强度以可选 `catalog.models[].effort` 保存在对应渠道的单条路由。选「默认」移除此覆盖。同协议刷新保留，改协议后清除。旧配置未声明时不新增请求参数。兼容接口不继承首选接口的强度。切换会话不会把 Core 上一轮的强度当作该路由的显式配置。更改路由参数需重启兼容组件，普通选模不重启。见[请求回归](../bridge/switch_test.go)与[验证边界](verification/model-routing.md)。
 
