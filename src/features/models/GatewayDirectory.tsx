@@ -97,7 +97,13 @@ export function GatewayDirectory({ draft, picking, onChange }: Props) {
   }
 
   return <section className="gateway-directory" aria-label="渠道模型" onKeyDown={event => {
-    if (event.key === "Escape" && query && !event.nativeEvent.isComposing && !event.repeat) {
+    if (event.key !== "Escape") return;
+    // Let the open picker consume Escape without dismissing its parent dialog.
+    if (event.target instanceof HTMLOptionElement) {
+      event.stopPropagation();
+      return;
+    }
+    if (query && !event.nativeEvent.isComposing && !event.repeat) {
       event.preventDefault();
       event.stopPropagation();
       search("");

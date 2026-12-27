@@ -377,8 +377,28 @@ try {
           assert.equal(await view("unknown 默认模型").getByRole("tooltip").innerText(), "已是该渠道的默认模型");
           const protocol = page.getByLabel("gpt-6.3-astra 接入方式");
           assert.equal(await protocol.inputValue(), "responses");
-          await protocol.selectOption("chat");
-          await protocol.focus();
+          await protocol.click();
+          const picker = await protocol.evaluate(el => {
+            const style = getComputedStyle(el, "::picker(select)");
+            return { open: el.matches(":open"), radius: style.borderRadius,
+              panel: getComputedStyle(el).getPropertyValue("--radius-panel").trim(),
+              bounds: Array.from(el.options, opt => opt.getBoundingClientRect().toJSON()) };
+          });
+          assert(picker.open && picker.radius === picker.panel);
+          assert(picker.bounds.every(r => r.height >= 28 && r.top >= 0 && r.bottom <= height && r.right <= width));
+          assert.deepEqual(await saveChannel.boundingBox(), saveBounds);
+          await screenshot(page, `protocol-${theme}-${width}.png`);
+          await page.mouse.move(picker.bounds[0].left + 10, picker.bounds[0].top + 12);
+          await page.keyboard.press("ArrowDown");
+          assert(await protocol.evaluate(el => el.options[1] === document.activeElement
+            && getComputedStyle(el.options[1]).outlineStyle === "solid"));
+          await page.keyboard.press("Escape");
+          assert.equal(await protocol.inputValue(), "responses");
+          assert(await protocol.evaluate(el => el === document.activeElement && !el.matches(":open")));
+          await page.keyboard.press("Space");
+          await page.keyboard.press("ArrowDown");
+          await page.keyboard.press("Enter");
+          assert.equal(await protocol.inputValue(), "chat");
           assert.equal(await page.getByRole("button",{name:"unknown 默认模型"}).isDisabled(),true);
           assert.equal(await page.locator(".gateway-list").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
           await assertSurface(kind,viewport);

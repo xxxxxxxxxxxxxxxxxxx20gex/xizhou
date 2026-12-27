@@ -66,12 +66,40 @@
 }
 .gateway-row input:checked + svg { visibility: visible; }
 .gateway-directory label:has(input:enabled), .gateway-directory input[type=checkbox]:enabled { cursor: pointer; }
-.gateway-protocol { position: relative; display: flex; align-items: center; padding: 0; }
+.gateway-protocol { position: relative; display: flex; align-items: center; padding: 0; flex: none; }
 .preferences-providers .gateway-protocol select {
   appearance: none; field-sizing: content; padding-inline: var(--space-2) var(--space-6);
   background: transparent; border: 0; color: var(--text-secondary);
 }
 .gateway-protocol svg { position: absolute; right: var(--space-1); pointer-events: none; }
+@supports (appearance: base-select) {
+  .preferences-providers .gateway-protocol select { appearance: base-select; align-items: center; }
+  .gateway-protocol select::picker-icon { display: none; }
+  .preferences-providers .gateway-protocol select:is(:hover, :open) {
+    color: var(--text-primary); background: var(--surface-panel);
+  }
+  .preferences-providers .gateway-protocol select:open { outline: none; }
+  .gateway-protocol select:open + svg { transform: rotate(180deg); color: var(--text-primary); }
+  .gateway-protocol select::picker(select) {
+    appearance: base-select; position-try-order: normal;
+    position-area: bottom span-left; justify-self: end; position-try-fallbacks: flip-block;
+    width: max-content; min-width: 168px; min-block-size: max-content;
+    margin-block: var(--space-1); padding: var(--space-1);
+    border: 1px solid var(--border-default); border-radius: var(--radius-panel);
+    background: var(--surface-panel); box-shadow: var(--shadow-popover);
+  }
+  .gateway-protocol option:not([hidden]) {
+    display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height);
+    padding-inline: var(--space-2); border-radius: var(--radius-control); cursor: pointer;
+    background: transparent; color: var(--text-secondary); font: var(--text-ui)/20px var(--font-ui);
+  }
+  .gateway-protocol option:checked { color: var(--text-primary); font-weight: 500; }
+  .gateway-protocol option::checkmark { order: 1; margin-left: auto; color: var(--accent-info); }
+  .gateway-protocol option:hover { background: var(--surface-selected); color: var(--text-primary); }
+  .gateway-protocol option:focus-visible {
+    outline: 2px solid var(--accent-info); outline-offset: -2px; color: var(--text-primary);
+  }
+}
 .gateway-row .gateway-fixed-protocol { max-width: none; padding-inline: var(--space-2); }
 .gateway-manual { color: var(--accent-info); width: 100%; }
 .gateway-note { display: block; padding: var(--space-3); line-height: 20px; text-align: center; }
