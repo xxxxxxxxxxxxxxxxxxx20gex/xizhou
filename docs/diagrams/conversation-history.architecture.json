@@ -8,7 +8,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "f9f96db46f911bfac4af411899e2d27131e54790"
+      "revision": "e17b296f8043b119b5072953e18ad59325dab05b"
     }
   },
   "layout": {
@@ -28,8 +28,8 @@
         },
         {
           "path": "src/features/runtime/useThreadHistory.ts",
-          "line": 271,
-          "end_line": 277
+          "line": 285,
+          "end_line": 291
         }
       ],
       "icon": "search",
@@ -55,8 +55,8 @@
         },
         {
           "path": "src/features/runtime/useThreadHistory.ts",
-          "line": 278,
-          "end_line": 284
+          "line": 292,
+          "end_line": 298
         },
         {
           "path": "src/features/threads/HistorySearch.tsx",
@@ -84,17 +84,17 @@
         {
           "path": "src/features/app/WorkspaceHistory.tsx",
           "line": 18,
-          "end_line": 30
+          "end_line": 36
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 278,
-          "end_line": 311
+          "line": 284,
+          "end_line": 315
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 316,
-          "end_line": 348
+          "line": 320,
+          "end_line": 354
         }
       ],
       "icon": "frontend",
@@ -116,18 +116,18 @@
       "sources": [
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 42,
-          "end_line": 54
+          "line": 48,
+          "end_line": 60
         },
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 67,
-          "end_line": 74
+          "line": 73,
+          "end_line": 80
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 312,
-          "end_line": 341
+          "line": 315,
+          "end_line": 339
         }
       ],
       "icon": "server",
@@ -139,7 +139,7 @@
         190,
         68
       ],
-      "detail": "已加载、运行中或已订阅的会话走 thread/resume 并携带 initialTurnsPage。格式以恢复回执为准。"
+      "detail": "内核返回权限和历史。已加载会话缺实时用量时，异步读取本地摘要补齐计数。"
     },
     {
       "id": "fallback",
@@ -149,18 +149,18 @@
       "sources": [
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 55,
-          "end_line": 65
+          "line": 61,
+          "end_line": 71
         },
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 67,
-          "end_line": 74
+          "line": 73,
+          "end_line": 80
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 287,
-          "end_line": 292
+          "line": 308,
+          "end_line": 313
         }
       ],
       "icon": "filter",
@@ -192,8 +192,8 @@
         },
         {
           "path": "src/features/threads/ConversationTimeline.tsx",
-          "line": 274,
-          "end_line": 289
+          "line": 285,
+          "end_line": 300
         }
       ],
       "icon": "frontend",
@@ -248,8 +248,8 @@
       "sources": [
         {
           "path": "src/features/threads/TurnActivityItem.tsx",
-          "line": 178,
-          "end_line": 191
+          "line": 173,
+          "end_line": 186
         },
         {
           "path": "src/features/runtime/useHistoryWindow.ts",
@@ -258,8 +258,8 @@
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 303,
-          "end_line": 306
+          "line": 324,
+          "end_line": 327
         }
       ],
       "icon": "server",
@@ -279,22 +279,22 @@
       "label": "本地阅读",
       "sublabel": "取最近 16 轮，不启动智能体",
       "icon": "server",
-      "detail": "会话未订阅、未运行且内核返回 notLoaded 时，按存储格式分页取摘要或完整回合。权限标识并行查询，失败不影响正文。",
+      "detail": "未订阅、未运行且内核返回 notLoaded 时，按存储格式读取摘要或完整回合。正文不等待权限或用量。",
       "sources": [
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 300,
-          "end_line": 318
+          "line": 316,
+          "end_line": 339
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 287,
-          "end_line": 297
+          "line": 308,
+          "end_line": 318
         },
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 42,
-          "end_line": 47
+          "line": 48,
+          "end_line": 53
         }
       ],
       "pos": [
@@ -321,8 +321,8 @@
         },
         {
           "path": "src/features/runtime/sessionState.ts",
-          "line": 240,
-          "end_line": 247
+          "line": 238,
+          "end_line": 257
         },
         {
           "path": "src/features/runtime/useThreadSubscriptions.ts",
@@ -342,8 +342,8 @@
     {
       "id": "scope",
       "type": "database",
-      "label": "本地权限索引",
-      "sublabel": "上次保存的访问范围",
+      "label": "本地会话摘要",
+      "sublabel": "权限范围与上下文用量",
       "pos": [
         65,
         575
@@ -352,22 +352,22 @@
         190,
         68
       ],
-      "detail": "栖舟按会话 ID 只读查询当前数据目录的索引。未识别时按钮仅显示「权限」。索引结果只用于展示，不能用来更新权限或执行任务。",
+      "detail": "按会话 ID 只读查询当前数据目录的索引，限量回读对应记录末尾。仅用于显示，内核实时值优先。切换或回退后丢弃旧结果。",
       "sources": [
         {
-          "path": "src-tauri/src/app_server/saved_permission.rs",
-          "line": 69,
+          "path": "src-tauri/src/app_server/saved_thread.rs",
+          "line": 78,
+          "end_line": 125
+        },
+        {
+          "path": "src-tauri/src/app_server/saved_thread/usage.rs",
+          "line": 73,
           "end_line": 106
         },
         {
-          "path": "src/features/approvals/PermissionModeSelector.tsx",
-          "line": 51,
-          "end_line": 55
-        },
-        {
-          "path": "src/features/approvals/PermissionModeSelector.tsx",
-          "line": 112,
-          "end_line": 128
+          "path": "src/features/runtime/sessionState.ts",
+          "line": 238,
+          "end_line": 254
         }
       ]
     }
@@ -386,8 +386,8 @@
         },
         {
           "path": "src/features/runtime/useThreadHistory.ts",
-          "line": 278,
-          "end_line": 284
+          "line": 292,
+          "end_line": 298
         }
       ],
       "variant": "emphasis"
@@ -405,8 +405,8 @@
         },
         {
           "path": "src/features/app/WorkspaceHistory.tsx",
-          "line": 26,
-          "end_line": 30
+          "line": 32,
+          "end_line": 36
         }
       ],
       "variant": "emphasis"
@@ -419,13 +419,13 @@
       "citations": [
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 300,
-          "end_line": 318
+          "line": 315,
+          "end_line": 339
         },
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 49,
-          "end_line": 54
+          "line": 55,
+          "end_line": 60
         }
       ]
     },
@@ -437,8 +437,8 @@
       "citations": [
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 55,
-          "end_line": 65
+          "line": 61,
+          "end_line": 71
         }
       ]
     },
@@ -450,18 +450,18 @@
       "citations": [
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 42,
-          "end_line": 51
+          "line": 48,
+          "end_line": 57
         },
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 67,
-          "end_line": 74
+          "line": 73,
+          "end_line": 80
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 316,
-          "end_line": 341
+          "line": 349,
+          "end_line": 362
         }
       ]
     },
@@ -473,8 +473,8 @@
       "citations": [
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 278,
-          "end_line": 283
+          "line": 295,
+          "end_line": 300
         },
         {
           "path": "src/features/runtime/useHistoryWindow.ts",
@@ -491,8 +491,8 @@
       "citations": [
         {
           "path": "src/features/threads/ConversationTimeline.tsx",
-          "line": 435,
-          "end_line": 438
+          "line": 446,
+          "end_line": 449
         },
         {
           "path": "src/features/threads/useSummaryFrame.ts",
@@ -520,13 +520,13 @@
         },
         {
           "path": "src/features/threads/TurnActivityItem.tsx",
-          "line": 178,
-          "end_line": 195
+          "line": 173,
+          "end_line": 186
         },
         {
           "path": "src/features/threads/TurnActivityItem.tsx",
-          "line": 206,
-          "end_line": 217
+          "line": 197,
+          "end_line": 208
         }
       ],
       "variant": "emphasis"
@@ -540,13 +540,13 @@
       "citations": [
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 300,
-          "end_line": 317
+          "line": 321,
+          "end_line": 339
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 287,
-          "end_line": 297
+          "line": 308,
+          "end_line": 318
         }
       ]
     },
@@ -559,13 +559,13 @@
       "citations": [
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 316,
-          "end_line": 339
+          "line": 336,
+          "end_line": 359
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 287,
-          "end_line": 292
+          "line": 308,
+          "end_line": 313
         }
       ]
     },
@@ -577,18 +577,18 @@
       "citations": [
         {
           "path": "src/features/runtime/useTurnExecution.ts",
-          "line": 96,
-          "end_line": 99
+          "line": 97,
+          "end_line": 100
         },
         {
           "path": "src/features/runtime/useAgentCommands.ts",
-          "line": 57,
-          "end_line": 67
+          "line": 58,
+          "end_line": 68
         },
         {
           "path": "src/features/runtime/useAgentCommands.ts",
-          "line": 133,
-          "end_line": 136
+          "line": 135,
+          "end_line": 138
         }
       ]
     },
@@ -600,13 +600,13 @@
       "citations": [
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 55,
-          "end_line": 65
+          "line": 61,
+          "end_line": 71
         },
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 330,
-          "end_line": 341
+          "line": 349,
+          "end_line": 362
         }
       ]
     },
@@ -614,22 +614,22 @@
       "id": "savedScope",
       "from": "local",
       "to": "scope",
-      "label": "并行查标识",
+      "label": "并行查摘要",
       "citations": [
         {
           "path": "src/features/runtime/useThreadController.ts",
-          "line": 314,
-          "end_line": 340
+          "line": 335,
+          "end_line": 362
         },
         {
           "path": "src/features/runtime/threadHistoryClient.ts",
-          "line": 11,
-          "end_line": 19
+          "line": 12,
+          "end_line": 25
         },
         {
           "path": "src/features/runtime/sessionState.ts",
-          "line": 240,
-          "end_line": 247
+          "line": 238,
+          "end_line": 257
         }
       ]
     }
@@ -646,10 +646,11 @@
     },
     {
       "dot": "amber",
-      "title": "权限标识",
+      "title": "历史用量与权限",
       "items": [
-        "读取正文无需等候标识。",
-        "打开菜单后核对实际权限。"
+        "正文无需等待本地摘要。",
+        "用量以实时通知为准。",
+        "打开菜单后核对权限。"
       ]
     }
   ]
