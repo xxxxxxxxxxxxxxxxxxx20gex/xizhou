@@ -115,6 +115,18 @@ try {
     const projectButton=page.locator('.composer-workspace-button');
     for (const theme of ['light','dark']) {
       await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      await page.evaluate(() => document.activeElement.blur());
+      const composer = page.locator(".composer");
+      const geometry = await composer.boundingBox();
+      const resting = await composer.evaluate(el => {
+        const css = getComputedStyle(el);
+        return { border: css.borderColor, fill: css.backgroundColor, shadow: css.boxShadow };
+      });
+      assert.notEqual(resting.border, resting.fill);
+      assert.notEqual(resting.shadow, "none");
+      await page.locator(".composer-input").focus();
+      assert.notEqual(await composer.evaluate(el => getComputedStyle(el).borderColor), resting.border);
+      assert.deepEqual(await composer.boundingBox(), geometry);
       const effort = page.locator(".effort-trigger");
       const start = await effort.boundingBox();
       await effort.click();
@@ -170,7 +182,6 @@ try {
       assert(await projectButton.locator('span').evaluate(el=>el.scrollWidth>el.clientWidth));
       assert(await selector.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await page.getByRole('button',{name:'取消自定义项目'}).click();
-      const composer = page.locator('.composer');
       const stop = page.getByRole('button',{name:'停止任务'});
       const queue = page.getByRole('button',{name:'排队发送'});
       const beforeStop = await stop.boundingBox();

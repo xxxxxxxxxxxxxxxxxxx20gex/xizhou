@@ -7,6 +7,7 @@
 | 范围 | 验证依据 | 已验证与限制 |
 | --- | --- | --- |
 | 首条消息 | 2026-12-22，Chrome 生产前端与模拟 Tauri，四尺寸双主题，`firstSend` 和 `useAppController` | 固定建会话 600 ms、回合确认 270 ms，回车到首个可见用户消息帧的 8 组中位数由 619 ms 降至 9.5 ms。逐帧核对输入框同步下移、确认前后无空帧或重复。另测权限不符、建会话与发送失败、等待时输入和先到的事件。同一次界面更新内重复提交见[会话复测](../status/testing-release-status.md#对话能力隔离核对)。未测真实模型响应时间。 |
+| 主输入框边界 | 2026-12-28，`test:composer-layout` | Chrome 四尺寸双主题核对静止和聚焦时的边框色与阴影。聚焦前后，输入框位置和尺寸不变。 |
 | 主输入框自适应 | 2026-12-22，`check-composer-layout.mjs`、`check-composer-timeline-layout.mjs`、`check-side-chat-layout.mjs` | 四尺寸双主题复核换行、缩窄再放宽、手动高度和取消。Chrome 生产前端模拟 30 个会话、64 轮历史，连续输入 40 个字符，布局次数由 120 降至 40。侧聊与主栏滚动位置另测，未实测旧版 WebView2。 |
 | 草稿移除与外观预览 | 2026-12-17，`check-composer-layout.mjs`、`check-soft-notebook-layout.mjs`、`check-studio-workspace.mjs` | Chrome 四尺寸双主题验证 320px 输入框内附件移除、键盘与指针操作、系统预览内外取色；工作台另测 1920×1080。主界面模拟草稿对比中，长技能名的移除按钮与手柄水平间隔 14px，无横向溢出。未验收原生 WebView2。 |
 | 输入框缩放与导航 | 2026-12-22，`test:composer-timeline-layout`，2026-10-20、2026-10-23 联合探针 | Chrome 四尺寸及 1920×1080 验证回合对齐、输入区完整高度避让、拖动与方向键调高、Escape 恢复。联合探针覆盖提示、队列、输入边界和减少动态效果；扣除两栏后，320px 输入区仍可点击导航，滚动轨道固定。未覆盖完整 WebView2。 |
