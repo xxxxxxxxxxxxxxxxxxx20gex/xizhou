@@ -118,12 +118,12 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     const route = conversation.route!;
     if (route.protocol === "responses") {
       session.selectModel({ ...conversation, reasoningEffort: value }, true);
-      return;
+      return true;
     }
-    await saveModelPreferences(route.channelId, route.originalId, value, true);
+    return saveModelPreferences(route.channelId, route.originalId, value, true);
   }
 
-  async function saveModelPreferences(channelId: string, id: string, routeEffort: string | null | undefined,
+  function saveModelPreferences(channelId: string, id: string, routeEffort: string | null | undefined,
     requiresRestart: boolean, next?: AdvancedSettings["conversation"]) {
     const target = settings.channels.find((channel) => channel.id === channelId);
     if (!target) throw new Error("所选渠道不存在，请重新打开设置");
@@ -131,11 +131,11 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     const updated = routeEffort !== undefined && catalog.kind === "gateway"
       ? { ...catalog, models: catalog.models.map(route => route.id === id ? { ...route, effort: routeEffort ?? undefined } : route) }
       : catalog;
-    await saveProviderSettings(replaceChannel(settings, { ...target, catalog: updated, conversation: next ?? target.conversation }), requiresRestart);
+    return saveProviderSettings(replaceChannel(settings, { ...target, catalog: updated, conversation: next ?? target.conversation }), requiresRestart);
   }
 
   async function saveAdvancedModelSettings({ conversation: next, channelId, requiresRestart, routeEffort }: AdvancedSettings) {
-    await saveModelPreferences(channelId, next.modelId, routeEffort, requiresRestart, next);
+    if (!await saveModelPreferences(channelId, next.modelId, routeEffort, requiresRestart, next)) return;
     const sameModel = conversation.route?.channelId === channelId && conversation.route.originalId === next.modelId
       && directory.isPrimaryChoice(conversation);
     if (sameModel && (session.thread || session.modelPending) && directory.protocolFor(conversation.modelId) === "responses") {

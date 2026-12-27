@@ -419,6 +419,7 @@ export function useSideChat({
     retryingMessage: entry?.retryingMessage ?? null,
     running: entry?.running ?? false, submitting: entry?.submitting ?? false,
     anySubmitting: [...tabs.all].some((item) => item.submitting),
+    hasContent: () => [...tabs.all].some(tab => tab.state.turns.length > 0 || tab.draft.trim() !== ""),
     error: openError?.parentId === parentId ? openError.message : entry?.error ?? "",
     draft: entry?.draft ?? "", setDraft, sendDraft,
     tokenUsage: state.tokenUsage,

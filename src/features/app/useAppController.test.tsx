@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { ThreadHistoryList } from "../threads/ThreadHistoryList";
 import { ModelQuickPicker } from "../models/ModelQuickPicker";
 import type { Thread } from "../../generated/app-server/v2/Thread";
@@ -40,11 +41,13 @@ const session = vi.hoisted(() => ({
   selectModel: vi.fn(),
   currentThreadId: (): string | null => session.thread?.id ?? null,
   getThreadGoal: vi.fn(async () => null),
+  sideChat: { hasContent: vi.fn(() => false) },
   acquireRuntimeChange: vi.fn(() => () => {}),
   restart: vi.fn(async () => true),
   listModels: vi.fn(async () => []),
   removeQueued: vi.fn(async () => {}),
 }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn() }));
 vi.mock("../runtime/useAgentSession", () => ({
   useAgentSession: (...args: Parameters<typeof import("../runtime/useAgentSession").useAgentSession>) => {
     session.onThreadCreated = args[6];
@@ -549,7 +552,16 @@ it("persists translated effort on the selected route and clears only that overri
   const conversation = { ...channel.conversation, modelId: models[0].id, reasoningEffort: null };
   act(() => result.current.setSettings({ ...channelSettings, channels: [{ ...channel, catalog: { kind: "gateway", models }, conversation }] }));
   const input = { conversation, channelId: channel.id, requiresRestart: true };
+  act(() => result.current.setSettingsOpen(true));
+  session.sideChat.hasContent.mockReturnValueOnce(true);
+  vi.mocked(confirm).mockResolvedValueOnce(false);
   await act(() => result.current.saveAdvancedModelSettings({ ...input, routeEffort: "high" }));
+  expect(result.current.settingsOpen).toBe(true);
+  expect(session.restart).not.toHaveBeenCalled();
+  expect(session.selectModel).not.toHaveBeenCalled();
+  expect(result.current.settings.channels[0].catalog).toEqual({ kind: "gateway", models });
+  await act(() => result.current.saveAdvancedModelSettings({ ...input, routeEffort: "high" }));
+  expect(result.current.settingsOpen).toBe(false);
   expect(result.current.settings.channels[0].catalog).toEqual({ kind: "gateway", models: [{ ...models[0], effort: "high" }, models[1]] });
   await act(() => result.current.saveAdvancedModelSettings({ ...input, routeEffort: null }));
   expect(result.current.settings.channels[0].catalog).toEqual({ kind: "gateway", models });

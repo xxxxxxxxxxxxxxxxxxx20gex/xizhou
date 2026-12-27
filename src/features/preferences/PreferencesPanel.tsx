@@ -7,7 +7,8 @@ import { AboutPreferences } from "./AboutPreferences";
 import type { WindowsSandboxReadiness } from "../../generated/app-server/v2/WindowsSandboxReadiness";
 import type { WindowsSandboxSetupMode } from "../../generated/app-server/v2/WindowsSandboxSetupMode";
 import { ProviderChannelsPanel } from "../models/ProviderChannelsPanel";
-import type { ChannelSecretChange, PersonalizationSettings, ProviderSettings, ThemePreference } from "../models/types";
+import type { PersonalizationSettings, ProviderSettings, ThemePreference } from "../models/types";
+import type { SaveProviderSettings } from "../models/useProviderSettingsSave";
 import type { RuntimeLogStore } from "../runtime/runtimeLogStore";
 import type { RuntimeNoticeStore } from "../runtime/runtimeNoticeStore";
 import type { SandboxSetup } from "../runtime/windowsSandbox";
@@ -23,7 +24,7 @@ interface Props extends WorkspaceSettingsProps {
   settings: PersonalizationSettings;
   providerSettings: ProviderSettings;
   keyedChannels?: string[];
-  onSaveProviderSettings: (settings: ProviderSettings, requiresRestart?: boolean, secretChange?: ChannelSecretChange) => Promise<void>;
+  onSaveProviderSettings: SaveProviderSettings;
   providerSwitchBlocked?: boolean;
   providerSyncError?: string;
   initialSection?: PreferencesSection;
@@ -107,7 +108,7 @@ export function PreferencesPanel({
 
   const saveProvider: Props["onSaveProviderSettings"] = async (...args) => {
     setSaving(true);
-    try { await onSaveProviderSettings(...args); }
+    try { return await onSaveProviderSettings(...args); }
     finally { setSaving(false); }
   };
 

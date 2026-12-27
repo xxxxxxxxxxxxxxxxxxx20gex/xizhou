@@ -27,6 +27,7 @@ const models = [{id:"deepseek-flash",model:"deepseek-flash",upgrade:null,upgrade
 function SettingsHost() {
   const [settings,setSettings] = React.useState(providerSettings);
   const session = {
+    sideChat:{hasContent:()=>false},
     acquireRuntimeChange:()=>noop, listModels:async()=>models,
     restart:()=>new Promise(resolve=>{window.finishRestart=resolve;}),
   };
@@ -51,6 +52,7 @@ function AdvancedHost({relay}) {
   ]});
   const switching = React.useRef(false);
   const session = {
+    sideChat:{hasContent:()=>false},
     acquireRuntimeChange() { switching.current = true; return () => { switching.current = false; }; },
     restart: () => new Promise(resolve => { window.finishRestart = resolve; }),
     listModels: async () => models,
@@ -100,7 +102,7 @@ window.show = (kind) => {
       return React.createElement("div",{className:"composer-actions",style:{position:"fixed",bottom:32,right:90}},
         React.createElement("div",{className:"model-picker-anchor"},
           React.createElement(EffortPicker,{model:createModelDirectory(settings).defaultModel,settings,
-            onOpen:noop,onApply:async value=>{window.changes.push(value);setEffort(value);}})));
+            onOpen:noop,onApply:async value=>{window.changes.push(value);setEffort(value);return true;}})));
     }
     root.render(React.createElement(EffortHost));
     return;

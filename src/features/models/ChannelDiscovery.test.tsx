@@ -22,7 +22,7 @@ const type = (value: string) => fireEvent.change(field(), { target: { value } })
 
 function edit() {
   const channel = createChannel("yunyi", []);
-  const save = vi.fn(async () => undefined);
+  const save = vi.fn(async () => true);
   render(<ProviderChannelsPanel settings={{ schemaVersion: 2, channels: [channel], activeChannelId: channel.id }}
     keyedChannels={[channel.id]} onSave={save} />);
   click("编辑 云驿");

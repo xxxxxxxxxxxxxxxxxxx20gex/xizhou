@@ -9,13 +9,13 @@ import { channelFromDraft, editChannel, refreshDirectory, type ChannelDraft } fr
 import type { Channel, ChannelSecretChange, DiscoveredModel, ProviderSettings, VendorId } from "./types";
 import { GatewayDirectory } from "./GatewayDirectory";
 import { runtimeChange } from "./gatewayModels";
-import { SettingsSyncError } from "./useProviderSettingsSave";
+import { SettingsSyncError, type SaveProviderSettings } from "./useProviderSettingsSave";
 
 let nextProbeId = 0;
 
 interface Props {
   settings: ProviderSettings;
-  onSave: (settings: ProviderSettings, requiresRestart?: boolean, secretChange?: ChannelSecretChange) => Promise<void>;
+  onSave: SaveProviderSettings;
   keyedChannels?: string[];
   switchDisabled?: boolean;
   syncError?: string;
@@ -233,8 +233,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     setBusy(true);
     setStatus("");
     try {
-      await onSave(next, requiresRestart, secretChange);
-      openDraft(null);
+      if (await onSave(next, requiresRestart, secretChange)) openDraft(null);
     } catch (error) {
       if (error instanceof SettingsSyncError) {
         openDraft(null);

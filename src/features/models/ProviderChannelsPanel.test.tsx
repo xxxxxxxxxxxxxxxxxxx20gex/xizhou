@@ -41,7 +41,7 @@ const providerSettings: ProviderSettings = {
 };
 
 function createOnSave() {
-  return vi.fn<(settings: ProviderSettings, requiresRestart?: boolean) => Promise<void>>(async () => undefined);
+  return vi.fn<(settings: ProviderSettings, requiresRestart?: boolean) => Promise<boolean>>(async () => true);
 }
 
 function savedSettings(onSave: ReturnType<typeof createOnSave>) {

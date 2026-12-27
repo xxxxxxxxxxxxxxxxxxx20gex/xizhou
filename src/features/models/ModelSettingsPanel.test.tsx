@@ -16,7 +16,7 @@ it("reads native levels on demand and keeps default distinct from disabled", asy
   const settings = { ...providerSettings, channels: [channel] };
   const model = createModelDirectory(settings).defaultModel;
   const read = vi.fn(async () => [{ ...(await loadModels())[0], model: "gpt-5.4" }]);
-  const apply = vi.fn(async () => {});
+  const apply = vi.fn(async () => true);
   render(<EffortPicker model={model} settings={settings} disabled={false} busy={false}
     onOpen={vi.fn()} loadMetadata={read} onApply={apply} />);
   expect(read).not.toHaveBeenCalled();
@@ -30,13 +30,13 @@ it("reads native levels on demand and keeps default distinct from disabled", asy
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("skips unchanged levels and lets the user retry a failed quick change", async () => {
+it("skips unchanged levels, keeps cancelled changes unapplied and permits retries", async () => {
   const channel: Channel = { ...openAiChannel, catalog: { kind: "gateway", models: [
     { id: "claude-opus-5-6", protocol: "claude", effort: "low" },
   ] }, conversation: { ...conversation, modelId: "claude-opus-5-6" } };
   const settings = { ...providerSettings, channels: [channel] };
   const model = createModelDirectory(settings).defaultModel;
-  const apply = vi.fn(async () => {}).mockRejectedValueOnce(new Error("渠道保存失败"));
+  const apply = vi.fn(async () => true).mockResolvedValueOnce(false).mockRejectedValueOnce(new Error("渠道保存失败"));
   const view = render(<EffortPicker model={model} settings={settings} disabled={false} busy={false}
     onOpen={vi.fn()} loadMetadata={vi.fn()} onApply={apply} />);
   const trigger = screen.getByRole("button", { name: "推理强度：低" });
@@ -44,11 +44,14 @@ it("skips unchanged levels and lets the user retry a failed quick change", async
   fireEvent.click(screen.getByTitle("low"));
   expect(apply).not.toHaveBeenCalled();
   fireEvent.click(trigger);
+  await act(async () => fireEvent.click(screen.getByTitle("max")));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByTitle("low").getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(screen.getByTitle("max"));
   expect((await screen.findByRole("alert")).textContent).toContain("渠道保存失败");
   expect(screen.getByTitle("low").getAttribute("aria-pressed")).toBe("true");
   await act(async () => fireEvent.click(screen.getByTitle("max")));
-  expect(apply.mock.calls).toEqual([["max"], ["max"]]);
+  expect(apply.mock.calls).toEqual([["max"], ["max"], ["max"]]);
   expect(screen.queryByRole("dialog")).toBeNull();
   view.rerender(<EffortPicker model={model} settings={settings} disabled={false} busy
     onOpen={vi.fn()} loadMetadata={vi.fn()} onApply={apply} />);

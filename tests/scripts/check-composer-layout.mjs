@@ -77,7 +77,7 @@ try {
       const settings = {channels:[{id:"test",catalog:{kind:"vendorDefault"}}]};
       const loadMetadata = async () => [{id,model:id,serviceTiers:[],
         supportedReasoningEfforts:["low","medium","high","xhigh","max","ultra","persistent"].map(reasoningEffort=>({reasoningEffort}))}];
-      return React.createElement(EffortPicker,{model,settings,loadMetadata,onOpen:()=>{},onApply:async next=>setEffort(next)});
+      return React.createElement(EffortPicker,{model,settings,loadMetadata,onOpen:()=>{},onApply:async next=>{setEffort(next);return true;}});
     }
     function ContextMeter() {
       const [usage,setUsage]=React.useState(null);

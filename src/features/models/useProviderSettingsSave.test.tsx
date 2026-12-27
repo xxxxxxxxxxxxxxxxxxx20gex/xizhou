@@ -2,11 +2,13 @@
 import { useState } from "react";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { createChannel, defaultConversation } from "./channels";
 import type { ProviderSettings } from "./types";
 import { useProviderSettingsSave } from "./useProviderSettingsSave";
 
+vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); Reflect.deleteProperty(window, "__TAURI_INTERNALS__"); });
 
@@ -17,7 +19,10 @@ function setup(ready = true) {
   const initial: ProviderSettings = { schemaVersion: 2, channels, activeChannelId: channels[0].id };
   const next = { ...initial, routed: true, channels: [channels[1]], activeChannelId: channels[1].id };
   const release = vi.fn();
-  const session = { conversation: channels[0].conversation, acquireRuntimeChange: vi.fn(() => release), restart: vi.fn(async () => true) };
+  const session = {
+    sideChat: { hasContent: vi.fn(() => false) }, conversation: channels[0].conversation,
+    acquireRuntimeChange: vi.fn(() => release), restart: vi.fn(async () => true),
+  };
 
   const hook = renderHook(() => {
     const [settings, setSettings] = useState(initial);
@@ -33,7 +38,10 @@ it("keeps the chosen native ID alongside the saved default when adding a second 
   const choice = { ...defaultConversation(), modelId: "team/Chosen", route: {
     originalId: "team/Chosen", channelId: original.id, provider: "xz-" + original.id, protocol: "responses" as const,
   } };
-  const session = { conversation: choice, acquireRuntimeChange: () => () => {}, restart: async () => true };
+  const session = {
+    sideChat: { hasContent: vi.fn(() => false) }, conversation: choice,
+    acquireRuntimeChange: () => () => {}, restart: async () => true,
+  };
   const setSettings = vi.fn();
   const { result } = renderHook(() => useProviderSettingsSave(initial, setSettings, session, true));
   const second = createChannel("gateway", initial.channels);
@@ -59,6 +67,25 @@ it("changes default and order without touching the runtime, but refreshes every 
   expect(session.restart).toHaveBeenCalledTimes(1);
 });
 
+it("allows cancelling a restart without persisting, dropping chats or blocking the next save", async () => {
+  const { result, initial, next, session, release } = setup();
+  session.sideChat.hasContent.mockReturnValue(true);
+  vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  await act(async () => { expect(await result.current.save(next)).toBe(false); });
+  expect(invoke).not.toHaveBeenCalled();
+  expect(session.restart).not.toHaveBeenCalled();
+  expect(result.current.settings).toBe(initial);
+  expect(result.current.persisted.current).toBeNull();
+  expect(result.current.syncFailure).toBeNull();
+  expect(release).toHaveBeenCalledOnce();
+  await act(async () => { expect(await result.current.save(initial)).toBe(true); });
+  expect(confirm).toHaveBeenCalledOnce();
+  await act(async () => { expect(await result.current.save(next)).toBe(true); });
+  expect(session.restart).toHaveBeenCalledOnce();
+  expect(result.current.settings).toEqual(next);
+  expect(confirm).toHaveBeenCalledTimes(2);
+});
+
 it("commits the destination before restart and blocks overlapping writes", async () => {
   const { result, next, session, release } = setup();
   let finish!: () => void;
@@ -66,12 +93,13 @@ it("commits the destination before restart and blocks overlapping writes", async
     expect(result.current.settings.activeChannelId).toBe(next.activeChannelId);
     return new Promise<boolean>(resolve => { finish = () => resolve(true); });
   });
-  let save!: Promise<void>;
+  let save!: Promise<boolean>;
   await act(async () => { save = result.current.save(next); await Promise.resolve(); });
   expect(release).not.toHaveBeenCalled();
   await expect(result.current.save(next)).rejects.toThrow("正在保存");
   await act(async () => { finish(); await save; });
   expect(release).toHaveBeenCalledOnce();
+  expect(confirm).not.toHaveBeenCalled();
 });
 
 it("keeps committed settings and retries failed restarts even without another edit", async () => {

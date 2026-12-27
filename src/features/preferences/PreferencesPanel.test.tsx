@@ -57,7 +57,7 @@ function panelProps() {
   return {
     settings: { customInstructions: "", theme: "dark" as const, contentWidth: "standard" as const, smartTitles: true, uiAnimations: true },
     providerSettings,
-    onSaveProviderSettings: vi.fn(async () => undefined),
+    onSaveProviderSettings: vi.fn(async () => true),
     codexHome: "C:\\Users\\example\\.codex-shell",
     codexHomeDisabled: false,
     hasQueuedTurns: false,
@@ -74,10 +74,21 @@ function panelProps() {
 }
 
 describe("PreferencesPanel", () => {
+  it("leaves the channel draft editable after cancelling a runtime restart", async () => {
+    const props = panelProps();
+    props.onSaveProviderSettings.mockResolvedValueOnce(false);
+    render(<PreferencesPanel {...props} initialSection="providers" onSave={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "编辑 OpenAI 官方" }));
+    await act(async () => { fireEvent.click(screen.getByText("保存渠道")); });
+    expect(props.onSaveProviderSettings).toHaveBeenCalledOnce();
+    expect(screen.getByText("编辑渠道")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("keeps a pending channel save in view and allows retrying a committed change", async () => {
     let fail!: () => void;
     const props = panelProps();
-    props.onSaveProviderSettings.mockImplementationOnce(() => new Promise<undefined>((_, reject) => {
+    props.onSaveProviderSettings.mockImplementationOnce(() => new Promise<boolean>((_, reject) => {
       fail = () => reject(new Error("同步失败"));
     }));
     const view = render(<PreferencesPanel {...props} initialSection="providers" onSave={vi.fn()} />);

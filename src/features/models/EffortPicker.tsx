@@ -14,7 +14,7 @@ interface Props {
   busy: boolean;
   loadMetadata: (provider?: string) => Promise<Model[]>;
   onOpen: () => void;
-  onApply: (value: string | null) => Promise<void>;
+  onApply: (value: string | null) => Promise<boolean>;
 }
 
 export function EffortPicker({ model, settings, disabled, busy, loadMetadata, onOpen, onApply }: Props) {
@@ -57,7 +57,7 @@ export function EffortPicker({ model, settings, disabled, busy, loadMetadata, on
     if (next !== value || error) {
       setSaving(true);
       try {
-        await onApply(next);
+        if (!await onApply(next)) return;
         setError("");
       } catch (reason) {
         setError(errorMessage(reason));

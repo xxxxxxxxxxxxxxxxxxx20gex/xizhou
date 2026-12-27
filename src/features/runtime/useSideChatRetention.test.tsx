@@ -28,6 +28,24 @@ function setup() {
   return { ...hook, client, ensureConnected, markThreadStopped };
 }
 
+it("checks all retained chats for messages and unsent drafts before a restart", async () => {
+  const { result, rerender } = setup();
+  await act(async () => { await result.current.openChat(); });
+  act(() => result.current.setDraft("   "));
+  expect(result.current.hasContent()).toBe(false);
+  act(() => result.current.setDraft("draft"));
+  rerender({ parentId: "main-b" });
+  expect(result.current.hasContent()).toBe(true);
+  rerender({ parentId: "main-a" });
+  await act(async () => { await result.current.sendDraft(); });
+  act(() => result.current.subscriptionHandlers.onTurnCompleted({ threadId: "side-1", turn: fakeTurn("completed") }));
+  expect(result.current.draft).toBe("");
+  await act(async () => { await result.current.addChat(); });
+  expect(result.current.hasContent()).toBe(true);
+  await act(async () => { await result.current.reset(); });
+  expect(result.current.hasContent()).toBe(false);
+});
+
 it("follows the main model until locally overridden, retains per parent and forgets on close", async () => {
   const { result, rerender, client } = setup();
   await act(async () => { await result.current.openChat(); });

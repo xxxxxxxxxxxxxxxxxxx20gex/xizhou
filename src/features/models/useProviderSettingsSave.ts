@@ -1,17 +1,23 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { errorMessage } from "../../shared/errors";
 import { runtimeChange } from "./gatewayModels";
 import type { ChannelSecretChange, ModelSettings, ProviderSettings } from "./types";
 
 export class SettingsSyncError extends Error {}
 
+export type SaveProviderSettings = (
+  settings: ProviderSettings, requiresRestart?: boolean, secretChange?: ChannelSecretChange,
+) => Promise<boolean>;
+
 export function useProviderSettingsSave(
   settings: ProviderSettings,
   setSettings: Dispatch<SetStateAction<ProviderSettings>>,
   session: {
     conversation: ModelSettings;
+    sideChat: { hasContent: () => boolean };
     acquireRuntimeChange: () => () => void;
     restart: (connect: boolean) => Promise<boolean>;
   },
@@ -51,6 +57,12 @@ export function useProviderSettingsSave(
     saving.current = true;
     let committed = false;
     try {
+      if (restart && session.sideChat.hasContent()) {
+        const proceed = await confirm("应用更改需要重启执行核心，所有会话的临时侧聊和侧聊草稿都会清空。", {
+          title: "清空临时侧聊并继续？", kind: "warning", okLabel: "清空并继续", cancelLabel: "取消",
+        });
+        if (!proceed) return false;
+      }
       if ("__TAURI_INTERNALS__" in window) {
         await invoke("save_model_settings", { settings: next, expected: persisted.current ?? settings, secretChange });
       }
@@ -66,6 +78,7 @@ export function useProviderSettingsSave(
       if (restart && !await session.restart(connect)) throw new Error("执行核心重启失败");
       restartRequired.current = false;
       setSyncFailure(null);
+      return true;
     } catch (error) {
       const message = committed ? `配置已保存，但运行状态同步失败：${errorMessage(error)}。请重试保存。` : errorMessage(error);
       // 重试必须使用已经落盘的渠道快照。
