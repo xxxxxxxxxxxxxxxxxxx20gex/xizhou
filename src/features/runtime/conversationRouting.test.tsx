@@ -286,6 +286,34 @@ it("resets only the draft model on activation and keeps submitted history bound"
   expect(send.mock.lastCall?.[0].model).toBe(settings.modelId);
 });
 
+it.each([
+  ["chat", "responses", "xz-one", "gpt-6.3-astra"],
+  ["responses", "chat", "xizhou_compat", "xz-one.chat/gpt-6.3-astra"],
+] as const)("uses a changed %s → %s preference before first send and pins it afterwards", async (before, after, provider, wire) => {
+  const { result, rerender, start, send, finish } = setup();
+  const directory = (protocol: "chat" | "responses") => createModelDirectory({ ...providers, channels: [
+    { ...channels[0], catalog: { kind: "gateway", models: [
+      { id: settings.modelId, protocol: "responses" },
+      { id: "gpt-6.3-astra", protocol, protocols: ["responses", "chat"] },
+    ] } }, channels[1],
+  ] });
+  const original = directory(before);
+  rerender(original);
+  act(() => result.current.selectModel(original.choices()[1].defaults));
+  const changed = directory(after);
+  rerender(changed);
+  expect(result.current.conversation).toEqual(changed.choices()[1].defaults);
+  await act(async () => { expect(await result.current.send("first")).toBe(true); });
+  expect(start.mock.lastCall?.[0]).toMatchObject({ modelProvider: provider, model: wire });
+  expect(send.mock.lastCall?.[0].model).toBe(wire);
+  finish();
+  rerender(original);
+  expect(result.current.modelProtocol).toBe(after);
+  await act(async () => { expect(await result.current.send("second")).toBe(true); });
+  expect(send.mock.lastCall?.[0].model).toBe(wire);
+  expect(start).toHaveBeenCalledOnce();
+});
+
 it("uses the original protocol when switching to a model with another preferred protocol", async () => {
   const { result, rerender, send, finish } = setup();
   const directory = createModelDirectory({ ...providers, channels: [

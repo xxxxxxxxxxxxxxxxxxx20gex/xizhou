@@ -24,7 +24,16 @@ export function useConversationModel(
   const original = recorded ? recorded.original : initial;
   const previous = original && authoritative ? modelSettingsFromThread(original, authoritative)
     : original && thread?.model ? { ...original, reasoningEffort: thread.reasoningEffort } : original;
-  const active = selected ? (directory ? directory.current(selected, protocol, provider) : selected) : previous;
+  let active = selected ?? previous;
+  if (selected && directory) {
+    if (!thread && selected.route) {
+      // 首发前只固定渠道和型号，协议与参数取当前配置。
+      const { channelId, originalId } = selected.route;
+      active = directory.resolve(originalId, { channelId, originalId });
+    } else {
+      active = directory.current(selected, protocol, provider);
+    }
+  }
   const value = active && protocol && protocol !== "responses" && active.reasoningEffort
     ? { ...active, reasoningEffort: null } : active;
   let missing = "";
