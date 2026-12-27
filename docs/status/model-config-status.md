@@ -2,7 +2,7 @@
 
 - 模块职责：管理渠道、模型清单、路由身份和回答参数。凭据持久化与补偿见[凭据安全](credentials-status.md)。
 - 当前状态：新对话可选择当前激活渠道已添加的对话模型。主会话独立选择，[临时侧聊](side-chat-status.md)和[插件对话](../plugin-development.md#插件对话)可跟随主对话或独立选模。
-- 最近变更：兼容快调在方向键松开后保留选择，切走焦点或点击外部不会漏存，Esc 可取消尚未提交的选择。
+- 最近变更：推理强度快调选档后保持展开，兼容渠道重启期间保留原会话的快调面板。
 - 当前接口：`ProviderChannelsPanel`、`ModelSettingsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence`、`test_channel_connection(baseUrl, channelId, secret, requestId)` 和 `cancel_channel_probe(id)`。
 - 最后更新：2026-12-28
 
@@ -17,6 +17,7 @@
 - 获取到非空目录后进入[选模页](../../src/features/models/GatewayDirectory.tsx)。自动获取时若焦点已移到其他控件，留在编辑页，通过「选择模型」打开目录。返回编辑保留同一份草稿和已获取的目录，忽略迟到结果。协议菜单展开时，Esc 只收起菜单，保留当前筛选和草稿。
 - 分类计数包含保留的本地项，不随搜索变化。星标用于指定本渠道的默认模型，悬停或聚焦时提示当前状态或可执行的操作。仅含非对话项的目录也能浏览。选择时优先精确匹配原始 ID，避免误选仅大小写不同的条目。空目录或请求失败保留当前选择和上次有效目录。见[使用说明](../user-guide.md#配置-gpt--deepseek)。
 - [模型清单](../../src/features/models/modelDirectory.ts)在新对话列激活渠道的勾选项。已发送的原生会话只列原渠道支持 Responses 的模型。缺少凭据不从别站补齐。每批 50 项，首批之外的当前项也可见。旧单站原生预设只列已保存的默认模型，添加第二站时保留默认和当前原生选择。
+- [推理强度快调](../../src/features/models/EffortPicker.tsx)支持连续点选、拖动和方向键调整，点击外部、再次点击入口或按 Esc 收起。[提交与取消](../model-protocols.md#高级设置与请求字段)按协议处理。
 - 打开原生快调或在高级设置选到 Responses 时，通过 `modelProvider/list` 确认所选渠道的 Provider 并按该身份分页读取 `model/list`，失败不影响本机清单。其他协议按[已核对的接口能力](../model-protocols.md#高级设置与请求字段)提供推理档位，选择保存在对应路由，切回默认即移除。
 
 ## 保存与切换

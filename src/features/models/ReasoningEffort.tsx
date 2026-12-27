@@ -20,7 +20,7 @@ interface Props {
   value: string | null;
   scope?: string;
   deferKeyboard?: boolean;
-  onChange: (value: string | null, source: "keyboard" | "select") => void;
+  onChange: (value: string | null) => void;
 }
 
 const adjustmentKeys = new Set(["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Home", "End", "PageUp", "PageDown"]);
@@ -33,7 +33,7 @@ export function ReasoningEffort({ ref, levels, value, scope, deferKeyboard, onCh
 
   const commitKeys = useEffectEvent((position: number) => {
     setPreview(null);
-    onChange(steps[position], "keyboard");
+    onChange(steps[position]);
   });
 
   // Compatibility routes restart the runtime. Coalesce consecutive key presses.
@@ -61,7 +61,7 @@ export function ReasoningEffort({ ref, levels, value, scope, deferKeyboard, onCh
     setGesture(null);
     if (kind === "keyboard" && deferKeyboard) return;
     setPreview(null);
-    onChange(steps[input.valueAsNumber], kind === "keyboard" ? "keyboard" : "select");
+    onChange(steps[input.valueAsNumber]);
   }
 
   return <div className="effort-control" role="group" aria-label="推理强度">
@@ -91,12 +91,12 @@ export function ReasoningEffort({ ref, levels, value, scope, deferKeyboard, onCh
         onChange={event => {
           const next = event.currentTarget.valueAsNumber;
           if (gesture) setPreview(next);
-          else onChange(steps[next], "keyboard");
+          else onChange(steps[next]);
         }} />
     </div>
     <div className="effort-labels">
       {steps.map((level, i) => <button type="button" key={level ?? "default"} title={level ?? "恢复默认"}
-        aria-pressed={index === i} onPointerDown={cancel} onClick={() => { cancel(); onChange(level, "select"); }}>{effortLabel(level)}</button>)}
+        aria-pressed={index === i} onPointerDown={cancel} onClick={() => { cancel(); onChange(level); }}>{effortLabel(level)}</button>)}
     </div>
   </div>;
 }

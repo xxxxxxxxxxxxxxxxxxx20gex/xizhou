@@ -27,6 +27,25 @@ it("reads native levels on demand and keeps default distinct from disabled", asy
   await act(async () => fireEvent.click(screen.getByTitle("恢复默认")));
   expect(apply).toHaveBeenCalledWith(null);
   expect(apply).toHaveBeenCalledOnce();
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("honors an outside click during a slow save without submitting twice", async () => {
+  const channel: Channel = { ...openAiChannel, catalog: { kind: "gateway", models: [
+    { id: "claude-opus-5-6", protocol: "claude" },
+  ] }, conversation: { ...conversation, modelId: "claude-opus-5-6" } };
+  const settings = { ...providerSettings, channels: [channel] };
+  let finish!: () => void;
+  const apply = vi.fn(() => new Promise<boolean>(resolve => { finish = () => resolve(true); }));
+  render(<EffortPicker model={createModelDirectory(settings).defaultModel} settings={settings} disabled={false}
+    busy={false} onOpen={vi.fn()} loadMetadata={vi.fn()} onApply={apply} />);
+  fireEvent.click(screen.getByRole("button", { name: "推理强度：默认" }));
+  fireEvent.click(screen.getByTitle("high"));
+  fireEvent.pointerDown(document.body);
+  await act(async () => finish());
+  expect(apply).toHaveBeenCalledOnce();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
@@ -43,7 +62,7 @@ it("skips unchanged levels, keeps cancelled changes unapplied and permits retrie
   fireEvent.click(trigger);
   fireEvent.click(screen.getByTitle("low"));
   expect(apply).not.toHaveBeenCalled();
-  fireEvent.click(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
   await act(async () => fireEvent.click(screen.getByTitle("max")));
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByTitle("low").getAttribute("aria-pressed")).toBe("true");
@@ -52,6 +71,9 @@ it("skips unchanged levels, keeps cancelled changes unapplied and permits retrie
   expect(screen.getByTitle("low").getAttribute("aria-pressed")).toBe("true");
   await act(async () => fireEvent.click(screen.getByTitle("max")));
   expect(apply.mock.calls).toEqual([["max"], ["max"], ["max"]]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
   view.rerender(<EffortPicker model={model} settings={settings} disabled={false} busy
     onOpen={vi.fn()} loadMetadata={vi.fn()} onApply={apply} />);

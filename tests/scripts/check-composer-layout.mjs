@@ -138,11 +138,15 @@ try {
       await page.mouse.move(0,0);
       await screenshot(page, `quick-effort-${theme}-${width}.png`);
       await panel.getByTitle("xhigh").click();
-      await panel.waitFor({ state:"hidden" });
+      assert.equal(await panel.getByTitle("xhigh").getAttribute("aria-pressed"), "true");
       assert.equal(await effort.textContent(),"极高");
       assert.deepEqual(await effort.boundingBox(), start);
-      await effort.click();
       await panel.getByTitle("medium").click();
+      assert.equal(await panel.getByTitle("medium").getAttribute("aria-pressed"), "true");
+      await page.locator(".composer-input").click({ position: { x: 12, y: 12 } });
+      assert.equal(await panel.count(), 0);
+      assert(await page.locator(".composer-input").evaluate(el => el === document.activeElement));
+      assert.deepEqual(await composer.boundingBox(), geometry);
       const handles = page.locator(".queue-grip");
       await handles.nth(1).press("Alt+ArrowUp");
       assert.deepEqual(await page.evaluate(()=>window.order),["q1","q0","q4","q5"]);

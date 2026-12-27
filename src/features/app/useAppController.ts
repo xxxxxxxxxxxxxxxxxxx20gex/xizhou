@@ -109,6 +109,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const permissionMode = authoritativeThreadSettings ? permissionModeFromThread(authoritativeThreadSettings) : draftMode;
   const approvalReviewer = authoritativeThreadSettings?.approvalsReviewer ?? draftReviewer;
   const activeThreadId = session.thread?.id ?? null;
+  const [applyingEffort, setApplyingEffort] = useState<{ threadId: string | null; model: typeof conversation }>();
   const readAuthoritativeGoal = session.getThreadGoal;
   const providerSave = useProviderSettingsSave(settings, setSettings, session, settingsReady,
     keyedChannels && { ids: keyedChannels, set: setKeyedChannels });
@@ -120,7 +121,13 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       session.selectModel({ ...conversation, reasoningEffort: value }, true);
       return true;
     }
-    return saveModelPreferences(route.channelId, route.originalId, value, true);
+    // A compatibility restart temporarily clears the active thread before restoring it.
+    setApplyingEffort({ threadId: activeThreadId, model: conversation });
+    try {
+      return await saveModelPreferences(route.channelId, route.originalId, value, true);
+    } finally {
+      setApplyingEffort(undefined);
+    }
   }
 
   function saveModelPreferences(channelId: string, id: string, routeEffort: string | null | undefined,
@@ -443,6 +450,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     conversation,
     setSettings,
     saveAdvancedModelSettings, applyEffort,
+    effortTarget: applyingEffort ?? { threadId: activeThreadId, model: conversation },
     saveProviderSettings,
     providerSyncFailure: providerSave.syncFailure,
     loadModels, listModels,

@@ -22,7 +22,7 @@ export function EffortPicker({ model, settings, disabled, busy, loadMetadata, on
   const [meta, setMeta] = useState<Model | null>();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const dismissAfterSave = useRef(false);
   const control = useRef<EffortHandle>(null);
   const root = useDismissiblePopover<HTMLDivElement>({ open, onClose: dismiss });
   const restoreFocus = useRef<HTMLElement | null>(null);
@@ -44,8 +44,8 @@ export function EffortPicker({ model, settings, disabled, busy, loadMetadata, on
   }, [open, native, meta, provider, id, loadMetadata]);
 
   useEffect(() => {
-    if (open && (loading || saving)) return;
-    const target = restoreFocus.current ?? (open ? root.current?.querySelector("input") : null);
+    if (!open || loading || saving) return;
+    const target = restoreFocus.current ?? root.current?.querySelector("input");
     restoreFocus.current = null;
     if (target?.isConnected && (document.activeElement === document.body || root.current?.contains(document.activeElement))) {
       target.focus({ preventScroll: true });
@@ -54,42 +54,42 @@ export function EffortPicker({ model, settings, disabled, busy, loadMetadata, on
 
   if (!channel || (!native && route?.protocol !== protocol) || (!efforts.length && !open)) return null;
   const blocked = disabled || (!native && busy);
+  const needsSave = (next: string | null) => next !== value || !!error;
+
   function dismiss(reason: "escape" | "outside") {
-    if (saving) return;
     const pending = reason === "outside" ? control.current?.takePending() : undefined;
-    if (pending === undefined || blocked) setOpen(false);
-    else void apply(pending, "outside");
+    if (saving) dismissAfterSave.current = true;
+    else if (pending !== undefined && !blocked && needsSave(pending)) {
+      dismissAfterSave.current = true;
+      void apply(pending);
+    } else setOpen(false);
   }
 
-  async function apply(next: string | null, source: "keyboard" | "select" | "outside") {
-    if (blocked || saving || loading) return;
-    if (next !== value || error) {
-      // Inert drops focus during a slow save. Tab may already have moved off the slider.
-      const focused = document.activeElement;
-      if (source === "keyboard" && focused instanceof HTMLElement && root.current?.contains(focused)) {
-        restoreFocus.current = focused;
-      }
-      setSaving(true);
-      try {
-        if (!await onApply(next)) return;
-        setError("");
-      } catch (reason) {
-        setError(errorMessage(reason));
-        return;
-      } finally { setSaving(false); }
-    }
-    if (source !== "keyboard") {
-      restoreFocus.current = source === "select" ? trigger.current : null;
-      setOpen(false);
+  async function apply(next: string | null) {
+    if (blocked || saving || loading || !needsSave(next)) return;
+    // Inert drops focus during a slow save. Tab may already have moved off the slider.
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && root.current?.contains(focused)) restoreFocus.current = focused;
+    setSaving(true);
+    try {
+      if (!await onApply(next)) return;
+      setError("");
+      if (dismissAfterSave.current) setOpen(false);
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      dismissAfterSave.current = false;
+      setSaving(false);
     }
   }
 
   return <div ref={root}>
-    <button ref={trigger} type="button" className="effort-trigger" aria-haspopup="dialog" aria-expanded={open}
+    <button type="button" className="effort-trigger" aria-haspopup="dialog" aria-expanded={open}
       disabled={blocked || saving} title={!native && busy ? "任务完成后可调整渠道推理强度" : "推理强度"}
       aria-label={`推理强度：${effortLabel(value)}`} onClick={() => {
         if (open) return dismiss("outside");
         onOpen();
+        restoreFocus.current = null;
         setError("");
         setOpen(true);
       }}><SlidersHorizontal aria-hidden="true" />{effortLabel(value)}</button>

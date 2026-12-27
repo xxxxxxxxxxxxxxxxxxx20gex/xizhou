@@ -545,6 +545,30 @@ it("uses only saved local choices on open and after a channel edit", () => {
   expect(session.listModels).not.toHaveBeenCalled();
 });
 
+it("keeps the effort picker bound to its thread during a compatibility restart", async () => {
+  const { result, rerender } = renderHook(useAppController);
+  const channel = channelSettings.channels[0];
+  const model = { id: "claude-sonnet-5-6", protocol: "claude" as const };
+  act(() => result.current.setSettings({ ...channelSettings, channels: [{
+    ...channel, catalog: { kind: "gateway", models: [model] },
+    conversation: { ...channel.conversation, modelId: model.id, reasoningEffort: null },
+  }] }));
+  const target = result.current.effortTarget;
+  let resume!: () => void;
+  session.restart.mockImplementationOnce(() => new Promise(resolve => { resume = () => resolve(true); }));
+  let save!: Promise<boolean>;
+  await act(async () => { save = result.current.applyEffort("high"); });
+  session.thread = null;
+  rerender();
+  expect(result.current.effortTarget).toEqual(target);
+  session.thread = { id: "thread-1", cwd: "C:/work" };
+  await act(async () => { resume(); expect(await save).toBe(true); });
+  expect(result.current.effortTarget).toEqual(target);
+  session.thread = { id: "thread-2", cwd: "C:/work" };
+  rerender();
+  expect(result.current.effortTarget.threadId).toBe("thread-2");
+});
+
 it("persists translated effort on the selected route and clears only that override", async () => {
   const { result } = renderHook(useAppController);
   const channel = channelSettings.channels[0];

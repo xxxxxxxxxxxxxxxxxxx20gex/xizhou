@@ -37,5 +37,5 @@
 
 ## 完整验证基线
 
-- 2026-12-28，`main` 工作区以 `VITEST_MAX_WORKERS=2` 通过 `pnpm test:quality`，包含 123 个文件共 1216 项 Vitest、34 项高德离线、143 项 Rust（另 4 项按需运行）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
+- 2026-12-28，`main` 工作区以 `VITEST_MAX_WORKERS=2` 通过 `pnpm test:quality`，包含 123 个文件共 1218 项 Vitest、34 项高德离线、143 项 Rust（另 4 项按需运行）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。

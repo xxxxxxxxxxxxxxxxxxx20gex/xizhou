@@ -237,11 +237,13 @@ try {
       assert.deepEqual(await page.evaluate(() => window.changes), ["max"]);
       await screenshot(page, `effort-popup-${theme}-${width}.png`);
       await page.mouse.up();
+      await page.getByRole("button", {name:"推理强度：中"}).waitFor();
       assert.deepEqual(await page.evaluate(() => window.changes), ["max","medium"]);
-      await trigger.click();
+      assert.equal(await slider.getAttribute("aria-valuetext"), "中");
       await page.locator(".effort-popup").getByTitle("恢复默认").click();
+      await page.getByRole("button", {name:"推理强度：默认"}).waitFor();
       assert.deepEqual(await page.evaluate(() => window.changes), ["max","medium",null]);
-      await trigger.click();
+      assert.equal(await slider.getAttribute("aria-valuetext"), "默认");
       await slider.press("ArrowRight");
       await page.keyboard.press("Tab");
       await page.getByRole("button", {name:"推理强度：低"}).waitFor();
@@ -260,6 +262,9 @@ try {
       await page.locator(".effort-popup").getByTitle("low").click();
       await page.waitForTimeout(400);
       assert.deepEqual(await page.evaluate(() => window.changes), ["max","medium",null,"low","medium","low"], "Escape cancels and a click supersedes pending keys");
+      assert.equal(await slider.getAttribute("aria-valuetext"), "低");
+      await trigger.click();
+      assert.equal(await slider.count(), 0);
       for (const kind of ["providers", "advanced"]) {
         await page.evaluate((view) => window.show(view), kind);
         await assertSurface(kind, viewport);
