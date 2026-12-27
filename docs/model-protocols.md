@@ -55,7 +55,7 @@
 | GLM | 智谱[思考模式](https://docs.bigmodel.cn/cn/guide/capabilities/thinking)中 GLM-5.3、5.4 及 5.3 Flash、FlashX 的 Chat 区分 low、high、max，5.2 用 none、high、max。智谱 [Responses](https://docs.bigmodel.cn/api-reference/response/创建-response) 将 low、medium 映射为 high，将 xhigh 映射为 max。 | 智谱 Responses 仅列 high、max，Messages 使用默认值。百炼 GLM-5.3 三种接口都提供 low、high、max。百炼 GLM-5.2 提供 high、max，Responses 另可选 none。 |
 | 千问 | 百炼 `qwen4-max` 的有效推理档位是 low、high、xhigh，`qwen3.8-max` 和 `qwen3.8-flash` 是 low、medium、xhigh。 | Chat 与 Responses 另可选 none，3.8 的 max-0902、2.4t-a95b、27b 同样支持这两种接口的档位。3.6 Flash 仅在 Chat 开放分档。GLM 和千问均不展示 GPT 的摘要、详细程度或服务层级控件。 |
 
-主输入框仅为本地已知档位的型号提供快调。打开 Responses 快调时按 Provider 读取 Core 元数据，精确命中的空档位列表同样有效。其他原生型号可通过高级设置读取 Core 目录。滑动只改草稿，确认原生强度后复用待发送的模型选择，不修改渠道默认型号。
+主输入框仅为本地已知档位的型号提供快调。打开 Responses 快调时按 Provider 读取 Core 元数据，精确命中的空档位列表同样有效。其他原生型号可通过高级设置读取 Core 目录。点选档位或松开滑块生效。原生快调复用待发送的模型选择，保留渠道默认型号。兼容快调合并连续按键，停顿 350 毫秒后只保存最终档位。
 
 非 Responses 的强度以可选 `catalog.models[].effort` 保存在对应渠道的单条路由。选「默认」移除此覆盖。同协议刷新保留，改协议后清除。旧配置未声明时不新增请求参数。兼容接口不继承首选接口的强度。切换会话不会把 Core 上一轮的强度当作该路由的显式配置。更改路由参数需重启兼容组件，普通选模不重启。见[请求回归](../bridge/switch_test.go)与[验证边界](verification/model-routing.md)。
 

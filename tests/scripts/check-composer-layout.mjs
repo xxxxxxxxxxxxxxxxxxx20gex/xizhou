@@ -69,6 +69,16 @@ try {
     const store = new RuntimeNoticeStore();
     store.push({kind:"warning",destination:"runtime",title:"运行环境提示",message:"检查当前项目的运行环境和权限设置"});
     const goal = {threadId:"thread-1",objective:"检查文档记录，确认最新内容，并逐项处理需要修复的问题；随后检查所有相关项目，逐项记录和处理还需要修复的问题",status:"active",tokenBudget:null,tokensUsed:0,timeUsedSeconds:131,createdAt:1,updatedAt:1};
+    const {EffortPicker} = await import("/src/features/models/EffortPicker.tsx");
+    function Efforts() {
+      const [reasoningEffort,setEffort] = React.useState("medium");
+      const id = "gpt-6.3-astra";
+      const model = {modelId:id, reasoningEffort, route:{originalId:id,provider:"xz-test",channelId:"test",protocol:"responses"}};
+      const settings = {channels:[{id:"test",catalog:{kind:"vendorDefault"}}]};
+      const loadMetadata = async () => [{id,model:id,serviceTiers:[],
+        supportedReasoningEfforts:["low","medium","high","xhigh","max","ultra","persistent"].map(reasoningEffort=>({reasoningEffort}))}];
+      return React.createElement(EffortPicker,{model,settings,loadMetadata,onOpen:()=>{},onApply:async next=>setEffort(next)});
+    }
     function Fixture() { const [editing,onEditing]=React.useState(null); const inputRef=React.useRef(null); const [path,setPath]=React.useState(null); window.setProjectPath=setPath; return React.createElement("div",{className:"fixture-center"},React.createElement("div",{className:"composer-wrap"},
       React.createElement(WorkspaceSelector,{path,disabled:false,onChange:setPath,onError:()=>{}}),
       React.createElement(RuntimeNoticeBanner,{store,onShowStatus:()=>{}}),
@@ -85,7 +95,7 @@ try {
             React.createElement(PermissionModeSelector,{loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:"workspace",reviewer:"user",onChange:()=>{},onReviewerChange:()=>{}}),
             React.createElement(ContextUsageControl,{usage:{last:{totalTokens:12000},total:{totalTokens:85000},modelContextWindow:100000},running:true,onCompact:async()=>{}})),
           React.createElement("div",{className:"composer-actions"},
-            React.createElement("div",{className:"model-picker-anchor"},React.createElement("button",{className:"model-button"},React.createElement("span",null,"gpt-6.3-astra"),React.createElement("small",null,"medium"))),
+            React.createElement("div",{className:"model-picker-anchor"},React.createElement("button",{className:"model-button"},React.createElement("span",null,"gpt-6.3-astra"),"⌄"),React.createElement(Efforts)),
             React.createElement(TaskControls)))))); }
     ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(Fixture));
   </script></body></html>` }));
@@ -100,6 +110,22 @@ try {
     const projectButton=page.locator('.composer-workspace-button');
     for (const theme of ['light','dark']) {
       await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      const effort = page.locator(".effort-trigger");
+      const start = await effort.boundingBox();
+      await effort.click();
+      const panel = page.locator(".effort-popup");
+      await panel.getByText("当前对话").waitFor();
+      assert.equal(await panel.locator(".effort-labels button").count(),8);
+      assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().top > 0));
+      assert.deepEqual(await effort.boundingBox(), start);
+      await page.mouse.move(0,0);
+      await screenshot(page, `quick-effort-${theme}-${width}.png`);
+      await panel.getByTitle("xhigh").click();
+      await panel.waitFor({ state:"hidden" });
+      assert.equal(await effort.textContent(),"极高");
+      assert.deepEqual(await effort.boundingBox(), start);
+      await effort.click();
+      await panel.getByTitle("medium").click();
       const handles = page.locator(".queue-grip");
       await handles.nth(1).press("Alt+ArrowUp");
       assert.deepEqual(await page.evaluate(()=>window.order),["q1","q0","q4","q5"]);

@@ -91,13 +91,18 @@ window.show = (kind) => {
   window.chosen = null;
   window.finishRestart = null;
   if (kind === "effort") {
-    const settings = {...singleRelay, channels:[{...singleRelay.channels[0],
-      conversation:{...conversation,modelId:"claude-opus-5-6"},
-      catalog:{kind:"gateway",models:[{id:"claude-opus-5-6",protocol:"claude"}]}}]};
-    root.render(React.createElement("div",{className:"composer-actions",style:{position:"fixed",bottom:32,right:90}},
-      React.createElement("div",{className:"model-picker-anchor"},
-        React.createElement(EffortPicker,{model:createModelDirectory(settings).defaultModel,settings,
-          onOpen:noop,onApply:async value=>{window.chosen=value;}}))));
+    window.changes = [];
+    function EffortHost() {
+      const [effort, setEffort] = React.useState();
+      const settings = {...singleRelay, channels:[{...singleRelay.channels[0],
+        conversation:{...conversation,modelId:"claude-opus-5-6"},
+        catalog:{kind:"gateway",models:[{id:"claude-opus-5-6",protocol:"claude",effort}]}}]};
+      return React.createElement("div",{className:"composer-actions",style:{position:"fixed",bottom:32,right:90}},
+        React.createElement("div",{className:"model-picker-anchor"},
+          React.createElement(EffortPicker,{model:createModelDirectory(settings).defaultModel,settings,
+            onOpen:noop,onApply:async value=>{window.changes.push(value);setEffort(value);}})));
+    }
+    root.render(React.createElement(EffortHost));
     return;
   }
   if (kind === 'quick' || kind === '侧聊' || kind === '工坊') {
@@ -200,19 +205,35 @@ try {
     for (const theme of ["light", "dark"]) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       await page.evaluate(() => window.show("effort"));
-      const trigger = page.getByRole("button", {name:"推理强度：默认"});
+      const trigger = page.locator(".effort-trigger");
       await trigger.click();
       const slider = page.getByRole("slider", {name:"推理强度"});
-      await slider.press("End");
+      assert.equal(await page.locator(".effort-popup footer").count(), 0);
+      await slider.focus();
+      await slider.press("ArrowRight");
+      await slider.press("ArrowRight");
+      await page.keyboard.down("End");
       assert.equal(await slider.getAttribute("aria-valuetext"), "最大");
-      assert.equal(await page.evaluate(() => window.chosen), null);
-      await screenshot(page, `effort-popup-${theme}-${width}.png`);
+      assert.deepEqual(await page.evaluate(() => window.changes), []);
+      await page.keyboard.up("End");
+      await page.waitForFunction(() => window.changes.length > 0);
+      assert.deepEqual(await page.evaluate(() => window.changes), ["max"]);
       await page.keyboard.press("Escape");
       await trigger.click();
-      assert.equal(await slider.getAttribute("aria-valuetext"), "默认");
-      await slider.press("ArrowRight");
-      await page.getByRole("button",{name:"保存到渠道模型"}).click();
-      assert.equal(await page.evaluate(() => window.chosen), "low");
+      assert.equal(await slider.getAttribute("aria-valuetext"), "最大");
+      const track = await page.locator(".effort-track").boundingBox();
+      const y = track.y + track.height/2;
+      await page.mouse.move(track.x + track.width, y);
+      await page.mouse.down();
+      await page.mouse.move(track.x + track.width * 0.4, y, {steps:12});
+      assert.equal(await slider.getAttribute("aria-valuetext"), "中");
+      assert.deepEqual(await page.evaluate(() => window.changes), ["max"]);
+      await screenshot(page, `effort-popup-${theme}-${width}.png`);
+      await page.mouse.up();
+      assert.deepEqual(await page.evaluate(() => window.changes), ["max","medium"]);
+      await trigger.click();
+      await page.locator(".effort-popup").getByTitle("恢复默认").click();
+      assert.deepEqual(await page.evaluate(() => window.changes), ["max","medium",null]);
       for (const kind of ["providers", "advanced"]) {
         await page.evaluate((view) => window.show(view), kind);
         await assertSurface(kind, viewport);

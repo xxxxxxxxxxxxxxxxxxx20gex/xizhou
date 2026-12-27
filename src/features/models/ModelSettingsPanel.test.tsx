@@ -23,13 +23,36 @@ it("reads native levels on demand and keeps default distinct from disabled", asy
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "推理强度：关闭" })));
   expect(read).toHaveBeenCalledWith("xz-openai-1");
   expect(screen.queryByTitle("medium")).toBeNull();
-  fireEvent.click(screen.getByTitle("high"));
-  fireEvent.click(screen.getByTitle("恢复默认"));
-  expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe("默认");
-  expect(apply).not.toHaveBeenCalled();
-  await act(async () => fireEvent.click(screen.getByText("应用到当前对话")));
+  expect(screen.queryByText("应用到当前对话")).toBeNull();
+  await act(async () => fireEvent.click(screen.getByTitle("恢复默认")));
   expect(apply).toHaveBeenCalledWith(null);
   expect(apply).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("skips unchanged levels and lets the user retry a failed quick change", async () => {
+  const channel: Channel = { ...openAiChannel, catalog: { kind: "gateway", models: [
+    { id: "claude-opus-5-6", protocol: "claude", effort: "low" },
+  ] }, conversation: { ...conversation, modelId: "claude-opus-5-6" } };
+  const settings = { ...providerSettings, channels: [channel] };
+  const model = createModelDirectory(settings).defaultModel;
+  const apply = vi.fn(async () => {}).mockRejectedValueOnce(new Error("渠道保存失败"));
+  const view = render(<EffortPicker model={model} settings={settings} disabled={false} busy={false}
+    onOpen={vi.fn()} loadMetadata={vi.fn()} onApply={apply} />);
+  const trigger = screen.getByRole("button", { name: "推理强度：低" });
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByTitle("low"));
+  expect(apply).not.toHaveBeenCalled();
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByTitle("max"));
+  expect((await screen.findByRole("alert")).textContent).toContain("渠道保存失败");
+  expect(screen.getByTitle("low").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => fireEvent.click(screen.getByTitle("max")));
+  expect(apply.mock.calls).toEqual([["max"], ["max"]]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  view.rerender(<EffortPicker model={model} settings={settings} disabled={false} busy
+    onOpen={vi.fn()} loadMetadata={vi.fn()} onApply={apply} />);
+  expect(trigger.hasAttribute("disabled")).toBe(true);
 });
 
 const conversation = {
