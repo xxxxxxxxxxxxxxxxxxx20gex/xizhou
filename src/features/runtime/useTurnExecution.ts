@@ -1,7 +1,6 @@
 import { useCallback, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { ModeKind } from "../../generated/app-server/ModeKind";
 import type { Thread } from "../../generated/app-server/v2/Thread";
-import type { UserInput } from "../../generated/app-server/v2/UserInput";
 import { errorMessage } from "../../shared/errors";
 import {
   permissionParams,
@@ -12,7 +11,7 @@ import {
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import { RpcNotSentError, RpcResponseError, type AppServerClient } from "./appServerClient";
 import { threadModelParams, wireModel } from "../models/modelDirectory";
-import { validatedUserInput, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
+import { validatedUserInput, turnModelParams, turnCollaboration, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
 import { buildHostInstructions } from "./hostInstructions";
 import type { AgentSessionAction } from "./sessionState";
 import { canSteerRunningTurn, type RunningTurn, type RunningTurnKind } from "./useRunningTurns";
@@ -28,6 +27,7 @@ interface Props {
   ensureActiveThread: () => Promise<{ client: AppServerClient; threadId: string }>;
   settings: ModelSettings;
   modelError?: string;
+  modelPending?: boolean;
   onModelAccepted?: (threadId: string, model: ModelSettings) => void;
   personalization?: PersonalizationSettings;
   permissionMode: PermissionMode;
@@ -42,30 +42,6 @@ interface Props {
   markThreadRunning: (threadId: string, turnId: string | null, kind: RunningTurnKind) => void;
   showActiveWith: (thread: Thread) => void;
   onThreadCreated?: (threadId: string) => void;
-}
-
-function startTurn(
-  client: AppServerClient,
-  threadId: string,
-  input: UserInput[],
-  clientUserMessageId: string,
-  collaborationMode: ModeKind,
-  settings: ModelSettings,
-) {
-  const collaboration = collaborationMode === "plan" ? {
-    mode: collaborationMode,
-    settings: {
-      model: wireModel(settings),
-      reasoning_effort: settings.reasoningEffort,
-      developer_instructions: null,
-    },
-  } : undefined;
-  return client.startTurn({
-    threadId,
-    clientUserMessageId,
-    input,
-    ...turnModelParams(settings),
-  }, collaboration);
 }
 
 export function useTurnExecution(props: Props) {
@@ -166,14 +142,10 @@ export function useTurnExecution(props: Props) {
         }
       }
 
-      const response = await startTurn(
-        client,
-        threadId,
-        input,
-        clientId,
-        collaborationMode,
-        props.settings,
-      ).catch(error => {
+      const collaboration = turnCollaboration(props.settings, collaborationMode, props.modelPending);
+      const response = await client.startTurn({
+        threadId, input, clientUserMessageId: clientId, ...turnModelParams(props.settings),
+      }, collaboration).catch(error => {
         if (error instanceof RpcResponseError || error instanceof RpcNotSentError) throw error;
         throw new Error("发送结果待核对，草稿已保留。请重新打开会话查看最近回复。 " + errorMessage(error));
       });

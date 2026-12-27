@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { AppServerClient } from "./appServerClient";
 import { REVERSE_REQUEST_DISMISSED } from "../../shared/jsonRpc";
 import { FakeTransport } from "./appServerClientTestSupport";
+import { turnCollaboration, turnModelParams } from "./sessionInput";
+import { settings } from "./sideChatTestFixtures";
 
 describe("AppServerClient", () => {
   it("configures model and plugin scope before granting goal execution", async () => {
@@ -633,6 +635,29 @@ describe("AppServerClient", () => {
     });
     transport.emit({ id: request.id, result: { turn: { id: "turn-plan" } } });
     await expect(plan).resolves.toEqual({ turn: { id: "turn-plan" } });
+  });
+
+  it("serializes a native effort reset using the upstream model ID in both requests", async () => {
+    const transport = new FakeTransport();
+    const client = new AppServerClient(transport);
+    await client.start();
+    const selected = { ...settings, reasoningEffort: null, modelId: "xz-one/test", route: {
+      protocol: "responses" as const, channelId: "one", originalId: "test", provider: "xz-one",
+    } };
+    const params = { threadId: "a", ...turnModelParams(selected) };
+    const collaborationMode = turnCollaboration(selected, "default", true);
+    for (const method of ["thread/settings/update", "turn/start"]) {
+      const pending = method === "turn/start" ? client.startTurn({ ...params, input: [] }, collaborationMode)
+        : client.updateThreadSettings({ ...params, collaborationMode });
+      const request = transport.sent[transport.sent.length - 1];
+      expect(request).toMatchObject({ method, params: {
+        model: "test", effort: null, collaborationMode: {
+          mode: "default", settings: { model: "test", reasoning_effort: null, developer_instructions: null },
+        },
+      } });
+      transport.emit({ id: request.id, result: { turn: { id: "t" } } });
+      await pending;
+    }
   });
 
   it("keeps default turns on the stable request shape", async () => {

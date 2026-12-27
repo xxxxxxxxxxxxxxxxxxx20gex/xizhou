@@ -83,7 +83,7 @@ describe("useSideChat", () => {
     let sending!: Promise<boolean>;
     act(() => { sending = result.current.sendDraft(); });
     await act(async () => {});
-    expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({ clientUserMessageId: expect.any(String) }));
+    expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({ clientUserMessageId: expect.any(String) }), undefined);
     expect(result.current.turns[0].items[0]).toMatchObject({ type: "userMessage", clientId: expect.any(String) });
     if (scenario === "edited" || scenario === "restored") act(() => result.current.setDraft("next"));
     if (scenario === "restored") act(() => result.current.setDraft("first"));

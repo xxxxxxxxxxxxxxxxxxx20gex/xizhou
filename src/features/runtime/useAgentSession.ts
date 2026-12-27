@@ -194,7 +194,7 @@ export function useAgentSession(
     onNewTask: resetDraft,
     clientRef,
     ensureConnected,
-    settings, modelError, modelChanged: selection.pending, originalUnavailable: selection.originalUnavailable, onModelAccepted: acceptModel,
+    settings, modelError, modelPending: selection.pending, originalUnavailable: selection.originalUnavailable, onModelAccepted: acceptModel,
     personalization,
     permissionMode,
     approvalReviewer,

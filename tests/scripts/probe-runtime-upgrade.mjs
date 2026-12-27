@@ -216,6 +216,22 @@ try {
   assert.equal(providers.data.find(provider => provider.id === providers.defaultProviderId)?.canEdit, false);
   const catalog = await client.rpc("model/list", { modelProvider: providers.defaultProviderId, limit: 100 });
   assert(catalog.data.length > 0);
+  const model = "gpt-6.1-sol";
+  const defaultEffort = catalog.data.find(item => item.model === model)?.defaultReasoningEffort;
+  assert(defaultEffort && defaultEffort !== "high");
+  const { thread: probe } = await client.rpc("thread/start", { cwd: home, model, ephemeral: true, permissions: ":read-only" });
+  const reset = { model, effort: null, collaborationMode: {
+    mode: "default", settings: { model, reasoning_effort: null, developer_instructions: null },
+  } };
+  for (const method of ["turn/start", "thread/settings/update"]) {
+    await turn(probe.id, "Set effort", { model, effort: "high" });
+    assert.equal(requests.at(-1).reasoning?.effort, "high");
+    if (method === "thread/settings/update") await client.rpc(method, { threadId: probe.id, ...reset });
+    await turn(probe.id, "Reset effort", method === "turn/start" ? reset : { model, effort: null });
+    assert.equal(requests.at(-1).reasoning?.effort, defaultEffort);
+  }
+  await client.rpc("thread/unsubscribe", { threadId: probe.id });
+  console.log("PASS native effort reset in turns and thread settings");
   const { turn: started } = await client.rpc("turn/start", { threadId: thread.id, clientUserMessageId: "first-message", input: input("First input") });
   const first = started.id;
   await waitEvent("turn/completed", p => p.threadId === thread.id && p.turn.id === first);

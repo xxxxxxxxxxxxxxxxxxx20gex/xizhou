@@ -1,4 +1,6 @@
 import { builtinPlugins } from "../extensions/builtinPlugins";
+import type { CollaborationMode } from "../../generated/app-server/CollaborationMode";
+import type { ModeKind } from "../../generated/app-server/ModeKind";
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
 import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
 import { wireModel } from "../models/modelDirectory";
@@ -10,6 +12,20 @@ export function turnModelParams(settings: ModelSettings) {
     effort: settings.reasoningEffort,
     summary: settings.reasoningSummary,
     serviceTier: settings.serviceTier,
+  };
+}
+
+export function turnCollaboration(settings: ModelSettings, mode: ModeKind, applySelection = false): CollaborationMode | undefined {
+  // Core retains the previous effort for a top-level null. A mode override clears it.
+  const reset = applySelection && settings.route?.protocol === "responses" && settings.reasoningEffort === null;
+  if (mode !== "plan" && !reset) return;
+  return {
+    mode,
+    settings: {
+      model: wireModel(settings),
+      reasoning_effort: settings.reasoningEffort,
+      developer_instructions: null,
+    },
   };
 }
 

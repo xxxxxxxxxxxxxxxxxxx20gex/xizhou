@@ -45,11 +45,11 @@ it("follows the main model until locally overridden, retains per parent and forg
     result.current.setModelOverride(null);
     await pending;
   });
-  expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({ threadId: "side-1", model: "side-only", effort: "high" }));
+  expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({ threadId: "side-1", model: "side-only", effort: "high" }), undefined);
   expect(client.interruptTurn).not.toHaveBeenCalled();
   act(() => result.current.subscriptionHandlers.onTurnCompleted({ threadId: "side-1", turn: fakeTurn("completed") }));
   await act(async () => { await result.current.answerQuestions("using main"); });
-  expect(client.startTurn).toHaveBeenLastCalledWith(expect.objectContaining({ model: "main-better", effort: "medium" }));
+  expect(client.startTurn).toHaveBeenLastCalledWith(expect.objectContaining({ model: "main-better", effort: "medium" }), undefined);
   act(() => result.current.setModelOverride(selected));
   await act(async () => { await result.current.close(); await result.current.openChat(); });
   expect(result.current.followsMain).toBe(true);

@@ -19,7 +19,7 @@ import { readSavedThreadSummary, resumeWithHistory } from "./threadHistoryClient
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { AppServerClient } from "./appServerClient";
 import type { AgentSessionAction, HistoryAnchor } from "./sessionState";
-import type { FileMention, ImageAttachment, ExtensionMention } from "./sessionInput";
+import { turnCollaboration, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
 import type { ThreadQueueChangedNotification } from "../../generated/app-server/v2/ThreadQueueChangedNotification";
 import { useNativeQueue } from "./useNativeQueue";
 import { useThreadRevert } from "./useThreadRevert";
@@ -30,7 +30,6 @@ import { useThreadHistory } from "./useThreadHistory";
 import { useThreadReview } from "./useThreadReview";
 import { LiveTurns } from "./liveTurns";
 import { useThreadSubscriptions } from "./useThreadSubscriptions";
-import { wireModel } from "../models/modelDirectory";
 import { useTurnExecution } from "./useTurnExecution";
 
 type EnsureConnected = () => Promise<AppServerClient>;
@@ -46,7 +45,7 @@ interface Props {
   ensureConnected: EnsureConnected;
   settings: ModelSettings;
   modelError?: string;
-  modelChanged?: boolean;
+  modelPending?: boolean;
   originalUnavailable?: boolean;
   onModelAccepted?: (threadId: string, model: ModelSettings) => void;
   personalization?: PersonalizationSettings;
@@ -156,22 +155,22 @@ export function useThreadController(props: Props) {
 
   // These Core operations take only a thread ID. Set the selected model on the idle
   // thread before starting one. Previously queued submissions keep the original route.
-  const { modelError, modelChanged, originalUnavailable, onModelAccepted } = props;
+  const { modelError, modelPending, originalUnavailable, onModelAccepted } = props;
   const ensureModelThread = useCallback(async () => {
     if (modelError) throw new Error(modelError);
     const active = await ensureActiveThread();
     const { client, threadId } = active;
-    if (modelChanged) {
+    if (modelPending) {
       if (isThreadRunning(threadId)) throw new Error("请等待当前回合完成。");
       await client.updateThreadSettings({
-        threadId, model: wireModel(settings), effort: settings.reasoningEffort, summary: settings.reasoningSummary,
+        threadId, ...turnModelParams(settings), collaborationMode: turnCollaboration(settings, "default", modelPending),
         serviceTier: settings.serviceTier === "default" ? null : settings.serviceTier,
       });
       if (threadId !== threadIdRef.current) throw new Error("当前会话已切换");
       onModelAccepted?.(threadId, settings);
     }
     return active;
-  }, [modelError, ensureActiveThread, modelChanged, isThreadRunning, settings, onModelAccepted]);
+  }, [modelError, ensureActiveThread, modelPending, isThreadRunning, settings, onModelAccepted]);
 
   const reportQueueError = useCallback((threadId: string, message: string) => {
     if (threadIdRef.current === threadId) setError(message);
@@ -203,7 +202,7 @@ export function useThreadController(props: Props) {
     subscribedThreadIdsRef,
     ensureConnected: ensureConnected,
     ensureActiveThread,
-    settings, modelError, onModelAccepted,
+    settings, modelError, modelPending, onModelAccepted,
     personalization,
     permissionMode: permissionMode,
     approvalReviewer: approvalReviewer,

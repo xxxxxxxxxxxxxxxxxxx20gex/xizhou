@@ -7,7 +7,7 @@ import type { ErrorNotification } from "../../generated/app-server/v2/ErrorNotif
 import { defaultConversation } from "../models/channels";
 import { threadModelParams, type ModelDirectory } from "../models/modelDirectory";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
-import { buildUserInput, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
+import { buildUserInput, turnCollaboration, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
 import type { AppServerClient } from "./appServerClient";
 import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction } from "./sessionState";
 import { SideChatTabs, type SideChatEntry } from "./sideChatTabs";
@@ -270,11 +270,14 @@ export function useSideChat({
     entry.retryingMessage = null;
     try {
       const input = buildUserInput(message, mentions, skills, images);
+      const previousEffort = entry.state.turns.length ? entry.historyModel?.reasoningEffort : entry.state.thread?.reasoningEffort;
       const submittedAt = Date.now() / 1_000;
       apply(entry, { type: "optimisticTurnSubmitted", clientId, userInput: input, submittedAt });
       const client = await ensureConnected();
       if (!isRetained(entry)) return false;
-      const response = await client.startTurn({ threadId, input, clientUserMessageId: clientId, ...turnModelParams(model) });
+      const response = await client.startTurn({
+        threadId, input, clientUserMessageId: clientId, ...turnModelParams(model),
+      }, turnCollaboration(model, "default", !!previousEffort));
       if (!isRetained(entry)) {
         await releaseSideThread(client, threadId, response.turn.id);
         return false;

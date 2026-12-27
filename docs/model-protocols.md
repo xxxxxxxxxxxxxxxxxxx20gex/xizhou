@@ -57,6 +57,8 @@
 
 主输入框仅为本地已知档位的型号提供快调。打开 Responses 快调时按 Provider 读取 Core 元数据，精确命中的空档位列表同样有效。其他原生型号可通过高级设置读取 Core 目录。点选档位或松开滑块生效。原生快调复用待发送的模型选择，保留渠道默认型号。兼容快调合并连续按键，停顿 350 毫秒后只保存最终档位。
 
+原生 Responses 选「默认」使用该型号在 Core 中的默认强度。`effort: null` 单独发送会沿用旧档，因此[发送适配](../src/features/runtime/sessionInput.ts)在应用默认档时用 `collaborationMode.settings.reasoning_effort: null` 清除覆盖。主会话只在有待应用选择时重置，侧聊按本线程上一档判断。计划发送保留 `plan`，普通续聊无需重复重置。压缩和审查前用 `thread/settings/update` 应用待选参数。
+
 非 Responses 的强度以可选 `catalog.models[].effort` 保存在对应渠道的单条路由。选「默认」移除此覆盖。同协议刷新保留，改协议后清除。旧配置未声明时不新增请求参数。兼容接口不继承首选接口的强度。切换会话不会把 Core 上一轮的强度当作该路由的显式配置。更改路由参数需重启兼容组件，普通选模不重启。见[请求回归](../bridge/switch_test.go)与[验证边界](verification/model-routing.md)。
 
 ## 转换与传输

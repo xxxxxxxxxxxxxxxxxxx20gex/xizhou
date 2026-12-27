@@ -39,6 +39,40 @@ it("sends an explicit draft effort without changing the channel default", async 
   expect(initial.defaultModel.reasoningEffort).toBe(settings.reasoningEffort);
 });
 
+it("clears a previous native effort once and preserves plan mode and explicit none", async () => {
+  const { result, send, finish } = setup();
+  for (const effort of ["high", null, "none"] as const) {
+    act(() => result.current.selectModel({ ...first, reasoningEffort: effort }, true));
+    await act(async () => { expect(await result.current.send("adjust")).toBe(true); });
+    expect(send.mock.lastCall?.[0].effort).toBe(effort);
+    expect(send.mock.lastCall?.[1]).toEqual(effort === null ? {
+      mode: "default", settings: { model: settings.modelId, reasoning_effort: null, developer_instructions: null },
+    } : undefined);
+    finish();
+    if (effort === null) {
+      await act(async () => { await result.current.send("unchanged"); });
+      expect(send.mock.lastCall?.[1]).toBeUndefined();
+      finish();
+    }
+  }
+  act(() => result.current.selectModel({ ...first, reasoningEffort: null }, true));
+  await act(async () => { await result.current.send("plan", [], [], "plan"); });
+  expect(send.mock.lastCall?.[1]).toMatchObject({ mode: "plan", settings: { reasoning_effort: null } });
+});
+
+it("applies a pending native reset before thread operations", async () => {
+  const { result, finish, update } = setup();
+  await act(async () => { await result.current.send("first"); });
+  finish();
+  act(() => result.current.selectModel({ ...first, reasoningEffort: null }, true));
+  await act(async () => { await result.current.ensureModelThread(); });
+  expect(update).toHaveBeenCalledWith(expect.objectContaining({
+    model: settings.modelId, effort: null,
+    collaborationMode: { mode: "default", settings: { model: settings.modelId, reasoning_effort: null, developer_instructions: null } },
+  }));
+  expect(result.current.modelPending).toBe(false);
+});
+
 function setup() {
   const view = renderHook(directory => useAgentSession(directory.defaultModel, "workspace", "user", "C:/work", undefined, true, undefined, directory),
     { initialProps: initial });
@@ -107,6 +141,7 @@ it("only changes protocol in a manually opened new conversation", async () => {
   expect(start).toHaveBeenCalledTimes(2);
   expect(start.mock.lastCall?.[0].modelProvider).toBe("xizhou_compat");
   expect(send.mock.lastCall?.[0].model).toBe("xz-one.claude/custom");
+  expect(send.mock.lastCall?.[1]).toBeUndefined();
   expect(result.current.modelProtocol).toBe("claude");
 });
 
@@ -270,13 +305,28 @@ it("keeps the empty side chat and its draft if changing provider fails", async (
   expect(send).not.toHaveBeenCalled();
 });
 
+it("clears the previous side chat effort when following a reset on the main conversation", async () => {
+  const { result, send } = setup();
+  act(() => result.current.selectModel({ ...first, reasoningEffort: "high" }, true));
+  await act(async () => { await result.current.sideChat.openChat(); });
+  await act(async () => { await result.current.sideChat.send("high"); });
+  expect(send.mock.lastCall?.[0].effort).toBe("high");
+  act(() => {
+    result.current.sideChat.subscriptionHandlers.onTurnCompleted({ threadId: "side-thread", turn: fakeTurn("completed") });
+    result.current.selectModel({ ...first, reasoningEffort: null }, true);
+  });
+  await act(async () => { expect(await result.current.sideChat.send("default")).toBe(true); });
+  expect(send.mock.lastCall?.[1]).toMatchObject({ mode: "default", settings: { reasoning_effort: null } });
+  expect(result.current.modelPending).toBe(true);
+});
+
 it("side chat may select the same upstream ID on a different channel without mutating main", async () => {
   const { result, send, start } = setup();
   await act(async () => { expect(await result.current.sideChat.openChat()).toBe(true); });
   act(() => result.current.sideChat.setModelOverride(second));
   await act(async () => { expect(await result.current.sideChat.send("side")).toBe(true); });
   expect(start.mock.lastCall?.[0].modelProvider).toBe("xz-two");
-  expect(send).toHaveBeenCalledWith(expect.objectContaining({ model: settings.modelId, threadId: "side-thread" }));
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ model: settings.modelId, threadId: "side-thread" }), undefined);
   expect(result.current.conversation.modelId).toBe(first.modelId);
   expect(result.current.sideChat.modelSettings.modelId).toBe(second.modelId);
 });
@@ -337,5 +387,6 @@ it("uses the original protocol when switching to a model with another preferred 
   act(() => result.current.selectModel(choices[1].defaults));
   await act(async () => { await result.current.send("second"); });
   expect(send.mock.lastCall?.[0].model).toBe("shared");
+  expect(send.mock.lastCall?.[1]).toMatchObject({ mode: "default", settings: { model: "shared", reasoning_effort: null } });
   expect(result.current.modelProtocol).toBe("responses");
 });
