@@ -11,7 +11,7 @@ pub enum Category {
     Other,
 }
 
-// Only used while merging duplicate pages and the optional public catalog.
+// Keep the strongest classification when pages contain duplicate IDs.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
 pub(super) enum Evidence {
     Unknown,
@@ -173,6 +173,43 @@ fn by_name(id: &str) -> Option<Category> {
     } else {
         None
     }
+}
+
+// Endpoint hints distinguish a chat-capable model from a dedicated tool only.
+// They are never returned to the client as routing constraints.
+pub(super) fn has_chat_endpoint(item: &Value) -> bool {
+    item["supported_endpoint_types"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .any(|s| {
+            matches!(
+                s.trim().to_ascii_lowercase().as_str(),
+                "openai"
+                    | "openai-response"
+                    | "openai-responses"
+                    | "responses"
+                    | "/responses"
+                    | "/v1/responses"
+                    | "openai-chat"
+                    | "openai-chat-completions"
+                    | "chat"
+                    | "chat-completions"
+                    | "/chat/completions"
+                    | "/v1/chat/completions"
+                    | "anthropic"
+                    | "anthropic-messages"
+                    | "claude"
+                    | "messages"
+                    | "/messages"
+                    | "/v1/messages"
+                    | "gemini"
+                    | "gemini-generate-content"
+                    | "generatecontent"
+                    | "streamgeneratecontent"
+            )
+        })
 }
 
 pub(super) fn endpoint_tool_only(id: &str, has_chat: bool) -> bool {

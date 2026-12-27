@@ -22,14 +22,8 @@ fn probe_named_gateway() -> Result<(), String> {
     let key =
         crate::credentials::read_channel_secret(&channel.id)?.ok_or("No channel credential")?;
     let started = std::time::Instant::now();
-    let report = tauri::async_runtime::block_on(discover(&channel.base_url, &key, |models| {
-        println!(
-            "primary_ms={} models={}",
-            started.elapsed().as_millis(),
-            models.len()
-        );
-    }))
-    .map_err(|_| "Directory request failed")?;
+    let report = tauri::async_runtime::block_on(discover(&channel.base_url, &key))
+        .map_err(|_| "Directory request failed")?;
     println!(
         "total_ms={} status={} models={:?}",
         started.elapsed().as_millis(),
@@ -37,8 +31,7 @@ fn probe_named_gateway() -> Result<(), String> {
         report.model_count
     );
     println!(
-        "public_only={} tools={}",
-        report.models.iter().filter(|m| m.public_only).count(),
+        "tools={}",
         report.models.iter().filter(|m| m.tool_only).count()
     );
     report.model_count.ok_or("Invalid model response")?;
@@ -57,9 +50,6 @@ fn probe_named_gateway() -> Result<(), String> {
             Ok("gemini") => Protocol::Gemini,
             _ => return Err("Choose a probe protocol".into()),
         };
-        if !item.protocols.is_empty() && !item.protocols.contains(&protocol) {
-            return Err("Protocol not advertised".into());
-        }
         let mut route = ModelRoute::new(id.clone(), protocol);
         route.google_auth = item.google_auth;
         probe.catalog = crate::config::ChannelCatalog::Gateway {
@@ -76,7 +66,8 @@ fn probe_named_gateway() -> Result<(), String> {
             std::slice::from_ref(&probe),
             false,
             &std::collections::BTreeMap::from([(probe.id.clone(), key)]),
-            &token, true,
+            &token,
+            true,
         )?
         .ok_or("No bridge")?;
         tauri::async_runtime::block_on(async {

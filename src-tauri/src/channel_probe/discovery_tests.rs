@@ -27,54 +27,20 @@ fn probe(replies: &[(u16, &str)]) -> (ChannelProbeReport, Vec<String>) {
             }
             requests
         });
-        let report = tauri::async_runtime::block_on(discover(&base, "fixture-key", |models| {
-            assert!(
-                !serde_json::to_string(models)
-                    .unwrap()
-                    .contains("fixture-key")
-            );
-        }))
-        .unwrap();
+        let report = tauri::async_runtime::block_on(discover(&base, "fixture-key")).unwrap();
+        assert!(
+            !serde_json::to_string(&report.models)
+                .unwrap()
+                .contains("fixture-key")
+        );
         (report, worker.join().unwrap())
     })
 }
 
 #[test]
-fn supplement_is_anonymous_local_and_optional() {
-    let private = r#"{"data":[{"id":"gpt-a","supported_endpoint_types":["OpenAI-Response"]}]}"#;
-    for (status, body, count) in [
-        (
-            200,
-            r#"{"success":true,"data":[{"model_name":"Claude","supported_endpoint_types":["Anthropic"]}]}"#,
-            2,
-        ),
-        (
-            200,
-            r#"{"success":true,"data":[{"model_name":"other","owned_by":"fixture-key"}]}"#,
-            1,
-        ),
-        (404, "", 1),
-        (200, "<html>no directory</html>", 1),
-    ] {
-        let (report, requests) = probe(&[(200, private), (status, body)]);
-        assert!(requests[0].starts_with("get /relay/v1/models "));
-        assert!(requests[0].contains("authorization: bearer fixture-key"));
-        assert!(requests[1].starts_with("get /relay/api/pricing "));
-        assert!(!requests[1].contains("fixture-key") && !requests[1].contains("authorization"));
-        assert_eq!(report.model_count, Some(count));
-        assert_eq!(report.models[0].protocols, [Protocol::Responses]);
-        if count == 2 {
-            assert!(report.models[1].public_only);
-            assert_eq!(report.models[1].protocols, [Protocol::Claude]);
-        }
-    }
-}
-
-#[test]
-fn shows_primary_before_the_anonymous_lookup_and_reuses_the_connection() {
+fn uses_only_authenticated_models_and_reuses_the_connection() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://{}/v1", listener.local_addr().unwrap());
-    let (ready, preview) = std::sync::mpsc::channel();
     let worker = std::thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
         stream
@@ -83,7 +49,6 @@ fn shows_primary_before_the_anonymous_lookup_and_reuses_the_connection() {
         let mut reader = BufReader::new(stream.try_clone().unwrap());
         for (index, body) in [
             r#"{"data":[{"id":"gpt-a","supported_endpoint_types":["responses"]}]}"#,
-            r#"{"success":true,"data":[{"model_name":"second"}]}"#,
             r#"{"data":[{"id":"second"}]}"#,
         ]
         .iter()
@@ -96,21 +61,9 @@ fn shows_primary_before_the_anonymous_lookup_and_reuses_the_connection() {
                 .collect::<Vec<_>>()
                 .join("\n")
                 .to_ascii_lowercase();
-            match index {
-                0 => assert!(headers.contains("authorization: bearer fixture-a")),
-                1 => {
-                    assert!(headers.starts_with("get /api/pricing "));
-                    assert!(!headers.contains("authorization") && !headers.contains("fixture-a"));
-                    assert_eq!(
-                        preview.recv_timeout(Duration::from_secs(2)).unwrap(),
-                        "gpt-a"
-                    );
-                }
-                _ => {
-                    assert!(headers.contains("authorization: bearer fixture-b"));
-                    assert!(!headers.contains("fixture-a"));
-                }
-            }
+            assert!(headers.starts_with("get /v1/models "));
+            let key = if index == 0 { "fixture-a" } else { "fixture-b" };
+            assert!(headers.contains(&format!("authorization: bearer {key}")));
             write!(
                 stream,
                 "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{}",
@@ -120,20 +73,16 @@ fn shows_primary_before_the_anonymous_lookup_and_reuses_the_connection() {
             .unwrap();
         }
     });
-    let report = tauri::async_runtime::block_on(discover(&base, "fixture-a", |items| {
-        assert_eq!(items.len(), 1);
-        ready.send(items[0].id.clone()).unwrap();
-    }))
-    .unwrap();
-    assert_eq!(report.model_count, Some(2));
-    let next =
-        tauri::async_runtime::block_on(discover(&base, "fixture-b", |_| unreachable!())).unwrap();
-    assert_eq!(next.model_count, Some(1));
+    for (key, id) in [("fixture-a", "gpt-a"), ("fixture-b", "second")] {
+        let report = tauri::async_runtime::block_on(discover(&base, key)).unwrap();
+        assert_eq!(report.model_count, Some(1));
+        assert_eq!(report.models[0].id, id);
+    }
     worker.join().unwrap();
 }
 
 #[test]
-fn never_previews_a_directory_echoing_the_key() {
+fn never_returns_a_directory_echoing_the_key() {
     for row in [
         r#"{"id":"fixture-key","supported_endpoint_types":["chat"]}"#,
         r#"{"id":"A","owned_by":"fixture-key","supported_endpoint_types":["chat"]}"#,
@@ -147,8 +96,7 @@ fn never_previews_a_directory_echoing_the_key() {
 #[test]
 fn native_fallback_preserves_alias_and_stops_on_success_or_rate_limit() {
     let (report, requests) = probe(&[(401, ""), (200, r#"{"data":[{"id":"custom"}]}"#)]);
-    assert_eq!(report.models[0].catalog_protocol, Some(Protocol::Claude));
-    assert!(report.models[0].protocols.is_empty());
+    assert_eq!(report.models[0].id, "custom");
     assert!(requests[1].contains("x-api-key: fixture-key"));
     let (report, requests) = probe(&[
         (404, ""),

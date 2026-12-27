@@ -1,5 +1,5 @@
 use super::category::{Category, Evidence, classify, endpoint_tool_only};
-use crate::config::gateway::{Protocol, valid_id};
+use crate::config::gateway::valid_id;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -8,44 +8,20 @@ use std::collections::HashMap;
 #[serde(rename_all = "camelCase")]
 pub struct DiscoveredModel {
     pub id: String,
-    pub protocols: Vec<Protocol>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub catalog_protocol: Option<Protocol>,
+    #[serde(skip)]
+    has_chat: bool,
     pub category: Category,
     #[serde(skip)]
     evidence: Evidence,
     pub tool_only: bool,
     pub owner: Option<String>,
-    pub public_only: bool,
     pub google_auth: bool,
 }
 
 #[derive(Default)]
 pub(super) struct Directory {
     pub models: Vec<DiscoveredModel>,
-    pub has_endpoint_hints: bool,
     indexes: HashMap<String, usize>,
-}
-
-fn endpoint(hint: &str) -> Option<Protocol> {
-    match hint.trim().to_ascii_lowercase().as_str() {
-        "openai-response" | "openai-responses" | "responses" | "/responses" | "/v1/responses" => {
-            Some(Protocol::Responses)
-        }
-        "openai"
-        | "openai-chat"
-        | "openai-chat-completions"
-        | "chat"
-        | "chat-completions"
-        | "/chat/completions"
-        | "/v1/chat/completions" => Some(Protocol::Chat),
-        "anthropic" | "anthropic-messages" | "claude" | "messages" | "/messages"
-        | "/v1/messages" => Some(Protocol::Claude),
-        "gemini" | "gemini-generate-content" | "generatecontent" | "streamgeneratecontent" => {
-            Some(Protocol::Gemini)
-        }
-        _ => None,
-    }
 }
 
 fn owner_label(value: &Value) -> Option<String> {
@@ -73,49 +49,6 @@ impl Directory {
         if !root["error"].is_null() || root["success"] == false {
             return None;
         }
-        self.parse(&root, false)
-    }
-
-    pub fn supplement(&mut self, body: &[u8], key: &str) -> Option<()> {
-        let root: Value = serde_json::from_slice(body).ok()?;
-        if root["success"] != true || !root["error"].is_null() {
-            return None;
-        }
-        let mut public = Self::default();
-        public.parse(&root, true)?;
-        if public.contains_secret(key) {
-            return None;
-        }
-        for item in public.models {
-            if let Some(index) = self.indexes.get(&item.id) {
-                let existing = &mut self.models[*index];
-                // Public metadata can refine generic hints, never override the key's explicit capabilities.
-                let refine =
-                    existing.evidence <= Evidence::Name && item.evidence > existing.evidence;
-                if refine {
-                    existing.category = item.category;
-                    existing.evidence = item.evidence;
-                }
-                if existing.protocols.is_empty() {
-                    existing.protocols = item.protocols;
-                    if refine {
-                        existing.tool_only |= item.tool_only;
-                    }
-                }
-                if existing.owner.is_none() {
-                    existing.owner = item.owner;
-                }
-            } else if self.models.len() < 1000 {
-                self.indexes.insert(item.id.clone(), self.models.len());
-                self.models.push(item);
-            } else {
-                return None;
-            }
-        }
-        Some(())
-    }
-
-    fn parse(&mut self, root: &Value, public: bool) -> Option<Option<String>> {
         let vendors: HashMap<_, _> = root["vendors"]
             .as_array()
             .into_iter()
@@ -134,9 +67,7 @@ impl Directory {
         }
         let mut valid = items.is_empty();
         for item in items {
-            let field = if public {
-                "model_name"
-            } else if output.is_some() {
+            let field = if output.is_some() {
                 "model"
             } else if data.is_some() {
                 "id"
@@ -149,50 +80,28 @@ impl Directory {
                 continue;
             };
             valid = true;
-            self.has_endpoint_hints |= item["supported_endpoint_types"].is_array();
             let owner = item["vendor_id"]
                 .as_u64()
                 .and_then(|v| vendors.get(&v).cloned())
                 .or_else(|| owner_label(&item["owned_by"]))
                 .or_else(|| owner_label(&item["owner_by"]))
                 .or_else(|| owner_label(&item["provider"]));
-            let mut protocols = Vec::new();
-            let mut catalog_protocol = (field == "slug").then_some(Protocol::Responses);
-            for hint in item["supported_endpoint_types"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-            {
-                if let Some(protocol) = endpoint(hint)
-                    && !protocols.contains(&protocol)
-                {
-                    protocols.push(protocol)
-                }
-            }
-            let mut non_generative = false;
-            if field == "name" {
-                let methods = item["supportedGenerationMethods"].as_array();
-                if methods.is_none_or(|list| {
-                    list.iter()
-                        .any(|m| m == "generateContent" || m == "streamGenerateContent")
-                }) {
-                    catalog_protocol = Some(Protocol::Gemini);
-                } else {
-                    non_generative = true
-                }
-            }
+            let has_chat = super::category::has_chat_endpoint(item);
+            let non_generative = field == "name"
+                && item["supportedGenerationMethods"]
+                    .as_array()
+                    .is_some_and(|methods| {
+                        !methods
+                            .iter()
+                            .any(|m| m == "generateContent" || m == "streamGenerateContent")
+                    });
             let listed_capabilities = output.is_some()
                 && item["capabilities"]
                     .as_array()
                     .is_some_and(|caps| !caps.is_empty());
-            let (category, evidence, specialized) = classify(
-                item,
-                id,
-                !protocols.is_empty(),
-                non_generative || listed_capabilities,
-            );
-            let tool_only = specialized || (non_generative && protocols.is_empty());
+            let (category, evidence, specialized) =
+                classify(item, id, has_chat, non_generative || listed_capabilities);
+            let tool_only = specialized || (non_generative && !has_chat);
             if let Some(index) = self.indexes.get(id) {
                 let known = &mut self.models[*index];
                 if evidence > known.evidence || (evidence == known.evidence && !tool_only) {
@@ -200,19 +109,14 @@ impl Directory {
                     known.evidence = evidence;
                     known.tool_only = tool_only;
                 }
-                known.catalog_protocol = known.catalog_protocol.or(catalog_protocol);
+                known.has_chat |= has_chat;
                 known.google_auth |= field == "name";
                 if known.owner.is_none() {
                     known.owner = owner;
                 }
-                for p in protocols {
-                    if !known.protocols.contains(&p) {
-                        known.protocols.push(p)
-                    }
-                }
                 // Split endpoint rows describe the same capabilities as a single list.
                 if known.evidence == Evidence::Endpoint {
-                    known.tool_only = endpoint_tool_only(id, !known.protocols.is_empty());
+                    known.tool_only = endpoint_tool_only(id, known.has_chat);
                 }
             } else {
                 if self.models.len() >= 1000 {
@@ -221,13 +125,11 @@ impl Directory {
                 self.indexes.insert(id.into(), self.models.len());
                 self.models.push(DiscoveredModel {
                     id: id.into(),
-                    protocols,
-                    catalog_protocol,
+                    has_chat,
                     category,
                     evidence,
                     tool_only,
                     owner,
-                    public_only: public,
                     google_auth: field == "name",
                 });
             }
@@ -299,7 +201,7 @@ mod tests {
         let row = serde_json::to_value(&list.models[1]).unwrap();
         assert_eq!(row["category"], "image");
         assert!(row.get("evidence").is_none());
-        assert_eq!(list.models[1].protocols, [Protocol::Chat]);
+        assert!(row.get("hasChat").is_none() && row.get("protocols").is_none());
     }
 
     #[test]
@@ -400,109 +302,27 @@ mod tests {
     }
 
     #[test]
-    fn merges_duplicate_category_hints_and_preserves_key_authority() {
+    fn merges_duplicate_categories_without_exposing_routing_hints() {
         let mut list = Directory::default();
-        list.append(br#"{"data":[{"id":"clip"},{"id":"multi","supported_endpoint_types":["openai"]},{"id":"reader","type":"text"}]}"#).unwrap();
-        list.append(br#"{"data":[{"id":"clip","type":"video"},{"id":"clip"}]}"#)
-            .unwrap();
-        list.supplement(
-            r#"{"success":true,"data":[
-            {"model_name":"clip","tags":"生图"},
-            {"model_name":"multi","tags":"生图","supported_endpoint_types":["gemini"]},
-            {"model_name":"reader","tags":"语音合成"}
-        ]}"#
-            .as_bytes(),
-            "fixture-key",
-        )
-        .unwrap();
+        assert_eq!(list.append(br#"{"data":[{"id":"AbC","supported_endpoint_types":["openai"]},{"id":"abc"}],"has_more":true,"last_id":"abc"}"#),Some(Some("abc".into())));
+        list.append(br#"{"data":[{"id":"AbC","type":"video"},{"id":"AbC"},{"id":"gpt-image-2","supported_endpoint_types":["openai"]}]}"#).unwrap();
         assert_eq!(list.models.len(), 3);
         assert_eq!(list.models[0].category, Category::Video);
-        assert!(list.models[0].tool_only);
-        assert_eq!(list.models[1].category, Category::Image);
-        assert_eq!(list.models[1].protocols, [Protocol::Chat]);
+        assert!(list.models[0].tool_only && list.models[2].tool_only);
         assert!(!list.models[1].tool_only);
-        assert_eq!(list.models[2].category, Category::Language);
-        assert!(!list.models[2].tool_only);
-    }
-
-    #[test]
-    fn page_merge_preserves_protocols_alias_case_and_tool_boundaries() {
-        let mut list = Directory::default();
-        assert_eq!(list.append(br#"{"data":[{"id":"AbC","supported_endpoint_types":["openai","openai-response"]},{"id":"abc"}],"has_more":true,"last_id":"abc"}"#),Some(Some("abc".into())));
-        assert_eq!(list.append(br#"{"data":[{"id":"AbC","supported_endpoint_types":["claude","openai"]},{"id":"gpt-image-2","supported_endpoint_types":["openai"]}]}"#),Some(None));
-        assert_eq!(list.models.len(), 3);
-        assert_eq!(
-            list.models[0].protocols,
-            vec![Protocol::Chat, Protocol::Responses, Protocol::Claude]
-        );
-        assert!(list.models[1].protocols.is_empty());
-        assert!(list.models[2].tool_only);
         assert!(list.append(br#"{"data":[{"id":" "}]}"#).is_none());
     }
-    #[test]
-    fn public_catalog_enriches_but_cannot_override_key_protocols() {
-        let mut list = Directory::default();
-        list.append(br#"{"data":[{"id":"a","supported_endpoint_types":["responses"]}]}"#)
-            .unwrap();
-        list.supplement(
-            br#"{"success":true,"vendors":[{"id":1,"name":"Vendor"}],"data":[
-            {"model_name":"a","vendor_id":1,"supported_endpoint_types":["openai"]},
-            {"model_name":"A","supported_endpoint_types":["anthropic","openai"]},
-            {"model_name":"gemini-3-pro-image","supported_endpoint_types":["gemini","openai"]},{}
-        ]}"#,
-            "fixture-key",
-        )
-        .unwrap();
-        assert_eq!(list.models.len(), 3);
-        assert!(!list.models[0].public_only);
-        assert_eq!(list.models[0].protocols, [Protocol::Responses]);
-        assert_eq!(list.models[0].owner.as_deref(), Some("Vendor"));
-        assert!(list.models[1].public_only && list.models[2].tool_only);
-        assert_eq!(list.models[1].protocols, [Protocol::Claude, Protocol::Chat]);
-        assert!(
-            list.supplement(br#"{"success":false,"data":[]}"#, "fixture-key")
-                .is_none()
-        );
-    }
 
     #[test]
-    fn public_metadata_cannot_revoke_key_protocols() {
+    fn leaves_protocol_choice_to_the_client_for_id_only_and_conflicting_directories() {
         let mut list = Directory::default();
-        list.append(
-            br#"{"data":[{"id":"text","supported_endpoint_types":["messages"]},{"id":"art"}]}"#,
-        )
-        .unwrap();
-        list.supplement(
-            br#"{"success":true,"data":[
-            {"model_name":"text","supported_endpoint_types":["image-generation"]},
-            {"model_name":"art","supported_endpoint_types":["image-generation"]}
-        ]}"#,
-            "fixture-key",
-        )
-        .unwrap();
-        assert!(!list.models[0].tool_only);
-        assert!(list.models[1].tool_only);
-    }
-
-    #[test]
-    fn normalizes_unversioned_protocol_paths_and_deduplicates() {
-        let mut list = Directory::default();
-        list.append(br#"{"data":[{"id":"alias","supported_endpoint_types":["/responses","/messages","/chat/completions","/v1/messages"]}]}"#).unwrap();
-        assert_eq!(
-            list.models[0].protocols,
-            [Protocol::Responses, Protocol::Claude, Protocol::Chat]
-        );
-    }
-
-    #[test]
-    fn separates_directory_format_from_advertised_inference_endpoints() {
-        let mut list = Directory::default();
-        list.append(br#"{"models":[{"name":"models/demo","supported_endpoint_types":["openai-chat-completions","anthropic-messages","gemini-generate-content","gemini"]}]}"#).unwrap();
-        assert_eq!(list.models[0].catalog_protocol, Some(Protocol::Gemini));
-        assert_eq!(
-            list.models[0].protocols,
-            [Protocol::Chat, Protocol::Claude, Protocol::Gemini]
-        );
+        list.append(br#"{"data":[{"id":"gpt-6-astra"},{"id":"gpt-6.3-astra","supported_endpoint_types":["openai"]}]}"#).unwrap();
+        for model in &list.models {
+            assert_eq!(model.category, Category::Language);
+            assert!(!model.tool_only);
+            let row = serde_json::to_value(model).unwrap();
+            assert!(row.get("protocols").is_none() && row.get("catalogProtocol").is_none());
+        }
     }
 
     #[test]
@@ -525,7 +345,6 @@ mod tests {
         assert_eq!(list.models[0].category, Category::Language);
         assert_eq!(list.models[1].category, Category::Image);
         assert!(!list.models[2].google_auth);
-        assert!(list.models[2].protocols.is_empty());
     }
 
     #[test]
@@ -545,9 +364,9 @@ mod tests {
             .unwrap();
         let token=list.append(br#"{"models":[{"name":"models/gemini-test","supportedGenerationMethods":["generateContent"]},{"name":"models/emb","supportedGenerationMethods":["embedContent"]},{"name":"models/imagen-4","supportedGenerationMethods":["predict"]}],"nextPageToken":"next"}"#);
         assert_eq!(token, Some(Some("next".into())));
-        assert_eq!(list.models[0].catalog_protocol, Some(Protocol::Responses));
+        assert_eq!(list.models[0].id, "gpt-example");
         assert_eq!(list.models[1].id, "models/gemini-test");
-        assert_eq!(list.models[1].catalog_protocol, Some(Protocol::Gemini));
+        assert!(list.models[1].google_auth);
         assert!(list.models[2].tool_only && list.models[3].tool_only);
         assert_eq!(list.models[2].category, Category::Other);
         assert_eq!(list.models[3].category, Category::Image);

@@ -17,7 +17,7 @@
 | 跨模块流程 | 责任边界与接手入口 |
 | --- | --- |
 | 执行与连接 | React 经 Tauri 的 stdio JSON-RPC 连接唯一核心 `codex app-server`。[收起和再启动](ui-shell-status.md#窗口与设置)保留原进程。主动退出和更新安装共用[清理流程](runtime-status.md)。 |
-| 模型与渠道 | [新会话](model-config-status.md)按激活渠道选模。原生 Responses 由同一 Core 按渠道直连，其他协议和部分旧历史按需启动[本机组件](../model-protocols.md#转换与传输)。原生换站或跨协议需新建对话。 |
+| 模型与渠道 | [新会话](model-config-status.md)按激活渠道选模。渠道提供凭据可见的 ID，栖舟按[原厂资料](../model-protocols.md#原厂接口依据)维护协议。原生 Responses 由同一 Core 按渠道直连，其他协议和部分旧历史按需启动[本机组件](../model-protocols.md#转换与传输)。原生换站或跨协议需新建对话。 |
 | 主会话与侧聊 | [项目与线程](workspace-thread-status.md)负责本地阅读、按需恢复和队列。[时间线](timeline-status.md)处理消息、链接跳转、审批与[变更](diff-status.md)。[侧聊](side-chat-status.md)独立保留临时上下文。[后台提醒](ui-shell-status.md#后台任务提醒)按会话定位。 |
 | 数据与扩展 | [数据目录](runtime-status.md)独立于官方 Codex，[凭据](credentials-status.md)与普通配置分开。[内置技能](agent-capabilities-status.md#随包技能的职责)随客户端更新、按需启用。插件包与技能按回合选择，[服务启动与授权](mcp-status.md)单独管理。[内置 UI 插件](../plugin-development.md)随应用编译，主窗与次窗按声明加载，宿主提供智能体连接，业务工具由插件定义。 |
 
@@ -37,5 +37,5 @@
 
 ## 完整验证基线
 
-- 2026-12-27，`main` 工作区以 `VITEST_MAX_WORKERS=2` 通过 `pnpm test:quality`，包含 123 个文件共 1185 项 Vitest、34 项高德离线、144 项 Rust（另 4 项按需运行）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
+- 2026-12-27，`main` 工作区以 `VITEST_MAX_WORKERS=2` 通过 `pnpm test:quality`，包含 123 个文件共 1197 项 Vitest、34 项高德离线、139 项 Rust（另 4 项按需运行）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。

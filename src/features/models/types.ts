@@ -28,7 +28,7 @@ export interface ModelRoute {
   id: string;
   protocol: ModelProtocol;
   protocols?: ModelProtocol[];
-  /** Menu choices only, used when the saved protocol falls outside the latest declaration. */
+  /** Preserved for older settings. Protocol choices come from the local model rules. */
   replacementProtocols?: ModelProtocol[];
   effort?: string;
   source?: "directory" | "connection" | "manual";
@@ -39,11 +39,8 @@ export type ModelCategory = "language" | "image" | "video" | "audio" | "other";
 export interface DiscoveredModel {
   category?: ModelCategory;
   id: string;
-  protocols: ModelProtocol[];
-  catalogProtocol?: ModelProtocol;
   toolOnly: boolean;
   owner?: string | null;
-  publicOnly?: boolean;
   googleAuth?: boolean;
 }
 type ChannelCatalog = { kind: "vendorDefault" } | { kind: "file"; path: string } | { kind: "gateway"; models: ModelRoute[] };

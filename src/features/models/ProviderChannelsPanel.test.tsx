@@ -49,7 +49,7 @@ function savedSettings(onSave: ReturnType<typeof createOnSave>) {
 }
 
 beforeEach(() => {
-  Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: { transformCallback: () => 1 } });
+  Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
   vi.mocked(invoke).mockReset();
 });
 
@@ -62,10 +62,10 @@ afterEach(() => {
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const input = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
 const directory: DiscoveredModel[] = [
-  { id: "org/Shared", category: "language", protocols: ["chat", "responses"], toolOnly: false },
-  { id: "plain-ID", category: "language", protocols: [], toolOnly: false },
-  { id: "Claude", category: "language", protocols: ["claude"], toolOnly: false },
-  { id: "image", category: "image", protocols: [], toolOnly: true },
+  { id: "org/Shared", category: "language", toolOnly: false },
+  { id: "plain-ID", category: "language", toolOnly: false },
+  { id: "Claude", category: "language", toolOnly: false },
+  { id: "image", category: "image", toolOnly: true },
 ];
 function report(models: DiscoveredModel[] = directory) {
   vi.mocked(invoke).mockResolvedValueOnce({ status: 200, models, modelCount: models.length, message: "读取完成" });
@@ -127,7 +127,7 @@ describe("ProviderChannelsPanel", () => {
     click("获取模型");
     fireEvent.click(await screen.findByLabelText("plain-ID"));
     expect(invoke).toHaveBeenCalledWith("test_channel_connection", {
-      onPrimary: expect.anything(),
+      requestId: expect.any(Number),
       baseUrl: yunyi.baseUrl, channelId: null, secret: "new-fixture",
     });
     click("保存渠道");
@@ -200,7 +200,7 @@ describe("ProviderChannelsPanel", () => {
     click("获取模型");
     await screen.findByText("读取完成");
     expect(invoke).toHaveBeenCalledWith("test_channel_connection", {
-      onPrimary: expect.anything(),
+      requestId: expect.any(Number),
       baseUrl: "https://example.test/v1", channelId: null, secret: "test-only-key",
     });
     expect(screen.getByRole("button", { name: "大语言 3" }).getAttribute("aria-pressed")).toBe("true");
@@ -211,7 +211,7 @@ describe("ProviderChannelsPanel", () => {
     input("搜索或添加模型", "shared");
     click("全选匹配");
     expect((screen.getByLabelText("org/Shared") as HTMLInputElement).checked).toBe(true);
-    report([directory[1], { ...directory[0], protocols: ["responses"] }]);
+    report([directory[1], directory[0]]);
     click("刷新模型");
     await screen.findByText("读取完成");
     fireEvent.click(screen.getByLabelText("plain-ID"));
@@ -220,7 +220,7 @@ describe("ProviderChannelsPanel", () => {
     const saved = savedSettings(onSave);
     expect(saved.activeChannelId).toBe("openai-1");
     expect(saved.channels[2].catalog).toEqual({ kind: "gateway", models: [
-      { id: "org/Shared", protocol: "responses", source: "directory" },
+      { id: "org/Shared", protocol: "chat", source: "connection" },
       { id: "plain-ID", protocol: "chat", source: "connection" },
     ] });
     expect(saved.channels[2].conversation.modelId).toBe("org/Shared");
@@ -232,10 +232,10 @@ describe("ProviderChannelsPanel", () => {
     const save = panel();
     addChannel();
     report([...directory,
-      { id: "custom", owner: "org", category: "other", protocols: [], toolOnly: false },
-      { id: "emb", owner: "org", category: "other", protocols: [], toolOnly: true },
-      { id: "clip", category: "video", protocols: [], toolOnly: true },
-      { id: "speech", category: "audio", protocols: [], toolOnly: true },
+      { id: "custom", owner: "org", category: "other", toolOnly: false },
+      { id: "emb", owner: "org", category: "other", toolOnly: true },
+      { id: "clip", category: "video", toolOnly: true },
+      { id: "speech", category: "audio", toolOnly: true },
     ]);
     click("获取模型");
     await screen.findByRole("button", { name: "全部 8" });
@@ -264,7 +264,7 @@ describe("ProviderChannelsPanel", () => {
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     const next = savedSettings(save).channels[2];
     expect(next.conversation.modelId).toBe("org/Shared");
-    expect(next.catalog).toMatchObject({ models: [{ id: "org/Shared", protocol: "chat", protocols: ["chat", "responses"] }] });
+    expect(next.catalog).toMatchObject({ models: [{ id: "org/Shared", protocol: "chat" }] });
     expect(JSON.stringify(next.catalog)).not.toContain("category");
   });
 
@@ -272,8 +272,8 @@ describe("ProviderChannelsPanel", () => {
     panel();
     addChannel();
     report([
-      { id: "Demo", category: "language", protocols: ["chat"], toolOnly: false },
-      { id: "demo", category: "other", protocols: ["responses"], toolOnly: false },
+      { id: "Demo", category: "language", toolOnly: false },
+      { id: "demo", category: "other", toolOnly: false },
     ]);
     click("获取模型");
     await screen.findByLabelText("Demo");
@@ -290,8 +290,8 @@ describe("ProviderChannelsPanel", () => {
     panel();
     addChannel();
     report([
-      { id: "gpt-4o-mini", category: "language", protocols: ["chat"], toolOnly: false },
-      { id: "org/claude-sonnet-4", category: "language", protocols: ["claude"], toolOnly: false, owner: "Acme" },
+      { id: "gpt-4o-mini", category: "language", toolOnly: false },
+      { id: "org/claude-sonnet-4", category: "language", toolOnly: false, owner: "Acme" },
     ]);
     click("获取模型");
     await screen.findByLabelText("gpt-4o-mini");
@@ -330,14 +330,14 @@ describe("ProviderChannelsPanel", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it("selects the advertised native protocols once per ID and keeps public entries distinct", async () => {
+  it("uses manufacturer protocols for native IDs and keeps the original category search", async () => {
     const save = panel();
     addChannel();
     report([
-      { id: "relay/GPT-x", protocols: ["chat", "responses", "claude"], toolOnly: false },
-      { id: "Claude-x", protocols: ["chat", "claude"], toolOnly: false, publicOnly: true, owner: "Anthropic" },
-      { id: "gemini-x", protocols: ["chat", "gemini"], toolOnly: false, publicOnly: true },
-      { id: "deepseek-flash", protocols: ["chat","responses"], toolOnly: false },
+      { id: "gpt-6.3-astra", toolOnly: false },
+      { id: "claude-opus-5-6", toolOnly: false, owner: "Anthropic" },
+      { id: "gemini-4-carbon", toolOnly: false },
+      { id: "deepseek-flash", toolOnly: false },
       directory[3],
     ]);
     click("获取模型");
@@ -351,10 +351,10 @@ describe("ProviderChannelsPanel", () => {
     click("保存渠道");
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     expect(savedSettings(save).channels[2].catalog).toEqual({ kind: "gateway", models: [
-      { id: "relay/GPT-x", protocol: "responses", protocols: ["responses", "chat", "claude"], source: "directory" },
-      { id: "gemini-x", protocol: "gemini", protocols: ["gemini", "chat"], source: "directory", publicOnly: true },
-      { id: "deepseek-flash", protocol: "responses", protocols: ["responses", "chat"], source: "directory" },
-      { id: "Claude-x", protocol: "claude", protocols: ["claude", "chat"], source: "directory", publicOnly: true },
+      { id: "gpt-6.3-astra", protocol: "responses", protocols: ["responses", "chat"], source: "connection" },
+      { id: "gemini-4-carbon", protocol: "gemini", protocols: ["gemini", "chat"], source: "connection" },
+      { id: "deepseek-flash", protocol: "responses", protocols: ["responses", "chat", "claude"], source: "connection" },
+      { id: "claude-opus-5-6", protocol: "claude", protocols: ["claude", "chat"], source: "connection" },
     ] });
   });
 
@@ -405,7 +405,7 @@ describe("ProviderChannelsPanel", () => {
     click("保存渠道");
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     expect(savedSettings(save).channels[2].catalog).toMatchObject({ models: [
-      { id: "plain-ID" }, { id: "org/Shared", protocols: ["chat", "responses"] },
+      { id: "plain-ID" }, { id: "org/Shared", protocol: "chat" },
     ] });
   });
 
@@ -428,11 +428,11 @@ describe("ProviderChannelsPanel", () => {
       conversation: { ...openAiChannel.conversation, modelId: "relay-0" } };
     const onSave = panel({ ...providerSettings, channels: [channel] });
     click("编辑 relay.test");
-    report([{ id: "relay-8", protocols: ["claude", "responses"], toolOnly: false }]);
+    report([{ id: "relay-8", toolOnly: false }]);
     click("获取模型");
     await screen.findByText("读取完成");
     click("已选 11");
-    expect(Array.from((screen.getByLabelText("relay-8 接入方式") as HTMLSelectElement).options, o => o.value)).toEqual(["responses", "claude"]);
+    expect(Array.from((screen.getByLabelText("relay-8 接入方式") as HTMLSelectElement).options, o => o.value)).toEqual(["responses", "chat", "claude", "gemini"]);
     input("relay-8 接入方式", "responses");
     click("保存渠道");
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
@@ -440,42 +440,35 @@ describe("ProviderChannelsPanel", () => {
     expect(savedSettings(onSave).channels[0].catalog).toEqual({ kind: "gateway", models: expected });
   });
 
-  it("keeps a withdrawn choice visible but offers only declared replacements after saving and reopening", async () => {
-    const id = "Claude-x";
+  it("offers both Astra protocols on a saved relay without refreshing or rewriting the old default", async () => {
     const saved: Channel = { ...openAiChannel, baseUrl: "https://relay.test/v1",
-      conversation: { ...openAiChannel.conversation, modelId: id },
+      conversation: { ...openAiChannel.conversation, modelId: "gpt-6-astra" },
       catalog: { kind: "gateway", models: [
-        { id, protocol: "chat", protocols: ["claude", "chat"], source: "manual", effort: "high" },
+        { id: "gpt-6-astra", protocol: "responses", replacementProtocols: ["chat"] },
+        { id: "gpt-6.3-astra", protocol: "chat", source: "directory", effort: "high" },
       ] } };
-    const onSave = panel({ ...providerSettings, channels: [saved] });
+    const save = panel({ ...providerSettings, channels: [saved] });
     click("编辑 relay.test");
-    report([{ id, protocols: ["claude"], toolOnly: false }]);
+    for (const id of ["gpt-6-astra", "gpt-6.3-astra"]) {
+      const select = screen.getByLabelText(id + " 接入方式") as HTMLSelectElement;
+      expect(Array.from(select.options, o => o.value)).toEqual(["responses", "chat"]);
+      expect(select.value).toBe(id === "gpt-6-astra" ? "responses" : "chat");
+    }
+    expect(invoke).not.toHaveBeenCalled();
+    input("gpt-6.3-astra 接入方式", "responses");
+    report([{ id: "gpt-6.3-astra", toolOnly: false }]);
     click("获取模型");
     await screen.findByText("读取完成");
-    click("已选 1");
-    function checkOptions() {
-      const select = screen.getByLabelText("Claude-x 接入方式") as HTMLSelectElement;
-      expect(select.value).toBe("chat");
-      expect(Array.from(select.options).filter(o => !o.disabled).map(o => o.value)).toEqual(["claude"]);
-    }
-    checkOptions();
     click("返回编辑");
-    checkOptions();
+    expect((screen.getByLabelText("gpt-6.3-astra 接入方式") as HTMLSelectElement).value).toBe("responses");
     click("保存渠道");
-    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
-    const next = savedSettings(onSave);
-    cleanup();
-    const replace = panel(next);
-    click("编辑 relay.test");
-    checkOptions();
-    input("Claude-x 接入方式", "claude");
-    expect(screen.queryByLabelText("Claude-x 接入方式")).toBeNull();
-    expect(screen.getByText("Claude Messages")).toBeTruthy();
-    click("保存渠道");
-    await waitFor(() => expect(replace).toHaveBeenCalledOnce());
-    expect(savedSettings(replace).channels[0].catalog).toEqual({
-      kind: "gateway", models: [{ id, protocol: "claude", protocols: ["claude"], source: "manual" }],
-    });
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    const next = savedSettings(save).channels[0];
+    expect(next.conversation.modelId).toBe("gpt-6-astra");
+    expect(next.catalog).toMatchObject({ models: [
+      { id: "gpt-6-astra", protocol: "responses" },
+      { id: "gpt-6.3-astra", protocol: "responses", protocols: ["responses", "chat"], source: "manual" },
+    ] });
   });
 
   it.each([openAiChannel, yunyi])("selects the first connected channel over an unused $vendor preset without a directory call", async preset => {
@@ -503,7 +496,7 @@ describe("ProviderChannelsPanel", () => {
   it("keeps an explicit default and uses Gemini credentials for new routes advertised by another directory", async () => {
     const save = panel(providerSettings, false, []);
     addChannel();
-    report([{ id: "models/Flash", protocols: ["gemini"], toolOnly: false }]);
+    report([{ id: "models/Flash", toolOnly: false }]);
     click("获取模型");
     fireEvent.click(await screen.findByLabelText("models/Flash"));
     click("保存渠道");
@@ -511,7 +504,7 @@ describe("ProviderChannelsPanel", () => {
     const saved = savedSettings(save);
     expect(saved.activeChannelId).toBe("openai-1");
     expect(saved.channels[2].catalog).toMatchObject({ models: [
-      { id: "models/Flash", protocol: "gemini", source: "directory", googleAuth: true },
+      { id: "models/Flash", protocol: "gemini", source: "connection", googleAuth: true },
     ] });
   });
 

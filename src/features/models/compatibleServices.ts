@@ -41,24 +41,37 @@ function compatibleService(root: string) {
   return { service, preferred, domain };
 }
 
-export function compatibleProtocols(root: string, id: string, declared: ModelProtocol[]): ModelProtocol[] | undefined {
+// The same ID can have different compatibility on the original service and on Model Studio.
+function glmProtocols(id: string, order: ModelProtocol[]) {
+  if (id === "glm-5.4" || id === "glm-5.3") return order;
+  if (id === "glm-5.2") return order.filter(p => p !== "responses");
+}
+
+function bailianProtocols(id: string, order: ModelProtocol[]) {
+  if (bailianBoth.has(id)) return order;
+  if (bailianResponses.has(id)) return order.filter(p => p !== "claude");
+  if (bailianMessages.has(id)) return order.filter(p => p !== "responses");
+}
+
+export function compatibleProtocols(root: string, id: string) {
   const entry = compatibleService(root);
-  if (!entry) return;
+  if (!entry) {
+    const order: ModelProtocol[] = ["responses", "chat", "claude"];
+    const options = id.startsWith("qwen") ? bailianProtocols(id, order) : glmProtocols(id, order);
+    return options && { options, verified: true };
+  }
   const { service, preferred } = entry;
   const order: ModelProtocol[] = preferred === "claude" ? ["claude", "responses", "chat"]
     : preferred === "responses" ? ["responses", "chat", "claude"] : ["chat", "responses", "claude"];
   if (service === services.bigmodel) {
-    if (id === "glm-5.4" || id === "glm-5.3") return order;
-    if (id === "glm-5.2") return order.filter(p => p !== "responses");
-    return declared.length ? order : [preferred];
+    const known = glmProtocols(id, order);
+    return { options: known ?? order, verified: !!known };
   }
   // Model Studio currently lists Hong Kong for OpenAI compatibility only.
   const available = entry.domain === "cn-hongkong.maas.aliyuncs.com"
     ? order.filter(p => p !== "claude") : order;
-  if (bailianBoth.has(id)) return available;
-  if (bailianResponses.has(id)) return available.filter(p => p !== "claude");
-  if (bailianMessages.has(id)) return available.filter(p => p !== "responses");
-  return declared.length ? available : ["chat"];
+  const known = bailianProtocols(id, available);
+  return { options: known ?? available, verified: !!known };
 }
 
 export function compatibleEfforts(root: string, id: string, protocol: ModelProtocol): string[] | undefined {

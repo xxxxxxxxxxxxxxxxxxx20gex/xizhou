@@ -1,7 +1,7 @@
 use futures_util::future::{AbortHandle, Abortable};
 use std::sync::Mutex;
 
-// 栖舟只有一个主窗口渠道编辑器。用首批结果的 IPC 通道 ID 区分先后两次请求。
+// 栖舟只有一个主窗口渠道编辑器。只有匹配请求编号的取消或完成才能清除当前任务。
 #[derive(Default)]
 pub struct ProbeState(Mutex<Option<(u32, AbortHandle)>>);
 

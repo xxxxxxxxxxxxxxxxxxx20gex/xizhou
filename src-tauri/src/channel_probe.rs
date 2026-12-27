@@ -15,7 +15,7 @@ mod discovery_tests;
 #[cfg(all(test, windows))]
 mod live;
 
-/// 只读取模型目录，不发起推理；公开目录可读不代表密钥有调用权限。
+/// 只读取当前密钥可见的目录，不发起推理。
 const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
 const USER_AGENT: &str = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"));
 
@@ -97,7 +97,7 @@ pub(crate) fn install_crypto_provider() {
     }
 }
 
-/// 仅返回目录展示与选路所需字段，不回传密钥或响应正文。
+/// 返回模型 ID 和展示分类，不回传密钥或响应正文。
 #[tauri::command]
 pub async fn test_channel_connection(
     app: tauri::AppHandle,
@@ -106,22 +106,18 @@ pub async fn test_channel_connection(
     base_url: String,
     channel_id: Option<String>,
     secret: Option<String>,
-    on_primary: tauri::ipc::Channel<Vec<DiscoveredModel>>,
+    request_id: u32,
 ) -> Result<ChannelProbeReport, String> {
     if webview.label() != "main" {
         return Err("只能从主窗口获取模型".into());
     }
     state
-        .run(on_primary.id(), async {
+        .run(request_id, async {
             let api_key = resolve_secret(secret, || {
                 let id = channel_id.as_deref().ok_or("请先填写 API Key")?;
                 key_for_destination(&app, id, &base_url)
             })?;
-            discover(&base_url, &api_key, |models| {
-                // The final report also carries these models if the preview cannot be delivered.
-                let _ = on_primary.send(models.to_vec());
-            })
-            .await
+            discover(&base_url, &api_key).await
         })
         .await
 }
@@ -148,15 +144,11 @@ fn directory_target(base: &str) -> (String, Protocol) {
     }
 }
 
-async fn discover(
-    base: &str,
-    key: &str,
-    on_primary: impl Fn(&[DiscoveredModel]) + Sync,
-) -> Result<ChannelProbeReport, String> {
+async fn discover(base: &str, key: &str) -> Result<ChannelProbeReport, String> {
     let base = base.trim().trim_end_matches('/');
     let started = std::time::Instant::now();
     let (catalog, native) = directory_target(base);
-    // 密钥仅随每次目录请求传入。复用连接池，匿名补充请求不继承认证头。
+    // 复用连接池，鉴权仅绑定本次目录请求。
     static CLIENT: std::sync::LazyLock<Result<reqwest::Client, String>> =
         std::sync::LazyLock::new(client);
     let client = CLIENT.clone()?;
@@ -166,7 +158,6 @@ async fn discover(
         key,
         native,
         started,
-        &on_primary,
     )
     .await?;
     if native == Protocol::Responses
@@ -176,8 +167,7 @@ async fn discover(
     {
         for protocol in [Protocol::Claude, Protocol::Gemini] {
             let endpoint = models_endpoint(base, protocol)?;
-            let report =
-                fetch_directory(&client, endpoint, key, protocol, started, &on_primary).await?;
+            let report = fetch_directory(&client, endpoint, key, protocol, started).await?;
             if report.model_count.is_some()
                 || !matches!(report.status, 200 | 400 | 401 | 403 | 404 | 405)
             {
@@ -215,37 +205,12 @@ async fn read_body(mut response: reqwest::Response, total: &mut usize) -> Result
     Ok(body)
 }
 
-// Same installation prefix, fixed path, no credentials or gateway-provided URLs.
-async fn public_catalog(
-    client: &reqwest::Client,
-    endpoint: &str,
-    remaining: Duration,
-    total: &mut usize,
-) -> Option<Vec<u8>> {
-    let base = endpoint.strip_suffix("/models")?;
-    let root = base
-        .strip_suffix("/v1")
-        .or_else(|| base.strip_suffix("/v1beta"))
-        .unwrap_or(base);
-    let response = client
-        .get(format!("{root}/api/pricing"))
-        .timeout(remaining.min(Duration::from_secs(4)))
-        .send()
-        .await
-        .ok()?;
-    if !response.status().is_success() {
-        return None;
-    }
-    read_body(response, total).await.ok()
-}
-
 async fn fetch_directory(
     client: &reqwest::Client,
     endpoint: String,
     api_key: &str,
     protocol: Protocol,
     started: std::time::Instant,
-    on_primary: &(impl Fn(&[DiscoveredModel]) + Sync),
 ) -> Result<ChannelProbeReport, String> {
     let paged = endpoint
         .strip_suffix("/models")
@@ -314,23 +279,10 @@ async fn fetch_directory(
                 message: describe_probe(status, None),
             });
         }
-        let mut partial = false;
-        if protocol != Protocol::Responses {
+        if protocol == Protocol::Gemini {
             for item in &mut directory.models {
-                item.catalog_protocol.get_or_insert(protocol);
-                if protocol == Protocol::Gemini {
-                    item.google_auth = true;
-                }
+                item.google_auth = true;
             }
-        }
-        if directory.has_endpoint_hints {
-            on_primary(&directory.models);
-            let remaining = PROBE_TIMEOUT.saturating_sub(started.elapsed());
-            partial = remaining.is_zero()
-                || public_catalog(client, &endpoint, remaining, &mut total)
-                    .await
-                    .and_then(|body| directory.supplement(&body, api_key))
-                    .is_none();
         }
         let model_count = Some(directory.models.len());
         return Ok(ChannelProbeReport {
@@ -338,11 +290,7 @@ async fn fetch_directory(
             status,
             models: directory.models,
             model_count,
-            message: if partial {
-                "已获取密钥目录，未能完整补充公开目录。".into()
-            } else {
-                describe_probe(status, model_count)
-            },
+            message: describe_probe(status, model_count),
         });
     }
 }
@@ -439,7 +387,6 @@ mod tests {
                 "fixture",
                 protocol,
                 std::time::Instant::now(),
-                &|_| panic!("unexpected supplement"),
             ))
             .unwrap();
             assert_eq!(report.models.len(), 2);

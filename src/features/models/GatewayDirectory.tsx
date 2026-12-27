@@ -22,26 +22,23 @@ interface Props {
 export function GatewayDirectory({ draft, picking, onChange }: Props) {
   const { models, modelId } = draft;
   const directory = picking ? draft.directory : undefined;
-  const [requestedView, setView] = useState<View>(() => directory?.some(item => item.category === "language") ? "language" : "all");
+  const [view, setView] = useState<View>(() => directory?.some(item => item.category === "language") ? "language" : "all");
   // Keep local entries available for re-selection until this editor or directory is replaced.
   const [local, setLocal] = useState(() => new Map(models.map(model => [model.id, model])));
   const checked = new Map(models.map(model => [model.id, model]));
   const catalog = new Map(draft.directory?.map(item => [item.id, item]));
   const rows = picking ? catalog : new Map<string, DiscoveredModel>();
   for (const id of local.keys()) {
-    if (!rows.has(id)) rows.set(id, catalog.get(id) ?? { id, protocols: [], toolOnly: false });
+    if (!rows.has(id)) rows.set(id, catalog.get(id) ?? { id, toolOnly: false });
   }
   const counts: Record<ModelCategory, number> = { language: 0, image: 0, video: 0, audio: 0, other: 0 };
   const choices = Array.from(rows.values(), item => {
     const category = item.category ?? "other";
     counts[category]++;
     const route = checked.get(item.id) ?? local.get(item.id) ?? routeFor(item, draft);
-    const unavailable = item.toolOnly ? "非对话" : !acceptsModel(route.protocol, item.id) ? "ID 不兼容"
-      : route.source === "directory" && !protocolOptions(route, draft).length ? "接口不兼容" : "";
+    const unavailable = item.toolOnly ? "非对话" : !acceptsModel(route.protocol, item.id) ? "ID 不兼容" : "";
     return { ...item, category, route, unavailable };
   });
-  // 公开目录可能修正用途，当前分类消失后回到全部。
-  const view = requestedView === "all" || requestedView === "selected" || counts[requestedView] ? requestedView : "all";
   const onlySelected = view === "selected";
   const { query, search, visible, matches, totalMatches, reset, more, onScroll } = useModelSearch(
     choices, item => directory && item.owner ? item.id + " " + item.owner : item.id,
@@ -92,7 +89,7 @@ export function GatewayDirectory({ draft, picking, onChange }: Props) {
 
   function addManual() {
     if (!manual || atLimit || known?.toolOnly) return;
-    const route = routeFor(known ?? { id: needle, protocols: [], toolOnly: false }, draft);
+    const route = routeFor(known ?? { id: needle, toolOnly: false }, draft);
     setLocal(new Map(local).set(needle, route));
     update(new Map(checked).set(needle, route));
     setView("all");
@@ -152,8 +149,8 @@ export function GatewayDirectory({ draft, picking, onChange }: Props) {
         const isDefault = id === modelId;
         const showProtocol = selected && !item.toolOnly && (onlySelected || !directory);
         const options = showProtocol ? protocolOptions(route, draft) : [];
-        const withdrawn = showProtocol && !options.includes(route.protocol);
-        const canChange = options.length > 1 || (options.length === 1 && withdrawn);
+        const legacyChoice = showProtocol && !options.includes(route.protocol);
+        const canChange = options.length > 1 || (options.length === 1 && legacyChoice);
         return <div key={id} className="gateway-row" data-unavailable={!!unavailable}>
           <label>
             <input type="checkbox" aria-label={id} checked={selected} disabled={!selected && (!!unavailable || atLimit)}
@@ -167,14 +164,11 @@ export function GatewayDirectory({ draft, picking, onChange }: Props) {
           {canChange && <div className="gateway-protocol">
             <select aria-label={id + " 接入方式"} value={route.protocol} onChange={event => {
               const protocol = event.target.value as ModelProtocol;
-              const updated = routeFor({
-                ...item, protocols: route.replacementProtocols ?? route.protocols ?? item.protocols,
-                publicOnly: route.publicOnly, googleAuth: route.googleAuth || item.googleAuth,
-              }, draft, protocol);
+              const updated = routeFor({ ...item, googleAuth: route.googleAuth || item.googleAuth }, draft, protocol);
               setLocal(new Map(local).set(id, updated));
               update(new Map(checked).set(id, updated));
             }}>
-              {withdrawn && <option disabled hidden value={route.protocol}>{protocolLabels[route.protocol]}</option>}
+              {legacyChoice && <option disabled hidden value={route.protocol}>{protocolLabels[route.protocol]}</option>}
               {options.map(key => <option key={key} value={key}>{protocolLabels[key]}</option>)}
             </select>
             <ChevronDown aria-hidden="true" />

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { Channel as IpcChannel, invoke } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createChannel } from "./channels";
@@ -12,8 +12,8 @@ vi.mock("@tauri-apps/api/core", async importOriginal => ({
   invoke: vi.fn(),
 }));
 
-const first: DiscoveredModel = { id: "first", category: "language", protocols: ["responses", "chat"], toolOnly: false };
-const second: DiscoveredModel = { id: "second", category: "language", protocols: ["chat"], toolOnly: false };
+const first: DiscoveredModel = { id: "first", category: "language", toolOnly: false };
+const second: DiscoveredModel = { id: "second", category: "language", toolOnly: false };
 const report = (models = [first]) => ({ status: 200, modelCount: models.length, models, message: "已读取模型目录" });
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
@@ -32,7 +32,7 @@ function edit() {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: { transformCallback: () => 1 } });
+  Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
   vi.mocked(invoke).mockReset().mockResolvedValue(report());
 });
 
@@ -104,24 +104,18 @@ describe("channel directory discovery", () => {
     }
   });
 
-  it.each(["back", "close", "save"])("cancels the pending supplement on %s", async mode => {
+  it.each(["cancel", "close"])("cancels the current request on %s", async mode => {
     let finish!: (value: ReturnType<typeof report>) => void;
-    vi.mocked(invoke).mockImplementationOnce((_, args) => {
-      (args as { onPrimary: IpcChannel<DiscoveredModel[]> }).onPrimary.onmessage([first]);
-      return new Promise(resolve => { finish = resolve; });
-    });
+    vi.mocked(invoke).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     edit();
     type("fixture");
     await advance(900);
-    if (mode === "back") click("返回编辑");
+    const { requestId } = vi.mocked(invoke).mock.calls[0][1] as { requestId: number };
     if (mode === "close") cleanup();
-    if (mode === "save") {
-      fireEvent.click(screen.getByLabelText("first"));
-      click("保存渠道");
-    }
+    else click("取消");
     await act(async () => finish(report([first, second])));
     expect(invoke).toHaveBeenCalledTimes(2);
-    expect(invoke).toHaveBeenLastCalledWith("cancel_channel_probe", { id: 1 });
+    expect(invoke).toHaveBeenLastCalledWith("cancel_channel_probe", { id: requestId });
     expect(screen.queryByLabelText("second")).toBeNull();
   });
 
@@ -151,66 +145,20 @@ describe("channel directory discovery", () => {
     expect(invoke).toHaveBeenCalledOnce();
   });
 
-  it("discards both stages after key replacement, including a delayed preview after completion", async () => {
-    let late!: IpcChannel<DiscoveredModel[]>;
+  it("discards the previous response when a new key replaces the pending request", async () => {
     let finish!: (value: ReturnType<typeof report>) => void;
-    vi.mocked(invoke).mockImplementationOnce((_, args) => {
-      late = (args as { onPrimary: IpcChannel<DiscoveredModel[]> }).onPrimary;
-      return new Promise(resolve => { finish = resolve; });
-    });
+    vi.mocked(invoke).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     edit();
     type("old-fixture");
     await advance(900);
+    const { requestId } = vi.mocked(invoke).mock.calls[0][1] as { requestId: number };
     type("new-fixture");
-    await act(async () => late.onmessage([second]));
-    expect(screen.queryByLabelText("second")).toBeNull();
     await advance(900);
     await act(async () => finish(report([second])));
-    expect(invoke).toHaveBeenNthCalledWith(2, "cancel_channel_probe", { id: late.id });
-    const current = vi.mocked(invoke).mock.calls[2][1] as { onPrimary: IpcChannel<DiscoveredModel[]> };
-    await act(async () => current.onPrimary.onmessage([second]));
+    expect(invoke).toHaveBeenNthCalledWith(2, "cancel_channel_probe", { id: requestId });
+    expect((vi.mocked(invoke).mock.calls[2][1] as { requestId: number }).requestId).not.toBe(requestId);
     expect(screen.getByLabelText("first")).toBeTruthy();
     expect(screen.queryByLabelText("second")).toBeNull();
     expect(invoke).toHaveBeenCalledTimes(3);
-  });
-
-  it("shows all models when public metadata reclassifies the last item of the current category", async () => {
-    vi.mocked(invoke).mockImplementationOnce(async (_, args) => {
-      (args as { onPrimary: IpcChannel<DiscoveredModel[]> }).onPrimary.onmessage([first]);
-      await new Promise(resolve => window.setTimeout(resolve, 500));
-      return report([{ ...first, category: "image" }]);
-    });
-    edit();
-    type("fixture");
-    await advance(900);
-    expect(screen.getByRole("button", { name: "大语言 1" }).getAttribute("aria-pressed")).toBe("true");
-    await advance(500);
-    expect(screen.getByRole("button", { name: "全部 1" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByLabelText("first")).toBeTruthy();
-  });
-
-  it("accepts selection before public data, retaining the query, protocol and selection across enrichment", async () => {
-    let finish!: (value: ReturnType<typeof report>) => void;
-    const pending = new Promise<ReturnType<typeof report>>(resolve => { finish = resolve; });
-    vi.mocked(invoke).mockImplementationOnce(async (_, args) => {
-      (args as { onPrimary: IpcChannel<DiscoveredModel[]> }).onPrimary.onmessage([first]);
-      return pending;
-    });
-    const save = edit();
-    type("fixture");
-    await advance(900);
-    fireEvent.click(screen.getByLabelText("first"));
-    click("已选 1");
-    fireEvent.change(screen.getByLabelText("first 接入方式"), { target: { value: "chat" } });
-    fireEvent.change(screen.getByLabelText("搜索或添加模型"), { target: { value: "fir" } });
-    expect((screen.getByRole("button", { name: "保存渠道" }) as HTMLButtonElement).disabled).toBe(false);
-    await act(async () => finish(report([first, second])));
-    expect((screen.getByLabelText("搜索或添加模型") as HTMLInputElement).value).toBe("fir");
-    expect((screen.getByLabelText("first 接入方式") as HTMLSelectElement).value).toBe("chat");
-    expect(screen.getByRole("button", { name: "全部 2" })).toBeTruthy();
-    click("保存渠道");
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({
-      channels: [expect.objectContaining({ catalog: { kind: "gateway", models: [expect.objectContaining({ id: "first", protocol: "chat" })] } })],
-    }), true, expect.anything());
   });
 });

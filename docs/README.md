@@ -63,8 +63,9 @@ Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxx
 - [ADR-007：个人插件由宿主确认、原版内核安装与选择](decisions/ADR-007-personal-plugin-boundary.md)
 - [ADR-008：本机服务启动授权独立于插件选择](decisions/ADR-008-plugin-service-consent.md)
 - [ADR-009：在一个原版内核中按会话选择模型和渠道](decisions/ADR-009-conversation-model-routing.md)（单 Provider 方案已替代）
-- [ADR-010：区分模型首选协议和会话使用的协议](decisions/ADR-010-multi-protocol-models.md)（启动条件已替代）
+- [ADR-010：区分模型首选协议和会话使用的协议](decisions/ADR-010-multi-protocol-models.md)（启动条件和协议来源已替代）
 - [ADR-011：按会话选择原生 Provider，按需启动协议转换](decisions/ADR-011-native-providers.md)
+- [ADR-012：按原厂型号维护协议，渠道提供可见模型](decisions/ADR-012-model-protocol-rules.md)
 
 ## 配套资料
 

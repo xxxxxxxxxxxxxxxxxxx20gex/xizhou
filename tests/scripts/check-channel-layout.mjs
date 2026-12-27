@@ -314,41 +314,37 @@ try {
           assert.equal(await page.getByRole("link", {name:"云驿官网"}).getAttribute("href"), "https://gateway.doublell.online/");
           await page.evaluate(() => {
             window.directoryReads = 0;
-            window.__TAURI_INTERNALS__ = { transformCallback: () => 1, invoke: async (method, args) => {
+            window.__TAURI_INTERNALS__ = { invoke: async method => {
               if (method !== "test_channel_connection") throw Error("unexpected IPC " + method);
               window.directoryReads++;
               const models = [
-                {id:"approved-chat",category:"language",protocols:["chat","claude"],toolOnly:false,owner:"Example"},
-                {id:"gateway/"+"long-alias".repeat(12),category:"language",protocols:["responses"],toolOnly:false},
-                {id:"unknown",category:"other",protocols:[],toolOnly:false,publicOnly:true},
-                {id:"picture",category:"image",protocols:[],toolOnly:true},
-                {id:"clip",category:"video",protocols:[],toolOnly:true},
-                {id:"voice",category:"audio",protocols:[],toolOnly:true},
+                {id:"gpt-6.3-astra",category:"language",toolOnly:false,owner:"Example"},
+                {id:"gateway/"+"long-alias".repeat(12),category:"language",toolOnly:false},
+                {id:"unknown",category:"other",toolOnly:false},
+                {id:"picture",category:"image",toolOnly:true},
+                {id:"clip",category:"video",toolOnly:true},
+                {id:"voice",category:"audio",toolOnly:true},
               ];
-              args.onPrimary.onmessage(models.slice(0, 2));
-              await new Promise(resolve => { window.completeCatalog = resolve; });
               return { status:200,modelCount:models.length,models,message:"已读取模型目录" };
             }};
           });
           await page.getByLabel("API Key").fill("fixture-only");
           const saveChannel = page.getByRole("button",{name:"保存渠道",exact:true});
           const saveBounds = await saveChannel.boundingBox();
-          await page.getByRole("button",{name:"全部 2"}).waitFor();
-          const earlySearch = page.getByLabel("搜索或添加模型");
-          await earlySearch.fill("approved");
-          await page.getByLabel("approved-chat", {exact:true}).check();
-          assert(await saveChannel.isEnabled());
-          await page.evaluate(() => window.completeCatalog());
           await page.getByRole("button",{name:"全部 6"}).waitFor();
-          assert.equal(await earlySearch.inputValue(),"approved");
+          const earlySearch = page.getByLabel("搜索或添加模型");
+          await earlySearch.fill("astra");
+          await page.getByLabel("gpt-6.3-astra", {exact:true}).check();
+          assert(await saveChannel.isEnabled());
+          assert.equal(await earlySearch.inputValue(),"astra");
           assert.equal(await page.evaluate(() => window.directoryReads),1);
           await earlySearch.clear();
           const view = name => page.getByRole("button",{name,exact:true});
           assert.equal(await view("大语言 2").getAttribute("aria-pressed"), "true");
           assert(await page.locator(".gateway-views").evaluate(el=>el.scrollWidth<=el.clientWidth));
           assert.equal(await page.locator(".gateway-row input:checked").count(),1);
-          assert(await page.getByLabel("approved-chat", {exact:true}).isChecked());
-          const currentStar = view("approved-chat 默认模型");
+          assert(await page.getByLabel("gpt-6.3-astra", {exact:true}).isChecked());
+          const currentStar = view("gpt-6.3-astra 默认模型");
           const currentHint = currentStar.getByRole("tooltip");
           await currentStar.hover();
           await currentHint.waitFor();
@@ -379,8 +375,9 @@ try {
           assert.equal(await otherStar.getByRole("tooltip").innerText(), "设为渠道默认模型");
           await otherStar.click();
           assert.equal(await view("unknown 默认模型").getByRole("tooltip").innerText(), "已是该渠道的默认模型");
-          const protocol = page.getByLabel("approved-chat 接入方式");
-          await protocol.selectOption("claude");
+          const protocol = page.getByLabel("gpt-6.3-astra 接入方式");
+          assert.equal(await protocol.inputValue(), "responses");
+          await protocol.selectOption("chat");
           await protocol.focus();
           assert.equal(await page.getByRole("button",{name:"unknown 默认模型"}).isDisabled(),true);
           assert.equal(await page.locator(".gateway-list").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
@@ -390,20 +387,19 @@ try {
           await page.getByRole("button",{name:"选择模型",exact:true}).click();
           await page.evaluate(() => {
             window.__TAURI_INTERNALS__.invoke = async () => ({
-              status:200, modelCount:1, models:[{id:"approved-chat",protocols:["chat"],toolOnly:false}], message:"已更新",
+              status:200, modelCount:1, models:[{id:"gpt-6.3-astra",protocols:["chat"],toolOnly:false}], message:"已更新",
             });
           });
           await page.getByRole("button",{name:"刷新模型"}).click();
           await page.getByRole("button",{name:"已选 2"}).click();
-          assert.equal(await protocol.inputValue(), "claude");
-          assert.deepEqual(await protocol.locator("option:enabled").evaluateAll(options => options.map(o => o.value)), ["chat"]);
-          await screenshot(page, `withdrawn-${theme}-${width}.png`);
-          await protocol.selectOption("chat");
-          await page.locator(".gateway-fixed-protocol", {hasText:"Chat Completions"}).waitFor();
-          assert.equal(await protocol.count(), 0);
+          assert.equal(await protocol.inputValue(), "chat");
+          assert.deepEqual(await protocol.locator("option:enabled").evaluateAll(options => options.map(o => o.value)), ["responses","chat"]);
+          await screenshot(page, `refreshed-${theme}-${width}.png`);
+          await protocol.selectOption("responses");
+          assert.equal(await protocol.inputValue(), "responses");
           await page.evaluate(() => {
             window.__TAURI_INTERNALS__.invoke = async () => {
-              const models = Array.from({length:1000}, (_, i)=>({id:i ? "relay-"+i : "unknown", category:"language",protocols:["chat"],toolOnly:false}));
+              const models = Array.from({length:1000}, (_, i)=>({id:i ? "relay-"+i : "unknown", category:"language",toolOnly:false}));
               return { status:200,modelCount:models.length,models,message:"连接正常，模型目录返回 1000 个模型。" };
             };
           });

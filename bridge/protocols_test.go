@@ -43,6 +43,7 @@ func TestSDKAndProtocolContracts(t *testing.T) {
 	}{
 		{"responses", "https://api.deepseek.com", "/responses", "Authorization", false},
 		{"chat", "https://generativelanguage.googleapis.com/v1beta/openai", "/chat/completions", "Authorization", false},
+		{"chat", "https://example.test/v1", "/chat/completions", "Authorization", true},
 		{"claude", "https://api.anthropic.com", "/v1/messages", "X-Api-Key", false},
 		{"claude", "https://api.deepseek.com", "/anthropic/v1/messages", "X-Api-Key", false},
 		{"claude", "https://api.deepseek.com/anthropic", "/v1/messages", "X-Api-Key", false},

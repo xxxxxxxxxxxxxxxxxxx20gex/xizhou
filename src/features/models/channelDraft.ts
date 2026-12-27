@@ -1,4 +1,3 @@
-import { routeFor } from "./modelProtocols";
 import { defaultConversation } from "./channels";
 import type { Channel, DiscoveredModel, ModelRoute } from "./types";
 
@@ -17,29 +16,23 @@ export function editChannel(channel: Channel): ChannelDraft {
 }
 
 export function refreshDirectory(draft: ChannelDraft, directory: DiscoveredModel[]): ChannelDraft {
-  const catalog = new Map(directory.map(item => [item.id, item]));
-  const models = draft.models.map(saved => {
-    const item = catalog.get(saved.id);
-    if (!item || item.toolOnly) return saved;
-    if (!item.protocols.length && (saved.source === "directory" || saved.protocols || saved.replacementProtocols)) {
-      return { ...saved, publicOnly: item.publicOnly || undefined };
-    }
-    const pinned = !saved.source || saved.source === "manual";
-    const next = routeFor(item, draft, pinned ? saved.protocol : undefined);
-    if (next.replacementProtocols || (pinned && !next.protocols)) {
-      return { ...saved, protocols: undefined, replacementProtocols: next.replacementProtocols,
-        googleAuth: saved.googleAuth || next.googleAuth, publicOnly: next.publicOnly };
-    }
-    if (!saved.source) delete next.source;
-    if (saved.effort && next.protocol === saved.protocol) next.effort = saved.effort;
-    return next;
-  });
   // Keep selectable models together without reordering the user's saved routes.
-  return { ...draft, directory: [...directory.filter(item => !item.toolOnly), ...directory.filter(item => item.toolOnly)], models };
+  return { ...draft, directory: [...directory.filter(item => !item.toolOnly), ...directory.filter(item => item.toolOnly)] };
 }
 
 export function channelFromDraft(draft: ChannelDraft, existing: Channel | null): Channel {
-  const { models, modelId } = draft;
+  const { modelId } = draft;
+  const previous = existing?.catalog.kind === "gateway" && existing.id === draft.id
+    && existing.baseUrl.trim().replace(/\/+$/, "") === draft.baseUrl.trim().replace(/\/+$/, "")
+    ? new Map(existing.catalog.models.map(route => [route.id, route])) : undefined;
+  // Only previously configured protocols may be needed by existing threads after a manual switch.
+  const models = draft.models.map(route => {
+    const saved = previous?.get(route.id);
+    if (!saved) return route;
+    if (saved.protocol === route.protocol) return saved;
+    const protocols = new Set([...(route.protocols ?? [route.protocol]), saved.protocol, ...(saved.protocols ?? [])]);
+    return { ...route, protocols: [...protocols], ...(saved.googleAuth && { googleAuth: true }) };
+  });
   const conversation = existing?.conversation ?? defaultConversation();
   const previousProtocol = existing?.catalog.kind === "gateway"
     ? existing.catalog.models.find(item => item.id === conversation.modelId)?.protocol

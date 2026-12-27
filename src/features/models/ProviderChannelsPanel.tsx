@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Ref } from "react";
-import { Channel as IpcChannel, invoke } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { AlertTriangle, Check, ExternalLink, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
@@ -10,6 +10,8 @@ import type { Channel, ChannelSecretChange, DiscoveredModel, ProviderSettings, V
 import { GatewayDirectory } from "./GatewayDirectory";
 import { runtimeChange } from "./gatewayModels";
 import { SettingsSyncError } from "./useProviderSettingsSave";
+
+let nextProbeId = 0;
 
 interface Props {
   settings: ProviderSettings;
@@ -74,14 +76,14 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   const [busy, setBusy] = useState(false);
   const [probe, setProbe] = useState<ChannelProbe | null>(null);
   const [probing, setProbing] = useState<"auto" | "manual" | null>(null);
-  const probeRequest = useRef<IpcChannel<DiscoveredModel[]> | null>(null);
+  const probeRequest = useRef<number | null>(null);
   const probeTimer = useRef<number | undefined>(undefined);
 
   const cancelProbe = useCallback(() => {
     window.clearTimeout(probeTimer.current);
     const request = probeRequest.current;
     probeRequest.current = null;
-    if (request) void invoke("cancel_channel_probe", { id: request.id })
+    if (request) void invoke("cancel_channel_probe", { id: request })
       .catch(() => console.warn("模型目录请求取消失败"));
   }, []);
   useEffect(() => {
@@ -193,33 +195,29 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       return;
     }
     setStatus("");
-    const request = new IpcChannel<DiscoveredModel[]>(receive);
+    const request = ++nextProbeId;
     probeRequest.current = request;
     setProbing(typedKey ? "auto" : "manual");
     setProbe(null);
-    let shown = false;
-    function receive(models: DiscoveredModel[]) {
-      if (request !== probeRequest.current || !models.length) return;
-      setDraft(current => current && refreshDirectory(current, models));
-      if (shown) return;
-      shown = true;
-      setProbing(null);
-      // 用户已转去编辑名称或手动选模时，只准备目录，不抢焦点。
-      const focus = document.activeElement;
-      if (typedKey && focus && focus !== document.body && focus.id !== "channel-key") return;
-      setRevision(value => value + 1);
-      setPicking(true);
-    }
     try {
       const report = await invoke<ChannelProbeReport>("test_channel_connection", {
         baseUrl,
         channelId: draft.isNew ? null : draft.id,
         secret: (typedKey ?? apiKey).trim() || null,
-        onPrimary: request,
+        requestId: request,
       });
       if (request !== probeRequest.current) return;
       const ok = report.status >= 200 && report.status < 300 && report.modelCount != null;
-      if (ok && report.models?.length) receive(report.models);
+      if (ok && report.models?.length) {
+        const models = report.models;
+        setDraft(current => current && refreshDirectory(current, models));
+        // 自动获取期间移到其他控件时，只准备目录，不抢焦点。
+        const focus = document.activeElement;
+        if (!typedKey || !focus || focus === document.body || focus.id === "channel-key") {
+          setRevision(value => value + 1);
+          setPicking(true);
+        }
+      }
       setProbe(ok && report.models?.length === 0
         ? { ok: false, message: !typedKey && draft.directory ? "目录为空，保留上次结果。" : "目录为空，可手动添加模型。" }
         : { ok, message: report.message });
