@@ -42,7 +42,7 @@ Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxx
 | 主题 | 预览 | 可编辑源图 | 设计依据 |
 | --- | --- | --- | --- |
 | 工作台、桌面宿主、Codex 内核、本机工具与模型服务 | [SVG](diagrams/workbench.svg) | [Archify JSON](diagrams/workbench.architecture.json) | [技术架构](../README.md#技术架构) · [连接与转发](status/runtime-status.md#连接与转发) |
-| 原生多渠道直连、协议转换与历史恢复 | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-011](decisions/ADR-011-native-providers.md) · [协议与参数](model-protocols.md) |
+| 渠道模型发现、本地协议选择、直连与历史恢复 | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-011](decisions/ADR-011-native-providers.md) · [ADR-012](decisions/ADR-012-model-protocol-rules.md) · [协议与参数](model-protocols.md) |
 | 内置 UI 插件主窗激活、独立窗口与临时智能体调用 | [SVG](diagrams/plugin-host.svg) | [Archify JSON](diagrams/plugin-host.architecture.json) | [宿主接入](plugin-development.md#按需加载与重试) · [桌宠](../src/features/desktopPet/README.md#维护与验证) |
 | 个人插件安装授权、失败回退、内置声明与 `@` 引用整包或单项技能 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [内置聚合包](status/agent-capabilities-status.md#内置聚合包接入) · [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
 | 插件管理页刷新、内置技能开关与 MCP 按需查询 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |

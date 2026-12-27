@@ -2,12 +2,12 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "5d3bf4071d69d8bc62707b95e23fa2c893c98bfb"
+      "revision": "b02d30a9f968b66388999f70403a3497c5042720"
     },
     "locale": "zh-CN",
     "output": "model-routing.html",
     "quality_profile": "showcase",
-    "title": "栖舟 · 渠道目录与会话路由",
+    "title": "栖舟 · 模型协议与会话路由",
     "legend": {
       "mode": "hidden"
     }
@@ -17,25 +17,25 @@
       "id": "workbench",
       "type": "frontend",
       "label": "栖舟工作台",
-      "sublabel": "会话选模 · 历史恢复",
+      "sublabel": "本地协议规则 · 会话选模",
       "sources": [
         {
-          "path": "src/features/models/modelDirectory.ts",
-          "line": 94,
-          "end_line": 102
+          "path": "src/features/models/modelProtocols.ts",
+          "line": 51,
+          "end_line": 73
+        },
+        {
+          "path": "src/features/models/channelDraft.ts",
+          "line": 18,
+          "end_line": 35
         },
         {
           "path": "src/features/models/modelDirectory.ts",
           "line": 112,
           "end_line": 137
-        },
-        {
-          "path": "src/features/models/modelDirectory.ts",
-          "line": 151,
-          "end_line": 161
         }
       ],
-      "explanation": "新对话从激活渠道选择。已有原生对话只列原渠道的 Responses 模型。兼容会话使用带渠道与协议的模型别名。"
+      "explanation": "按原厂文档和完整模型 ID 提供可选协议。新对话从激活渠道选择，已有对话按内核记录恢复原协议。"
     },
     {
       "id": "host",
@@ -55,9 +55,9 @@
           "end_line": 171
         },
         {
-          "path": "src-tauri/src/app_server/mod.rs",
-          "line": 248,
-          "end_line": 262
+          "path": "src-tauri/src/app_server/bridge.rs",
+          "line": 173,
+          "end_line": 195
         }
       ],
       "explanation": "读取系统凭据并为各原生渠道注册独立 Provider。通过管道向按需启动的组件提供路由和必要密钥，握手只返回端口。"
@@ -123,8 +123,8 @@
       "sources": [
         {
           "path": "src-tauri/src/app_server/providers.rs",
-          "line": 201,
-          "end_line": 218
+          "line": 206,
+          "end_line": 219
         },
         {
           "path": "src-tauri/src/app_server/bridge.rs",
@@ -144,7 +144,7 @@
       "type": "external",
       "icon": "gateway",
       "label": "渠道服务端",
-      "sublabel": "同站目录与推理接口",
+      "sublabel": "模型目录 · 推理接口",
       "sources": [
         {
           "path": "bridge/protocols.go",
@@ -157,12 +157,12 @@
           "end_line": 131
         },
         {
-          "path": "src/features/models/compatibleServices.json",
-          "line": 1,
-          "end_line": 27
+          "path": "src-tauri/src/channel_probe.rs",
+          "line": 146,
+          "end_line": 175
         }
       ],
-      "explanation": "不同渠道可同时使用相同模型 ID。只有已知官方地址采用核对过的接口路径，中转站保留自己的前缀和上游模型 ID。"
+      "explanation": "目录返回凭据可见的模型 ID 和随附分类。中转站保留自身地址前缀和模型 ID，实际可用接口取决于该站点。"
     }
   ],
   "boundaries": [
@@ -180,10 +180,10 @@
   "cards": [
     {
       "dot": "cyan",
-      "title": "原生会话",
+      "title": "协议选择",
       "items": [
-        "多个渠道共用一个内核，按各自的 Provider 直连。",
-        "更换原生渠道或协议时新建对话。"
+        "渠道返回可见模型，栖舟按原厂型号列出协议。",
+        "更改首选对新对话生效，旧会话沿用原协议。"
       ]
     },
     {
@@ -191,7 +191,7 @@
       "title": "故障隔离",
       "items": [
         "转换进程退出，原生会话仍可使用。",
-        "失败不自动切站，旧历史保留原归属。"
+        "请求失败不自动切换渠道或协议。"
       ]
     }
   ],
@@ -253,13 +253,13 @@
         },
         {
           "path": "src-tauri/src/app_server/mod.rs",
-          "line": 323,
-          "end_line": 338
+          "line": 330,
+          "end_line": 344
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 583,
-          "end_line": 585
+          "line": 591,
+          "end_line": 593
         }
       ]
     },
@@ -305,8 +305,8 @@
         },
         {
           "path": "src-tauri/src/app_server/providers.rs",
-          "line": 201,
-          "end_line": 218
+          "line": 206,
+          "end_line": 219
         }
       ]
     },
@@ -347,8 +347,8 @@
         },
         {
           "path": "src-tauri/src/app_server/bridge.rs",
-          "line": 186,
-          "end_line": 206
+          "line": 173,
+          "end_line": 195
         },
         {
           "path": "bridge/main.go",
@@ -361,23 +361,23 @@
       "id": "discovery",
       "from": "host",
       "to": "upstream",
-      "label": "读取模型目录",
+      "label": "读取模型 ID",
       "variant": "dashed",
       "citations": [
         {
           "path": "src-tauri/src/channel_probe.rs",
-          "line": 113,
-          "end_line": 144
+          "line": 101,
+          "end_line": 123
         },
         {
           "path": "src-tauri/src/channel_probe/directory.rs",
-          "line": 104,
-          "end_line": 127
+          "line": 68,
+          "end_line": 90
         },
         {
-          "path": "src/features/models/modelProtocols.ts",
-          "line": 59,
-          "end_line": 76
+          "path": "src/features/models/ProviderChannelsPanel.tsx",
+          "line": 201,
+          "end_line": 217
         }
       ]
     },
@@ -422,8 +422,8 @@
         },
         {
           "path": "src/features/threads/ConversationTurn.tsx",
-          "line": 312,
-          "end_line": 316
+          "line": 293,
+          "end_line": 299
         }
       ]
     },
