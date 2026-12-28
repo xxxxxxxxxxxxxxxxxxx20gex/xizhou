@@ -23,7 +23,7 @@
     "runtime:probe-history": "node tests/scripts/probe-conversation-history.mjs",
     "runtime:probe-queue": "node tests/scripts/probe-conversation-queue.mjs",
     "runtime:probe-goal": "node tests/scripts/probe-goal-runtime.mjs",
-    "runtime:probe-protocol": "node tests/scripts/probe-protocol-runtime.mjs",
+    "runtime:probe-protocol": "node tests/scripts/probe-protocol-runtime.mjs && node tests/scripts/probe-project-roots.mjs",
     "runtime:probe-mcp": "node tests/scripts/probe-mcp-transports.mjs",
     "runtime:probe-plugins": "node tests/scripts/probe-plugins.mjs",
     "runtime:probe-upgrade": "node tests/scripts/probe-runtime-upgrade.mjs",

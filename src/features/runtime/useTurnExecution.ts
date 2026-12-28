@@ -12,6 +12,7 @@ import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import { RpcNotSentError, RpcResponseError, type AppServerClient } from "./appServerClient";
 import { threadModelParams, wireModel } from "../models/modelDirectory";
 import { validatedUserInput, turnModelParams, turnCollaboration, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
+import { workspaceParams, type ProjectFolders } from "./projectWorkspace";
 import { buildHostInstructions } from "./hostInstructions";
 import type { AgentSessionAction } from "./sessionState";
 import { canSteerRunningTurn, type RunningTurn, type RunningTurnKind } from "./useRunningTurns";
@@ -33,6 +34,7 @@ interface Props {
   permissionMode: PermissionMode;
   approvalReviewer: ApprovalReviewerMode;
   projectCwd: string | null;
+  getProjectFolders?: ProjectFolders;
   submitting: boolean;
   setSubmitting: Dispatch<SetStateAction<boolean>>;
   setError: Dispatch<SetStateAction<string>>;
@@ -84,6 +86,7 @@ export function useTurnExecution(props: Props) {
         const response = await client.startThread({
           ...threadModelParams(props.settings),
           cwd: props.projectCwd,
+          ...workspaceParams(props.projectCwd, props.getProjectFolders),
           ...permissions,
           developerInstructions: buildHostInstructions(props.personalization?.customInstructions),
           ephemeral: false,

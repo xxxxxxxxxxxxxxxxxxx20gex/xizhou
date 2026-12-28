@@ -14,6 +14,7 @@ import { SideChatTabs, type SideChatEntry } from "./sideChatTabs";
 import { errorMessage } from "../../shared/errors";
 import { buildHostInstructions } from "./hostInstructions";
 import { HISTORY_PAGE_SIZE, historyItemsView } from "./threadHistoryClient";
+import { workspaceParams, type ProjectFolders } from "./projectWorkspace";
 import { SIDE_CHAT_SOURCE } from "./threadSource";
 
 interface Props {
@@ -24,6 +25,7 @@ interface Props {
   mainTurns: Turn[];
   olderCursor?: string | null;
   projectCwd?: string | null;
+  getProjectFolders?: ProjectFolders;
   settings: ModelSettings;
   directory?: ModelDirectory;
   personalization?: PersonalizationSettings;
@@ -81,7 +83,7 @@ function sideSelection(entry: SideChatEntry | undefined, settings: ModelSettings
 }
 
 export function useSideChat({
-  clientRef, ensureConnected, mainThread, mainModelId, mainTurns, olderCursor, projectCwd, settings, directory, personalization,
+  clientRef, ensureConnected, mainThread, mainModelId, mainTurns, olderCursor, projectCwd, getProjectFolders, settings, directory, personalization,
   markThreadRunning, markThreadStopped,
 }: Props) {
   const tabsRef = useRef<SideChatTabs | null>(null);
@@ -192,6 +194,7 @@ export function useSideChat({
       const options = {
         approvalPolicy: "never", approvalsReviewer: "user", permissions: ":read-only",
         ...threadModelParams(model), serviceTier: model.serviceTier, cwd,
+        ...workspaceParams(cwd, getProjectFolders),
         developerInstructions: buildHostInstructions(personalization?.customInstructions),
         ephemeral: true, threadSource: SIDE_CHAT_SOURCE,
       } as const;
@@ -234,7 +237,7 @@ export function useSideChat({
       if (isRetained(entry)) entry.submitting = false;
       refresh();
     }
-  }, [apply, ensureConnected, isRetained, latestCompleted, parent, parentModel, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, release, settings, directory, tabs]);
+  }, [apply, ensureConnected, isRetained, latestCompleted, parent, parentModel, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, getProjectFolders, release, settings, directory, tabs]);
 
   const setModelOverride = useCallback((model: ModelSettings | null) => {
     const entry = tabs.active(parentId);
@@ -277,6 +280,7 @@ export function useSideChat({
       if (!isRetained(entry)) return false;
       const response = await client.startTurn({
         threadId, input, clientUserMessageId: clientId, ...turnModelParams(model),
+        ...workspaceParams(entry.state.thread?.cwd, getProjectFolders, "existing"),
       }, turnCollaboration(model, "default", !!previousEffort));
       if (!isRetained(entry)) {
         await releaseSideThread(client, threadId, response.turn.id);
@@ -299,7 +303,7 @@ export function useSideChat({
     } finally {
       if (isRetained(entry)) { entry.submitting = false; refresh(); }
     }
-  }, [apply, ensureConnected, isRetained, markThreadRunning, openChat, parentId, settings, directory, tabs]);
+  }, [apply, ensureConnected, getProjectFolders, isRetained, markThreadRunning, openChat, parentId, settings, directory, tabs]);
 
   const setDraft = useCallback((draft: string) => {
     const entry = tabs.active(parentId);

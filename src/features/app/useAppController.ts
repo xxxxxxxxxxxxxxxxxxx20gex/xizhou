@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { FuzzyFileSearchResult } from "../../generated/app-server/FuzzyFileSearchResult";
 import {
@@ -33,6 +33,7 @@ import {
   resolveFileSearchPath,
 } from "../workspaces/workspaceState";
 import { errorMessage } from "../../shared/errors";
+import type { ProjectIndex } from "../threads/historyGroups";
 import { useSidebarProjects } from "../threads/useSidebarProjects";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import { reportActivity } from "../../plugins/workspaceActivity";
@@ -77,8 +78,11 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const newThreadCwd = pendingProjectPath ?? (loadingDirectory ? null : defaultProjectDirectory?.path ?? null);
   const [keyedChannels, setKeyedChannels] = useState<string[]>();
   const directory = useMemo(() => createModelDirectory(settings, keyedChannels), [settings, keyedChannels]);
+  // The session determines the home. Only resolve its project index at execution time.
+  const projectIndex = useRef<ProjectIndex | null>(null);
+  const getProjectFolders = useCallback((cwd: string) => projectIndex.current?.get(projectPathKey(cwd))?.folders, []);
   const session = useAgentSession(directory.defaultModel, draftMode, draftReviewer, newThreadCwd, personalization, settingsReady,
-    id => { setCreatedId(id); setPendingProjectPath(null); }, directory);
+    id => { setCreatedId(id); setPendingProjectPath(null); }, directory, getProjectFolders);
   const conversation = session.conversation;
   const composer = useComposerDraft(session.codexHome, session.thread?.id ?? "", createdId,
     pendingProjectPath ? projectPathKey(pendingProjectPath) : "");
@@ -91,6 +95,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   });
   const { commandPanel, setCommandPanel, setCommandNotice, setComposerIntent, composerRef, runSlashCommand, submitWithMode } = submission;
   const sidebarProjects = useSidebarProjects(session.codexHome ?? "");
+  useLayoutEffect(() => { projectIndex.current = sidebarProjects.byFolder; }, [sidebarProjects.byFolder]);
   const listAvailableSkills = session.listSkills;
   const hasSelectedSkills = useEffectEvent(() => skills.some(item => item.type !== "mention" || builtinPlugins.byPath(item.path)));
   useEffect(() => {
@@ -102,6 +107,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     return () => { active = false; };
   }, [session.skillsRevision, session.codexHome, listAvailableSkills, setSkills]);
   const currentProjectPath = session.thread?.cwd ? String(session.thread.cwd) : newThreadCwd;
+  const projectFolders = currentProjectPath ? sidebarProjects.byFolder.get(projectPathKey(currentProjectPath))?.folders : undefined;
   const mentionQuery = currentProjectPath && !slashMenuDismissed && !commandPanel ? activeFileMentionQuery(draft) : null;
   const typedSlashQuery = activeSlashCommandQuery(draft);
   const slashQuery = slashMenuDismissed ? null : typedSlashQuery;
@@ -301,6 +307,11 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
 
   function selectMention(result: FuzzyFileSearchResult) {
     if (result.match_type === "directory") {
+      if (projectFolders && projectFolders.length > 1 && mentionQuery) {
+        addDroppedPaths([resolveFileSearchPath(result)], true);
+        setDraft(current => replaceActiveMention(current, ""));
+        return;
+      }
       const directoryQuery = result.path.replace(/\\/g, "/").replace(/\/$/, "");
       setDraft((current) => replaceActiveMention(current, `@${directoryQuery}/`));
       return;
@@ -483,7 +494,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     ...submission,
     setSlashMenuDismissed,
     slashSelectedIndex,
-    currentProjectPath,
+    currentProjectPath, projectFolders,
     mentionQuery,
     slashQuery,
     slashMenuVisible,

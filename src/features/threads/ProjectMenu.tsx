@@ -149,6 +149,7 @@ function ProjectSettings({ path, projects, defaultRoots, close, onRemove }: {
         <FolderPlus aria-hidden="true" />添加文件夹
       </button>
     </div>
+    {folders.length > 1 && <p>AI 可见全部来源路径。「工作区写入」允许修改这 {folders.length} 个文件夹。</p>}
     {(error || projects.error) && <p role="alert">{error || projects.error}</p>}
     <footer>
       <button type="button" className="project-remove" title="只从侧栏移除，保留文件和会话" onClick={() => onRemove(path)}>从侧栏移除</button>

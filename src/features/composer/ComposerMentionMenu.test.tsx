@@ -27,6 +27,18 @@ function fixture() {
   return props;
 }
 
+it("distinguishes identically named files from different sources", async () => {
+  const props = fixture();
+  const files = ["C:/app", "D:/app"].map(root => ({
+    root, file_name: "readme.md", path: "docs/readme.md", match_type: "file" as const, score: 1, indices: null,
+  }));
+  render(<ComposerMentionMenu {...props} query="readme" multiRoot searchFiles={async () => files} />);
+  await screen.findByText("C:/app / docs");
+  expect(screen.getByTitle("D:/app/docs/readme.md")).toBeTruthy();
+  fireEvent.click(screen.getByText("D:/app / docs"));
+  expect(props.onFile).toHaveBeenCalledWith(files[1]);
+});
+
 it("keeps the attachment action first only while browsing, before async results arrive", async () => {
   const props = fixture();
   const view = render(<ComposerMentionMenu {...props} />);

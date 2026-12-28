@@ -14,7 +14,7 @@ const summary = {
   tokenUsage: { last: { totalTokens: 22_400 }, total: { totalTokens: 33_800 }, modelContextWindow: 258_400 },
 };
 
-function dormant() {
+function dormant(projectFolders?: string[]) {
   const context = setup();
   const { client, props } = context;
   const saved = thread("thread-a", { status: { type: "notLoaded" }, historyMode: "paginated" });
@@ -22,9 +22,18 @@ function dormant() {
   client.hydrateThreadHistory.mockImplementation(async row => ({
     thread: { ...row, turns: [turn("saved", "completed")] }, history: { older: "page" },
   }));
-  const { result } = renderHook(() => useThreadController(props));
+  const { result } = renderHook(() => useThreadController({ ...props, getProjectFolders: projectFolders && (() => projectFolders) }));
   return { ...context, result, saved };
 }
+
+it("uses configured folders for the local permission hint without resuming", async () => {
+  const projectFolders = ["C:/work", "D:/notes"];
+  const { result, client, saved } = dormant(projectFolders);
+  vi.mocked(invoke).mockResolvedValueOnce(summary);
+  await act(async () => { expect(await result.current.openThread(saved.id)).toBe(true); });
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("read_saved_thread_summary", { threadId: saved.id, projectFolders });
+  expect(client.resumeThread).not.toHaveBeenCalled();
+});
 
 it("reads persisted turns without subscribing and activates once on the first send", async () => {
   const { result, dispatch, client, saved } = dormant();

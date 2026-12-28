@@ -15,7 +15,7 @@
 | 专项 | 最近验证与边界 |
 | --- | --- |
 | 并发稳定性 | 2026-12-24，Windows 上 4 个 Vitest 工作进程曾在 MCP 同名服务的资源选择用例超时。单独复测、2 个工作进程及后续 4 个工作进程的完整门禁均通过。原因未确认，复现见[并发检查](../../tests/scripts/README.md#日常检查)。 |
-| 提交与协议 | 2026-12-26，`pnpm test:commit` 和 `pnpm test:protocol-surface` 通过。分别检查[本地提交格式](../../AGENTS.md#提交与复查)与源码调用面，真实内核另做探针。 |
+| 提交与协议 | 2026-12-26，`pnpm test:commit` 通过。2026-12-28，`pnpm test:protocol-surface` 通过。分别检查[本地提交格式](../../AGENTS.md#提交与复查)与源码调用面，真实内核另做探针。 |
 | Debug | 2026-12-28，`pnpm desktop:build` 原位更新 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希与[内置技能和插件资源](../verification/extensions.md#随包技能)。2026-12-23，`runtime:probe-tools` 隔离 PATH 核对随包 rg。实窗覆盖见[历史与阅读](../verification/conversation.md#历史与阅读)、[窗口与设置](../verification/desktop.md#窗口与设置)、[渠道和参数](../verification/model-routing.md#渠道和参数)。 |
 | 安装器与更新 | 2026-12-24，[Windows 专项](../../tests/scripts/README.md#windows-与发布专项)覆盖快捷方式迁移、输出目录、命名、签名配对及清理、默认和镜像下载地址、无效地址拒绝、中文摘要。2026-12-26，`pnpm test:release` 覆盖 GitHub 主下载、官网备用链接和分发失败后单独重试。偏好设置测试核对 GitHub 更新地址和网络失败提示。 |
 | 资源与发布流程 | 2026-12-26，`pnpm test:release` 18 项通过，覆盖资源与提交比对、模拟密钥拦截、环境恢复、模拟签名、上传中断、补传和冲突。实际产物见[最近发布](#最近发布)。 |
@@ -40,6 +40,7 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 
 | 核对项 | 复测方法与观察 | 不能据此推断 |
 | --- | --- | --- |
+| 多目录工作区 | 2026-12-28，`pnpm runtime:probe-protocol` 核对主会话和分叉、侧聊、切换权限、目录增减、重启后范围与文件搜索。见[历史与阅读](../verification/conversation.md#历史与阅读)。 | 权限回执与模拟网关请求不能证明每个文件都能写入。 |
 | 发送、切换与恢复 | 2026-12-22，`useAppController`、`threadLifecycle`、`useThreadRevert` 覆盖同帧重复提交、查询计划时编辑或切走、回退期间接收新回合、重置后迟到的引导、审查和删除回执。后台退订和队列失败不能覆盖新会话的发送提示。2026-12-21 另验切换时增量合并及双待办恢复。 | 使用模拟传输，未发送真实审批。 |
 | 目标启动 | 2026-12-21，`pnpm runtime:probe-goal` 在新会话与已有会话分别立即或延迟激活，四组各一次开始、一次模拟请求。暂停、修改、清空预算和重启回读通过。旧路径在活动目标已触发请求后再发 `turn/start` 会观察到两次请求。 | 隔离网关不代表线上用量，首轮不含智能命名、工具或后续自动推进。 |
 | 旧格式分页 | 2026-12-22，隔离 Core 0.177.4、临时关闭后台迁移，回环生成 25 轮。验证 `thread/resume` 与 `thread/turns/list` 用 `full` 连续向前和反向取页。仅使用合成文本。 | `legacy` 不支持 `thread/items/list`。实际客户端仍按原策略启用后台迁移。 |

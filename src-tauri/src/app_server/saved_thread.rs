@@ -4,7 +4,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs::File,
     io,
     path::{Component, Path, PathBuf},
@@ -31,7 +31,14 @@ pub enum SavedPermission {
     Custom,
 }
 
-fn scope(policy: &Value, cwd: &str) -> Option<SavedPermission> {
+fn folder_key(path: &str) -> String {
+    display(Path::new(path))
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_lowercase()
+}
+
+fn scope(policy: &Value, cwd: &str, folders: &[String]) -> Option<SavedPermission> {
     use SavedPermission::*;
     match policy["type"].as_str()? {
         "disabled" | "danger-full-access" => return Some(Full),
@@ -56,16 +63,15 @@ fn scope(policy: &Value, cwd: &str) -> Option<SavedPermission> {
         return Some(Custom);
     }
     let mut read_root = false;
-    let mut write_project = false;
+    let mut writes = HashSet::new();
     let mut write_temp = false;
-    let project = display(Path::new(cwd));
     for entry in fs["entries"].as_array()? {
         let path = &entry["path"];
         match (entry["access"].as_str()?, path["type"].as_str()?) {
             ("read", "special") if path["value"]["kind"] == "root" => read_root = true,
             ("read", "path") => (),
-            ("write", "path") if display(Path::new(path["path"].as_str()?)) == project => {
-                write_project = true
+            ("write", "path") => {
+                writes.insert(folder_key(path["path"].as_str()?));
             }
             ("write", "special")
                 if matches!(path["value"]["kind"].as_str(), Some("tmpdir" | "slash_tmp")) =>
@@ -75,10 +81,16 @@ fn scope(policy: &Value, cwd: &str) -> Option<SavedPermission> {
             _ => return Some(Custom),
         }
     }
-    Some(match (read_root, write_project, write_temp) {
-        (true, true, _) => Workspace,
-        (true, false, false) => Read,
-        _ => Custom,
+    if read_root && writes.is_empty() && !write_temp {
+        return Some(Read);
+    }
+    // Core persists one managed write per source. Extra grants remain custom.
+    let workspace = writes.contains(&folder_key(cwd))
+        && (writes.len() == 1 || writes == folders.iter().map(|path| folder_key(path)).collect());
+    Some(if read_root && workspace {
+        Workspace
+    } else {
+        Custom
     })
 }
 
@@ -123,7 +135,11 @@ fn open_index(home: &Path) -> rusqlite::Result<Connection> {
     Ok(db)
 }
 
-fn read_index(home: &Path, id: &str) -> rusqlite::Result<Option<SavedThreadSummary>> {
+fn read_index(
+    home: &Path,
+    id: &str,
+    folders: &[String],
+) -> rusqlite::Result<Option<SavedThreadSummary>> {
     let db = open_index(home)?;
     let row = db
         .query_row(
@@ -141,7 +157,7 @@ fn read_index(home: &Path, id: &str) -> rusqlite::Result<Option<SavedThreadSumma
     Ok(row.map(|(policy, cwd, path)| SavedThreadSummary {
         permission: serde_json::from_str(&policy)
             .ok()
-            .and_then(|p| scope(&p, &cwd)),
+            .and_then(|p| scope(&p, &cwd, folders)),
         token_usage: usage::read(home, id, Path::new(&path)).unwrap_or_else(|error| {
             eprintln!("无法读取历史上下文用量：{:?}", error.kind());
             None
@@ -158,14 +174,21 @@ fn session_home(state: &AppServerState) -> Result<Option<PathBuf>, String> {
 pub async fn read_saved_thread_summary(
     state: State<'_, AppServerState>,
     thread_id: String,
+    project_folders: Option<Vec<String>>,
 ) -> Result<Option<SavedThreadSummary>, String> {
     let Some(home) = session_home(&state)? else {
         return Ok(None);
     };
-    tauri::async_runtime::spawn_blocking(move || read_index(&home, &thread_id))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| format!("无法读取会话索引：{e}"))
+    tauri::async_runtime::spawn_blocking(move || {
+        read_index(
+            &home,
+            &thread_id,
+            project_folders.as_deref().unwrap_or_default(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| format!("无法读取会话索引：{e}"))
 }
 
 // One local lookup per history page instead of a thread/read round trip for every row.
@@ -195,7 +218,7 @@ mod tests {
     fn reads_only_the_requested_thread_without_creating_or_updating_the_index() {
         let home = tempfile::tempdir().unwrap();
         let path = home.path().join("state_5.sqlite");
-        assert!(read_index(home.path(), "a").is_err());
+        assert!(read_index(home.path(), "a", &[]).is_err());
         assert!(!path.exists());
         let db = Connection::open(&path).unwrap();
         db.execute_batch(
@@ -207,7 +230,7 @@ mod tests {
         )
         .unwrap();
         let read = |id| {
-            read_index(home.path(), id)
+            read_index(home.path(), id, &[])
                 .unwrap()
                 .and_then(|row| row.permission)
         };
@@ -239,7 +262,7 @@ mod tests {
             )
             .unwrap();
         }
-        let summary = |id| serde_json::to_value(read_index(home.path(), id).unwrap()).unwrap();
+        let summary = |id| serde_json::to_value(read_index(home.path(), id, &[]).unwrap()).unwrap();
         assert_eq!(
             summary("a"),
             json!({
@@ -260,6 +283,7 @@ mod tests {
     #[test]
     fn recognizes_managed_scopes_and_keeps_extra_writes_or_network_custom() {
         let cwd = r"\\?\C:\project";
+        let scope = |policy: &Value, cwd: &str| super::scope(policy, cwd, &[]);
         let mut policy = json!({
             "type":"managed","network":"restricted",
             "file_system":{"type":"restricted","entries":[
@@ -276,6 +300,19 @@ mod tests {
         entries.push(json!({"path":{"type":"path","path":r"C:\project\.git"},"access":"read"}));
         assert_eq!(scope(&policy, cwd), Some(Workspace));
         assert_eq!(scope(&policy, "other"), Some(Custom));
+        policy["file_system"]["entries"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"path":{"type":"path","path":r"D:\notes"},"access":"write"}));
+        let folders = ["d:/NOTES/".to_owned(), "C:/project".to_owned()];
+        assert_eq!(super::scope(&policy, cwd, &folders), Some(Workspace));
+        assert_eq!(scope(&policy, cwd), Some(Custom));
+        assert_eq!(super::scope(&policy, "other", &folders), Some(Custom));
+        policy["file_system"]["entries"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"path":{"type":"path","path":r"D:\unrelated"},"access":"write"}));
+        assert_eq!(super::scope(&policy, cwd, &folders), Some(Custom));
         assert_eq!(scope(&json!({"type":"future"}), cwd), None);
         assert_eq!(
             scope(

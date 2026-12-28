@@ -25,6 +25,7 @@ import { moveMenuFocus } from "../../shared/menuNavigation";
 interface Props {
   value: PermissionDisplayMode | null;
   savedMode?: PermissionDisplayMode;
+  folderCount?: number;
   reviewer: ApprovalsReviewer;
   loadProfiles: () => Promise<PermissionProfileSummary[]>;
   onError: (message: string) => void;
@@ -42,7 +43,7 @@ function PermissionIcon({ mode }: { mode: Props["value"] }) {
   return <ShieldAlert aria-hidden="true" />;
 }
 
-export function PermissionModeSelector({ value, savedMode, reviewer, disabled, switching, onChange, onReviewerChange, loadProfiles, onError, canReview = value !== "full" }: Props) {
+export function PermissionModeSelector({ value, savedMode, folderCount = 1, reviewer, disabled, switching, onChange, onReviewerChange, loadProfiles, onError, canReview = value !== "full" }: Props) {
   const [open, setOpen] = useState(false);
   const [profiles, setProfiles] = useState<PermissionProfileSummary[] | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -122,7 +123,9 @@ export function PermissionModeSelector({ value, savedMode, reviewer, disabled, s
                 aria-checked={mode.id === value}
               >
                 <span className="permission-icon"><PermissionIcon mode={mode.id} /></span>
-                <span><strong>{mode.label}</strong><small>{profiles && !allowed ? "当前项目不可用" : mode.description}</small></span>
+                <span><strong>{mode.label}</strong><small>{profiles && !allowed ? "当前项目不可用"
+                  : mode.id === "workspace" && folderCount > 1 ? `可写入全部 ${folderCount} 个来源目录，范围外需批准`
+                  : mode.description}</small></span>
                 {mode.id === value && <em><Check aria-hidden="true" /></em>}
               </button>
             );

@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useLayoutEffect,
   useRef,
   useState,
   type Dispatch,
@@ -29,6 +30,7 @@ import { useThreadActions } from "./useThreadActions";
 import { useThreadHistory } from "./useThreadHistory";
 import { useThreadReview } from "./useThreadReview";
 import { LiveTurns } from "./liveTurns";
+import type { ProjectFolders } from "./projectWorkspace";
 import { useThreadSubscriptions } from "./useThreadSubscriptions";
 import { useTurnExecution } from "./useTurnExecution";
 
@@ -52,6 +54,8 @@ interface Props {
   permissionMode: PermissionMode;
   approvalReviewer: ApprovalReviewerMode;
   projectCwd: string | null;
+  getProjectFolders?: ProjectFolders;
+  activeThread?: Thread | null;
   settingsReady?: boolean;
   dispatch: Dispatch<AgentSessionAction>;
   submitting: boolean;
@@ -81,7 +85,7 @@ export function useThreadController(props: Props) {
     markThreadStatus,
     markThreadStopped,
     permissionMode,
-    projectCwd,
+    projectCwd, getProjectFolders,
     settingsReady = true,
     setError,
     setSubmitting,
@@ -91,6 +95,8 @@ export function useThreadController(props: Props) {
   } = props;
   const [liveTurns] = useState(() => new LiveTurns());
   const threadIdRef = useRef<string | null>(null);
+  const activeThreadRef = useRef(props.activeThread);
+  useLayoutEffect(() => { activeThreadRef.current = props.activeThread; }, [props.activeThread]);
   const completedTurnIdRef = useRef<string | null>(null);
   // Only the operation that acquired the slot can release it after an async boundary.
   const threadOperationRef = useRef<symbol | null>(null);
@@ -152,6 +158,7 @@ export function useThreadController(props: Props) {
   const {
     subscribedThreadIdsRef, detaching, hasMainThread, ensureActiveThread, unsubscribeIfIdle, resetSubscriptions,
   } = useThreadSubscriptions({
+    activeThreadRef, getProjectFolders,
     threadIdRef, ensureConnected, isThreadRunning, hasActiveGoal, onRuntimeLog, dispatch, applyThreadRuntimeState,
   });
 
@@ -210,7 +217,7 @@ export function useThreadController(props: Props) {
     personalization,
     permissionMode: permissionMode,
     approvalReviewer: approvalReviewer,
-    projectCwd: projectCwd,
+    projectCwd, getProjectFolders,
     submitting: submitting,
     setSubmitting: setSubmitting,
     setError: setError,
@@ -267,6 +274,7 @@ export function useThreadController(props: Props) {
     deleteThread,
     forkThread,
   } = useThreadActions({
+    activeThreadRef, getProjectFolders,
     ensureActiveThread,
     onThreadDeleted,
     threadIdRef,
@@ -338,7 +346,7 @@ export function useThreadController(props: Props) {
         mode = activeHistory.find(row => row.id === threadId)?.historyMode;
       }
       // Reading a dormant thread must not launch an agent or its MCP servers.
-      let saved = local && readSavedThreadSummary(threadId, onRuntimeLog);
+      let saved = local && readSavedThreadSummary(threadId, onRuntimeLog, getProjectFolders?.(local.cwd));
       const { thread: openedThread, permissions, history } = local
         ? { ...await client.hydrateThreadHistory(local, undefined), permissions: undefined }
         : await resumeWithHistory(client, threadId, mode);
@@ -360,7 +368,9 @@ export function useThreadController(props: Props) {
       if (activeTurn(openedThread) && !isThreadRunning(threadId)) setError("仅恢复了历史，任务状态待核对。请检查最近回复后再操作。");
       setSubmitting(false);
       // Resuming an already loaded thread doesn't replay its last usage notification.
-      if (!saved && !openedThread.ephemeral && !live?.tokenUsage) saved = readSavedThreadSummary(threadId, onRuntimeLog);
+      if (!saved && !openedThread.ephemeral && !live?.tokenUsage) {
+        saved = readSavedThreadSummary(threadId, onRuntimeLog, getProjectFolders?.(openedThread.cwd));
+      }
       dispatch({ type: "loadThread", thread: openedThread, permissions, live, summaryRequest: saved && token,
         history: focus ? { older: history?.older ?? null, focus } : history });
       void saved?.then(summary => {
@@ -384,7 +394,7 @@ export function useThreadController(props: Props) {
     }
   }, [
     activeHistory,
-    historyReadStates,
+    historyReadStates, getProjectFolders,
     markRead,
     onThreadOpened,
     onReadStateChanged,

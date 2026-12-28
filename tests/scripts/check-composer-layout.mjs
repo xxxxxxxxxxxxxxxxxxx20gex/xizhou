@@ -97,7 +97,7 @@ try {
         React.createElement("div",{className:"composer-toolbar"},
           React.createElement("div",{className:"composer-tools"},
             React.createElement(ComposerAddMenu,{hasThread:true,running:true,onSelectPaths:()=>{},onCommand:()=>{},onError:()=>{},onOpen:()=>{}}),
-            React.createElement(PermissionModeSelector,{loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:"workspace",reviewer:"user",onChange:()=>{},onReviewerChange:()=>{}}),
+            React.createElement(PermissionModeSelector,{folderCount:2,loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:"workspace",reviewer:"user",onChange:()=>{},onReviewerChange:()=>{}}),
             React.createElement(ContextMeter)),
           React.createElement("div",{className:"composer-actions"},
             React.createElement("div",{className:"model-picker-anchor"},React.createElement("button",{className:"model-button"},React.createElement("span",null,"gpt-6.3-astra"),"⌄"),React.createElement(Efforts)),
@@ -127,6 +127,13 @@ try {
       await page.locator(".composer-input").focus();
       assert.notEqual(await composer.evaluate(el => getComputedStyle(el).borderColor), resting.border);
       assert.deepEqual(await composer.boundingBox(), geometry);
+      await page.locator(".permission-trigger").click();
+      const permission = page.locator(".permission-menu");
+      await permission.getByText(/全部 2 个来源目录/).waitFor();
+      assert(await permission.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().top > 0));
+      assert.deepEqual(await composer.boundingBox(), geometry);
+      await screenshot(page, `workspace-scope-${theme}-${width}.png`);
+      await page.keyboard.press("Escape");
       const effort = page.locator(".effort-trigger");
       const start = await effort.boundingBox();
       await effort.click();

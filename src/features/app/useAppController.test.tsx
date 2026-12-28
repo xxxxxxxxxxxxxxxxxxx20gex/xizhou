@@ -35,6 +35,7 @@ const session = vi.hoisted(() => ({
   send: vi.fn(async () => true),
   queue: vi.fn(() => true),
   running: false,
+  getProjectFolders: undefined as import("../runtime/projectWorkspace").ProjectFolders | undefined,
   onThreadCreated: undefined as ((id: string) => void) | undefined,
   canSteer: true,
   steer: vi.fn(async () => true),
@@ -51,11 +52,34 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn() }));
 vi.mock("../runtime/useAgentSession", () => ({
   useAgentSession: (...args: Parameters<typeof import("../runtime/useAgentSession").useAgentSession>) => {
     session.onThreadCreated = args[6];
+    session.getProjectFolders = args[8];
     return { ...session, conversation: args[0] };
   },
 }));
 vi.mock("../../shared/useDropPaths", () => ({ useDropPaths: vi.fn() }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.clearAllMocks(); session.send.mockReset(); session.running = false; session.thread = { id: "thread-1", cwd: "C:/work" }; session.codexHome = "C:/CS"; });
+
+it("resolves configured sources by home and exact folder and attaches the selected directory from another source", () => {
+  const { result, rerender } = renderHook(useAppController);
+  const resolve = session.getProjectFolders!;
+  const roots = ["C:/work", "D:/notes"];
+  act(() => { result.current.sidebarProjects.configure("C:/work", "work", roots); });
+  expect(resolve("\\\\?\\D:\\NOTES")).toEqual(roots);
+  expect(resolve("C:/work/child")).toBeUndefined();
+  expect(result.current.projectFolders).toEqual(roots);
+  act(() => result.current.setDraft("查看 @design"));
+  act(() => result.current.selectMention({ root: "D:/notes", path: "design", match_type: "directory", file_name: "design", score: 1, indices: null }));
+  expect(result.current.mentions).toEqual([{ name: "design", path: "D:/notes/design", directory: true }]);
+  expect(result.current.draft.trim()).toBe("查看");
+  session.codexHome = "D:/other";
+  rerender();
+  expect(resolve("C:/work")).toBeUndefined();
+  session.codexHome = "C:/CS";
+  rerender();
+  expect(resolve("C:/work")).toEqual(roots);
+  act(() => { result.current.sidebarProjects.configure("C:/work", "", ["C:/work"]); });
+  expect(resolve("D:/notes")).toBeUndefined();
+});
 
 it("keeps separate drafts and references through navigation and discards them on directory change", () => {
   const { result, rerender } = renderHook(useAppController);

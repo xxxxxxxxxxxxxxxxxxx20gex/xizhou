@@ -45,7 +45,7 @@ function readProjects(scope: string): Projects & { error: string } {
   }
 }
 
-/** Sidebar membership and order only: never archive sessions or modify project files. */
+/** Only configured sources affect the workspace. Hiding a project leaves its sources intact. */
 export function useSidebarProjects(home: string) {
   const scope = projectPathKey(home);
   const [state, setState] = useState(() => ({ scope, ...readProjects(scope) }));

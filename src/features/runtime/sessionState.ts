@@ -274,6 +274,7 @@ export function agentSessionReducer(
         ? {
             ...state,
             thread: { ...state.thread, cwd: action.notification.threadSettings.cwd,
+              environments: action.notification.threadSettings.environments,
               model: action.notification.threadSettings.model, reasoningEffort: action.notification.threadSettings.effort },
             threadSettings: action.notification.threadSettings,
           }

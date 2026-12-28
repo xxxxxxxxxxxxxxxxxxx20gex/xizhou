@@ -2,10 +2,13 @@ import { useCallback, useRef, type Dispatch, type MutableRefObject } from "react
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import { threadPermissions } from "../approvals/permissionModes";
 import type { AppServerClient } from "./appServerClient";
+import { workspaceChange, workspaceParams, type ProjectFolders } from "./projectWorkspace";
 import type { AgentSessionAction } from "./sessionState";
 import { isMainConversation } from "./threadSource";
 
 interface Props {
+  activeThreadRef: MutableRefObject<Thread | null | undefined>;
+  getProjectFolders?: ProjectFolders;
   threadIdRef: MutableRefObject<string | null>;
   ensureConnected: () => Promise<AppServerClient>;
   isThreadRunning: (threadId: string) => boolean;
@@ -16,6 +19,7 @@ interface Props {
 }
 
 export function useThreadSubscriptions({
+  activeThreadRef, getProjectFolders,
   threadIdRef, ensureConnected, isThreadRunning, hasActiveGoal, onRuntimeLog, dispatch, applyThreadRuntimeState,
 }: Props) {
   const subscribedThreadIdsRef = useRef(new Set<string>());
@@ -47,11 +51,15 @@ export function useThreadSubscriptions({
     const current = () => subscriptions === subscribedThreadIdsRef.current && threadId === threadIdRef.current;
     const client = await ensureConnected();
     if (!current()) throw new Error("当前会话已切换");
-    let pending = activating.current.get(threadId);
-    if (!pending && !subscriptions.has(threadId)) {
-      pending = client.resumeThread({ threadId, excludeTurns: true }).then(response => {
+    const selected = activeThreadRef.current?.id === threadId ? activeThreadRef.current : null;
+    const activate = async () => {
+      let thread = selected;
+      if (!subscriptions.has(threadId)) {
+        const response = await client.resumeThread({
+          threadId, excludeTurns: true, ...workspaceParams(selected?.cwd, getProjectFolders, "existing"),
+        });
         if (subscriptions !== subscribedThreadIdsRef.current) return;
-        const { thread } = response;
+        thread = response.thread;
         if (thread.id !== threadId || !isMainConversation(thread)) {
           throw new Error("返回的会话与所选主对话不匹配，请刷新历史后重试。");
         }
@@ -62,17 +70,22 @@ export function useThreadSubscriptions({
         }
         dispatch({ type: "updateThread", thread, permissions: threadPermissions(response) });
         applyThreadRuntimeState(thread);
-      }).finally(() => {
+      }
+      // Settings affect future turns only. Keep the live turn and its cwd intact.
+      const change = thread && workspaceChange(thread, getProjectFolders);
+      if (change) await client.updateThreadSettings(change);
+    };
+    let pending = activating.current.get(threadId);
+    if (!pending) {
+      pending = activate().finally(() => {
         if (activating.current.get(threadId) === pending) activating.current.delete(threadId);
       });
       activating.current.set(threadId, pending);
     }
-    if (pending) {
-      await pending;
-      if (!current()) throw new Error("当前会话已切换");
-    }
+    await pending;
+    if (!current()) throw new Error("当前会话已切换");
     return { client, threadId };
-  }, [applyThreadRuntimeState, dispatch, ensureConnected, threadIdRef, unsubscribeIfIdle]);
+  }, [activeThreadRef, getProjectFolders, applyThreadRuntimeState, dispatch, ensureConnected, threadIdRef, unsubscribeIfIdle]);
 
   const resetSubscriptions = useCallback(() => {
     // Set identity scopes outstanding starts, resumes and detaches to one runtime.

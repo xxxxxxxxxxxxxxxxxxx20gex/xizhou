@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import type { FuzzyFileSearchResult } from "../../generated/app-server/FuzzyFileSearchResult";
 import type { FsReadDirectoryEntry } from "../../generated/app-server/v2/FsReadDirectoryEntry";
 import type { FsChangedNotification } from "../../generated/app-server/v2/FsChangedNotification";
+import type { ProjectFolders } from "./projectWorkspace";
 import type { AppServerClient } from "./appServerClient";
 import { resolveLinkedProjectPath } from "../../shared/projectPath";
 import { formatFileSize, MAX_PREVIEW_BYTES } from "../../shared/filePreview";
@@ -18,6 +19,7 @@ let nextWatchId = 1;
 export function useWorkspaceFiles(
   ensureConnected: EnsureConnected,
   projectCwd: string | null,
+  getProjectFolders?: ProjectFolders,
 ) {
   const searchFiles = useCallback(async (query: string): Promise<FuzzyFileSearchResult[]> => {
     if (!projectCwd) return [];
@@ -40,11 +42,11 @@ export function useWorkspaceFiles(
     }
     const response = await client.fuzzyFileSearch({
       query: query.trim(),
-      roots: [projectCwd],
+      roots: getProjectFolders?.(projectCwd) ?? [projectCwd],
       cancellationToken: "xizhou-composer-file-search",
     });
     return response.files.slice(0, 12);
-  }, [ensureConnected, projectCwd]);
+  }, [ensureConnected, getProjectFolders, projectCwd]);
 
   const readWorkspaceDirectory = useCallback(async (path: string): Promise<FsReadDirectoryEntry[]> => {
     const client = await ensureConnected();

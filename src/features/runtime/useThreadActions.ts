@@ -3,6 +3,7 @@ import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { ThreadSettingsUpdateParams } from "../../generated/app-server/v2/ThreadSettingsUpdateParams";
 import { errorMessage } from "../../shared/errors";
 import { projectPathKey } from "../../shared/projectPath";
+import { workspaceParams, type ProjectFolders } from "./projectWorkspace";
 import { threadPermissions } from "../approvals/permissionModes";
 import type { AppServerClient } from "./appServerClient";
 import type { AgentSessionAction } from "./sessionState";
@@ -10,6 +11,8 @@ import { isThreadPinned, PINNED_THREAD_SECTION_ID } from "./threadSection";
 import { isMainConversation } from "./threadSource";
 
 interface Props {
+  activeThreadRef: MutableRefObject<Thread | null | undefined>;
+  getProjectFolders?: ProjectFolders;
   onThreadDeleted?: (threadId: string) => void;
   threadIdRef: MutableRefObject<string | null>;
   threadOperationRef: MutableRefObject<symbol | null>;
@@ -30,6 +33,7 @@ interface Props {
 }
 
 export function useThreadActions({
+  activeThreadRef, getProjectFolders,
   onThreadDeleted,
   threadIdRef,
   threadOperationRef,
@@ -229,7 +233,11 @@ export function useThreadActions({
     try {
       const client = await ensureConnected();
       if (!isCurrent(token)) return false;
-      const response = await client.forkThread({ threadId, lastTurnId, ephemeral: false, excludeTurns: true });
+      const source = activeThreadRef.current;
+      const response = await client.forkThread({
+        threadId, lastTurnId, ephemeral: false, excludeTurns: true,
+        ...workspaceParams(source?.id === threadId ? source.cwd : null, getProjectFolders),
+      });
       if (!isCurrent(token)) return false;
       const { thread, history } = await client.hydrateThreadHistory(response.thread, undefined);
       if (!isCurrent(token)) return false;
@@ -247,7 +255,8 @@ export function useThreadActions({
     } finally {
       finishAction(token);
     }
-  }, [applyThreadRuntimeState, beginAction, dispatch, ensureConnected, finishAction, isCurrent, isThreadRunning, setError, showActiveWith, subscribedThreadIdsRef, threadIdRef, unsubscribeIfIdle]);
+  }, [activeThreadRef, getProjectFolders, applyThreadRuntimeState, beginAction, dispatch, ensureConnected, finishAction, isCurrent,
+    isThreadRunning, setError, showActiveWith, subscribedThreadIdsRef, threadIdRef, unsubscribeIfIdle]);
 
   return {
     threadActionId,

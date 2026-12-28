@@ -25,6 +25,7 @@ import { useAgentCommands } from "./useAgentCommands";
 import { useExtensions } from "../extensions/useExtensions";
 import { canSteerRunningTurn, runningTurnLabel, useRunningTurns } from "./useRunningTurns";
 import { useThreadController } from "./useThreadController";
+import type { ProjectFolders } from "./projectWorkspace";
 import { useWorkspaceFiles } from "./useWorkspaceFiles";
 import { useSideChat } from "./useSideChat";
 import { useExecutionActivity } from "../../plugins/workspaceActivity";
@@ -89,6 +90,7 @@ export function useAgentSession(
   settingsReady = true,
   onCreated?: (threadId: string) => void,
   directory?: ModelDirectory,
+  getProjectFolders?: ProjectFolders,
 ) {
   const clientRef = useRef<AppServerClient | null>(null);
   clientRef.current ??= new AppServerClient();
@@ -171,7 +173,7 @@ export function useAgentSession(
     mainModelId: selection.persisted,
     mainTurns: sessionState.turns,
     olderCursor: sessionState.history?.older,
-    projectCwd,
+    projectCwd, getProjectFolders,
     settings, directory,
     personalization,
     markThreadRunning,
@@ -198,7 +200,7 @@ export function useAgentSession(
     personalization,
     permissionMode,
     approvalReviewer,
-    projectCwd,
+    projectCwd, getProjectFolders, activeThread: sessionState.thread,
     settingsReady,
     dispatch,
     submitting,
@@ -524,7 +526,7 @@ export function useAgentSession(
     : projectCwd;
   const { searchFiles, readWorkspaceDirectory, readWorkspaceFile, pathExists, watchWorkspacePath } = useWorkspaceFiles(
     ensureConnected,
-    activeProjectCwd,
+    activeProjectCwd, getProjectFolders,
   );
   const agentCommands = useAgentCommands(
     ensureConnected,

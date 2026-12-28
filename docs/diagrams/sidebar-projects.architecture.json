@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "栖舟 · 本地项目与会话操作",
+    "title": "栖舟 · 项目来源与会话工作区",
     "locale": "zh-CN",
     "output": "sidebar-projects.html",
     "quality_profile": "showcase"
@@ -26,14 +26,14 @@
     {
       "id": "sidebar",
       "type": "frontend",
-      "label": "侧栏项目",
-      "sublabel": "按来源目录精确分组"
+      "label": "项目目录索引",
+      "sublabel": "按工作目录精确匹配"
     },
     {
       "id": "draft",
       "type": "frontend",
-      "label": "项目草稿",
-      "sublabel": "按主目录独立保留"
+      "label": "项目对话",
+      "sublabel": "新建用主目录，续聊留在原处"
     },
     {
       "id": "hide",
@@ -50,8 +50,8 @@
     {
       "id": "start",
       "type": "external",
-      "label": "新建会话",
-      "sublabel": "在主目录开始任务"
+      "label": "Codex 工作区",
+      "sublabel": "模型可见所有来源路径"
     },
     {
       "id": "keep",
@@ -64,6 +64,24 @@
       "type": "external",
       "label": "逐条归档",
       "sublabel": "失败或停止后保留余项"
+    },
+    {
+      "id": "search",
+      "type": "external",
+      "label": "Codex 文件搜索",
+      "sublabel": "按路径区分同名结果"
+    },
+    {
+      "id": "writes",
+      "type": "external",
+      "label": "工作区写入",
+      "sublabel": "可修改全部来源目录"
+    },
+    {
+      "id": "side",
+      "type": "external",
+      "label": "临时侧聊",
+      "sublabel": "只读且不联网"
     }
   ],
   "connections": [
@@ -84,7 +102,8 @@
       "id": "path-3",
       "from": "sidebar",
       "to": "draft",
-      "label": "新建对话"
+      "label": "新建或续聊",
+      "variant": "emphasis"
     },
     {
       "id": "path-4",
@@ -96,14 +115,14 @@
       "id": "path-5",
       "from": "sidebar",
       "to": "list",
-      "label": "归档会话",
-      "variant": "emphasis"
+      "label": "归档会话"
     },
     {
       "id": "path-6",
       "from": "draft",
       "to": "start",
-      "label": "首次发送"
+      "label": "执行前同步来源",
+      "variant": "emphasis"
     },
     {
       "id": "path-7",
@@ -117,6 +136,25 @@
       "to": "batch",
       "label": "确认后执行",
       "variant": "emphasis"
+    },
+    {
+      "id": "search-sources",
+      "from": "sidebar",
+      "to": "search",
+      "label": "@ 输入关键词"
+    },
+    {
+      "id": "scope-write",
+      "from": "start",
+      "to": "writes",
+      "label": "选择工作区写入",
+      "variant": "security"
+    },
+    {
+      "id": "scope-side",
+      "from": "start",
+      "to": "side",
+      "label": "打开侧聊"
     }
   ],
   "cards": [
@@ -124,7 +162,7 @@
       "title": "操作边界",
       "dot": "cyan",
       "items": [
-        "切换主目录只改变项目新对话的默认位置。已有会话的目录和权限保持不变。",
+        "切换主目录不移动已有会话。隐藏项目保留来源，移除来源后下次发送同步范围，执行中的回合不变。",
         "归档前确定本批会话，每批最多 100 条。可在归档列表中逐条恢复。"
       ]
     }

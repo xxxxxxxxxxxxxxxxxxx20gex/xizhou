@@ -113,6 +113,7 @@ try {
    const addFolder=page.getByRole("button",{name:"添加文件夹"});
    await addFolder.click();
    assert.equal(await page.locator('.project-source').count(),2);
+   await page.getByText('AI 可见全部来源路径。「工作区写入」允许修改这 2 个文件夹。').waitFor();
    await page.mouse.move(5,10);
    await screenshot(page, `settings-${width}-${theme}.png`);
    await page.keyboard.press('Escape');
@@ -217,6 +218,7 @@ try {
    await page.keyboard.press('e');
    await page.getByRole('button',{name:'移除文件夹 素材'}).click();
    assert.equal(await page.locator('.project-source').count(),1);
+   assert.equal(await page.getByText(/工作区写入/).count(),0);
    assert.equal(await page.locator('.project-primary').textContent(),'主目录');
    await name.fill('');
    await save.click();

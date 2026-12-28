@@ -136,7 +136,7 @@ function App() {
     setSlashMenuDismissed,
     slashSelectedIndex,
     composerRef,
-    currentProjectPath,
+    currentProjectPath, projectFolders,
     mentionQuery,
     slashQuery,
     slashMenuVisible,
@@ -459,7 +459,8 @@ function App() {
                   : composerIntent === "plan" ? "描述需要分析和规划的任务…"
                   : currentProjectPath ? "描述任务，输入 @ 搜索技能、插件或文件，/ 使用命令…" : "正在准备默认项目目录…"} />
               {mentionQuery !== null && <ComposerMentionMenu ref={mentionKey} query={mentionQuery}
-                key={JSON.stringify([session.codexHome, currentProjectPath, session.thread?.id])}
+                key={JSON.stringify([session.codexHome, currentProjectPath, session.thread?.id, projectFolders])}
+                multiRoot={!!projectFolders && projectFolders.length > 1}
                 revision={session.skillsRevision} installBuiltinPlugin={session.installBuiltinPlugin}
                 home={session.codexHome} scope={{ cwd: currentProjectPath, threadId: session.thread?.id }}
                 searchFiles={session.searchFiles} listSkills={session.listSkills} listPackages={session.extensions.listPackages}
@@ -485,6 +486,7 @@ function App() {
                     onOpen={() => { setModelPickerOpen(false); setCommandPanel(null); setSlashMenuDismissed(true); }}
                   />
                   <PermissionModeSelector
+                    folderCount={projectFolders?.length}
                     key={JSON.stringify([session.thread?.id, currentProjectPath, session.codexHome])}
                     loadProfiles={session.listPermissionProfiles}
                     onError={setUiError}

@@ -15,9 +15,9 @@ export interface SavedThreadSummary {
 }
 
 // thread/read doesn't include permissions or usage. Never resume just to paint the toolbar.
-export async function readSavedThreadSummary(threadId: string, log: (message: string) => void) {
+export async function readSavedThreadSummary(threadId: string, log: (message: string) => void, projectFolders?: string[]) {
   try {
-    return await invoke<SavedThreadSummary | null>("read_saved_thread_summary", { threadId });
+    return await invoke<SavedThreadSummary | null>("read_saved_thread_summary", { threadId, ...(projectFolders && { projectFolders }) });
   } catch {
     log("未能读取已保存的会话权限和上下文用量。");
     return null;

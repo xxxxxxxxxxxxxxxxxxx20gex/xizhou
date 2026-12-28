@@ -2,6 +2,7 @@ import { Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, use
 import { File, Folder, Package, Paperclip, ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import type { FuzzyFileSearchResult } from "../../generated/app-server/FuzzyFileSearchResult";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
+import { projectName, projectRelativePath, resolveFileSearchPath } from "../workspaces/workspaceState";
 import { errorMessage } from "../../shared/errors";
 import { classifySkills } from "../commands/skillCatalog";
 import { builtinPlugins, type BuiltinPlugin } from "../extensions/builtinPlugins";
@@ -17,6 +18,7 @@ interface Props {
   query: string;
   home: string;
   scope: Scope;
+  multiRoot?: boolean;
   searchFiles: (query: string) => Promise<FuzzyFileSearchResult[]>;
   listPackages: () => Promise<PersonalPackage[]>;
   listLocalPlugins: ExtensionClient["listLocalPlugins"];
@@ -35,6 +37,7 @@ interface Choice {
   Icon: LucideIcon;
   title: string;
   subtitle: string;
+  fullPath?: string;
   choose: () => void;
   expand?: { label: string; open: () => void };
 }
@@ -209,10 +212,22 @@ export function ComposerMentionMenu(props: Props): ReactElement {
     setExpanded(id);
     setSelection(undefined);
   }, plugin => setInstall({ plugin, busy: false })), [directory, query, onExtension, expanded]);
+  const sources = props.multiRoot && query ? new Set(matches?.results.map(file => file.root)) : null;
+  function fileLocation(file: FuzzyFileSearchResult) {
+    if (!sources) return file.match_type === "directory" ? "目录" : file.file_name === file.path ? "文件" : file.path;
+    const label = projectName(file.root);
+    const duplicate = [...sources].some(root => root !== file.root && projectName(root) === label);
+    const relative = projectRelativePath(file.root, file.path);
+    const parent = relative.slice(0, -file.file_name.length).replace(/[\\/]+$/, "");
+    const source = duplicate ? file.root : label;
+    return parent ? source + " / " + parent : source;
+  }
   const results: Choice[] = expanded ? [] : (matches?.results ?? []).map(file => ({
     rank: query && file.file_name.toLocaleLowerCase() === query.toLocaleLowerCase() ? 0 : 3,
     key: file.root + ":" + file.path, Icon: file.match_type === "directory" ? Folder : File, title: file.file_name,
-    subtitle: file.match_type === "directory" ? "目录" : file.file_name === file.path ? "文件" : file.path, choose: () => onFile(file),
+    subtitle: fileLocation(file),
+    fullPath: sources ? resolveFileSearchPath(file) : undefined,
+    choose: () => onFile(file),
   }));
   const browse = !query && !expanded;
   const items: Choice[] = install ? [
@@ -257,12 +272,12 @@ export function ComposerMentionMenu(props: Props): ReactElement {
   }, [index, query, expanded, items.length]);
 
   return <div ref={list} className="file-mention-menu" role="listbox" id="composer-mentions" aria-label={(expanded && builtinPlugins.byId(expanded)?.reference.label) || "技能、插件与项目文件"}>
-    {items.map(({ key, section, Icon, title, subtitle, choose, expand }, i) => <Fragment key={key}>
+    {items.map(({ key, section, Icon, title, subtitle, fullPath, choose, expand }, i) => <Fragment key={key}>
       {section && <div className="mention-section" role="presentation">{section}</div>}
       <div className="mention-row" role="presentation" onMouseDown={event => event.preventDefault()}
         onMouseMove={() => { if (i !== index) setSelection(key); }}>
         <button type="button" role="option" disabled={install?.busy} id={`mention-option-${i}`} aria-selected={i === index} tabIndex={-1}
-          title={expand ? "引用整组 · " + subtitle : subtitle ? title + " · " + subtitle : title}
+          title={fullPath ?? (expand ? "引用整组 · " + subtitle : subtitle ? title + " · " + subtitle : title)}
           aria-keyshortcuts={key === "attach" ? "Control+U" : undefined} onClick={choose}>
           <Icon aria-hidden="true" />
           <span><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</span>
