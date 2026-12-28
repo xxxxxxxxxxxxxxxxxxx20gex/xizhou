@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import "./ContextMenu.css";
 import { moveMenuFocus } from "./menuNavigation";
@@ -7,6 +7,8 @@ export interface ContextMenuAction {
   label: string;
   icon: ReactNode;
   disabled?: boolean;
+  shortcut?: string;
+  separatorBefore?: boolean;
   run: () => void | Promise<void>;
 }
 
@@ -29,7 +31,10 @@ export function ContextMenu({ x, y, actions, anchor, onClose, onError, label }: 
   useLayoutEffect(() => {
     const menu = ref.current!;
     menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-    const outside = (event: PointerEvent) => { if (!menu.contains(event.target as Node)) onClose(); };
+    const outside = (event: PointerEvent) => {
+      if (anchor.matches('[aria-haspopup="menu"][aria-expanded="true"]') && anchor.contains(event.target as Node)) return;
+      if (!menu.contains(event.target as Node)) onClose();
+    };
     const dismiss = () => onClose();
     document.addEventListener("pointerdown", outside);
     window.addEventListener("resize", dismiss);
@@ -37,7 +42,13 @@ export function ContextMenu({ x, y, actions, anchor, onClose, onError, label }: 
       document.removeEventListener("pointerdown", outside);
       window.removeEventListener("resize", dismiss);
     };
-  }, [x, y, onClose]);
+  }, [x, y, onClose, anchor]);
+
+  async function select(action: ContextMenuAction) {
+    anchor.focus({ preventScroll: true });
+    onClose();
+    try { await action.run(); } catch (error) { onError(error); }
+  }
 
   return createPortal(<div ref={ref} className="explorer-context-menu" role="menu" aria-label={label} style={position} onContextMenu={(event) => event.preventDefault()} onKeyDown={(event) => {
     if (event.key === "Escape" || event.key === "Tab") {
@@ -47,12 +58,21 @@ export function ContextMenu({ x, y, actions, anchor, onClose, onError, label }: 
       onClose();
       return;
     }
-    moveMenuFocus(event, ref.current!);
+    if (moveMenuFocus(event, ref.current!) || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+    const action = actions.find(item => item.shortcut === event.key.toUpperCase() && !item.disabled);
+    if (action) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) void select(action);
+    }
   }}>
-    {actions.map((action) => <button type="button" role="menuitem" key={action.label} disabled={action.disabled} onClick={async () => {
-      anchor.focus();
-      onClose();
-      try { await action.run(); } catch (error) { onError(error); }
-    }}>{action.icon}<span>{action.label}</span></button>)}
+    {actions.map(action => <Fragment key={action.label}>
+      {action.separatorBefore && <div role="separator" />}
+      <button type="button" role="menuitem" disabled={action.disabled} aria-keyshortcuts={action.shortcut}
+        onClick={() => void select(action)}>
+        {action.icon}<span>{action.label}</span>
+        {action.shortcut && <kbd aria-hidden="true">{action.shortcut}</kbd>}
+      </button>
+    </Fragment>)}
   </div>, document.body);
 }

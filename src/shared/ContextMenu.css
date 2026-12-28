@@ -5,3 +5,7 @@
 .explorer-context-menu svg { width: 16px; height: 16px; stroke-width: 1.75; flex: none; color: var(--text-muted); }
 .explorer-context-menu button:hover svg, .explorer-context-menu button:focus-visible svg { color: currentColor; }
 .explorer-context-menu button:disabled { color: var(--text-disabled); background: transparent; cursor: default; }
+.explorer-context-menu:has([role="separator"]) { padding: 5px; background: color-mix(in srgb, var(--surface-panel) 84%, var(--surface-raised)); }
+.explorer-context-menu:has([role="separator"]) button { border-radius: var(--radius-control); padding-inline: 10px; }
+.explorer-context-menu [role="separator"] { height: 1px; margin: var(--space-1) 10px; background: var(--border-default); }
+.explorer-context-menu kbd { margin-left: auto; padding-left: var(--space-4); color: var(--text-muted); font: var(--text-label)/1 var(--font-mono); }

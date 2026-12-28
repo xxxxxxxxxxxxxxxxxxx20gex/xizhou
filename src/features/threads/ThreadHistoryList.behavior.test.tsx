@@ -92,6 +92,27 @@ function props(overrides: Partial<ComponentProps<typeof ThreadHistoryList>> = {}
 }
 
 describe("ThreadHistoryList behavior", () => {
+  it("keeps a batch alive after the last loaded row leaves its mixed-case folder", async () => {
+    let signal: AbortSignal | undefined;
+    let finish!: (result: { done: number; error: string }) => void;
+    const prepareProjectArchive = vi.fn(async (_folders: string[], cancel: AbortSignal) => {
+      signal = cancel;
+      const run = () => new Promise<{ done: number; error: string }>(resolve => { finish = resolve; });
+      return { count: 2, more: false, run };
+    });
+    const values = props({ threads: [{ ...thread("row"), cwd: "D:/Work" }], prepareProjectArchive });
+    const view = render(<ThreadHistoryList {...values} />);
+    fireEvent.contextMenu(screen.getByText("Work").closest("summary")!);
+    fireEvent.click(screen.getByRole("menuitem", { name: "归档会话" }));
+    fireEvent.click(await screen.findByRole("button", { name: "归档会话" }));
+    expect(prepareProjectArchive).toHaveBeenCalledOnce();
+    view.rerender(<ThreadHistoryList {...values} threads={[]} />);
+    expect(signal?.aborted).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "停止" }));
+    await act(async () => finish({ done: 1, error: "" }));
+    expect(signal?.aborted).toBe(true);
+  });
+
   it("keeps the branch order and depth when a project moves into Recent", () => {
     const parent = thread("parent");
     const child = { ...thread("child"), forkedFromId: parent.id };
@@ -161,10 +182,10 @@ describe("ThreadHistoryList behavior", () => {
     const view = render(<ThreadHistoryList {...props({ threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }] })} />);
     const heading = view.container.querySelector('details[aria-label="other"] summary')!;
     fireEvent.contextMenu(heading);
-    fireEvent.click(screen.getByRole("menuitem", { name: "置顶" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "置顶项目" }));
     expect(view.container.querySelector("details")?.getAttribute("aria-label")).toBe("other");
     fireEvent.contextMenu(heading);
-    fireEvent.click(screen.getByRole("menuitem", { name: "取消置顶" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "取消置顶项目" }));
     expect(view.container.querySelector("details")?.getAttribute("aria-label")).toBe("work");
     expect(view.container.querySelector('.history-project-remove')).toBeNull();
   });
@@ -192,7 +213,7 @@ describe("ThreadHistoryList behavior", () => {
     const values = props({ orderScope: "C:/CS", activeThreadId: "a", runningThreadIds: new Set(["a"]), threads: [thread("a"), { ...thread("p"), section: { id: PINNED_THREAD_SECTION_ID } } as Thread] });
     const view = render(<ThreadHistoryList {...values} />);
     fireEvent.contextMenu(view.container.querySelector('details[aria-label="work"] summary')!);
-    fireEvent.click(screen.getByRole("menuitem", { name: "从侧栏移除（保留文件和会话）" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "从侧栏移除" }));
     expect(view.container.querySelectorAll("[data-history-thread]")).toHaveLength(0);
     expect(values.onDelete).not.toHaveBeenCalled();
     expect(values.onArchive).not.toHaveBeenCalled();
@@ -217,7 +238,7 @@ describe("ThreadHistoryList behavior", () => {
     render(<ThreadHistoryList {...props({ threads: [] })} />);
     expect(screen.getByText("new-project")).toBeTruthy();
     fireEvent.contextMenu(document.querySelector('details[aria-label="new-project"] summary')!);
-    fireEvent.click(screen.getByRole("menuitem", { name: "从侧栏移除（保留文件和会话）" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "从侧栏移除" }));
     expect(screen.queryByText("new-project")).toBeNull();
   });
 

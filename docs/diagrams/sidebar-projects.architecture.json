@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "栖舟 · 本地项目与会话操作",
+    "locale": "zh-CN",
+    "output": "sidebar-projects.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "store",
+      "type": "database",
+      "label": "本机项目设置",
+      "sublabel": "保存名称、来源和顺序"
+    },
+    {
+      "id": "history",
+      "type": "external",
+      "label": "Codex 会话",
+      "sublabel": "保留原工作目录"
+    },
+    {
+      "id": "sidebar",
+      "type": "frontend",
+      "label": "侧栏项目",
+      "sublabel": "按来源目录精确分组"
+    },
+    {
+      "id": "draft",
+      "type": "frontend",
+      "label": "项目草稿",
+      "sublabel": "按主目录独立保留"
+    },
+    {
+      "id": "hide",
+      "type": "frontend",
+      "label": "隐藏整个项目",
+      "sublabel": "添加任一来源可恢复"
+    },
+    {
+      "id": "list",
+      "type": "frontend",
+      "label": "归档预览",
+      "sublabel": "按来源分页查询 Codex"
+    },
+    {
+      "id": "start",
+      "type": "external",
+      "label": "新建会话",
+      "sublabel": "在主目录开始任务"
+    },
+    {
+      "id": "keep",
+      "type": "frontend",
+      "label": "保留会话",
+      "sublabel": "置顶、忙碌或已知待发"
+    },
+    {
+      "id": "batch",
+      "type": "external",
+      "label": "逐条归档",
+      "sublabel": "失败或停止后保留余项"
+    }
+  ],
+  "connections": [
+    {
+      "id": "path-1",
+      "from": "store",
+      "to": "sidebar",
+      "label": "来源列表",
+      "variant": "emphasis"
+    },
+    {
+      "id": "path-2",
+      "from": "history",
+      "to": "sidebar",
+      "label": "已加载记录"
+    },
+    {
+      "id": "path-3",
+      "from": "sidebar",
+      "to": "draft",
+      "label": "新建对话"
+    },
+    {
+      "id": "path-4",
+      "from": "sidebar",
+      "to": "hide",
+      "label": "移除项目"
+    },
+    {
+      "id": "path-5",
+      "from": "sidebar",
+      "to": "list",
+      "label": "归档会话",
+      "variant": "emphasis"
+    },
+    {
+      "id": "path-6",
+      "from": "draft",
+      "to": "start",
+      "label": "首次发送"
+    },
+    {
+      "id": "path-7",
+      "from": "list",
+      "to": "keep",
+      "label": "跳过"
+    },
+    {
+      "id": "path-8",
+      "from": "list",
+      "to": "batch",
+      "label": "确认后执行",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "title": "操作边界",
+      "dot": "cyan",
+      "items": [
+        "切换主目录只改变项目新对话的默认位置。已有会话的目录和权限保持不变。",
+        "归档前确定本批会话，每批最多 100 条。可在归档列表中逐条恢复。"
+      ]
+    }
+  ]
+}

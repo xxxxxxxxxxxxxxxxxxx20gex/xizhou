@@ -1,0 +1,98 @@
+.history-project-heading > svg { color: var(--text-muted); }
+.history-project-heading .project-pin { width: 13px; height: 13px; flex-basis: 13px; margin-left: auto; }
+.project-actions {
+  position: absolute;
+  right: var(--space-1);
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast);
+}
+.project-actions .compact-icon-button { border-radius: 50%; }
+.project-actions .compact-icon-button svg { width: var(--icon-size-inline); height: var(--icon-size-inline); stroke-width: 1.75; }
+.project-actions .compact-icon-button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 9%, var(--surface-raised));
+}
+.history-project-heading:is(:hover, :focus-visible, :has(:focus-visible), [data-menu-open]) {
+  padding-right: 66px;
+  & .project-actions { opacity: 1; pointer-events: auto; }
+  & .project-pin { display: none; }
+}
+@media (hover: none) {
+  .history-project-heading:has(.project-actions) { padding-right: 66px; }
+  .project-actions { opacity: 1; pointer-events: auto; }
+}
+
+.project-dialog {
+  width: min(384px, 92vw);
+  padding: var(--space-6);
+  background: var(--surface-panel);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--text-ui);
+  overflow-wrap: anywhere;
+}
+.project-dialog::backdrop { background: var(--scrim); backdrop-filter: blur(var(--scrim-blur)); }
+.project-dialog h2 { font-size: 16px; font-weight: 600; margin: 0 0 var(--space-5); }
+.project-dialog p { margin: var(--space-2) 0 0; color: var(--text-secondary); line-height: 1.65; }
+.project-dialog p[role="alert"] { color: var(--accent-danger); }
+.project-dialog:has(.project-settings) { width: min(506px, 92vw); padding: var(--space-5); }
+.project-settings header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); }
+.project-settings header h2 { font-size: var(--text-page-title); margin: 0; }
+.project-settings svg { width: 16px; height: 16px; flex-shrink: 0; stroke-width: 1.7; color: var(--text-muted); }
+.project-settings .compact-icon-button { border-radius: 50%; }
+.project-settings .compact-icon-button svg { width: 14px; height: 14px; }
+.project-name, .project-sources {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--surface-input) 35%, var(--surface-panel));
+}
+.project-name { display: flex; align-items: center; height: 42px; }
+.project-name:focus-within { border-color: var(--border-strong); }
+.project-name > svg { margin-inline: var(--space-3); }
+.project-name input {
+  flex: 1; min-width: 0; height: 100%; padding-inline: var(--space-3); color: var(--text-primary);
+  font: 400 var(--text-title)/1.4 var(--font-ui); background: transparent;
+  border: 0; border-left: 1px solid var(--border-default); border-radius: 0;
+}
+.project-name input:focus-visible { outline: none; }
+.project-settings h3 { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-ui); font-weight: 600; }
+.project-sources { overflow: hidden; }
+.project-source-list { max-height: min(276px, 38vh); overflow-y: auto; overscroll-behavior: contain; }
+.project-source, .project-add-source, .project-open {
+  display: flex; align-items: center; gap: var(--space-2); min-height: 46px;
+}
+.project-source { gap: var(--space-1); padding-right: 9px; }
+.project-sources button:not(.compact-icon-button) {
+  background: transparent; color: var(--text-secondary); cursor: pointer;
+  font: inherit; border: 0; text-align: left;
+}
+.project-sources .project-add-source, .project-sources .project-open { padding: 0 var(--space-3); width: 100%; }
+.project-open { flex: 1; min-width: 0; }
+.project-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+.project-sources button.project-add-source, .project-source + .project-source { border-top: 1px solid var(--border-subtle); }
+.project-source:hover, .project-sources .project-add-source:hover { background: var(--surface-raised); }
+.project-sources button:focus-visible { outline-offset: -3px; }
+.project-primary, .project-sources button.project-promote {
+  font: 500 var(--text-label)/1.5 var(--font-ui); padding: 3px 9px; border-radius: var(--radius-control); color: var(--text-muted);
+}
+.project-primary { border: 1px solid var(--border-default); }
+.project-sources button.project-promote:hover { background: var(--surface-panel); color: var(--text-primary); }
+@media (hover: hover) {
+  .project-source:not(:hover, :focus-within) :is(.project-promote, .project-copy) { opacity: 0; }
+}
+.project-dialog footer { display: flex; gap: var(--space-2); justify-content: flex-end; margin-top: var(--space-6); }
+.project-dialog footer button {
+  min-height: var(--control-height); padding: 0 var(--space-4); border-radius: var(--radius-control);
+  border: 0; font-size: var(--text-ui); cursor: pointer;
+}
+.project-dialog .project-remove { margin-right: auto; color: var(--accent-danger); background: color-mix(in srgb, currentColor 10%, transparent); }
+.project-dialog .project-remove:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.project-dialog .project-cancel { background: transparent; color: var(--text-secondary); }
+.project-dialog .project-cancel:hover { background: var(--surface-raised); color: var(--text-primary); }
+.project-dialog .primary-button { background: var(--surface-action); color: var(--text-on-action); }
+.project-dialog .primary-button:hover { background: color-mix(in srgb, var(--surface-action) 90%, var(--text-primary)); }

@@ -7,6 +7,31 @@ import { useSidebarProjects } from "./useSidebarProjects";
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.resetAllMocks(); });
 
+it("retains the pin and order on a primary change and restores every folder from a secondary path", () => {
+  const { result, unmount } = renderHook(() => useSidebarProjects("home"));
+  act(() => {
+    result.current.move("D:/main", "D:/other", false, ["D:/other", "D:/main"]);
+    result.current.togglePin("D:/main");
+    result.current.configure("D:/main", "发布", ["E:/notes", "D:/main"]);
+  });
+  expect(result.current.order).toEqual(["e:/notes", "d:/other"]);
+  expect(result.current.pinned).toEqual(["e:/notes"]);
+  expect(result.current.byFolder.get("d:/main")?.name).toBe("发布");
+  act(() => result.current.remove("E:/notes"));
+  expect(result.current.removed).toEqual(["e:/notes", "d:/main"]);
+  unmount();
+  const next = renderHook(() => useSidebarProjects("home"));
+  act(() => { expect(next.result.current.enroll("D:/MAIN")).toBe(true); });
+  expect(next.result.current.added).toEqual(["e:/notes"]);
+  expect(next.result.current.removed).toEqual([]);
+  act(() => { expect(next.result.current.configure("D:/other", "", ["D:/other", "d:/Main"])).toBe(false); });
+  expect(next.result.current.error).toContain("发布");
+  act(() => { next.result.current.configure("E:/notes", "", ["D:/main"]); });
+  expect(next.result.current.byFolder.size).toBe(0);
+  expect(next.result.current.pinned).toEqual(["d:/main"]);
+  expect(next.result.current.error).toBe("");
+});
+
 it("persists pins without altering manual order and rejects cross-pin moves", () => {
   const { result, unmount } = renderHook(() => useSidebarProjects("pins"));
   act(() => result.current.move("d:/b", "d:/a", false, ["d:/a", "d:/b"]));

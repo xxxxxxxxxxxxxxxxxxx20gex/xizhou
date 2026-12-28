@@ -3,21 +3,33 @@ import { isMainConversation } from "../runtime/threadSource";
 import { projectPath, projectPathKey } from "../../shared/projectPath";
 import { isThreadPinned } from "../runtime/threadSection";
 import { orderThreadsByBranch } from "./threadPresentation";
+import type { LocalProject } from "./useSidebarProjects";
+
+export type ProjectIndex = ReadonlyMap<string, LocalProject>;
+
+export function primaryKey(cwd: string, byFolder?: ProjectIndex) {
+  const path = projectPathKey(cwd);
+  const project = byFolder?.get(path);
+  return project ? projectPathKey(project.folders[0]) : path;
+}
 
 export function visibleMainThread(thread: Thread, hidden: readonly string[]) {
   return isMainConversation(thread) && !hidden.includes(projectPathKey(thread.cwd));
 }
 
-export function historyGroupKey(thread: Thread, defaultRoots?: ReadonlySet<string>) {
+export function historyGroupKey(thread: Thread, defaultRoots?: ReadonlySet<string>, byFolder?: ProjectIndex) {
   if (isThreadPinned(thread)) return "pinned";
-  return projectGroupKey(thread.cwd, defaultRoots);
+  return projectGroupKey(thread.cwd, defaultRoots, byFolder);
 }
 
-function projectGroupKey(cwd: string, defaultRoots?: ReadonlySet<string>) {
+export function isDailyFolder(cwd: string, defaultRoots?: ReadonlySet<string>) {
   const path = projectPathKey(cwd);
-  const parent = path.slice(0, path.lastIndexOf("/"));
-  if (defaultRoots?.has(parent) && /\/\d{4}-\d{2}-\d{2}$/.test(path)) return "ordinary";
-  return `project:${path}`;
+  return defaultRoots?.has(path.slice(0, path.lastIndexOf("/"))) && /\/\d{4}-\d{2}-\d{2}$/.test(path);
+}
+
+function projectGroupKey(cwd: string, defaultRoots?: ReadonlySet<string>, byFolder?: ProjectIndex) {
+  if (isDailyFolder(cwd, defaultRoots)) return "ordinary";
+  return `project:${primaryKey(cwd, byFolder)}`;
 }
 
 type ProjectGroup = { path: string; label: string; threads: Thread[] };
@@ -25,13 +37,16 @@ type ProjectGroup = { path: string; label: string; threads: Thread[] };
 export function historyGroups(
   ordered: Thread[], visible: Thread[], defaultRoots?: ReadonlySet<string>,
   added: string[] = [], projectOrder: string[] = [], pinnedProjects: string[] = [],
+  byFolder?: ProjectIndex,
 ) {
   const projects = new Map<string, ProjectGroup>();
   function register(path: string) {
-    const key = projectGroupKey(path, defaultRoots);
+    const key = projectGroupKey(path, defaultRoots, byFolder);
     if (key !== "ordinary" && !projects.has(key)) {
-      const normalized = projectPath(path);
-      projects.set(key, { path: normalized, label: normalized.split("/").pop() || normalized, threads: [] });
+      const project = byFolder?.get(projectPathKey(path));
+      const normalized = projectPath(project?.folders[0] ?? path);
+      const label = project?.name || normalized.split("/").pop() || normalized;
+      projects.set(key, { path: /^[a-z]:$/i.test(normalized) ? normalized + "/" : normalized, label, threads: [] });
     }
   }
   const unpinned = orderThreadsByBranch(visible).filter(thread => !isThreadPinned(thread));
@@ -41,7 +56,7 @@ export function historyGroups(
   const pinned: Thread[] = [];
   const ordinary: Thread[] = [];
   for (const thread of ordered) {
-    const key = historyGroupKey(thread, defaultRoots);
+    const key = historyGroupKey(thread, defaultRoots, byFolder);
     if (key === "pinned") pinned.push(thread);
     else if (key === "ordinary") ordinary.push(thread);
     else projects.get(key)!.threads.push(thread);

@@ -13,9 +13,10 @@ interface Props {
   positions: ReadonlyMap<string, unknown>;
   openLatest: (threadId: string, options: { markAsRead: boolean }) => Promise<boolean>;
   setMainView: (view: "conversation") => void;
+  onNewProjectChat?: (path: string) => void;
 }
 
-export function WorkspaceHistory({ session, projects, defaultProjectRoots, indicator, positions, openLatest, setMainView }: Props) {
+export function WorkspaceHistory({ session, projects, defaultProjectRoots, indicator, positions, openLatest, setMainView, onNewProjectChat }: Props) {
   const { codexHome, historyReadStates, markThreadRead, openThread, historyWindow: { hasPosition } } = session;
   const activeId = session.thread?.id;
   const open = useCallback(async (threadId: string) => {
@@ -37,6 +38,8 @@ export function WorkspaceHistory({ session, projects, defaultProjectRoots, indic
 
   return <ThreadHistoryList
     projects={projects}
+    onNewProjectChat={onNewProjectChat}
+    prepareProjectArchive={session.prepareProjectArchive}
     orderScope={codexHome}
     defaultProjectRoots={defaultProjectRoots}
     threads={session.history}

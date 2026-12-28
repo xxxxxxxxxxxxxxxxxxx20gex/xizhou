@@ -186,6 +186,8 @@ export function useThreadController(props: Props) {
 
   const hasFollowUp = useCallback((id: string) =>
     isThreadRunning(id) || getQueued(id).some(item => !item.addFailure), [isThreadRunning, getQueued]);
+  const hasPendingWork = useCallback((id: string) =>
+    isThreadRunning(id) || hasActiveGoal(id) || getQueued(id).length > 0, [isThreadRunning, hasActiveGoal, getQueued]);
   const trackGoal = useCallback((id: string, active: boolean) => {
     if (active) {
       if (hasMainThread(id)) updateActiveGoal(id, true);
@@ -260,6 +262,7 @@ export function useThreadController(props: Props) {
     renameThread,
     toggleThreadPin,
     archiveThread,
+    prepareProjectArchive,
     unarchiveThread,
     deleteThread,
     forkThread,
@@ -271,6 +274,7 @@ export function useThreadController(props: Props) {
     subscribedThreadIdsRef,
     ensureConnected,
     isThreadRunning,
+    hasPendingWork,
     setError,
     dispatch,
     applyThreadRuntimeState,
@@ -591,6 +595,7 @@ export function useThreadController(props: Props) {
     renameThread,
     toggleThreadPin,
     archiveThread,
+    prepareProjectArchive,
     unarchiveThread,
     deleteThread,
     forkThread,

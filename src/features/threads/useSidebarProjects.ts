@@ -3,7 +3,16 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { projectPathKey } from "../../shared/projectPath";
 
 const LIMIT = 1_000;
-interface Projects { removed: string[]; added: string[]; order: string[]; pinned: string[] }
+export interface LocalProject { name: string; folders: string[] }
+interface Projects { removed: string[]; added: string[]; order: string[]; pinned: string[]; configured: LocalProject[] }
+
+function indexProjects(configured: LocalProject[]) {
+  const index = new Map<string, LocalProject>();
+  for (const project of configured) {
+    for (const path of project.folders) index.set(projectPathKey(path), project);
+  }
+  return index;
+}
 
 function paths(value: unknown): string[] {
   if (!Array.isArray(value) || value.length > LIMIT || value.some(path => typeof path !== "string" || !path.trim() || path.length > 32768)) throw new Error("invalid project paths");
@@ -15,12 +24,24 @@ function readProjects(scope: string): Projects & { error: string } {
     const saved = localStorage.getItem(`codex-shell.sidebar-projects:${scope}`);
     if (saved !== null) {
       const value = JSON.parse(saved);
-      return { removed: paths(value.removed), added: paths(value.added), order: paths(value.order === undefined ? [] : value.order), pinned: paths(value.pinned === undefined ? [] : value.pinned), error: "" };
+      const configured: LocalProject[] = value.configured === undefined ? [] : value.configured;
+      if (!Array.isArray(configured) || configured.length > LIMIT) throw new Error("invalid projects");
+      const seen = new Set<string>();
+      for (const project of configured) {
+        const keys = paths(project.folders);
+        if (typeof project.name !== "string" || project.name.length > 64 || !keys.length || keys.length !== project.folders.length
+          || keys.some(key => seen.has(key))) throw new Error("invalid local project");
+        keys.forEach(key => seen.add(key));
+      }
+      return {
+        removed: paths(value.removed), added: paths(value.added), order: paths(value.order === undefined ? [] : value.order),
+        pinned: paths(value.pinned === undefined ? [] : value.pinned), configured, error: "",
+      };
     }
     // Preserve the previous display preference until the first successful write.
-    return { removed: paths(JSON.parse(localStorage.getItem(`codex-shell.hidden-projects:${scope}`) ?? "[]")), added: [], order: [], pinned: [], error: "" };
+    return { removed: paths(JSON.parse(localStorage.getItem(`codex-shell.hidden-projects:${scope}`) ?? "[]")), added: [], order: [], pinned: [], configured: [], error: "" };
   } catch {
-    return { removed: [], added: [], order: [], pinned: [], error: "无法读取侧栏项目设置。" };
+    return { removed: [], added: [], order: [], pinned: [], configured: [], error: "无法读取侧栏项目设置。" };
   }
 }
 
@@ -42,11 +63,13 @@ export function useSidebarProjects(home: string) {
   if (state.scope !== scope) setState({ scope, ...readProjects(scope) });
 
   return useMemo(() => {
+    const byFolder = indexProjects(state.configured);
     function save(path: string, remove: boolean) {
-      const project = projectPathKey(path);
       // Read latest persisted membership so an outstanding picker cannot restore stale state.
       const previous = readProjects(scope);
       if (previous.error) { setState(last => ({ ...last, error: previous.error })); return false; }
+      const owner = indexProjects(previous.configured).get(projectPathKey(path));
+      const project = projectPathKey(owner?.folders[0] ?? path);
       const removed = previous.removed.filter(item => item !== project);
       const added = previous.added.filter(item => item !== project);
       (remove ? removed : added).push(project);
@@ -54,19 +77,46 @@ export function useSidebarProjects(home: string) {
     }
 
     function persist(next: Projects, previous: Projects) {
-      if (next.removed.length > LIMIT || next.added.length > LIMIT || next.order.length > LIMIT || next.pinned.length > LIMIT) {
+      if (next.removed.length > LIMIT || next.added.length > LIMIT || next.order.length > LIMIT || next.pinned.length > LIMIT || next.configured.length > LIMIT) {
         setState({ scope, ...previous, error: "项目列表已达上限，无法保存此次更改。" });
         return false;
       }
       try {
-        const { removed, added, order, pinned } = next;
-        localStorage.setItem(`codex-shell.sidebar-projects:${scope}`, JSON.stringify({ removed, added, order, pinned }));
+        const { removed, added, order, pinned, configured } = next;
+        localStorage.setItem(`codex-shell.sidebar-projects:${scope}`, JSON.stringify({ removed, added, order, pinned, configured }));
         setState({ scope, ...next, error: "" });
         return true;
       } catch {
         setState({ scope, ...previous, error: "无法保存项目列表，请检查本地存储空间或权限。" });
         return false;
       }
+    }
+
+    function configure(path: string, name: string, folders: string[]) {
+      const previous = readProjects(scope);
+      if (previous.error) { setState(last => ({ ...last, error: previous.error })); return false; }
+      const original = projectPathKey(path);
+      const sources = new Set(folders.map(projectPathKey));
+      const primary = projectPathKey(folders[0]);
+      const configured = previous.configured.filter(item => projectPathKey(item.folders[0]) !== original);
+      const conflict = configured.find(item => item.folders.some(folder => sources.has(projectPathKey(folder))));
+      if (conflict) {
+        setState({ scope, ...previous, error: `文件夹已属于「${conflict.name || conflict.folders[0]}」。` });
+        return false;
+      }
+      if (folders.length > LIMIT) {
+        setState({ scope, ...previous, error: "来源文件夹已达上限。" });
+        return false;
+      }
+      if (folders.length > 1 || name.trim()) configured.push({ name: name.trim(), folders });
+      // Moving the primary folder keeps this project's pin and position.
+      const rekey = (keys: string[]) => keys.filter(key => !sources.has(key) || key === original)
+        .map(key => key === original ? primary : key);
+      const separate = (key: string) => key !== original && !sources.has(key);
+      return persist({
+        configured, removed: previous.removed.filter(separate), added: [...previous.added.filter(separate), primary],
+        pinned: rekey(previous.pinned), order: rekey(previous.order),
+      }, previous);
     }
 
     function move(source: string, target: string, after: boolean, visible: string[]) {
@@ -107,9 +157,10 @@ export function useSidebarProjects(home: string) {
       return false;
     }
 
+    const removed = state.removed.flatMap(key => byFolder.get(key)?.folders.map(projectPathKey) ?? [key]);
     return {
-      removed: state.removed, added: state.added, order: state.order, pinned: state.pinned,
-      error: state.error, choosing, add, move, togglePin,
+      removed, added: state.added, order: state.order, pinned: state.pinned,
+      error: state.error, choosing, add, move, togglePin, byFolder, configure,
       enroll: (path: string) => save(path, false), remove: (path: string) => save(path, true),
     };
   }, [choosing, scope, state]);

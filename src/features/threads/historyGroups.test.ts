@@ -54,10 +54,23 @@ it("keeps project order independent from manual order and distinguishes duplicat
   expect(groups.map(group => group.threads.map(item => item.id))).toEqual([["c", "a"], ["b"]]);
 });
 
+it("groups exact sources by their primary folder without rewriting working directories", () => {
+  const project = { name: "交付", folders: ["D:/work", "E:/notes"] };
+  const index = new Map([["d:/work", project], ["e:/notes", project]]);
+  const rows = [thread("1", "e:/NOTES"), thread("2", "D:/work"), thread("3", "E:/notes/sub")];
+  const groups = historyGroups(rows, rows, undefined, ["d:/work"], [], [], index);
+  expect(groups.folders).toEqual([
+    { label: "交付", path: "D:/work", threads: rows.slice(0, 2) },
+    { label: "sub", path: "E:/notes/sub", threads: [rows[2]] },
+  ]);
+  expect(groups.folders[0].threads[0].cwd).toBe("e:/NOTES");
+});
+
 it("keeps pinned sessions out of recent activity and handles root directories", () => {
   const a = thread("a", "C:/"), b = { ...thread("b", "D:/app"), section: { id: PINNED_THREAD_SECTION_ID } } as Thread;
   const groups = historyGroups([b, a], [a, b]);
   expect(groups.folders.map(group => group.label)).toEqual(["C:"]);
+  expect(groups.folders[0].path).toBe("C:/");
   expect(groups.pinned).toEqual([b]);
   expect(groups.recent).toEqual([a]);
   expect(historyGroups([], [])).toMatchObject({ folders: [], recent: [], pinned: [] });

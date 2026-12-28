@@ -16,6 +16,7 @@ import { composerSubmitAction } from "../composer/SendModeControl";
 import { useComposerSubmission } from "../composer/useComposerSubmission";
 import { useDropPaths } from "../../shared/useDropPaths";
 import { useComposerDraft } from "../composer/useComposerDraft";
+import { projectPathKey } from "../../shared/projectPath";
 import { useResizablePanels } from "../layout/useResizablePanels";
 import { replaceChannel } from "../models/channels";
 import { createModelDirectory } from "../models/modelDirectory";
@@ -79,7 +80,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const session = useAgentSession(directory.defaultModel, draftMode, draftReviewer, newThreadCwd, personalization, settingsReady,
     id => { setCreatedId(id); setPendingProjectPath(null); }, directory);
   const conversation = session.conversation;
-  const composer = useComposerDraft(session.codexHome, session.thread?.id ?? "", createdId);
+  const composer = useComposerDraft(session.codexHome, session.thread?.id ?? "", createdId,
+    pendingProjectPath ? projectPathKey(pendingProjectPath) : "");
   const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills } = composer;
   const listModels = session.listModels;
   const loadModels = directory.choices;
@@ -257,20 +259,22 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       || (mentionQuery !== null && target.closest(".composer-input"))),
   });
 
-  function startNewTask() {
-    if (!session.thread) {
+  const resetSession = session.startNewTask;
+  const startNewTask = useCallback((project?: string) => {
+    if (!project && !activeThreadId && !pendingProjectPath) {
       setDraft(""); setMentions([]); setSkills([]); setImages([]);
       setComposerIntent("default");
-      setPendingProjectPath(null);
     }
+    setPendingProjectPath(project ?? null);
     setCommandPanel(null);
     setSlashMenuDismissed(false);
     setCommandNotice("");
     setWorkspaceExplorerInitialFile(null);
-    if ("__TAURI_INTERNALS__" in window) void loadProjectDirectory();
-    session.startNewTask();
+    if (!project && "__TAURI_INTERNALS__" in window) void loadProjectDirectory();
+    resetSession();
     reportActivity("newConversation");
-  }
+  }, [activeThreadId, pendingProjectPath, resetSession, loadProjectDirectory, setDraft, setMentions,
+    setSkills, setImages, setComposerIntent, setCommandPanel, setCommandNotice]);
 
   function changePermissionMode(next: PermissionMode) {
     if (next === permissionMode) return;
@@ -291,7 +295,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       if (!sidebarProjects.enroll(path)) return;
     }
     setWorkspaceExplorerInitialFile(null);
-    setMentions([]);
+    composer.retarget(path ? projectPathKey(path) : "");
     setPendingProjectPath(path);
   }
 

@@ -110,6 +110,52 @@ it("refreshes the date for a new chat without letting a late read undo a directo
   expect(result.current.currentProjectPath).toBe("D:/work/2026-12-16");
 });
 
+it("switches project drafts independently and adopts only the created project's draft", () => {
+  session.thread = null;
+  const { result, rerender } = renderHook(useAppController);
+  act(() => result.current.setDraft("普通草稿"));
+  act(() => result.current.startNewTask("D:/A"));
+  expect(result.current.draft).toBe("");
+  expect(result.current.currentProjectPath).toBe("D:/A");
+  act(() => result.current.setDraft("A"));
+  act(() => result.current.startNewTask("D:/B"));
+  expect(result.current.draft).toBe("");
+  act(() => result.current.setDraft("B"));
+  act(() => result.current.startNewTask("d:/a"));
+  expect(result.current.draft).toBe("A");
+  act(() => {
+    session.thread = { id: "created-a", cwd: "D:/A" };
+    session.onThreadCreated!("created-a");
+  });
+  expect(result.current.draft).toBe("A");
+  session.thread = null;
+  rerender();
+  expect(result.current.draft).toBe("普通草稿");
+  act(() => result.current.startNewTask("D:/A"));
+  expect(result.current.draft).toBe("");
+  act(() => result.current.startNewTask("D:/B"));
+  expect(result.current.draft).toBe("B");
+});
+
+it("moves a draft when selecting a folder, clears old file references and preserves an occupied destination", () => {
+  session.thread = null;
+  const { result } = renderHook(useAppController);
+  act(() => {
+    result.current.setDraft("未发");
+    result.current.setMentions([{ path: "C:/old/report.txt", name: "report.txt" }]);
+  });
+  act(() => result.current.changeProject("D:/A"));
+  expect(result.current.draft).toBe("未发");
+  expect(result.current.mentions).toEqual([]);
+  act(() => result.current.startNewTask());
+  expect(result.current.draft).toBe("");
+  act(() => result.current.setDraft("第二条"));
+  act(() => result.current.changeProject("D:/A"));
+  expect(result.current.draft).toBe("未发");
+  act(() => result.current.startNewTask());
+  expect(result.current.draft).toBe("第二条");
+});
+
 it("immediately enrolls a homepage selection and restores a previously removed project", () => {
   session.thread = null;
   localStorage.setItem("codex-shell.sidebar-projects:c:/cs", JSON.stringify({ removed: ["d:/okr"], added: [] }));

@@ -2,10 +2,12 @@ import { useCallback, useState, type Dispatch, type MutableRefObject, type SetSt
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { ThreadSettingsUpdateParams } from "../../generated/app-server/v2/ThreadSettingsUpdateParams";
 import { errorMessage } from "../../shared/errors";
+import { projectPathKey } from "../../shared/projectPath";
 import { threadPermissions } from "../approvals/permissionModes";
 import type { AppServerClient } from "./appServerClient";
 import type { AgentSessionAction } from "./sessionState";
 import { isThreadPinned, PINNED_THREAD_SECTION_ID } from "./threadSection";
+import { isMainConversation } from "./threadSource";
 
 interface Props {
   onThreadDeleted?: (threadId: string) => void;
@@ -15,6 +17,7 @@ interface Props {
   ensureConnected: () => Promise<AppServerClient>;
   ensureActiveThread: () => Promise<{ client: AppServerClient; threadId: string }>;
   isThreadRunning: (threadId: string) => boolean;
+  hasPendingWork: (threadId: string) => boolean;
   setError: Dispatch<SetStateAction<string>>;
   dispatch: Dispatch<AgentSessionAction>;
   applyThreadRuntimeState: (thread: Thread) => void;
@@ -34,6 +37,7 @@ export function useThreadActions({
   ensureConnected,
   ensureActiveThread,
   isThreadRunning,
+  hasPendingWork,
   setError,
   dispatch,
   applyThreadRuntimeState,
@@ -129,6 +133,7 @@ export function useThreadActions({
     threadId: string,
     remove: (client: AppServerClient, threadId: string) => Promise<unknown>,
     onRemoved?: (id: string) => void,
+    onFailure: (message: string) => void = setError,
   ) => {
     if (isThreadRunning(threadId)) return false;
     const token = beginAction(threadId);
@@ -145,7 +150,7 @@ export function useThreadActions({
       removeFromHistory(threadId);
       return true;
     } catch (removeError) {
-      if (isCurrent(token)) setError(errorMessage(removeError));
+      if (isCurrent(token)) onFailure(errorMessage(removeError));
       return false;
     } finally {
       finishAction(token);
@@ -153,9 +158,44 @@ export function useThreadActions({
   }, [beginAction, clearActiveThread, clearQueuedThread, ensureConnected, finishAction, isCurrent, isThreadRunning, removeFromHistory, setError, threadIdRef]);
 
   const archiveThread = useCallback(
-    (threadId: string) => removeThreadFromServer(threadId, (client, id) => client.archiveThread({ threadId: id })),
+    (threadId: string, onFailure?: (message: string) => void) =>
+      removeThreadFromServer(threadId, (client, id) => client.archiveThread({ threadId: id }), undefined, onFailure),
     [removeThreadFromServer],
   );
+
+  // Snapshot IDs before moving any rows. Archiving while paging invalidates the list cursor.
+  const prepareProjectArchive = useCallback(async (cwd: string[], signal: AbortSignal) => {
+    const client = await ensureConnected();
+    const sources = new Set(cwd.map(projectPathKey));
+    const ids = new Set<string>();
+    let cursor: string | null = null;
+    for (let page = 0; page < 10; page++) {
+      signal.throwIfAborted();
+      const result = await client.listThreads({ cwd, archived: false, cursor, limit: 100 });
+      for (const thread of result.data) {
+        if (sources.has(projectPathKey(thread.cwd)) && isMainConversation(thread) && !isThreadPinned(thread)
+          && thread.status.type !== "active" && !hasPendingWork(thread.id)) ids.add(thread.id);
+      }
+      cursor = result.nextCursor;
+      if (!cursor || ids.size >= 100) break;
+    }
+    const batch = [...ids].slice(0, 100);
+    return {
+      count: batch.length,
+      more: !!cursor || ids.size > batch.length,
+      async run(progress: (count: number) => void) {
+        let done = 0;
+        let error = "";
+        for (const id of batch) {
+          if (signal.aborted) break;
+          if (hasPendingWork(id)) continue;
+          if (!await archiveThread(id, message => { error = message; })) break;
+          progress(++done);
+        }
+        return { done, error };
+      },
+    };
+  }, [archiveThread, ensureConnected, hasPendingWork]);
 
   const unarchiveThread = useCallback(async (threadId: string) => {
     const token = beginAction(threadId);
@@ -216,6 +256,7 @@ export function useThreadActions({
     renameThread,
     toggleThreadPin,
     archiveThread,
+    prepareProjectArchive,
     unarchiveThread,
     deleteThread,
     forkThread,

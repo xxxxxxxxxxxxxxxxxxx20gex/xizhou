@@ -8,7 +8,7 @@ import {
   Boxes,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { PermissionModeSelector } from "./features/approvals/PermissionModeSelector";
 import { AttachmentGallery, AttachmentPreviewDialog } from "./features/attachments/AttachmentGallery";
 import { ImageAnnotationContext } from "./features/attachments/ImageAnnotationContext";
@@ -250,21 +250,21 @@ function App() {
   }
 
   const [conversationImage, setConversationImage] = useState<string | null>(null);
-  function openPage(id: MainView) {
+  const openPage = useCallback((id: MainView) => {
     setMainView(id);
     setSideChatMaximized(false);
     setCommandPanel(null);
     setModelPickerOpen(false);
-  }
+  }, [setCommandPanel, setModelPickerOpen]);
 
   const switchingThread = session.openingThreadId !== null;
   const needsModelSetup = !session.thread && !session.modelPending && !!session.modelNotice && !directory.hasAvailable;
   const threadBusy = session.submitting || session.threadActionId !== null;
-  function newConversation(keepUnsent = false) {
+  const newConversation = useCallback((project?: string, keepUnsent = false) => {
     openPage("conversation");
-    if (!keepUnsent || session.thread || !(draft || mentions.length || images.length || skills.length)) startNewTask();
+    if (!keepUnsent) startNewTask(project);
     requestAnimationFrame(() => composerInputRef.current?.focus());
-  }
+  }, [openPage, startNewTask, composerInputRef]);
 
   const handleShortcut = useEffectEvent((event: globalThis.KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey)) return;
@@ -275,7 +275,7 @@ function App() {
     } else if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && key === "n") {
       event.preventDefault();
       if (event.repeat || switchingThread || threadBusy || document.querySelector('dialog[open], [aria-modal="true"]')) return;
-      newConversation(true);
+      newConversation(undefined, !session.thread && !!(draft || mentions.length || images.length || skills.length));
     }
   });
   useEffect(() => {
@@ -333,6 +333,7 @@ function App() {
             </button>)}
           </nav>
           <WorkspaceHistory key={session.codexHome} session={session} projects={sidebarProjects}
+            onNewProjectChat={newConversation}
             defaultProjectRoots={defaultProjectDirectory?.rootPaths} indicator={indicator}
             positions={positions} openLatest={returnToTask} setMainView={setMainView} />
           <SidebarFooter updates={updateNotice} openPreferences={openPreferences} />

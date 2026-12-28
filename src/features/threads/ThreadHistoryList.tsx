@@ -5,10 +5,11 @@ import {
   Copy,
   ChevronRight,
   Plus,
+  Ellipsis,
+  SquarePen,
   FilePenLine,
   Mail,
   MailOpen,
-  X,
   FolderPlus,
   Folder,
   FolderOpen,
@@ -23,13 +24,15 @@ import { CompactIconButton } from "../../shared/CompactIconButton";
 import { ContextMenu, type ContextMenuAction } from "../../shared/ContextMenu";
 import { writeClipboardText } from "../../shared/clipboard";
 import { SessionActionConfirmDialog } from "./SessionActionConfirmDialog";
+import { ProjectMenu, type ProjectSelection } from "./ProjectMenu";
+import type { AgentSession } from "../runtime/useAgentSession";
 import { ThreadIndicator, type Indicator } from "./ThreadIndicator";
 import { HistorySearch, type SearchProps } from "./HistorySearch";
 import { useHistoryOrder } from "./useHistoryOrder";
 import { useHistoryDrag } from "./useHistoryDrag";
 import { projectPathKey } from "../../shared/projectPath";
 import { isThreadPinned } from "../runtime/threadSection";
-import { historyGroupKey, historyGroups } from "./historyGroups";
+import { historyGroupKey, historyGroups, primaryKey } from "./historyGroups";
 import type { useSidebarProjects } from "./useSidebarProjects";
 import {
   threadReference,
@@ -43,6 +46,8 @@ interface Props {
   search?: SearchProps["api"];
   onSearchOpen?: SearchProps["onOpen"];
   projects: ReturnType<typeof useSidebarProjects>;
+  onNewProjectChat?: (path: string) => void;
+  prepareProjectArchive?: AgentSession["prepareProjectArchive"];
   orderScope?: string;
   defaultProjectRoots?: readonly string[];
   threads: Thread[];
@@ -135,14 +140,14 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
   const projects = props.projects;
   const viewToggle = useRef<HTMLButtonElement>(null);
   const defaultRoots = useMemo(() => new Set(props.defaultProjectRoots?.map(projectPathKey)), [props.defaultProjectRoots]);
-  const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived, defaultRoots);
+  const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived, defaultRoots, projects.byFolder);
   const { folders: projectGroups, pinned, ordinary, ordinaryIds, recent, visibleThreads, dragItems } = useMemo(() => {
     const hidden = new Set(projects.removed);
     const visible = (thread: Thread) => !hidden.has(projectPathKey(thread.cwd));
     const visibleThreads = props.threads.filter(visible);
     const groups = historyGroups(order.ordered.filter(visible), visibleThreads, defaultRoots,
-      props.archived ? [] : projects.added, projects.order, projects.pinned);
-    const dragItems = visibleThreads.map(thread => ({ id: thread.id, group: historyGroupKey(thread, defaultRoots) }));
+      props.archived ? [] : projects.added, projects.order, projects.pinned, projects.byFolder);
+    const dragItems = visibleThreads.map(thread => ({ id: thread.id, group: historyGroupKey(thread, defaultRoots, projects.byFolder) }));
     return { ...groups, visibleThreads, dragItems };
   }, [defaultRoots, order.ordered, projects, props.archived, props.threads]);
   const isPinnedProject = (path: string) => projects.pinned.includes(projectPathKey(path));
@@ -150,15 +155,16 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
   const canReorder = !props.archived && !props.disabled && !switching && !props.loading && !props.actionThreadId;
   const dragScope = `${props.orderScope ?? "default"}:${props.archived}:${JSON.stringify(props.defaultProjectRoots)}`;
   const disclosure = useProjectDisclosure(dragScope, projectGroups, props);
-  const visibleRecent = disclosure.expanded ? recent.filter(thread => !disclosure.open.get(projectPathKey(thread.cwd))) : recent;
+  const visibleRecent = disclosure.expanded ? recent.filter(thread => !disclosure.open.get(primaryKey(thread.cwd, projects.byFolder))) : recent;
   const drag = useHistoryDrag(dragItems, canReorder, order.move, "data-history-thread", dragScope);
   function moveProject(source: string, target: string, after: boolean) {
     if (!canReorder) return;
     projects.move(source, target, after, projectGroups.map(group => projectPathKey(group.path)));
   }
   const projectDrag = useHistoryDrag(projectGroups.map(group => ({ id: projectPathKey(group.path), group: isPinnedProject(group.path) ? "pinned-projects" : "projects" })), canReorder, moveProject, "data-history-project", dragScope);
-  const [projectMenu, setProjectMenu] = useState<{ path: string; scope: string; x: number; y: number; anchor: HTMLElement } | null>(null);
-  if (projectMenu && (projectMenu.scope !== dragScope || !projectGroups.some(group => group.path === projectMenu.path))) setProjectMenu(null);
+  const [projectMenu, setProjectMenu] = useState<ProjectSelection | null>(null);
+  const menuKey = projectMenu ? projectPathKey(projectMenu.path) : "";
+  if (projectMenu && (projectMenu.scope !== dragScope || !disclosure.open.has(menuKey))) setProjectMenu(null);
   const closeProjectMenu = useCallback(() => setProjectMenu(null), []);
   const [copyFeedback, setCopyFeedback] = useState<{ threadId: string; label: string } | null>(null);
   const [menu, setMenu] = useState<ThreadMenuState | null>(null);
@@ -232,7 +238,23 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
   const menuThread = menu ? visibleThreads.find((thread) => thread.id === menu.threadId) : undefined;
 
   function removeProject(path: string) {
-    if (projects.remove(path)) viewToggle.current?.focus();
+    if (projects.remove(path)) {
+      if (projectMenu?.dialog) requestAnimationFrame(() => viewToggle.current?.focus());
+      else viewToggle.current?.focus();
+    }
+  }
+
+  function openProjectMenu(event: MouseEvent<HTMLElement>, group: { path: string; label: string }, fromButton = false) {
+    event.preventDefault();
+    event.stopPropagation();
+    setMenu(null);
+    const anchor = event.currentTarget;
+    if (fromButton && projectMenu?.anchor === anchor) return closeProjectMenu();
+    const rect = anchor.getBoundingClientRect();
+    const atPointer = !fromButton && (event.clientX !== 0 || event.clientY !== 0);
+    setProjectMenu({ path: group.path, label: group.label, scope: dragScope, anchor,
+      x: atPointer ? event.clientX : fromButton ? rect.left : rect.right - 64,
+      y: atPointer ? event.clientY : rect.bottom + 2 });
   }
 
   function renderThreads(threads: Thread[], inRecent = false) {
@@ -333,16 +355,12 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
           {disclosure.expanded && projectGroups.map(group => {
             const key = projectPathKey(group.path);
             const open = disclosure.open.get(key);
+            const menuOpen = key === menuKey;
             return <details key={key} className="history-project project" aria-label={group.label} data-history-project={key}
               open={open} onToggle={event => disclosure.toggle(key, event.currentTarget.open)}>
               <summary className="history-project-heading" title={canReorder ? `${group.path}\n拖动调整项目顺序，或按 Alt+↑ / Alt+↓` : group.path}
-                onContextMenu={event => {
-                  event.preventDefault();
-                  setMenu(null);
-                  const bounds = event.currentTarget.getBoundingClientRect();
-                  const keyboard = event.clientX === 0 && event.clientY === 0;
-                  setProjectMenu({ path: group.path, scope: dragScope, x: keyboard ? bounds.left : event.clientX, y: keyboard ? bounds.bottom : event.clientY, anchor: event.currentTarget });
-                }}
+                onContextMenu={event => openProjectMenu(event, group)}
+                data-menu-open={menuOpen || undefined}
                 aria-keyshortcuts={canReorder ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
                 onPointerDown={event => {
                   projectDrag.pointerDown(event, key);
@@ -363,9 +381,18 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
               >
                 <Folder className="history-folder-closed" aria-hidden="true" />
                 <FolderOpen className="history-folder-open" aria-hidden="true" />
-                <span>{group.label}</span>
+                <span className="history-project-name">{group.label}</span>
                 {projectDrag.target?.id === key && <span aria-hidden="true" className={`project-drop-marker ${projectDrag.target.after ? "after" : "before"}`} />}
-                {isPinnedProject(group.path) && <Pin aria-label="已置顶项目" />}
+                {isPinnedProject(group.path) && <Pin className="project-pin" aria-label="已置顶项目" />}
+                <span className="project-actions" onPointerDown={event => event.stopPropagation()}
+                  onClick={event => { event.stopPropagation(); event.preventDefault(); }}>
+                  <CompactIconButton label={`${group.label} 的更多操作`} title="更多操作" icon={<Ellipsis />}
+                    aria-haspopup="menu" aria-expanded={menuOpen && !projectMenu?.dialog}
+                    onClick={event => openProjectMenu(event, group, true)} />
+                  {props.onNewProjectChat && <CompactIconButton label={`在 ${group.label} 中新建对话`} title="新建对话"
+                    icon={<SquarePen />} {...threadButtonState(switching, props.disabled)}
+                    onClick={() => props.onNewProjectChat?.(group.path)} />}
+                </span>
               </summary>
               {open && (group.threads.length ? renderThreads(group.threads) : <p className="sidebar-empty">暂无会话</p>)}
             </details>;
@@ -378,10 +405,9 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
         {props.hasMore && <button className="load-more" disabled={props.loading} onClick={props.onLoadMore}>{props.loading ? "加载中…" : "加载更多"}</button>}
       </nav>
       {menu && menuThread && <ContextMenu label="会话操作" x={menu.x} y={menu.y} anchor={menu.anchor} actions={menuActions(menuThread)} onClose={closeMenu} onError={() => setCopyFeedback({ threadId: menu.threadId, label: "操作失败" })} />}
-      {projectMenu && projectMenu.scope === dragScope && projectGroups.some(group => group.path === projectMenu.path) && <ContextMenu label="项目操作" x={projectMenu.x} y={projectMenu.y} anchor={projectMenu.anchor} onClose={closeProjectMenu} onError={closeProjectMenu} actions={[
-        { label: isPinnedProject(projectMenu.path) ? "取消置顶" : "置顶", icon: <Pin aria-hidden="true" />, disabled: !canReorder, run: () => projects.togglePin(projectMenu.path) },
-        { label: "从侧栏移除（保留文件和会话）", icon: <X aria-hidden="true" />, run: () => removeProject(projectMenu.path) },
-      ]} />}
+      {projectMenu && <ProjectMenu item={projectMenu} projects={projects} defaultRoots={defaultRoots} canReorder={canReorder}
+        prepareArchive={props.archived ? undefined : props.prepareProjectArchive} busy={switching || props.disabled}
+        onClose={closeProjectMenu} onSelect={setProjectMenu} onRemove={removeProject} />}
       {pendingDelete && (
         <SessionActionConfirmDialog
           thread={pendingDelete}

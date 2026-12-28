@@ -18,12 +18,14 @@ try {
  function ThreadHistoryList(props){
   const projects=useSidebarProjects(props.orderScope??'default');
   const [archived,setArchived]=React.useState(false);
-  return React.createElement(HistoryList,{...props,projects,archived,onShowArchived:setArchived,threads:archived?[]:props.threads});
+  return React.createElement(HistoryList,{...props,projects,archived,onShowArchived:setArchived,threads:archived?[]:props.threads,
+    onNewProjectChat:path=>window.newProject=path,
+    prepareProjectArchive:async path=>({count:1,more:false,run:async()=>{window.archived=path;return {done:1,error:""};}})});
  }
  const threads=[['a','C:/default/2026-12-10'],['b','D:/daily/2026-12-09'],['custom','D:/OKR'],['pin','D:/OKR'],['date','D:/2026-12-10']].map(([id,cwd])=>({id,cwd,name:id,preview:'',path:null,updatedAt:1,section:id==='pin'?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));
  threads.unshift({...threads.find(t=>t.id==='custom'),id:'branch',forkedFromId:'custom'});
  window.calls=[]; const noop=()=>window.calls.push('mutation');
- window.__TAURI_INTERNALS__={invoke:async(command)=>{if(command==='plugin:dialog|open')return 'D:/OKR';throw new Error(command);}};
+ window.__TAURI_INTERNALS__={invoke:async(command,args)=>{if(command==='plugin:dialog|open')return args.options.multiple ? ['D:/delivery/素材','d:/okr'] : 'D:/OKR';throw new Error(command);}};
  ReactDOM.createRoot(document.getElementById('root')).render(React.createElement('aside',{className:'sidebar panel',style:{width:248,height:'100vh'}},React.createElement(ThreadHistoryList,{threads,defaultProjectRoots:['C:/default','D:/daily'],orderScope:'visibility-probe',activeThreadId:'custom',runningThreadIds:new Set(['custom']),loading:false,error:'',disabled:false,actionThreadId:null,hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onLoadMore:noop})));
  </script></body></html>`}));
  for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
@@ -67,13 +69,19 @@ try {
    const projectTitle=await page.locator('[data-history-thread="custom"] .thread-title').boundingBox();
    const branchTitle=await page.locator('[data-history-thread="branch"] .thread-title').boundingBox();
    assert.equal(branchTitle.x-projectTitle.x,12);
-   const folderLabel=await page.locator('details[aria-label="OKR"] summary > span').boundingBox();
+   const folderLabel=await page.locator('details[aria-label="OKR"] .history-project-name').boundingBox();
    assert.equal(projectTitle.x,folderLabel.x,'project title should align with folder label');
    assert.equal(projectTitle.x-ordinaryTitle.x,24,'project title needs one visible indent');
    assert.equal(ordinaryTitle.x-ordinaryBox.x,12);
    assert.equal(projectBox.height,32);
    const main=page.locator('[data-history-thread="custom"] .thread-main');
    await page.locator('details[aria-label="OKR"] summary').focus();
+   await page.keyboard.press('Tab');
+   const more=page.getByRole('button',{name:"OKR 的更多操作"});
+   const create=page.getByRole('button',{name:"在 OKR 中新建对话"});
+   assert(await more.evaluate(el=>el===document.activeElement));
+   await page.keyboard.press('Tab');
+   assert(await create.evaluate(el=>el===document.activeElement));
    await page.keyboard.press('Tab');
    assert(await main.evaluate(el=>el===document.activeElement));
    await main.hover();
@@ -85,6 +93,36 @@ try {
    await main.click({button:'right'}); await page.getByRole('menu').waitFor();
    await page.mouse.click(500,100); assert.equal(await page.getByRole('menu').count(),0);
    const heading=page.locator('details[aria-label="OKR"] summary');
+   await heading.hover();
+   await create.click();
+   assert.equal(await page.evaluate(()=>window.newProject),'D:/OKR');
+   assert(await main.isVisible());
+   await more.click();
+   const menu=page.getByRole('menu',{name:'项目操作'});
+   await menu.waitFor();
+   assert.equal(await menu.getByRole('separator').count(),2);
+   assert.deepEqual(await menu.locator('kbd').allTextContents(),['P','E','A']);
+   await screenshot(page, `menu-${width}-${theme}.png`);
+   await more.click();
+   await menu.waitFor({state:'hidden'});
+   await more.click();
+   await page.keyboard.press('e');
+   const name=page.getByRole('textbox',{name:'项目名称'});
+   await name.waitFor();
+   await name.fill("产品设计");
+   const addFolder=page.getByRole("button",{name:"添加文件夹"});
+   await addFolder.click();
+   assert.equal(await page.locator('.project-source').count(),2);
+   await page.mouse.move(5,10);
+   await screenshot(page, `settings-${width}-${theme}.png`);
+   await page.keyboard.press('Escape');
+   assert(await more.evaluate(el=>el===document.activeElement));
+   await more.click();
+   await page.keyboard.press('a');
+   await page.getByRole("button",{name:"归档会话",exact:true}).waitFor();
+   await screenshot(page, `archive-${width}-${theme}.png`);
+   await page.getByRole("button",{name:"取消",exact:true}).click();
+   assert.equal(await page.evaluate(()=>window.archived),undefined);
    await heading.click(); assert.equal(await main.isVisible(),false);
    assert.equal(await page.locator('[data-history-thread="a"]').isVisible(),true);
    await page.keyboard.press('Enter'); await main.waitFor();
@@ -92,13 +130,13 @@ try {
    const dateHeading=page.locator('details[aria-label="2026-12-10"] summary');
    const originalOrder=await projectOrder();
    await dateHeading.click({button:'right'});
-   await page.getByRole('menuitem',{name:'置顶',exact:true}).click();
+   await page.getByRole('menuitem',{name:'置顶项目',exact:true}).click();
    assert.deepEqual(await projectOrder(),['2026-12-10','OKR']);
    await page.reload(); await heading.waitFor();
    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
    assert.deepEqual(await projectOrder(),['2026-12-10','OKR']);
    await dateHeading.click({button:'right'});
-   await page.getByRole('menuitem',{name:'取消置顶',exact:true}).click();
+   await page.getByRole('menuitem',{name:'取消置顶项目',exact:true}).click();
    assert.deepEqual(await projectOrder(),originalOrder);
    assert.deepEqual(await page.locator('.thread-list > *').evaluateAll(rows=>rows.map(el=>el.getAttribute('aria-label'))),['置顶','项目','最近']);
    const section=page.getByRole('button',{name:'项目',exact:true});
@@ -145,7 +183,7 @@ try {
    await screenshot(page, `${width}-${theme}.png`);
    assert.equal(await page.locator('details[aria-label="2026-12-10"]').count(),1);
    await heading.click({button:'right'});
-   const hide=page.getByRole('menuitem',{name:'从侧栏移除（保留文件和会话）'});
+   const hide=page.getByRole('menuitem',{name:'从侧栏移除'});
    await hide.focus();
    await page.keyboard.press('Enter');
    assert.equal(await page.locator('[data-history-thread="custom"], [data-recent-thread="custom"], [data-history-thread="pin"]').count(),0);
@@ -160,6 +198,30 @@ try {
    assert.equal(await page.locator('.history-hidden-projects').count(),0);
    assert.deepEqual(await page.evaluate(()=>window.calls),[]);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await heading.hover(); await more.click();
+   await page.keyboard.press('e');
+   await name.fill('产品设计');
+   await addFolder.click();
+   await page.getByRole('button',{name:'设为主目录'}).click();
+   const save=page.getByRole('button',{name:'保存',exact:true});
+   await save.click();
+   const merged=page.locator('details[aria-label="产品设计"]');
+   await merged.locator('summary').hover();
+   await merged.getByRole('button',{name:/新建对话/}).click();
+   assert.equal(await page.evaluate(()=>window.newProject),'D:/delivery/素材');
+   await merged.getByRole('button',{name:/更多操作/}).click();
+   await page.keyboard.press('a');
+   await page.getByRole('button',{name:'归档会话',exact:true}).click();
+   assert.deepEqual(await page.evaluate(()=>window.archived),['D:/delivery/素材','D:/OKR']);
+   await merged.locator('summary').click({button:'right'});
+   await page.keyboard.press('e');
+   await page.getByRole('button',{name:'移除文件夹 素材'}).click();
+   assert.equal(await page.locator('.project-source').count(),1);
+   assert.equal(await page.locator('.project-primary').textContent(),'主目录');
+   await name.fill('');
+   await save.click();
+   await heading.waitFor();
+   await page.evaluate(()=>{delete window.archived;});
   }
   console.log(width+'x'+height+' ordinary chats and remove/re-add passed');
  }
