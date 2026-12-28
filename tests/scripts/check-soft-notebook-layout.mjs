@@ -127,6 +127,7 @@ function Host({view}) {
    h(SkillPicker,{codexHome:'C:/fixture',scope:{cwd:'C:/work',threadId:'thread'},selected:[],revision:0,onToggle:noop,onClose:close,
      loadSkills:async()=>[skills[0],...skills.filter(skill=>skill.pluginId)]}));
  if(view==='skills')return h('div',{style:{height:'100%',display:'grid',gridTemplateRows:'0 minmax(0,1fr) 0',gridTemplateColumns:'minmax(0,1fr)'}},h(SkillManagementPage,{catalog:{listPackages:async()=>[pkg],manage:item=>{window.managed=item.name},scope:{}},
+   modules:{pages:[],library:{personal:[],pinned:[]},error:'',save:noop,reload:noop},onOpenModule:noop,
    mcp:{revision:0,onChanged:noop,readConfig:async()=>({version:"1",servers:{docs:{enabled:false},browser:{command:"npx"}}}),
      loadServers:async()=>[{name:"browser",runtimeStatus:"connected",authStatus:"unsupported",tools:{navigate:{},screenshot:{}},resources:[]},
        {name:"office",pluginId:"documents@openai-primary-runtime",runtimeStatus:"connected",authStatus:"unsupported",tools:{},resources:[]}],
@@ -192,7 +193,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await page.locator('.pet-player').count(), 0, 'no placeholder without local assets');
         }
         if (view === "skills") {
-          const plugins = locator.getByRole("tab", { name: "插件", exact: true });
+          const plugins = locator.getByRole("tab", { name: "插件包", exact: true });
           const mcp = locator.getByRole("tab", { name: "MCP" });
           const skills = locator.getByRole("tab", { name: "技能", exact: true });
           const builtinTab = locator.getByRole("tab", { name: "系统内置" });

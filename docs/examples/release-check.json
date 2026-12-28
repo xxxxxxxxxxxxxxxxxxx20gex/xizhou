@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "type": "checklist",
+  "id": "release-check",
+  "name": "发布前检查",
+  "version": 1,
+  "items": [
+    { "id": "changes", "text": "核对变更和发布说明" },
+    { "id": "restore", "text": "确认备份和恢复方式" }
+  ]
+}

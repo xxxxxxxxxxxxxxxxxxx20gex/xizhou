@@ -2,9 +2,9 @@
 
 - 模块职责：管理智能体命令、插件包与技能目录，协调主输入框 `@` 引用、`/` 命令、目标和计划。
 - 当前状态：工作台管理内置聚合包、个人插件包、独立 Skill 和用户级 MCP，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：六项内置技能改为直接启停。内核启动时更新有基线且未修改的副本，个人导入和卸载独立管理。
+- 最近变更：管理入口区分「插件包」与[功能模块](ui-shell-status.md#内置-ui-插件与桌宠)。仅插件包和技能页读取技能，个人安装记录只在插件包页查询。功能模块不进入对话候选。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
-- 最后更新：2026-12-26
+- 最后更新：2026-12-28
 
 ## 管理页刷新
 

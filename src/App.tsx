@@ -48,7 +48,9 @@ import { WorkspaceSelector } from "./features/workspaces/WorkspaceSelector";
 import { WindowTitleBar } from "./features/window/WindowTitleBar";
 import { ContextMenuPolicy } from "./features/window/ContextMenuPolicy";
 import { EmptyWorkspace } from "./features/layout/EmptyWorkspace";
-import { pluginPages, type PluginId } from "./pluginRegistry";
+import { defaultPins, pluginPages, type PluginId } from "./pluginRegistry";
+import { useWorkbenchModules } from "./plugins/useWorkbenchModules";
+import { LocalModulePage } from "./plugins/LocalModulePage";
 import { PluginSlot } from "./plugins/host";
 import { AgentPluginPage } from "./features/app/AgentPluginPage";
 import { useComposerActivity } from "./plugins/workspaceActivity";
@@ -63,13 +65,16 @@ import { isPathWithinRoot, resolveLinkedProjectPath } from "./shared/projectPath
 import { SidebarIcon } from "./shared/PanelIcons";
 import { PANEL_LIMITS } from "./features/layout/panelLayout";
 
+type MainView = "conversation" | "skills" | PluginId | `local:${string}`;
+
 function App() {
   const updateNotice = useUpdateNotice();
   const composerInputRef = useRef<HTMLElement | null>(null);
   const mentionKey = useRef<MentionKeyHandler>(null);
   const [sketchOpen, setSketchOpen] = useState(false);
-  const [mainView, setMainView] = useState<"conversation" | "skills" | PluginId>("conversation");
-  const page = pluginPages.find(plugin => plugin.id === mainView);
+  const [mainView, setMainView] = useState<MainView>("conversation");
+  const modules = useWorkbenchModules(pluginPages, defaultPins);
+  const page = modules.pages.find(plugin => plugin.id === mainView);
   const [sideChatMaximized, setSideChatMaximized] = useState(false);
   const {
     workspaceGridRef,
@@ -245,7 +250,7 @@ function App() {
   }
 
   const [conversationImage, setConversationImage] = useState<string | null>(null);
-  function openPage(id: "conversation" | "skills" | PluginId) {
+  function openPage(id: MainView) {
     setMainView(id);
     setSideChatMaximized(false);
     setCommandPanel(null);
@@ -319,7 +324,8 @@ function App() {
               <Boxes aria-hidden="true" />
               <span>插件</span>
             </button>
-            {pluginPages.map(({ id, label, Icon }) => <button key={id} type="button" className="sidebar-action"
+            {modules.pinned.map(({ id, label, Icon, local }) => <button key={id} type="button" className="sidebar-action"
+              title={local ? `${label} · ${local.current.id}` : label}
               aria-current={mainView === id ? "page" : undefined} onClick={() => openPage(id)}>
               <Icon /><span>{label}</span>
             </button>)}
@@ -356,14 +362,15 @@ function App() {
           {pluginPages.map(({ id, Panel }) => <AgentPluginPage key={id} Panel={Panel} active={mainView === id} askAgent={session.askPluginAgent}
             directory={directory} settings={conversation} loadModels={loadModels}
             onClose={() => setMainView("conversation")} />)}
-          {page ? null : mainView === "skills" ?
-            <SkillManagementPage key={session.codexHome} mcp={mcp} loadSkills={session.listSkills} revision={session.skillsRevision}
-              codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent}
-              onOpenSkillPath={openResourceInExplorer} onChanged={session.skillsChanged}
-              catalog={{ listPackages: session.extensions.listPackages, scope: { cwd: currentProjectPath, threadId: session.thread?.id },
-                manage: pkg => setCommandPanel({ plugins: pkg ?? "" }) }}
-              onClose={() => openPage("conversation")} />
-          : <>
+          {page?.local && <LocalModulePage key={page.id} item={page.local} modules={modules} onClose={() => openPage("conversation")} />}
+          <SkillManagementPage key={session.codexHome} active={mainView === "skills"} modules={modules} onOpenModule={openPage}
+            mcp={mcp} loadSkills={session.listSkills} revision={session.skillsRevision}
+            codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent}
+            onOpenSkillPath={openResourceInExplorer} onChanged={session.skillsChanged}
+            catalog={{ listPackages: session.extensions.listPackages, scope: { cwd: currentProjectPath, threadId: session.thread?.id },
+              manage: pkg => setCommandPanel({ plugins: pkg ?? "" }) }}
+            onClose={() => openPage("conversation")} />
+          {mainView === "conversation" && <>
           {session.historyWindow.turns.length > 0 ? (
             <ConversationTimeline
               key={session.thread?.id ?? "new"}

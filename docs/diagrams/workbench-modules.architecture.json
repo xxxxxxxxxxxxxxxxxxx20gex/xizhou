@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "栖舟 · 功能模块的交付与导航边界",
+    "locale": "zh-CN",
+    "output": "workbench-modules.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "compiled",
+      "type": "frontend",
+      "label": "内置 UI 插件",
+      "sublabel": "审核后随客户端注册"
+    },
+    {
+      "id": "file",
+      "type": "external",
+      "label": "本地清单文件",
+      "sublabel": "仅接受受支持的数据"
+    },
+    {
+      "id": "commit",
+      "type": "frontend",
+      "label": "导入确认",
+      "sublabel": "失败保留原版本"
+    },
+    {
+      "id": "storage",
+      "type": "database",
+      "label": "本机存储",
+      "sublabel": "当前版、上一版与进度"
+    },
+    {
+      "id": "catalog",
+      "type": "frontend",
+      "label": "插件 · 功能模块",
+      "sublabel": "按 ID 列出全部页面"
+    },
+    {
+      "id": "pin",
+      "type": "frontend",
+      "label": "侧栏快捷入口",
+      "sublabel": "取消固定仍保留运行状态"
+    },
+    {
+      "id": "open",
+      "type": "frontend",
+      "label": "打开模块",
+      "sublabel": "按需加载对应页面"
+    },
+    {
+      "id": "trusted",
+      "type": "frontend",
+      "label": "API v1 页面",
+      "sublabel": "工坊按需保留草稿"
+    },
+    {
+      "id": "local",
+      "type": "frontend",
+      "label": "清单页面",
+      "sublabel": "只显示文本和勾选项"
+    },
+    {
+      "id": "core",
+      "type": "external",
+      "label": "Codex 内核",
+      "sublabel": "宿主连接唯一执行核心"
+    }
+  ],
+  "connections": [
+    {
+      "id": "path-1",
+      "from": "file",
+      "to": "commit",
+      "label": "选择文件",
+      "variant": "emphasis"
+    },
+    {
+      "id": "path-2",
+      "from": "commit",
+      "to": "storage",
+      "label": "确认后写入",
+      "variant": "emphasis"
+    },
+    {
+      "id": "path-3",
+      "from": "storage",
+      "to": "catalog",
+      "label": "个人模块",
+      "variant": "emphasis"
+    },
+    {
+      "id": "path-4",
+      "from": "compiled",
+      "to": "catalog",
+      "label": "有页面的模块"
+    },
+    {
+      "id": "path-5",
+      "from": "catalog",
+      "to": "pin",
+      "label": "固定到侧栏"
+    },
+    {
+      "id": "path-6",
+      "from": "catalog",
+      "to": "open",
+      "label": "点击列表",
+      "variant": "emphasis"
+    },
+    {
+      "id": "path-7",
+      "from": "pin",
+      "to": "open",
+      "label": "点击快捷入口"
+    },
+    {
+      "id": "path-8",
+      "from": "open",
+      "to": "trusted",
+      "label": "内置模块"
+    },
+    {
+      "id": "path-9",
+      "from": "open",
+      "to": "local",
+      "label": "个人清单",
+      "variant": "emphasis"
+    },
+    {
+      "id": "path-10",
+      "from": "trusted",
+      "to": "core",
+      "label": "提交智能体任务"
+    }
+  ],
+  "cards": [
+    {
+      "title": "更新与权限",
+      "dot": "cyan",
+      "items": [
+        "同一模块只保留上一个可回退版本。更新不会重建其他模块的页面。",
+        "清单只能使用已编译的控件。新增系统权限、窗口和可执行代码需随客户端发布。"
+      ]
+    }
+  ]
+}

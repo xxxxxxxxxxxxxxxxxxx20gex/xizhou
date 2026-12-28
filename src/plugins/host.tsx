@@ -39,7 +39,7 @@ function PageOutlet({ id, active = true, setRetained, onClose, askAgent, renderM
 
 // Commit the loader above its Suspense boundary. Only an error retry or a new mount
 // should create another lazy instance, never a normal re-render while loading.
-function PluginView<P extends object>({ entry, props }: { entry: PluginEntry<P>; props: P }) {
+export function PluginView<P extends object>({ entry, props }: { entry: PluginEntry<P>; props: P }) {
   const [View] = useState<ComponentType<P>>(() =>
     typeof entry === "object" && "load" in entry ? lazy(entry.load) : entry);
   return <Suspense fallback={null}><View {...props} /></Suspense>;

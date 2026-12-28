@@ -1,6 +1,6 @@
 # 内置 UI 插件与桌宠验证
 
-宿主边界见[插件开发规范](../plugin-development.md)，业务规则与手动检查见[桌宠维护说明](../../src/features/desktopPet/README.md#维护与验证)。
+宿主边界见[插件开发规范](../plugin-development.md)，图钉与工坊草稿跨页面恢复见[功能模块与导航](extensions.md#功能模块与导航)，业务规则与手动检查见[桌宠维护说明](../../src/features/desktopPet/README.md#维护与验证)。
 
 ## 导出与恢复
 

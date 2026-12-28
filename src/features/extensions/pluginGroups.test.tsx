@@ -18,7 +18,11 @@ const local: SkillMetadata = {
 };
 const packaged = { ...local, path: home + "/plugins/skills/shared/SKILL.md", pluginId: "shared@fixture" };
 const disabled = { ...local, name: "off", path: "C:/fixture/skills/off/SKILL.md", enabled: false };
-const props = { catalog: { listPackages: async () => [], manage: vi.fn(), scope: {} }, codexHome: home, revision: 0, onClose: vi.fn(), loadSkills: async () => [local, packaged, disabled] };
+const props = {
+  modules: { pages: [], library: { pinned: [], personal: [] }, error: "", reload: vi.fn(), save: vi.fn() },
+  onOpenModule: vi.fn(), catalog: { listPackages: async () => [], manage: vi.fn(), scope: {} },
+  codexHome: home, revision: 0, onClose: vi.fn(), loadSkills: async () => [local, packaged, disabled],
+};
 const mcp = { revision: 0, onChanged: vi.fn(), loadServers: vi.fn(), loginServer: vi.fn(), reloadServers: vi.fn(), readResource: vi.fn(), writeConfig: vi.fn() };
 const group: PluginGroup = { id: "a", name: "Shared", members: [skillMember(local), { type: "mcp", name: "docs" }] };
 
@@ -47,7 +51,7 @@ it("stores only references and deletes just the chosen group without changing co
   fireEvent.click(screen.getByRole("tab", { name: "技能" }));
   fireEvent.click(screen.getByRole("tab", { name: "个人" }));
   expect(screen.getAllByRole("switch", { name: "shared 启用状态" })).toHaveLength(1);
-  fireEvent.click(screen.getByRole("tab", { name: "插件" }));
+  fireEvent.click(screen.getByRole("tab", { name: "插件包" }));
   expect(readConfig).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("tab", { name: "系统内置" }));
   fireEvent.click(screen.getByRole("button", { name: "添加" }));

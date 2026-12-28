@@ -1,14 +1,16 @@
 # 桌面 UI 壳状态
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
-- 当前状态：左栏为新建对话、插件、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
-- 最近变更：主输入框用细描边和轻阴影区分下方内容，聚焦时仅加深描边。点选[推理强度](model-config-status.md#目录与参数)后可继续调整。
+- 当前状态：左栏为新建对话、插件、已固定模块和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊。[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
+- 最近变更：新增「功能模块」目录、侧栏图钉与个人检查清单。支持离线安装、更新及恢复上一版，详见[功能边界](../decisions/ADR-013-workbench-modules.md)。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-28
 
 ## 内置 UI 插件与桌宠
 
-- 左栏「插件」中的插件包、技能和 MCP 各自保留[来源标签](../../src/features/commands/CatalogTabs.tsx)与搜索词，支持方向键、Home 和 End 切换。点[栖舟办公](agent-capabilities-status.md#技能来源与能力边界)查看成员，Esc 逐层返回并恢复焦点。服务表单与刷新规则见[MCP 服务](mcp-status.md)。
+- 左栏「插件」中的插件包、MCP、技能和功能模块各自保留[来源标签](../../src/features/commands/CatalogTabs.tsx)与搜索词，支持方向键、Home 和 End 切换。点[栖舟办公](agent-capabilities-status.md#技能来源与能力边界)查看成员，Esc 逐层返回并恢复焦点。服务表单与刷新规则见[MCP 服务](mcp-status.md)。
+- [模块目录](../../src/plugins/useWorkbenchModules.ts)从已注册页面和本地清单派生。仅侧栏按固定偏好过滤。重页面首次打开才加载。[个人模块](../plugin-development.md#个人模块格式)复用宿主的加载、错误隔离和重试，不接收智能体回调。菜单和版本操作见[使用指南](../user-guide.md#功能模块)。
+- [管理页](../../src/features/commands/SkillManagementPage.tsx)只在 MCP 表单编辑或保存时保留隐藏页。切换会话直接释放旧表单，避免隐藏页重读新会话配置。清单和图钉只存于当前 WebView，清空站点数据会丢失进度。见[回归覆盖](../verification/extensions.md#功能模块与导航)。
 - 主窗按插件声明加载状态与挂件，桌宠已关闭时延后到首次打开管理页。
 - [应用注册表](../../src/pluginRegistry.tsx)将可信编译期模块按序传给[插件宿主](../../src/plugins/host.tsx)，[工作台](../../src/features/app/AgentPluginPage.tsx)负责提供模型选择与智能体调用。宿主不依赖具体插件或模型页面。主工作台和各插件平级，页面及挂件通过 Portal 挂载。主窗模块与独立窗口分别加载。宿主在 Provider 卸载时清理剩余订阅，纯本地页面可声明不接收智能体和模型选择回调。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
 - [开发规范](../plugin-development.md)约定版本、挂载点、事件和原生权限。当前正式插件为[桌宠](../../src/features/desktopPet/README.md)；双插件夹具仅在测试中使用。

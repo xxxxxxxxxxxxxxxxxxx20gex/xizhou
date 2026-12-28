@@ -28,7 +28,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .panel { min-width: 0; min-height: 0; background: var(--surface-sidebar); }
 .sidebar { grid-column: 1; display: flex; overflow: hidden; flex-direction: column; padding: 0; border-right: 1px solid var(--border-subtle); }
 .sidebar-hidden .sidebar { padding: 0; border-right: 0; visibility: hidden; }
-.sidebar-actions { display: flex; flex: 0 0 auto; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-2); }
+.sidebar-actions { display: flex; flex: 0 0 auto; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-2); max-height: 40%; overflow-y: auto; overscroll-behavior: contain; }
+.sidebar-action span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sidebar-action { display: flex; width: 100%; min-height: var(--control-height); align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-control); color: var(--text-secondary); text-align: left; background: transparent; font-size: var(--text-ui); cursor: pointer; transition: color var(--motion-fast), background-color var(--motion-fast); }
 .sidebar-action:hover { color: var(--text-primary); background: var(--surface-raised); }
 .sidebar-action-new { color: var(--text-primary); background: var(--surface-raised); }
@@ -72,7 +73,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .conversation-header > strong { margin-right: auto; }
 .conversation { --conversation-edge-space: max(var(--column-gutter), calc(var(--control-height-compact) + var(--space-3))); }
 .conversation:has(> .timeline-shell) { background: var(--surface-reading); }
-.conversation:has(> .workspace-page, > .plugin-page-outlet:not([hidden])) { container-type: inline-size; }
+.conversation:has(> .workspace-page:not([hidden]), > .plugin-page-outlet:not([hidden])) { container-type: inline-size; }
 .workspace-page { grid-row: 2 / 4; min-width: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable both-edges; }
 .workspace-page-content { width: min(100%, var(--column-content-width), 100cqw - 2 * var(--conversation-edge-space, var(--column-gutter))); margin-inline: auto; }
 .conversation-header strong { min-width: 0; overflow: hidden; color: var(--text-primary); font-size: var(--text-title); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }

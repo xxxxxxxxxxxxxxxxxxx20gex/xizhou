@@ -30,7 +30,7 @@
 | 模型配置和兼容组件 | [渠道、路由、历史隔离与资源开销](../verification/model-routing.md) |
 | 输入、历史、文件与侧聊 | [消息发送](../verification/conversation.md#消息发送与输入框) · [历史与阅读](../verification/conversation.md#历史与阅读) · [侧聊与预览](../verification/conversation.md#侧聊与预览) |
 | 插件包、技能与 MCP | [回合引用与插件安装](../verification/extensions.md) · [服务启动与协议](../verification/extensions.md#mcp-传输与启动) · [随包技能](../verification/extensions.md#随包技能) |
-| 内置 UI 插件 | [宿主、桌宠、素材与工坊](../verification/desktop-pet.md) |
+| 功能模块 | [侧栏、清单与跨页恢复](../verification/extensions.md#功能模块与导航) · [宿主、桌宠、素材与工坊](../verification/desktop-pet.md) |
 | Windows 工作台 | [窗口与设置](../verification/desktop.md) · [目录、迁移与列表](../verification/desktop.md#工作目录与会话列表) |
 | 会话、队列、通知与内核 | [跨模块回执](#对话能力隔离核对) · [内核与系统集成](#内核与系统集成) |
 

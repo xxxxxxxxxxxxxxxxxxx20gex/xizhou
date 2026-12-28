@@ -29,6 +29,8 @@ const skill = (overrides: Partial<SkillMetadata> = {}): SkillMetadata => ({
   ...overrides,
 });
 const defaults = () => ({
+  modules: { pages: [], library: { pinned: [], personal: [] }, error: "", reload: vi.fn(), save: vi.fn() },
+  onOpenModule: vi.fn(),
   codexHome: "C:/cs-home", onClose: vi.fn(),
   catalog: { listPackages: async () => [], manage: vi.fn(), scope: {} },
   mcp: {
@@ -332,7 +334,7 @@ it("keeps the tab and query on import cancellation, then reveals successfully im
   await screen.findByText("我的笔记");
   expect(search.value).toBe("");
   expect(screen.getByRole("tab", { name: "个人", selected: true })).toBeTruthy();
-  selectTab("插件");
+  selectTab("插件包");
   expect(screen.getByRole("tab", { name: "系统内置", selected: true })).toBeTruthy();
   selectTab("技能");
   expect(screen.getByRole("tab", { name: "个人", selected: true })).toBeTruthy();
@@ -445,6 +447,13 @@ it("refreshes only the active catalog and suspends MCP reads while its draft is 
   expect(props.mcp.loadServers).toHaveBeenCalledTimes(2);
   view.rerender(page(1, 2));
   fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
+  selectTab("功能模块");
+  view.rerender(page(1, 3));
+  expect(props.loadSkills).toHaveBeenCalledOnce();
+  expect(listPackages).toHaveBeenCalledOnce();
+  expect(invoke).not.toHaveBeenCalled();
+  expect(props.mcp.loadServers).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("button", { name: "添加" })).toBeNull();
   selectTab("技能");
   view.rerender(page(1, 3));
   expect(props.mcp.loadServers).toHaveBeenCalledTimes(2);
@@ -453,6 +462,54 @@ it("refreshes only the active catalog and suspends MCP reads while its draft is 
   selectTab("MCP");
   expect(props.mcp.loadServers).toHaveBeenCalledTimes(3);
   expect(props.mcp.readConfig).toHaveBeenCalledOnce();
+});
+
+it("keeps only an open MCP draft across workbench navigation and pauses hidden catalog reads", async () => {
+  const props = defaults();
+  const modules = { ...props.modules, pages: [{ id: "demo", label: "示例", Icon: () => null }] };
+  const page = (active: boolean, revision = 0) =>
+    <Page {...props} active={active} modules={modules} mcp={{ ...props.mcp, revision }} revision={revision} onChanged={vi.fn()} />;
+  const view = render(page(false));
+  expect(props.loadSkills).not.toHaveBeenCalled();
+  view.rerender(page(true));
+  selectTab("MCP");
+  fireEvent.click(await screen.findByRole("button", { name: "添加服务器" }));
+  fireEvent.change(screen.getByLabelText("可执行命令"), { target: { value: "local-command" } });
+  selectTab("功能模块");
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "demo" } });
+  fireEvent.click(screen.getByRole("button", { name: "示例" }));
+  expect(props.onOpenModule).toHaveBeenCalledWith("demo");
+  view.rerender(page(false, 1));
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(props.loadSkills).toHaveBeenCalledOnce();
+  view.rerender(page(true, 1));
+  expect(screen.getByRole("searchbox")).toHaveProperty("value", "demo");
+  selectTab("MCP");
+  expect(screen.getByLabelText("可执行命令")).toHaveProperty("value", "local-command");
+  const reads = props.mcp.loadServers.mock.calls.length;
+  view.rerender(page(false, 2));
+  expect(props.mcp.loadServers).toHaveBeenCalledTimes(reads);
+  view.rerender(page(true, 2));
+  expect(screen.getByLabelText("可执行命令")).toHaveProperty("value", "local-command");
+  fireEvent.click(screen.getByRole("button", { name: "取消" }));
+  view.rerender(page(false, 2));
+  expect(view.container.querySelector(".skill-management-page")).toBeNull();
+});
+
+it("releases a hidden form on thread change without mounting or reading another thread's configuration", async () => {
+  const props = defaults();
+  const page = (threadId: string, active: boolean) => <Page {...props} active={active}
+    catalog={{ ...props.catalog, scope: { threadId } }} revision={0} onChanged={vi.fn()} />;
+  const view = render(page("first", true));
+  selectTab("MCP");
+  fireEvent.click(await screen.findByRole("button", { name: "添加服务器" }));
+  view.rerender(page("first", false));
+  expect(view.container.querySelector(".skill-management-page[hidden]")).toBeTruthy();
+  view.rerender(page("second", false));
+  expect(view.container.querySelector(".skill-management-page")).toBeNull();
+  expect(props.mcp.readConfig).toHaveBeenCalledOnce();
+  view.rerender(page("second", true));
+  expect(screen.getByRole("tab", { name: "插件包", selected: true })).toBeTruthy();
 });
 
 it("separates MCP registrations by source without granting plugin or environment rows edit actions", async () => {

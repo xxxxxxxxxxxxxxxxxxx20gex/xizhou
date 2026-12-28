@@ -30,7 +30,7 @@
 | 个人插件、技能、回合引用、命令和目标 | [智能体命令与扩展能力](status/agent-capabilities-status.md) |
 | MCP 启动时机、服务分组、配置与认证 | [MCP 服务](status/mcp-status.md) |
 | 窗口、设置、后台通知、输入和草图 | [桌面 UI 壳](status/ui-shell-status.md) |
-| 内置 UI 插件接入、桌宠工坊和播放 | [宿主契约](plugin-development.md) · [桌宠](../src/features/desktopPet/README.md) |
+| 功能模块接入、个人清单、桌宠工坊和播放 | [宿主契约](plugin-development.md) · [清单示例](examples/release-check.json) · [桌宠](../src/features/desktopPet/README.md) |
 | 质量门禁、专项证据、未验收项、发布资产 | [测试与发布](status/testing-release-status.md) |
 
 ## 架构图
@@ -44,6 +44,7 @@ Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxx
 | 工作台、桌面宿主、Codex 内核、本机工具与模型服务 | [SVG](diagrams/workbench.svg) | [Archify JSON](diagrams/workbench.architecture.json) | [技术架构](../README.md#技术架构) · [连接与转发](status/runtime-status.md#连接与转发) |
 | 渠道模型发现、本地协议选择、直连与历史恢复 | [SVG](diagrams/model-routing.svg) | [Archify JSON](diagrams/model-routing.architecture.json) | [ADR-011](decisions/ADR-011-native-providers.md) · [ADR-012](decisions/ADR-012-model-protocol-rules.md) · [协议与参数](model-protocols.md) |
 | 内置 UI 插件主窗激活、独立窗口与临时智能体调用 | [SVG](diagrams/plugin-host.svg) | [Archify JSON](diagrams/plugin-host.architecture.json) | [宿主接入](plugin-development.md#按需加载与重试) · [桌宠](../src/features/desktopPet/README.md#维护与验证) |
+| 功能模块的交付、侧栏固定与页面加载边界（设计） | [SVG](diagrams/workbench-modules.svg) | [Archify JSON](diagrams/workbench-modules.architecture.json) | [ADR-013](decisions/ADR-013-workbench-modules.md) |
 | 个人插件安装授权、失败回退、内置声明与 `@` 引用整包或单项技能 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [内置聚合包](status/agent-capabilities-status.md#内置聚合包接入) · [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
 | 插件管理页刷新、内置技能开关与 MCP 按需查询 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |
 | 首次发送的即时显示、权限核对与草稿恢复 | [SVG](diagrams/first-send.svg) | [Archify JSON](diagrams/first-send.architecture.json) | [输入确认与历史编辑](status/timeline-status.md#输入确认与历史编辑) |
@@ -66,6 +67,7 @@ Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxx
 - [ADR-010：区分模型首选协议和会话使用的协议](decisions/ADR-010-multi-protocol-models.md)（启动条件和协议来源已替代）
 - [ADR-011：按会话选择原生 Provider，按需启动协议转换](decisions/ADR-011-native-providers.md)
 - [ADR-012：按原厂型号维护协议，渠道提供可见模型](decisions/ADR-012-model-protocol-rules.md)
+- [ADR-013：功能模块共用导航，按能力区分交付方式](decisions/ADR-013-workbench-modules.md)
 
 ## 配套资料
 

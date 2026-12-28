@@ -1,6 +1,16 @@
-# 插件包、技能与 MCP 验证
+# 插件管理与功能模块验证
 
 扩展能力见[管理与运行规则](../status/agent-capabilities-status.md)，本机探针见[测试入口](../../tests/scripts/README.md#runtime-专项)。工作台内编译的插件另见[UI 插件宿主](desktop-pet.md)。
+
+## 功能模块与导航
+
+2026-12-28，使用[示例清单](../examples/release-check.json)和合成草稿验证[功能模块契约](../plugin-development.md#目录与导航)。
+
+| 环境 | 已验证与限制 |
+| --- | --- |
+| Vitest | [双页面与挂件](../../src/plugins/moduleNavigation.test.tsx)覆盖延迟加载、取消固定后保留编辑器、重建时只恢复固定项、保存失败和损坏记录。[模块库](../../tests/plugins/module-library.test.ts)覆盖格式、上限、连续升级及按条目 ID 迁移。[管理页](../../src/features/commands/SkillManagementPage.test.tsx)验证同会话切页保留 MCP 草稿，后台切换会话不额外读取配置。 |
+| Chrome | `test:studio-workspace` 的[模块专项](../../tests/scripts/module-navigation.mjs)、`test:soft-notebook-layout` 与 `test:mcp-layout` 通过四尺寸双主题。覆盖键盘、焦点、对比度、长标题、图钉、关闭桌宠后的按需加载。拦截「导入清单」文件选择，验证预览取消、内置与个人同 ID 隔离、安装、模拟写入失败、升级、刷新恢复、回退和移除。 |
+| Windows Debug | 在隔离的 WebView2 配置中取消固定桌宠，从目录打开并重新固定。通过系统文件框导入清单，固定并勾选，往返工坊后勾选与编排草稿保留。再通过 WebView2 文件输入传入同 ID 的 v2，进度从 1/2 变为 1/3，回退后为 1/2，移除成功。升级未使用系统文件框，未调用收费模型。 |
 
 ## 管理页和回合引用
 

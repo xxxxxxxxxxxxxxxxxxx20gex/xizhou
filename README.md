@@ -78,7 +78,7 @@
 | [桌面宿主](src-tauri/src/lib.rs) | Tauri 2、Rust、WebView2 | 管理本地进程、凭据、托盘通知与更新 |
 | [内核通信](src/features/runtime/appServerClient.ts) | Codex app-server v2、JSON-RPC、stdio | 发送任务、接收事件、响应审批请求 |
 | [模型适配](bridge/) | Go、CLIProxyAPI SDK | 按需转换协议和流式响应，处理旧版路由历史 |
-| [内置插件宿主](src/plugins/host.tsx) | React、TypeScript | 挂载插件页面，连接插件与智能体 |
+| [功能模块与插件宿主](docs/plugin-development.md) | React、TypeScript | 按需加载内置页面、连接智能体，支持侧栏固定与[本地清单](docs/user-guide.md#功能模块) |
 | [桌宠工坊](src/features/desktopPet/workshop/) | React Flow、GIF、精灵图 | 编辑动作节点、绑定工作台事件、预览播放 |
 | [自动化测试](tests/scripts/README.md) | Vitest、Testing Library、Cargo、go test | 检查交互、桌面功能和多协议请求 |
 

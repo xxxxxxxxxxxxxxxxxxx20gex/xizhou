@@ -1,7 +1,7 @@
 # 栖舟 · xizhou Design Standard
 
 > Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
-> Last updated: 2026-12-24.
+> Last updated: 2026-12-28.
 
 ## Product Character
 
@@ -27,7 +27,7 @@ Resolve conflicts in this order: correctness and safety, accessibility and opera
 
 ### Built-in plugin surfaces
 
-The host places sidebar pages after Plugins and owns the welcome stack and conversation dock. Widgets must fit the supplied space, leave no gap when empty, and never cover the composer. If a widget fails, remove only that widget. Failed pages offer retry and return; failed secondary windows offer retry and close. Never replace the conversation with a plugin error.
+The host places pinned pages after Plugins and owns the welcome stack and conversation dock. Widgets must fit the supplied space, leave no gap when empty, and never cover the composer. If a widget fails, remove only that widget. Failed pages offer retry and return. Failed secondary windows offer retry and close. Never replace the conversation with a plugin error.
 
 Long-running editors use the full center pane below its header, not a modal over the workbench. Keep navigation available. Switching away from an open editor preserves its draft and pending work; returning shows the same editor. Hidden editors must not take focus or intercept input. Explicit exit is distinct from navigation.
 
@@ -248,7 +248,8 @@ Radii:
 - The product title belongs to the frameless window title bar and is not repeated inside the sidebar.
 - Sidebar primary actions use borderless icon-and-label rows aligned to the same left inset as the folder icons and settings.
 - Keep settings and app updates separate. Show a download icon only when an update exists. Reuse its hit area for progress, errors and the ready state. Installation always requires confirmation.
-- Place Plugins directly below New conversation, then Desktop pet. Give Plugins, MCP and Skills separate tabs, each with Built-in and Personal views and its own search. Show the effective scope of package overrides. Keep MCP accessible from the composer. Keep marketplace management outside the workbench.
+- Place Plugins directly below New conversation. Start with Desktop pet pinned. Keep Plugin packages, MCP, Skills and Modules in separate tabs, each with its own search. Use Built-in and Personal views for each catalog with both sources. Show the effective scope of package overrides. Keep MCP accessible from the composer.
+- In Modules, open a page with its row and toggle a single trailing pin independently. Make the pressed state visible by shape and accessible by keyboard. Unpinning leaves the page available in Modules and preserves running work. Keep module-specific controls inside the page. Show file actions only for supported data formats and explain data removal at confirmation.
 - Keep GIF import, previews, display mode and playback rules on the pet page. Show rename and delete only for the selected custom clip. Keep per-event bindings in an expandable section under automatic playback.
 
 ## Panels, Menus, And Dialogs

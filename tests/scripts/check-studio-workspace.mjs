@@ -1,4 +1,5 @@
 import { screenshot } from './screenshot.mjs';
+import { checkModules } from './module-navigation.mjs';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
@@ -6,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
 const browser = await chromium.launch({ executablePath: process.argv[3] });
 try {
+  await checkModules(browser, process.argv[4] ?? 1435);
   const page = await browser.newPage({ reducedMotion: 'reduce' });
   for (const [width, height] of [[1920,1080],[1440,900],[1280,780],[1024,720],[900,700]]) {
     await page.setViewportSize({ width, height });
@@ -74,7 +76,7 @@ try {
       await skills.focus();
       await page.keyboard.press('Enter');
       assert.equal(await skills.getAttribute('aria-current'),'page');
-      await page.getByPlaceholder('搜索插件').waitFor();
+      await page.getByPlaceholder('搜索插件包').waitFor();
       const add = page.locator('.skill-management-header').getByRole('button',{name:'添加',exact:true});
       assert.equal(await page.locator('.skill-management-header button').count(),2);
       await add.click();
