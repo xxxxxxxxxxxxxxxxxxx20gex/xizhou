@@ -37,7 +37,7 @@
 
 [工作台 3D 依赖图](../README.md#项目结构) · [静态大图](assets/workbench-atlas-still.webp)
 
-Archify Atlas 3D 基于 [`987429c` 的前端源码](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/tree/987429c5acc5c54a0218a8d5701aa2161cba0780/src)，按三级目录聚合 `src/` 下的 TypeScript 和 TSX，排除生成类型、声明、测试和测试夹具。图中只标主要模块，依赖包含类型导入。前端模块边界变化时，重新采集同一视角的动图和静态图，并更新来源提交。跨进程调用见下表。
+Archify Atlas 3D 基于 [`2c0252f` 的前端源码](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/tree/2c0252fae731f0701ecef3a4cd709ffd93c568e2/src)，按三级目录聚合 `src/` 下的 TypeScript 和 TSX，排除生成类型、声明、测试和测试夹具。图中只标主要模块，依赖包含类型导入。前端模块边界变化时，重新采集同一视角的动图和静态图，并更新来源提交。跨进程调用见下表。
 
 | 主题 | 预览 | 可编辑源图 | 设计依据 |
 | --- | --- | --- | --- |

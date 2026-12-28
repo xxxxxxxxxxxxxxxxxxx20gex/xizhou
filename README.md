@@ -103,4 +103,4 @@
 [file-preview]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/previews/file-preview.webp
 [workshop]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/previews/workshop.webp
 [workbench]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/diagrams/workbench.svg
-[atlas]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/previews/workbench-atlas-still.webp
+[atlas]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@2c0252fae731f0701ecef3a4cd709ffd93c568e2/docs/assets/previews/workbench-atlas-still.webp
