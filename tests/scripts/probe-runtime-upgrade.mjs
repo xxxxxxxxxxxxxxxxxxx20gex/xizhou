@@ -269,6 +269,10 @@ try {
   const replacement = await turn(thread.id, "Replacement input");
   const fork = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: first, excludeTurns: true });
   assert.equal((await history(fork.thread.id)).length, 1);
+  assert.equal(fork.thread.forkedFromId, thread.id);
+  const forkReply = await turn(fork.thread.id, "Continue the branch");
+  const nested = await client.rpc("thread/fork", { threadId: fork.thread.id, lastTurnId: forkReply, excludeTurns: true });
+  await turn(nested.thread.id, "Continue the nested branch");
   const side = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: first, ephemeral: true, excludeTurns: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "xizhou-side-chat" });
   assert.deepEqual(side.sandbox, { type: "readOnly", networkAccess: false });
   assert.equal(side.approvalPolicy, "never");
@@ -343,6 +347,18 @@ try {
     "-c", `model_providers.upgrade_probe.model_catalog_url="http://127.0.0.1:${gateway.address().port}/v1/models"`,
   ]);
   const readsBeforeOpening = requests.length;
+  const branches = await client.rpc("thread/list", { modelProviders: [], limit: 30, sortKey: "recency_at", sortDirection: "desc" });
+  for (const [child, parent] of [[fork.thread.id, thread.id], [nested.thread.id, fork.thread.id]]) {
+    const listed = branches.data.find(t => t.id === child);
+    const { thread: saved } = await client.rpc("thread/read", { threadId: child, includeTurns: false });
+    assert.equal(saved.forkedFromId, parent);
+    const header = JSON.parse((await readFile(listed.path, "utf8")).split("\n", 1)[0]);
+    assert.equal(header.type, "session_meta");
+    assert.equal(header.payload.id, child);
+    assert.equal(header.payload.forked_from_id, parent);
+    assert.equal(listed.forkedFromId ?? header.payload.forked_from_id, parent);
+  }
+  console.log("PASS nested fork origins after replies, archive round trip and cold restart");
   const dormant = await client.rpc("thread/read", { threadId: thread.id, includeTurns: false });
   assert.equal(dormant.thread.status.type, "notLoaded");
   const localPage = await client.rpc("thread/turns/list", { threadId: thread.id, limit: 16, sortDirection: "desc", itemsView: "summary" });

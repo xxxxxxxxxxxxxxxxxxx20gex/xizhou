@@ -34,7 +34,8 @@ export function historyGroups(
       projects.set(key, { path: normalized, label: normalized.split("/").pop() || normalized, threads: [] });
     }
   }
-  for (const thread of orderThreadsByBranch(visible)) if (!isThreadPinned(thread)) register(thread.cwd);
+  const unpinned = orderThreadsByBranch(visible).filter(thread => !isThreadPinned(thread));
+  for (const thread of unpinned) register(thread.cwd);
   for (const path of added) register(path);
 
   const pinned: Thread[] = [];
@@ -58,10 +59,9 @@ export function historyGroups(
       || (rank.get(left) ?? rank.size) - (rank.get(right) ?? rank.size);
   });
 
-  // Core supplies recency order. Only ordinary slots follow the user's manual order.
+  // Collapsed projects keep their fork trees. Only ordinary slots follow manual ordering.
   const ordinaryIds = new Set(ordinary.map(thread => thread.id));
   let slot = 0;
-  const recent = visible.filter(thread => !isThreadPinned(thread))
-    .map(thread => ordinaryIds.has(thread.id) ? ordinary[slot++] : thread);
+  const recent = unpinned.map(thread => ordinaryIds.has(thread.id) ? ordinary[slot++] : thread);
   return { folders, pinned, ordinary, ordinaryIds, recent };
 }

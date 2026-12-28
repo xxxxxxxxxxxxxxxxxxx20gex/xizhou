@@ -80,6 +80,7 @@ pub fn run() {
             app_server::app_server_stop,
             app_server::thread_title::generate_thread_title,
             app_server::saved_thread::read_saved_thread_summary,
+            app_server::saved_thread::read_saved_thread_forks,
             attachments::save_pasted_image,
             codex_home::set_codex_home,
             codex_home::storage_info,

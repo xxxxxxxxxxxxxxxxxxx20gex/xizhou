@@ -237,11 +237,11 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
 
   function renderThreads(threads: Thread[], inRecent = false) {
     const members = inRecent ? ordinary : threads;
-    const byId = new Map(members.map(thread => [thread.id, thread]));
+    const byId = new Map(threads.map(thread => [thread.id, thread]));
     return threads.map((thread) => {
       const shortcut = inRecent && !ordinaryIds.has(thread.id);
       const sortable = !shortcut && canReorder;
-      const depth = shortcut ? 0 : threadBranchIndent(thread, byId);
+      const depth = threadBranchIndent(thread, byId);
       const busy = props.disabled || props.actionThreadId === thread.id;
       const running = props.runningThreadIds.has(thread.id);
       const menuOpen = menu?.threadId === thread.id;

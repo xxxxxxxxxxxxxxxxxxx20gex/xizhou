@@ -21,6 +21,7 @@ try {
   return React.createElement(HistoryList,{...props,projects,archived,onShowArchived:setArchived,threads:archived?[]:props.threads});
  }
  const threads=[['a','C:/default/2026-12-10'],['b','D:/daily/2026-12-09'],['custom','D:/OKR'],['pin','D:/OKR'],['date','D:/2026-12-10']].map(([id,cwd])=>({id,cwd,name:id,preview:'',path:null,updatedAt:1,section:id==='pin'?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));
+ threads.unshift({...threads.find(t=>t.id==='custom'),id:'branch',forkedFromId:'custom'});
  window.calls=[]; const noop=()=>window.calls.push('mutation');
  window.__TAURI_INTERNALS__={invoke:async(command)=>{if(command==='plugin:dialog|open')return 'D:/OKR';throw new Error(command);}};
  ReactDOM.createRoot(document.getElementById('root')).render(React.createElement('aside',{className:'sidebar panel',style:{width:248,height:'100vh'}},React.createElement(ThreadHistoryList,{threads,defaultProjectRoots:['C:/default','D:/daily'],orderScope:'visibility-probe',activeThreadId:'custom',runningThreadIds:new Set(['custom']),loading:false,error:'',disabled:false,actionThreadId:null,hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onLoadMore:noop})));
@@ -64,6 +65,8 @@ try {
    assert.equal(projectBox.x,ordinaryBox.x,'selected backgrounds should retain full row width');
    const ordinaryTitle=await page.locator('[data-history-thread="a"] .thread-title').boundingBox();
    const projectTitle=await page.locator('[data-history-thread="custom"] .thread-title').boundingBox();
+   const branchTitle=await page.locator('[data-history-thread="branch"] .thread-title').boundingBox();
+   assert.equal(branchTitle.x-projectTitle.x,12);
    const folderLabel=await page.locator('details[aria-label="OKR"] summary > span').boundingBox();
    assert.equal(projectTitle.x,folderLabel.x,'project title should align with folder label');
    assert.equal(projectTitle.x-ordinaryTitle.x,24,'project title needs one visible indent');
@@ -102,6 +105,10 @@ try {
    await section.click();
    assert.equal(await main.isVisible(),false);
    assert(await page.locator('[data-recent-thread="custom"]').isVisible());
+   const parent=page.locator('[data-recent-thread="custom"]');
+   const branch=page.locator('[data-recent-thread="branch"]');
+   assert.equal(await parent.evaluate(row=>row.nextElementSibling?.dataset.recentThread),'branch');
+   assert.equal((await branch.boundingBox()).x-(await parent.boundingBox()).x,12);
    await page.keyboard.press('Space');
    assert(await main.isVisible());
    assert.equal(await page.locator('[data-recent-thread="custom"]').count(),0);

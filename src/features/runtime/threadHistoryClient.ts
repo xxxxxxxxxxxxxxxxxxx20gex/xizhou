@@ -24,6 +24,10 @@ export async function readSavedThreadSummary(threadId: string, log: (message: st
   }
 }
 
+export function readSavedThreadForks(threadIds: string[]) {
+  return invoke<Record<string, string | null>>("read_saved_thread_forks", { threadIds });
+}
+
 // Adapt fresh RPC responses only. Never rewrite saved turns or project references.
 export function relocatePastedImages(turns: Array<Pick<Thread["turns"][number], "items">>, origins: string[], home: string) {
   const normalize = (path: string) => path.replace(/^\\\\\?\\/, "").replace(/\//g, "\\").toLowerCase();

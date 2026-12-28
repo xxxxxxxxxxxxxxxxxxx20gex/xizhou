@@ -3,8 +3,15 @@ use crate::codex_home::display;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
-use std::{path::Path, time::Duration};
+use std::{
+    collections::HashMap,
+    fs::File,
+    io,
+    path::{Component, Path, PathBuf},
+    time::Duration,
+};
 
+mod forks;
 mod usage;
 
 #[derive(Debug, Serialize)]
@@ -75,13 +82,49 @@ fn scope(policy: &Value, cwd: &str) -> Option<SavedPermission> {
     })
 }
 
-fn read_index(home: &Path, id: &str) -> rusqlite::Result<Option<SavedThreadSummary>> {
+fn open_rollout(home: &Path, id: &str, path: &Path) -> io::Result<Option<File>> {
+    let home = display(home);
+    let path = display(path);
+    let Ok(relative) = Path::new(&path).strip_prefix(&home) else {
+        return Ok(None);
+    };
+    if !(relative.starts_with("sessions") || relative.starts_with("archived_sessions"))
+        || relative
+            .components()
+            .any(|part| !matches!(part, Component::Normal(_)))
+    {
+        return Ok(None);
+    }
+    let home = Path::new(&home).canonicalize()?;
+    let file = home.join(relative).canonicalize()?;
+    let name = file
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default();
+    // A reverted thread may have a new revision suffix after the thread ID.
+    if !(file.starts_with(home.join("sessions"))
+        || file.starts_with(home.join("archived_sessions")))
+        || !name.starts_with("rollout-")
+        || !name.ends_with(".jsonl")
+        || !(name.ends_with(&format!("-{id}.jsonl")) || name.contains(&format!("-{id}_")))
+    {
+        return Ok(None);
+    }
+    File::open(file).map(Some)
+}
+
+fn open_index(home: &Path) -> rusqlite::Result<Connection> {
     let db = Connection::open_with_flags(
         home.join("state_5.sqlite"),
         OpenFlags::SQLITE_OPEN_READ_ONLY,
     )?;
     db.busy_timeout(Duration::ZERO)?;
     db.pragma_update(None, "trusted_schema", false)?;
+    Ok(db)
+}
+
+fn read_index(home: &Path, id: &str) -> rusqlite::Result<Option<SavedThreadSummary>> {
+    let db = open_index(home)?;
     let row = db
         .query_row(
             "SELECT sandbox_policy, cwd, rollout_path FROM threads WHERE id = ?1",
@@ -106,19 +149,38 @@ fn read_index(home: &Path, id: &str) -> rusqlite::Result<Option<SavedThreadSumma
     }))
 }
 
+fn session_home(state: &AppServerState) -> Result<Option<PathBuf>, String> {
+    let session = state.session.lock().map_err(|_| "运行环境不可用")?;
+    Ok(session.as_ref().map(|session| session.codex_home.clone()))
+}
+
 #[tauri::command]
 pub async fn read_saved_thread_summary(
     state: State<'_, AppServerState>,
     thread_id: String,
 ) -> Result<Option<SavedThreadSummary>, String> {
-    let home = {
-        let session = state.session.lock().map_err(|_| "运行环境不可用")?;
-        let Some(session) = session.as_ref() else {
-            return Ok(None);
-        };
-        session.codex_home.clone()
+    let Some(home) = session_home(&state)? else {
+        return Ok(None);
     };
     tauri::async_runtime::spawn_blocking(move || read_index(&home, &thread_id))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("无法读取会话索引：{e}"))
+}
+
+// One local lookup per history page instead of a thread/read round trip for every row.
+#[tauri::command]
+pub async fn read_saved_thread_forks(
+    state: State<'_, AppServerState>,
+    thread_ids: Vec<String>,
+) -> Result<HashMap<String, Option<String>>, String> {
+    if thread_ids.len() > 30 {
+        return Err("一次最多查询一页会话的分支来源".into());
+    }
+    let Some(home) = session_home(&state)? else {
+        return Ok(HashMap::new());
+    };
+    tauri::async_runtime::spawn_blocking(move || forks::read(&home, thread_ids))
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| format!("无法读取会话索引：{e}"))

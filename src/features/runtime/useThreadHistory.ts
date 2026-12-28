@@ -6,10 +6,11 @@ import type { ThreadSectionChangedNotification } from "../../generated/app-serve
 import type { ThreadStatus } from "../../generated/app-server/v2/ThreadStatus";
 import { errorMessage } from "../../shared/errors";
 import type { AppServerClient } from "./appServerClient";
+import { readSavedThreadForks } from "./threadHistoryClient";
 import { isMainConversation } from "./threadSource";
 import type { AgentSessionAction } from "./sessionState";
 
-type ThreadPatch = Partial<Pick<Thread, "section" | "sectionEnteredAt" | "name" | "status">>;
+type ThreadPatch = Partial<Pick<Thread, "section" | "sectionEnteredAt" | "name" | "status" | "forkedFromId">>;
 
 interface PendingPage {
   fields: Map<string, ThreadPatch>;
@@ -22,6 +23,7 @@ interface Props {
   ensureConnected: () => Promise<AppServerClient>;
   dispatch: Dispatch<AgentSessionAction>;
   currentThreadId: () => string | null;
+  onRuntimeLog?: (message: string) => void;
   enabled?: boolean;
 }
 
@@ -50,9 +52,26 @@ function retainBranchAncestors(listedThreads: Thread[], currentThreads: Thread[]
   return [...retained.values()];
 }
 
-export function useThreadHistory({ codexHome, ensureConnected, dispatch, currentThreadId, enabled = true }: Props) {
+// Core 0.177.4 omits fork origins from its list index. A confirmed root (null)
+// differs from a thread whose session metadata has not been read yet.
+function rememberOrigin(origins: Map<string, string | null>, id: string, parent: string | null) {
+  origins.set(id, parent);
+  if (origins.size > 1024) origins.delete(origins.keys().next().value!);
+}
+
+function withOrigin(thread: Thread, origins: Map<string, string | null>) {
+  if (thread.forkedFromId) {
+    rememberOrigin(origins, thread.id, thread.forkedFromId);
+    return thread;
+  }
+  const parent = origins.get(thread.id);
+  return parent ? { ...thread, forkedFromId: parent } : thread;
+}
+
+export function useThreadHistory({ codexHome, ensureConnected, dispatch, currentThreadId, onRuntimeLog, enabled = true }: Props) {
   const initialLoadStartedRef = useRef(false);
   const pendingPage = useRef<PendingPage | null>(null);
+  const origins = useRef(new Map<string, string | null>());
   const [{ threads, readStates }, setHistory] = useState<{ threads: Thread[]; readStates: ReadonlyMap<string, ThreadReadState> }>(
     () => ({ threads: [], readStates: new Map() }),
   );
@@ -83,8 +102,25 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
         archived: archivedView,
       });
       if (pendingPage.current !== page) return;
-      const listedThreads = response.data.filter(thread => isMainConversation(thread) && !page.removed.has(thread.id))
-        .map(thread => page.fields.has(thread.id) ? { ...thread, ...page.fields.get(thread.id) } : thread);
+      const main = response.data.filter(isMainConversation);
+      const missing = main.filter(t => t.path && !t.forkedFromId && !origins.current.has(t.id) && !page.removed.has(t.id));
+      if (missing.length) {
+        try {
+          const saved = await readSavedThreadForks(missing.map(t => t.id));
+          if (pendingPage.current !== page) return;
+          for (const [id, parent] of Object.entries(saved)) {
+            if (!page.removed.has(id) && !origins.current.has(id)) rememberOrigin(origins.current, id, parent);
+          }
+        } catch {
+          if (pendingPage.current !== page) return;
+          onRuntimeLog?.("未能读取历史分支来源，已保留可用的会话列表。");
+        }
+      }
+      const listedThreads = main.filter(thread => !page.removed.has(thread.id)).map(thread => {
+        const row = withOrigin(thread, origins.current);
+        const fields = page.fields.get(thread.id);
+        return fields ? { ...row, ...fields } : row;
+      });
       const listed = new Map(listedThreads.map(thread => [thread.id, thread]));
       nextCursorRef.current = response.nextCursor;
       setHasMore(response.nextCursor !== null);
@@ -133,7 +169,7 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
         setLoading(false);
       }
     }
-  }, [currentThreadId, dispatch, ensureConnected]);
+  }, [currentThreadId, dispatch, ensureConnected, onRuntimeLog]);
 
   const refresh = useCallback((append = false) => (
     load(append, archivedRef.current)
@@ -201,6 +237,7 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
 
   const resetHistory = useCallback(() => {
     clearReceipts();
+    origins.current.clear();
     initialLoadStartedRef.current = false;
     switchList(false);
     setHistory({ threads: [], readStates: new Map() });
@@ -218,7 +255,8 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
   }, [switchList, load]);
 
   const upsert = useCallback((thread: Thread) => {
-    setHistory(current => ({ ...current, threads: mergeThread(current.threads, thread) }));
+    const row = withOrigin(thread, origins.current);
+    setHistory(current => ({ ...current, threads: mergeThread(current.threads, row) }));
   }, []);
 
   const patchThread = useCallback((threadId: string, patch: ThreadPatch) => {
@@ -237,6 +275,13 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
     });
     if (archivedRef.current) setArchiveRows(current => current && update(current));
   }, []);
+
+  const onThreadOpened = useCallback(({ id, forkedFromId }: Thread) => {
+    if (forkedFromId && origins.current.get(id) !== forkedFromId) {
+      rememberOrigin(origins.current, id, forkedFromId);
+      patchThread(id, { forkedFromId });
+    }
+  }, [patchThread]);
 
   const onSectionChanged = useCallback(async ({ threadId }: ThreadSectionChangedNotification) => {
     const token = Symbol();
@@ -266,6 +311,7 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
 
   const remove = useCallback((threadId: string) => {
     pendingPage.current?.removed.add(threadId);
+    origins.current.delete(threadId);
     sectionRequests.current.delete(threadId);
     pendingWrites.current.delete(threadId);
     if (archivedRef.current) setArchiveRows(current => current && current.filter(thread => thread.id !== threadId));
@@ -315,6 +361,7 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
     loadMore,
     showArchived,
     upsert,
+    onThreadOpened,
     onSectionChanged,
     rename,
     updateStatus,

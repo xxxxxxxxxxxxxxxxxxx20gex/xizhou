@@ -92,6 +92,24 @@ function props(overrides: Partial<ComponentProps<typeof ThreadHistoryList>> = {}
 }
 
 describe("ThreadHistoryList behavior", () => {
+  it("keeps the branch order and depth when a project moves into Recent", () => {
+    const parent = thread("parent");
+    const child = { ...thread("child"), forkedFromId: parent.id };
+    const nested = { ...thread("nested"), forkedFromId: child.id };
+    const values = props({ threads: [nested, child, parent], activeThreadId: nested.id });
+    const view = render(<ThreadHistoryList {...values} />);
+    const rows = () => [...view.container.querySelectorAll<HTMLElement>(".thread-row")]
+      .map(row => [row.dataset.historyThread ?? row.dataset.recentThread, row.style.getPropertyValue("--thread-depth")]);
+    const expected = [["parent", "0"], ["child", "1"], ["nested", "2"]];
+    expect(rows()).toEqual(expected);
+    fireEvent.click(screen.getByRole("button", { name: "项目" }));
+    expect(rows()).toEqual(expected);
+    const shortcut = view.container.querySelector('[data-recent-thread="nested"] .thread-main')!;
+    expect(shortcut.hasAttribute("aria-keyshortcuts")).toBe(false);
+    fireEvent.click(shortcut);
+    expect(values.onOpen).toHaveBeenCalledWith(nested.id);
+  });
+
   it("only builds each visible row once when the whole project section is collapsed", () => {
     const indicator = vi.fn<(thread: Thread) => undefined>();
     const pinned = { ...thread("pin"), section: { id: PINNED_THREAD_SECTION_ID } } as Thread;

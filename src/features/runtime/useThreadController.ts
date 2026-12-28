@@ -113,6 +113,7 @@ export function useThreadController(props: Props) {
   const currentThreadId = useCallback(() => threadIdRef.current, []);
   const threadHistory = useThreadHistory({
     codexHome: props.codexHome,
+    onRuntimeLog,
     ensureConnected: ensureConnected,
     dispatch: dispatch,
     currentThreadId,
@@ -137,6 +138,7 @@ export function useThreadController(props: Props) {
     clearReceipts,
     updateStatus: updateHistoryStatus,
     upsert: upsertHistory,
+    onThreadOpened,
   } = threadHistory;
 
   const applyThreadRuntimeState = useCallback((thread: Thread) => {
@@ -348,6 +350,7 @@ export function useThreadController(props: Props) {
       }
       if (!local) subscriptions.add(openedThread.id);
       threadIdRef.current = openedThread.id;
+      onThreadOpened(openedThread);
       const live = liveTurns.restore(openedThread, isThreadRunning(threadId));
       applyThreadRuntimeState(openedThread);
       if (activeTurn(openedThread) && !isThreadRunning(threadId)) setError("仅恢复了历史，任务状态待核对。请检查最近回复后再操作。");
@@ -379,6 +382,7 @@ export function useThreadController(props: Props) {
     activeHistory,
     historyReadStates,
     markRead,
+    onThreadOpened,
     onReadStateChanged,
     applyThreadRuntimeState,
     detaching,

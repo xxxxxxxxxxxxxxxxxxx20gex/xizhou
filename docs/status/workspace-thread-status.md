@@ -2,8 +2,8 @@
 
 - 模块职责：管理项目目录、历史列表、主会话生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
-- 最近变更：重启后打开历史会话可恢复上次上下文占用、窗口大小与会话累计用量，不增加订阅或模型请求。
-- 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`read_saved_thread_summary`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
+- 最近变更：分支续聊、重启或收起项目后，侧栏保留同组内的分叉层级。
+- 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`read_saved_thread_summary`、`read_saved_thread_forks`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
 - 最后更新：2026-12-28
 
 ## 目录与历史
@@ -17,7 +17,8 @@
 ### 列表与命名
 
 - 主列表、搜索、通知返回及订阅共用[来源判定](../../src/features/runtime/threadSource.ts)，保留普通分叉，排除临时、附属、子智能体和插件会话。侧栏只展示用户可见项目。
-- 历史按活跃时间每页 30 条。标题优先 Core 名称，否则取首条预览的 Markdown 纯文本，再回退到“未命名会话”。显示上限 60 个字素，不截断写回。标题与提示复用同一行的解析结果，改名或预览变化后重算，随会话对象释放。分叉缩进共用组内索引，最多两级。改名、分组、运行和已读通知只更新命中的列表。分页尚未返回时暂存变更，收到结果再合并并排除已删除行。
+- 历史按活跃时间每页 30 条。标题优先 Core 名称，否则取首条预览的 Markdown 纯文本，再回退到“未命名会话”。显示上限 60 个字素，不截断写回。标题与提示复用同一行的解析结果，改名或预览变化后重算，随会话对象释放。改名、分组、运行和已读通知只更新命中的列表。分页尚未返回时暂存变更，收到结果再合并并排除已删除行。
+- Core 0.177.4 的 `thread/list` 可能返回空的 `forkedFromId`。刷新保留创建或打开时确认的父 ID。未确认的历史行按页[只读查询会话文件首条元数据](../../src-tauri/src/app_server/saved_thread/forks.rs)，每份最多 256 KiB。当前数据目录在内存中缓存最多 1,024 条关系（含已确认的根会话）。读取失败仍显示列表，打开时可由内核回填。侧栏仅在同组可见父行下显示缩进，最多两级，收起项目后「最近」也沿用此规则。
 - [历史列表](../../src/features/runtime/useThreadHistory.ts)在查看归档时保留活跃行及其已读回执，归档不参与[图标计数](ui-shell-status.md#后台任务提醒)。刷新活跃首页仍有下一页时，除当前会话和分叉祖先外，最多保留 128 个已加载的页外未读或活动会话。归档、删除或切换数据目录时清理对应状态。
 - [智能命名](../../src/features/runtime/firstTurnTitles.ts)：仅在创建主会话且有首条文本时登记，首轮成功后最多触发一次[轻量请求](model-config-status.md#目录与参数)，不追加对话回合。写入前用 `thread/read` 复核名称，复用 `thread/name/set` 和 `thread/name/updated`。失败、中断、编辑重发或恢复不补跑。手动改名、回退、归档、删除及内核停止会使待处理结果失效。
 

@@ -487,6 +487,30 @@ describe("useThreadController", () => {
     expect(client.startQueuedSubmission).toHaveBeenCalledWith({ threadId: "thread-a", queuedSubmissionId: expect.any(String) });
   });
 
+  it("keeps sibling forks and their parent after a reply refreshes the sparse Core list", async () => {
+    const { client, props, dispatch } = setup();
+    const parent = thread("thread-a");
+    const sibling = thread("sibling", { forkedFromId: parent.id });
+    client.listThreads.mockResolvedValueOnce({ data: [sibling, parent], nextCursor: null });
+    const { result } = renderHook(() => useThreadController(props));
+    await waitFor(() => expect(result.current.history).toHaveLength(2));
+    await act(async () => { expect(await result.current.forkThread(parent.id, "previous")).toBe(true); });
+    await act(async () => { expect(await result.current.send("follow-up")).toBe(true); });
+
+    const listed = thread("thread-fork", { name: "new title", forkedFromId: null });
+    client.listThreads.mockResolvedValueOnce({ data: [listed, thread(sibling.id)], nextCursor: "more" });
+    await act(async () => {
+      result.current.onTurnCompleted({ threadId: listed.id, turn: turn("turn-a", "completed") });
+    });
+    expect(result.current.history).toMatchObject([
+      { id: listed.id, name: listed.name, forkedFromId: parent.id },
+      { id: sibling.id, forkedFromId: parent.id },
+      { id: parent.id },
+    ]);
+    expect(dispatch).toHaveBeenCalledWith({ type: "updateThread", thread: { ...listed, forkedFromId: parent.id } });
+    expect(client.readThread).not.toHaveBeenCalled();
+  });
+
   it("retains a known fork parent when a refresh page only returns the child", async () => {
     const { client, props } = setup();
     const parent = thread("parent");

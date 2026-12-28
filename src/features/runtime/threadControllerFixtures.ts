@@ -83,7 +83,7 @@ export function setup() {
       return { deleted: true };
     }),
     startQueuedSubmission: vi.fn(async () => ({ turn: turn("native-turn") })),
-    listThreads: vi.fn(async () => ({ data: [...threads.values()], nextCursor: null })),
+    listThreads: vi.fn(async () => ({ data: [...threads.values()], nextCursor: null as string | null })),
     readThread: vi.fn(async ({ threadId }: { threadId: string }) => ({ thread: threads.get(threadId)! })),
     readThreadWithHistory: vi.fn(async (threadId: string) => ({ thread: threads.get(threadId)! })),
     listThreadTurns: vi.fn(async () => ({ data: [turn("last", "completed")], nextCursor: null, backwardsCursor: null })),

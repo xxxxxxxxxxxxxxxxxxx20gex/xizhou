@@ -1,8 +1,6 @@
-use crate::codex_home::display;
 use serde::{Deserialize, Serialize};
-use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
-use std::path::{Component, Path};
+use std::path::Path;
 
 const FIRST_BLOCK: usize = 16 * 1024;
 const MAX_TAIL: usize = 2 * 1024 * 1024;
@@ -40,34 +38,10 @@ struct Payload<'a> {
 }
 
 pub(super) fn read(home: &Path, id: &str, path: &Path) -> io::Result<Option<TokenUsage>> {
-    let home = display(home);
-    let path = display(path);
-    let Ok(relative) = Path::new(&path).strip_prefix(&home) else {
+    let Some(mut file) = super::open_rollout(home, id, path)? else {
         return Ok(None);
     };
-    if !(relative.starts_with("sessions") || relative.starts_with("archived_sessions"))
-        || relative
-            .components()
-            .any(|part| !matches!(part, Component::Normal(_)))
-    {
-        return Ok(None);
-    }
-    let home = Path::new(&home).canonicalize()?;
-    let file = home.join(relative).canonicalize()?;
-    let name = file
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or_default();
-    // A reverted thread may have a new revision suffix after the thread ID.
-    if !(file.starts_with(home.join("sessions"))
-        || file.starts_with(home.join("archived_sessions")))
-        || !name.starts_with("rollout-")
-        || !name.ends_with(".jsonl")
-        || !(name.ends_with(&format!("-{id}.jsonl")) || name.contains(&format!("-{id}_")))
-    {
-        return Ok(None);
-    }
-    read_tail(&mut File::open(file)?)
+    read_tail(&mut file)
 }
 
 fn read_tail(file: &mut (impl Read + Seek)) -> io::Result<Option<TokenUsage>> {

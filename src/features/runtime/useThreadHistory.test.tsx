@@ -4,8 +4,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { useThreadHistory } from "./useThreadHistory";
 import type { AppServerClient } from "./appServerClient";
 import type { Thread } from "../../generated/app-server/v2/Thread";
+import { invoke } from "@tauri-apps/api/core";
 
-afterEach(cleanup);
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 function setup() {
   const receipt = { revision: "a", firstUnread: { type: "turn" as const, turnId: "1" } };
@@ -17,6 +19,69 @@ function setup() {
   const { result } = renderHook(() => useThreadHistory({ ensureConnected: async () => client, currentThreadId: () => "t", dispatch, enabled: false }));
   return { result, page, receipt, listThreads, updateReadState, dispatch };
 }
+
+it("restores existing forks in one batch and reuses the origins on refresh and pagination", async () => {
+  const { result, listThreads, dispatch } = setup();
+  const row = (id: string) => ({ id, path: id + ".jsonl", name: "same", forkedFromId: null });
+  const data = [row("t"), row("child"), row("parent"), row("other"), { ...row("side"), ephemeral: true }];
+  listThreads.mockResolvedValue({ data, nextCursor: "next" });
+  vi.mocked(invoke).mockResolvedValueOnce({ t: "child", child: "parent", parent: null, other: null });
+  await act(async () => { await result.current.refresh(); await result.current.refresh(); await result.current.loadMore(); });
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("read_saved_thread_forks", { threadIds: ["t", "child", "parent", "other"] });
+  expect(result.current.threads.map(t => t.forkedFromId)).toEqual(["child", "parent", null, null]);
+  expect(dispatch).toHaveBeenLastCalledWith({ type: "updateThread", thread: { ...row("t"), forkedFromId: "child" } });
+  act(() => result.current.resetHistory());
+  vi.mocked(invoke).mockResolvedValueOnce({ t: null, child: null, parent: null, other: null });
+  await act(async () => { await result.current.refresh(); });
+  expect(result.current.threads.every(t => !t.forkedFromId)).toBe(true);
+});
+
+it("keeps the page usable on a missing index and accepts a later thread/read without reordering", async () => {
+  const { result, listThreads } = setup();
+  listThreads.mockResolvedValue({ data: [{ id: "p" }, { id: "t", path: "t.jsonl", forkedFromId: null }], nextCursor: null });
+  vi.mocked(invoke).mockRejectedValueOnce(new Error("unavailable"));
+  await act(async () => { await result.current.refresh(); });
+  expect(result.current.error).toBe("");
+  act(() => result.current.onThreadOpened({ id: "t", forkedFromId: "p" } as Thread));
+  expect(result.current.threads).toMatchObject([{ id: "p" }, { id: "t", forkedFromId: "p" }]);
+  await act(async () => { await result.current.refresh(); });
+  expect(invoke).toHaveBeenCalledOnce();
+  expect(result.current.threads[1].forkedFromId).toBe("p");
+});
+
+it("discards a late fork lookup on a home switch before it can populate the next page", async () => {
+  const { result, listThreads } = setup();
+  const row = { id: "t", path: "t.jsonl", forkedFromId: null };
+  listThreads.mockResolvedValue({ data: [row], nextCursor: null });
+  let finish!: (origins: Record<string, string>) => void;
+  vi.mocked(invoke).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  await act(async () => { void result.current.refresh(); });
+  expect(invoke).toHaveBeenCalledOnce();
+  await act(async () => { result.current.resetHistory(); finish({ t: "old-parent" }); });
+  expect(result.current.threads).toEqual([]);
+  vi.mocked(invoke).mockResolvedValueOnce({ t: null });
+  await act(async () => { await result.current.refresh(); });
+  expect(result.current.threads).toEqual([row]);
+  expect(invoke).toHaveBeenCalledTimes(2);
+});
+
+it("preserves a live fork and removal while saved origins are loading", async () => {
+  const { result, listThreads } = setup();
+  const row = { id: "t", path: "t.jsonl", forkedFromId: null } as Thread;
+  act(() => result.current.upsert(row));
+  listThreads.mockResolvedValue({ data: [row, { ...row, id: "removed" }], nextCursor: null });
+  let finish!: (origins: Record<string, string | null>) => void;
+  vi.mocked(invoke).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  await act(async () => { void result.current.refresh(); });
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("read_saved_thread_forks", { threadIds: ["t", "removed"] });
+  await act(async () => {
+    result.current.upsert({ ...row, forkedFromId: "parent" });
+    result.current.remove("removed");
+    result.current.rename("t", "new");
+    finish({ t: null, removed: "parent" });
+  });
+  expect(result.current.threads).toMatchObject([{ id: "t", forkedFromId: "parent", name: "new" }]);
+});
 
 it("keeps the same main conversation boundary as search and notification returns", async () => {
   const { result, page, listThreads } = setup();
