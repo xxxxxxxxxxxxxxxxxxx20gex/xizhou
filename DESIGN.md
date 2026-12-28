@@ -1,7 +1,7 @@
 # 栖舟 · xizhou Design Standard
 
 > Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
-> Last updated: 2026-12-28.
+> Last updated: 2026-12-29.
 
 ## Product Character
 
@@ -79,7 +79,7 @@ Rules:
 - Never render meaningful text below `11px`.
 - Do not create component-local font sizes when one of the six roles fits.
 - Primary labels in menus, lists, dialogs, and preview headers use `--text-ui`; `--text-label` is for descriptions and toolbar text, never the only readable title of a row.
-- Command output, file previews, and text attachment previews use the mono family at `--text-conversation-small` with a 20px line height.
+- Command output, file source views, and text attachment previews use the mono family at `--text-conversation-small` with a 20px line height.
 - Transitional size aliases may remain while referenced, but each must resolve to the scale role it names (for example, conversation-small resolves to `--text-conversation-small`).
 - Use tabular numbers for durations, timestamps, token counts, line numbers, and progress values.
 - Truncate dense single-line labels; wrap conversation content naturally.
@@ -243,6 +243,12 @@ Radii:
 - The history viewport keeps scrolling available without rendering a native scrollbar gutter; the action slot keeps its own inner padding.
 - Session rows do not use a decorative fade or mask. Their hover/selected surface is continuous, and only the action buttons receive a local background when revealed.
 - Empty lists provide one clear next action; loading uses structural placeholders without layout shifts.
+
+### Project file reader
+
+- Use the region header for a scrollable file tab strip and panel controls. In full view, keep a route back to the current conversation. Keep path and file actions on the secondary bar. Move less frequent actions into the menu before labels or controls wrap.
+- Show the tree alone until a file opens. Below 600px of panel width, switch between tree and reader. At 600px and above, place the collapsible tree on the right. Dragging its divider left widens the tree. Support arrow keys and keep at least 364px for content.
+- Render Markdown as prose by default. Source views keep their logical line numbers when wrapping. Constrain wide tables and fenced code to their own scroll area.
 
 ### Primary sidebar actions
 

@@ -85,7 +85,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 | `pnpm test:terminal-layout` | 1435 | 终端交互与命令折叠、看图分组和预览、键盘、字号与溢出。 |
 | `pnpm test:markdown-code-layout` | 1435 | 代码长行与换行、表头复制与焦点、表格对比度、流式横滚位置与 TSV 内容。 |
 | `pnpm test:file-citation-layout` | 1436 | Markdown 引用、附件提取和键盘激活；模拟文件打开。 |
-| `pnpm test:explorer-menu-layout` | 1435 | 文件树上下文菜单与窗口边界。 |
+| `pnpm test:explorer-menu-layout` | 1435 | 文件菜单、剪贴板和窗口边界。四尺寸双主题复查文件树与正文宽度、源码换行、标签位置恢复、搜索与草稿回调。 |
 | `pnpm test:image-annotation-layout` | 1435 | 图片批注与草图编辑。 |
 | `pnpm test:pdf-preview` | 固定 1436 | **第三个参数必须是两页 PDF 的绝对路径**。真实 PDF.js 和 Worker 验证渲染、翻页、损坏文件和卸载。 |
 | `pnpm test:channel-layout` | 1435 | 渠道增删改与同步重试、自动获取与勾选保留、五类计数与只读项、千项搜索和批选、返回编辑、按型号选择协议及刷新后保留首选。主对话及独立选模核对当前渠道、同名去重、键盘与焦点、默认项与回答偏好、弹窗和底栏稳定。另验「关于」的模拟下载、取消和安装失败恢复。 |

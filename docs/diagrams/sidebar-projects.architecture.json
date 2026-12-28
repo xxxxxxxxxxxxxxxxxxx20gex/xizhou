@@ -141,7 +141,7 @@
       "id": "search-sources",
       "from": "sidebar",
       "to": "search",
-      "label": "@ 输入关键词"
+      "label": "输入框或文件面板"
     },
     {
       "id": "scope-write",

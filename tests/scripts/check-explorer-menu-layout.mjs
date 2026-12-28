@@ -1,3 +1,4 @@
+import { checkFileReader } from "./check-file-reader.mjs";
 import { screenshot } from './screenshot.mjs';
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
@@ -38,7 +39,7 @@ try {
   for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
     await page.setViewportSize({width,height});
     await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1435}/explorer-menu-check`);
-    const row = page.getByRole("button",{name:"audio.m4s"});
+    const row = page.getByRole("button",{name:"audio.m4s",exact:true});
     await row.waitFor();
     assert.equal(await row.getAttribute('aria-current'),'page');
     assert((await row.getAttribute('class')).includes('current-file'));
@@ -129,4 +130,6 @@ try {
     assert.equal(errors.length,0);
     console.log(`${width}x${height} passed`);
   }
+  await page.close();
+  await checkFileReader(browser, process.argv[4] ?? 1435);
 } finally { await browser.close(); }

@@ -61,6 +61,7 @@ import { QueuedMessageList } from "./features/composer/QueuedMessageList";
 import { ComposerInput } from "./features/composer/ComposerInput";
 import { ComposerResizeHandle } from "./features/composer/ComposerResizeHandle";
 import { errorMessage } from "./shared/errors";
+import { isMarkdownFile } from "./shared/filePreview";
 import { isPathWithinRoot, resolveLinkedProjectPath } from "./shared/projectPath";
 import { SidebarIcon } from "./shared/PanelIcons";
 import { PANEL_LIMITS } from "./features/layout/panelLayout";
@@ -215,6 +216,12 @@ function App() {
     }
   }, [inspectorView, session.thread?.id, session.sideChat.submitting, session.sideChat.thread, setInspectorView]);
 
+  function returnFromFiles() {
+    setSideChatMaximized(false);
+    setInspectorOpen(false);
+    setMainView("conversation");
+  }
+
   function openSideChat() {
     if (session.openingThreadId !== null) return;
     setInspectorOpen(true);
@@ -234,7 +241,8 @@ function App() {
       setConversationImage(resolvedPath);
       return;
     }
-    if (currentProjectPath && (isPathWithinRoot(currentProjectPath, resolvedPath) || /\.(md|markdown)$/i.test(resolvedPath))) {
+    const inProject = currentProjectPath && (projectFolders ?? [currentProjectPath]).some(root => isPathWithinRoot(root, resolvedPath));
+    if (currentProjectPath && (inProject || isMarkdownFile(resolvedPath))) {
       setInspectorOpen(true);
       setInspectorView("files");
       openWorkspaceExplorer({ path: resolvedPath, anchor });
@@ -582,10 +590,18 @@ function App() {
             </div>
           </>}
           {inspectorView === "files" && currentProjectPath ? (
-            <WorkspaceExplorer rootPath={currentProjectPath} initialFile={workspaceExplorerInitialFile} maximized={sideChatMaximized} onToggleMaximize={() => toggleInspectorMaximized("files")} onClose={() => { setSideChatMaximized(false); setInspectorView("home"); }} readDirectory={session.readWorkspaceDirectory} readFile={session.readWorkspaceFile} watchPath={session.watchWorkspacePath}
-              onRevealPath={(path) => openResourceInExplorer(path)}
-              onAddToConversation={(path) => { addDroppedPaths([path]); setMainView("conversation"); setSideChatMaximized(false); setCommandNotice("文件已加入草稿，请确认后发送。"); }}
-            />
+            <WorkspaceExplorer rootPath={currentProjectPath} projectFolders={projectFolders} visible={inspectorOpen}
+              initialFile={workspaceExplorerInitialFile} conversationTitle={session.thread ? threadTitle(session.thread) : "新对话"}
+              maximized={sideChatMaximized} onToggleMaximize={() => toggleInspectorMaximized("files")}
+              onReturnToConversation={returnFromFiles} onClose={() => { setSideChatMaximized(false); setInspectorView("home"); }}
+              readDirectory={session.readWorkspaceDirectory} readFile={session.readWorkspaceFile}
+              watchPath={session.watchWorkspacePath} searchFiles={session.searchFiles}
+              onOpenPath={openConversationPath} onOpenThread={openLinkedThread}
+              onRevealPath={openResourceInExplorer} onAddToConversation={path => {
+                addDroppedPaths([path]);
+                returnFromFiles();
+                setCommandNotice("文件已加入草稿，请确认后发送。");
+              }} />
           ) : inspectorView === "files" && <>
             <div className="inspector-heading inspector-detail-heading"><CompactIconButton onClick={() => setInspectorView("home")} label="返回功能区" icon={<ChevronLeft aria-hidden="true" />} /><strong>项目文件</strong></div>
             <div className="inspector-project-empty">项目路径尚未准备好。选择项目或等待默认工作区加载后，再从功能区打开项目文件。</div>

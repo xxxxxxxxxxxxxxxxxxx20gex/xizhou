@@ -21,7 +21,7 @@ export function useWorkspaceFiles(
   projectCwd: string | null,
   getProjectFolders?: ProjectFolders,
 ) {
-  const searchFiles = useCallback(async (query: string): Promise<FuzzyFileSearchResult[]> => {
+  const searchFiles = useCallback(async (query: string, scope: "composer" | "explorer" = "composer"): Promise<FuzzyFileSearchResult[]> => {
     if (!projectCwd) return [];
     const client = await ensureConnected();
     if (!query.trim()) {
@@ -43,7 +43,7 @@ export function useWorkspaceFiles(
     const response = await client.fuzzyFileSearch({
       query: query.trim(),
       roots: getProjectFolders?.(projectCwd) ?? [projectCwd],
-      cancellationToken: "xizhou-composer-file-search",
+      cancellationToken: `xizhou-${scope}-file-search`,
     });
     return response.files.slice(0, 12);
   }, [ensureConnected, getProjectFolders, projectCwd]);

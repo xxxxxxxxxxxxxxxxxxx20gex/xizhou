@@ -116,7 +116,7 @@ describe("WorkspaceExplorer", () => {
     const readFile = vi.fn(async () => btoa("# External skill"));
     render(<WorkspaceExplorer rootPath="C:/work" initialFile={{ path: "C:/skills/amap/SKILL.md" }} maximized={false} onToggleMaximize={() => {}} onClose={() => {}}
       readDirectory={readDirectory} readFile={readFile} watchPath={async () => () => {}} />);
-    await screen.findByText("# External skill");
+    await screen.findByRole("heading", { name: "External skill" });
     expect(readFile).toHaveBeenCalledWith("C:/skills/amap/SKILL.md");
     expect(readDirectory.mock.calls).toEqual([["C:/work"]]);
   });
@@ -260,4 +260,26 @@ describe("WorkspaceExplorer", () => {
       expect(disposers.get(srcPath)).toHaveBeenCalled();
     });
   });
+  it("keeps opened files in tabs and restores the selected preview", async () => {
+    const readFile = vi.fn(async (path: string) => btoa(path.endsWith("a.md") ? "# A" : "B"));
+    render(<WorkspaceExplorer rootPath="C:/work" maximized={false} onToggleMaximize={vi.fn()} onClose={vi.fn()}
+      readDirectory={async () => [
+        { fileName: "a.md", isDirectory: false, isFile: true },
+        { fileName: "b.txt", isDirectory: false, isFile: true },
+      ]}
+      readFile={readFile} watchPath={async () => () => {}} />);
+    const a = await screen.findByRole("button", { name: "a.md" });
+    const b = await screen.findByRole("button", { name: "b.txt" });
+    fireEvent.click(a);
+    await screen.findByRole("heading", { name: "A" });
+    fireEvent.click(b);
+    await screen.findByText("B");
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("tab", { name: "a.md" }));
+    await screen.findByRole("heading", { name: "A" });
+    expect(readFile).toHaveBeenCalledWith("C:/work/a.md");
+    fireEvent.click(screen.getByRole("button", { name: "关闭 a.md" }));
+    expect(screen.queryByRole("tab", { name: "a.md" })).toBeNull();
+  });
+
 });

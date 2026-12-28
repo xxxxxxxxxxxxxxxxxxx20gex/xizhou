@@ -2,6 +2,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { File } from "lucide-react";
 import { type ReactNode, createContext, useContext } from "react";
 import { errorMessage } from "../../shared/errors";
+import { resolveAbsoluteLinkedPath } from "../../shared/projectPath";
 import { headingIndex } from "../../shared/headingAnchor";
 import { labelText, parseMarkdown } from "../../shared/markdownText";
 import { type LinkActions, inlineHref, markdownLinkTarget, textLinks, type TextLink } from "./conversationLinks";
@@ -21,16 +22,19 @@ function followFragment(link: HTMLElement, fragment: string) {
   return true;
 }
 
-export function ConversationLink({ href, children, title, id, ...actions }: LinkActions & {
-  href?: string; children: ReactNode; title?: string; id?: string;
+export function ConversationLink({ href, children, title, id, linkDirectory, ...actions }: LinkActions & {
+  href?: string; children: ReactNode; title?: string; id?: string; linkDirectory?: string;
 }) {
   const defaults = useContext(ConversationLinkContext);
   const target = href && markdownLinkTarget(href);
   if (!target) return <span>{children}</span>;
   const external = target.type === "external";
-  const path = target.type === "localPath" ? target.value : undefined;
+  const path = target.type === "localPath" && linkDirectory
+    ? resolveAbsoluteLinkedPath(linkDirectory, target.value)
+    : target.type === "localPath" ? target.value : undefined;
+  if (path === null) return <span>{children}</span>;
   return <a className="conversation-link" href={external ? target.value : href} id={id}
-    title={title || target.value} data-local-path={path}
+    title={title || path || target.value} data-local-path={path}
     target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined}
     onClick={async event => {
       event.preventDefault();
@@ -45,8 +49,8 @@ export function ConversationLink({ href, children, title, id, ...actions }: Link
         } else {
           const open = actions.onOpenPath ?? defaults.onOpenPath;
           if (!open) throw new Error("当前界面无法打开本机文件");
-          if (target.anchor) await open(target.value, target.anchor);
-          else await open(target.value);
+          if (target.anchor) await open(path ?? target.value, target.anchor);
+          else await open(path ?? target.value);
         }
       } catch (error) {
         (actions.onOpenError ?? defaults.onOpenError)?.(errorMessage(error));

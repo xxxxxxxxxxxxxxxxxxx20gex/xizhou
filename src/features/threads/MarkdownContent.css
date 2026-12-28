@@ -54,7 +54,8 @@
 }
 
 .agent-response .markdown-code-block pre,
-.turn-commentary .markdown-code-block pre {
+.turn-commentary .markdown-code-block pre,
+.explorer-document .markdown-code-block pre {
   max-height: 440px;
   overflow: auto;
   margin: 0;
@@ -68,7 +69,8 @@
 }
 
 .agent-response .markdown-code-block pre code,
-.turn-commentary .markdown-code-block pre code {
+.turn-commentary .markdown-code-block pre code,
+.explorer-document .markdown-code-block pre code {
   color: inherit;
   white-space: pre;
   font-weight: 400;
@@ -128,4 +130,5 @@
 .markdown-code-actions button[aria-pressed="true"] { color: var(--text-primary); background: var(--surface-selected); }
 .markdown-code-block > header button:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
 .agent-response .markdown-code-block.is-wrapped pre code,
-.turn-commentary .markdown-code-block.is-wrapped pre code { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 400; }
+.turn-commentary .markdown-code-block.is-wrapped pre code,
+.explorer-document .markdown-code-block.is-wrapped pre code { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 400; }

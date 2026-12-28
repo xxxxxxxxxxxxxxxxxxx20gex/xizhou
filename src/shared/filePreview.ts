@@ -19,6 +19,10 @@ export type FilePreview =
   | { kind: "tooLarge"; byteSize: number }
   | { kind: "binary"; byteSize: number };
 
+export function isMarkdownFile(path: string) {
+  return /\.(md|markdown)$/i.test(path);
+}
+
 function extension(path: string) {
   const match = /\.[^.\\/]+$/.exec(path);
   return match?.[0].toLowerCase() ?? "";

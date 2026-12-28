@@ -42,7 +42,7 @@ export function resolveLinkedProjectPath(root: string, path: string) {
   return resolveProjectRelativePath(root, path);
 }
 
-/** Resolve a display-only link for clipboard use without changing workspace access rules. */
+/** Normalize a document or clipboard link. Callers decide which roots may be opened. */
 export function resolveAbsoluteLinkedPath(root: string, path: string) {
   const candidate = isAbsoluteLocalPath(path)
     ? path

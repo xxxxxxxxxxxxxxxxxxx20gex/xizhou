@@ -1,40 +1,34 @@
-import { headingLine } from "../../shared/headingAnchor";
-import { PdfPreview } from "./PdfPreview";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import {
-  ChevronDown,
-  ChevronRight,
-  File,
-  FileCog,
-  FileWarning,
-  Folder,
-  FolderOpen,
-  FolderRoot,
-  LoaderCircle,
-  Search,
-  X,
-  Copy,
-  Eye,
-  Paperclip,
+  ChevronRight, CircleAlert, Copy, Eye, FolderOpen, MessageCircle, Paperclip, X,
 } from "lucide-react";
-import { PanelExpandIcon } from "../../shared/PanelIcons";
-import { ContextMenu, type ContextMenuAction } from "../../shared/ContextMenu";
-import { CompactIconButton } from "../../shared/CompactIconButton";
-import { writeClipboardText } from "../../shared/clipboard";
 import type { FsReadDirectoryEntry } from "../../generated/app-server/v2/FsReadDirectoryEntry";
+import { PanelExpandIcon } from "../../shared/PanelIcons";
+import { CompactIconButton } from "../../shared/CompactIconButton";
+import { ContextMenu, type ContextMenuAction } from "../../shared/ContextMenu";
+import { writeClipboardText } from "../../shared/clipboard";
+import { isMarkdownFile } from "../../shared/filePreview";
 import { errorMessage } from "../../shared/errors";
-import type { WatchWorkspacePath } from "../runtime/useWorkspaceFiles";
-import { decodeFilePreview, formatFileSize, type FilePreview } from "../../shared/filePreview";
-import { useWorkspaceDirectoryWatches } from "./useWorkspaceDirectoryWatches";
-import { isPathWithinRoot, joinProjectPath } from "../../shared/projectPath";
-import { projectName, projectRelativePath } from "./workspaceState";
-import "./WorkspaceExplorer.css";
+import { isPathWithinRoot, joinProjectPath, projectPathKey } from "../../shared/projectPath";
 import { AttachmentPreviewDialog } from "../attachments/AttachmentGallery";
+import type { WatchWorkspacePath } from "../runtime/useWorkspaceFiles";
+import type { LinkActions } from "../threads/conversationLinks";
+import { projectName, projectRelativePath } from "./workspaceState";
+import { useWorkspaceTree } from "./useWorkspaceTree";
+import { useFileTabs } from "./useFileTabs";
+import { WorkspaceFileTree } from "./WorkspaceFileTree";
+import { FileReader } from "./FileReader";
+import { FileTabs, FileToolbar } from "./FileNavigation";
+import "./WorkspaceExplorer.css";
 
-interface Props {
+interface Props extends Pick<LinkActions, "onOpenThread" | "onOpenPath"> {
   rootPath: string;
+  projectFolders?: string[];
+  visible?: boolean;
   initialFile?: { path: string; anchor?: string } | null;
+  conversationTitle?: string;
   onClose: () => void;
+  onReturnToConversation?: () => void;
   readDirectory: (path: string) => Promise<FsReadDirectoryEntry[]>;
   readFile: (path: string) => Promise<string>;
   watchPath: WatchWorkspacePath;
@@ -42,382 +36,261 @@ interface Props {
   onToggleMaximize: () => void;
   onAddToConversation?: (path: string) => void;
   onRevealPath?: (path: string, directory: boolean) => Promise<void>;
+  searchFiles?: ComponentProps<typeof WorkspaceFileTree>["searchFiles"];
 }
 
-interface DirectoryState {
-  entries: FsReadDirectoryEntry[];
-  loading: boolean;
-  error: string;
+type MenuState = { path: string; directory: boolean; x: number; y: number; anchor: HTMLElement; toolbar?: boolean };
+
+export function WorkspaceExplorer(props: Props) {
+  const { rootPath, projectFolders } = props;
+  const roots = useMemo(() => [rootPath, ...(projectFolders ?? []).filter(path =>
+    projectPathKey(path) !== projectPathKey(rootPath))], [rootPath, projectFolders]);
+  return <ProjectFiles key={JSON.stringify(roots.map(projectPathKey))} {...props} roots={roots} />;
 }
 
-function fileName(path: string) {
-  return path.split(/[\\/]/).pop() || path;
-}
-
-function normalizedPath(path: string) {
-  return path.replace(/\\/g, "/").replace(/\/+$/, "").toLocaleLowerCase();
-}
-
-function pathsAffectFile(changedPaths: string[], filePath: string) {
-  const file = normalizedPath(filePath);
-  return changedPaths.some((path) => {
-    const changed = normalizedPath(path);
-    return file === changed || file.startsWith(`${changed}/`);
-  });
-}
-
-export function WorkspaceExplorer({ rootPath, initialFile, onClose, readDirectory, readFile, watchPath, maximized, onToggleMaximize, onAddToConversation, onRevealPath }: Props) {
-  const [menu, setMenu] = useState<{ path: string; directory: boolean; x: number; y: number; anchor: HTMLElement } | null>(null);
+function ProjectFiles({
+  roots, rootPath, initialFile, conversationTitle, onClose, onReturnToConversation, readDirectory, readFile,
+  watchPath, maximized, onToggleMaximize, onAddToConversation, onRevealPath, searchFiles, visible = true,
+  onOpenPath, onOpenThread,
+}: Props & { roots: string[] }) {
+  const [menu, setMenu] = useState<MenuState | null>(null);
   const [actionError, setActionError] = useState("");
-  const closeMenu = useCallback(() => setMenu(null), []);
-  function contextHandlers(path: string, directory: boolean) {
-    const open = (anchor: HTMLElement, x: number, y: number) => {
-      setActionError("");
-      if (!directory) selectFile(path);
-      setMenu({ path, directory, x, y, anchor });
-    };
-    return {
-      onContextMenu: (event: React.MouseEvent<HTMLButtonElement>) => {
-        event.preventDefault();
-        open(event.currentTarget, event.clientX, event.clientY);
-      },
-      onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => {
-        if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-        event.preventDefault();
-        const bounds = event.currentTarget.getBoundingClientRect();
-        open(event.currentTarget, bounds.left, bounds.bottom);
-      },
-    };
-  }
-  const loadingDirectoriesRef = useRef(new Map<string, { dirty: boolean }>());
-  const previewRequestRef = useRef(0);
-  const selectedPathRef = useRef<string | null>(null);
-  const revealedPathRef = useRef<string | null>(null);
-  const [directories, setDirectories] = useState<Record<string, DirectoryState>>({});
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set([rootPath]));
-  const [filter, setFilter] = useState("");
-  const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [annotationPath, setAnnotationPath] = useState<string | null>(null);
-  const [preview, setPreview] = useState<FilePreview | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState("");
-  const [watchError, setWatchError] = useState("");
-  const treeScrollRef = useRef<HTMLDivElement>(null);
-  const targetLine = useRef<HTMLSpanElement>(null);
-  const [activeLine, setActiveLine] = useState<number | null>(null);
-  useEffect(() => { targetLine.current?.scrollIntoView({ block: "center" }); }, [activeLine, preview]);
-  const [treeWidth, setTreeWidth] = useState(220);
-  const treeResizingRef = useRef(false);
-  const treeResizeBoundsRef = useRef<DOMRect | null>(null);
-  const pendingTreeWidthRef = useRef<number | null>(null);
-  const treeResizeFrameRef = useRef<number | null>(null);
+  const [folder, setFolder] = useState<string>();
+  const [query, setQuery] = useState("");
+  const [width, setWidth] = useState(760);
+  const [treeWidth, setTreeWidth] = useState(224);
+  const [splitTree, setSplitTree] = useState(true);
+  const [browsing, setBrowsing] = useState(false);
+  const layer = useRef<HTMLDivElement>(null);
+  const treeInput = useRef<HTMLInputElement>(null);
+  const navigation = useRef(0);
+  const files = useFileTabs(readFile, visible);
+  const { open, active } = files;
+  const tree = useWorkspaceTree(rootPath, visible, readDirectory, watchPath, files.refresh);
+  const { expand, directories } = tree;
+  const compact = width < 600;
+  const showTree = !active || (compact ? browsing : splitTree);
+  const showReader = !!active && !(compact && browsing);
+  const split = showReader && showTree;
+  const maximum = Math.min(380, width - 364);
+  const actualWidth = Math.min(treeWidth, maximum);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const orderedRoots = useMemo(() => [...roots].sort((a, b) => b.length - a.length), [roots]);
+  const rootOf = useCallback((path: string) => orderedRoots.find(root => isPathWithinRoot(root, path)), [orderedRoots]);
 
-  const loadDirectory = useCallback(async (path: string) => {
-    const requests = loadingDirectoriesRef.current;
-    const pending = requests.get(path);
-    if (pending) { pending.dirty = true; return; }
-    const request = { dirty: false };
-    requests.set(path, request);
-    setDirectories((current) => ({
-      ...current,
-      [path]: { entries: current[path]?.entries ?? [], loading: true, error: "" },
-    }));
-    try {
-      let entries: FsReadDirectoryEntry[];
-      do {
-        request.dirty = false;
-        entries = await readDirectory(path);
-        if (requests.get(path) !== request) return;
-      } while (request.dirty);
-      entries.sort((left, right) => Number(right.isDirectory) - Number(left.isDirectory)
-        || left.fileName.localeCompare(right.fileName));
-      setDirectories((current) => ({ ...current, [path]: { entries, loading: false, error: "" } }));
-      return entries;
-    } catch (error) {
-      if (requests.get(path) !== request) return;
-      setDirectories((current) => ({
-        ...current,
-        [path]: { entries: current[path]?.entries ?? [], loading: false, error: errorMessage(error) },
-      }));
-    } finally {
-      if (requests.get(path) === request) requests.delete(path);
-    }
-  }, [readDirectory]);
+  useLayoutEffect(() => {
+    const element = layer.current!;
+    function measure() { if (element.clientWidth) setWidth(element.clientWidth); }
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
-  const loadPreview = useCallback(async (path: string, anchor?: string) => {
-    const requestId = ++previewRequestRef.current;
-    setActiveLine(null);
-    setPreview(null);
-    setPreviewLoading(true);
-    setPreviewError("");
-    try {
-      const dataBase64 = await readFile(path);
-      if (previewRequestRef.current !== requestId) return;
-      const content = decodeFilePreview(path, dataBase64);
-      setPreview(content);
-      if (content.kind === "text" && anchor) {
-        const line = /^L(\d+)(?:C\d+)?(?:-L?\d+)?$/i.exec(anchor);
-        const index = line ? Number(line[1]) - 1 : headingLine(content.content, anchor);
-        if (index >= 0 && index < content.content.split("\n").length) setActiveLine(index);
-        else setActionError("预览中未找到指定位置");
-      }
-    } catch (error) {
-      if (previewRequestRef.current === requestId) setPreviewError(errorMessage(error));
-    } finally {
-      if (previewRequestRef.current === requestId) setPreviewLoading(false);
-    }
-  }, [readFile]);
+  const showFolder = useCallback((path: string) => {
+    setFolder(projectPathKey(path));
+    setSplitTree(true);
+    setBrowsing(true);
+    void expand(path);
+  }, [expand]);
 
-  const selectFile = useCallback((path: string, anchor?: string) => {
-    selectedPathRef.current = path;
-    setSelectedPath(path);
-    setActionError("");
-    void loadPreview(path, anchor);
-  }, [loadPreview]);
-
-  useEffect(() => {
-    loadingDirectoriesRef.current.clear();
-    previewRequestRef.current += 1;
-    selectedPathRef.current = null;
-    revealedPathRef.current = null;
-    setDirectories({});
-    setFilter("");
-    setSelectedPath(null);
-    setActiveLine(null);
-    setPreview(null);
-    setPreviewLoading(false);
-    setPreviewError("");
-    setWatchError("");
+  // A linked path may name a folder. Share its parent listing with the tree.
+  // Explicit locations and file search results already identify a file.
+  const navigate = useCallback((path: string, anchor?: string, directory?: boolean) => {
+    const request = ++navigation.current;
+    setQuery("");
     setMenu(null);
     setActionError("");
-    const initialFilePath = initialFile?.path;
-    const relativeParts = initialFilePath && isPathWithinRoot(rootPath, initialFilePath)
-      ? projectRelativePath(rootPath, initialFilePath).split(/[\\/]/).filter(Boolean)
-      : [];
-    const parentDirectories = relativeParts.slice(0, -1).reduce<string[]>((paths, part) => {
-      paths.push(joinProjectPath(paths[paths.length - 1] ?? rootPath, part));
-      return paths;
-    }, []);
-    const folders = [rootPath, ...parentDirectories];
-    setExpanded(new Set(folders));
-    const reads = folders.map(loadDirectory);
-    if (initialFilePath && normalizedPath(initialFilePath) !== normalizedPath(rootPath)) {
-      // Reuse the parent listing already requested for the tree. Do not read a directory as a file.
-      if (relativeParts.length && !initialFile?.anchor) {
-        const request = previewRequestRef.current;
-        void reads[reads.length - 1].then(entries => {
-          if (previewRequestRef.current !== request) return;
-          const name = relativeParts[relativeParts.length - 1].toLowerCase();
-          const folder = entries?.find(entry => entry.isDirectory && entry.fileName.toLowerCase() === name);
-          if (!folder) return selectFile(initialFilePath);
-          const path = joinProjectPath(folders[folders.length - 1], folder.fileName);
-          setExpanded(current => new Set(current).add(path));
-          void loadDirectory(path);
-        });
-      } else selectFile(initialFilePath, initialFile?.anchor);
+    const root = rootOf(path);
+    function select() {
+      open(path, anchor);
+      setFolder(undefined);
+      setBrowsing(false);
     }
-    const requests = loadingDirectoriesRef.current;
-    return () => { requests.clear(); previewRequestRef.current += 1; };
-  }, [initialFile, loadDirectory, rootPath, selectFile]);
+    if (!root) {
+      if (isMarkdownFile(path)) select();
+      else setActionError("文件不在当前项目中");
+      return;
+    }
+    if (projectPathKey(path) === projectPathKey(root)) return showFolder(root);
+    const parts = projectRelativePath(root, path).split(/[\\/]/).filter(Boolean);
+    const name = parts.pop()!;
+    let parent = root;
+    void expand(root);
+    for (const part of parts) {
+      parent = joinProjectPath(parent, part);
+      void expand(parent);
+    }
+    if (directory) return showFolder(path);
+    if (anchor || directory === false) return select();
+    void expand(parent).then(entries => {
+      if (navigation.current !== request) return;
+      const folder = entries?.find(entry => entry.isDirectory && entry.fileName.toLowerCase() === name.toLowerCase());
+      if (folder) showFolder(joinProjectPath(parent, folder.fileName));
+      else select();
+    });
+  }, [open, rootOf, showFolder, expand]);
+
+  const openLinkedFile = useEffectEvent(navigate);
+  useEffect(() => {
+    if (initialFile) openLinkedFile(initialFile.path, initialFile.anchor);
+  }, [initialFile]);
 
   useEffect(() => {
-    const target = selectedPath ?? initialFile?.path;
-    if (!target) return;
-    const normalized = normalizedPath(target);
-    if (revealedPathRef.current === normalized) return;
-    const row = treeScrollRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!row) return;
-    row.scrollIntoView({ block: "nearest" });
-    revealedPathRef.current = normalized;
-  }, [directories, selectedPath, initialFile]);
-
-  useEffect(() => {
+    if (!visible) { setMenu(null); return; }
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (!document.querySelector(".attachment-preview-layer, .explorer-context-menu")) onClose();
+      if (event.key !== "Escape" || event.defaultPrevented ||
+        document.querySelector(".attachment-preview-layer, .explorer-context-menu")) return;
+      if (actionError) setActionError("");
+      else if (compact && browsing && active) setBrowsing(false);
+      else onClose();
     }
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
-
-  const expandedPaths = new Map(Array.from(expanded, path => [normalizedPath(path), path]));
+  }, [actionError, active, browsing, compact, onClose, visible]);
 
   function toggleDirectory(path: string) {
-    if (!expandedPaths.has(normalizedPath(path))) {
-      setExpanded(current => new Set(current).add(path));
-      void loadDirectory(path);
-      return;
-    }
-    const closed = [...expanded].filter(entry => pathsAffectFile([path], entry));
-    closed.forEach(entry => loadingDirectoriesRef.current.delete(entry));
-    setExpanded(current => {
-      const next = new Set(current);
-      closed.forEach(entry => next.delete(entry));
-      return next;
-    });
-    setDirectories(current => {
-      const next = { ...current };
-      closed.forEach(entry => delete next[entry]);
-      return next;
-    });
+    navigation.current++;
+    if (directories[projectPathKey(path)]) tree.collapse(path, rootOf);
+    else void expand(path);
   }
 
-  function beginTreeResize(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    treeResizingRef.current = true;
-    treeResizeBoundsRef.current = event.currentTarget.parentElement?.getBoundingClientRect() ?? null;
-    event.currentTarget.setPointerCapture(event.pointerId);
+  function contextHandlers(path: string, directory: boolean): ComponentProps<"button"> {
+    function show(anchor: HTMLElement, x: number, y: number) {
+      navigation.current++;
+      setActionError("");
+      if (!directory) { open(path); setFolder(undefined); setBrowsing(compact); }
+      setMenu({ path, directory, x, y, anchor });
+    }
+    return {
+      onContextMenu: event => {
+        event.preventDefault();
+        show(event.currentTarget, event.clientX, event.clientY);
+      },
+      onKeyDown: event => {
+        if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+        event.preventDefault();
+        const bounds = event.currentTarget.getBoundingClientRect();
+        show(event.currentTarget, bounds.left, bounds.bottom);
+      },
+    };
   }
 
-  function resizeTree(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!treeResizingRef.current) return;
-    const bounds = treeResizeBoundsRef.current;
-    if (!bounds) return;
-    pendingTreeWidthRef.current = Math.min(520, Math.max(210, event.clientX - bounds.left));
-    if (treeResizeFrameRef.current === null) {
-      treeResizeFrameRef.current = window.requestAnimationFrame(() => {
-        treeResizeFrameRef.current = null;
-        const width = pendingTreeWidthRef.current;
-        pendingTreeWidthRef.current = null;
-        if (width !== null) {
-          setTreeWidth(width);
-        }
-      });
-    }
-  }
-
-  function finishTreeResize(event: ReactPointerEvent<HTMLDivElement>) {
-    if (treeResizeFrameRef.current !== null) {
-      window.cancelAnimationFrame(treeResizeFrameRef.current);
-      treeResizeFrameRef.current = null;
-    }
-    if (pendingTreeWidthRef.current !== null) {
-      setTreeWidth(pendingTreeWidthRef.current);
-      pendingTreeWidthRef.current = null;
-    }
-    treeResizingRef.current = false;
-    treeResizeBoundsRef.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-  }
-
-  useEffect(() => () => {
-    if (treeResizeFrameRef.current !== null) window.cancelAnimationFrame(treeResizeFrameRef.current);
-  }, []);
-
-  const handleWorkspaceChanged = useCallback((directory: string, changedPaths: string[]) => {
-    void loadDirectory(directory);
-    const selected = selectedPathRef.current;
-    if (selected && pathsAffectFile(changedPaths, selected)) void loadPreview(selected);
-  }, [loadDirectory, loadPreview]);
-
-  const handleWatchError = useCallback((error: unknown) => {
-    setWatchError(errorMessage(error));
-  }, []);
-
-  useWorkspaceDirectoryWatches({
-    directories: expanded,
-    watchPath,
-    onChanged: handleWorkspaceChanged,
-    onError: handleWatchError,
-  });
-
-  function renderDirectory(directory: string, depth: number): ReactNode {
-    const state = directories[directory];
-    if (!state) return null;
-    if (state.loading && state.entries.length === 0) {
-      return <p className="explorer-tree-note" style={{ paddingLeft: 16 + depth * 16 }}>读取中…</p>;
-    }
-    if (state.error) {
-      return <button className="explorer-tree-error" onClick={() => void loadDirectory(directory)}>{state.error} · 重试</button>;
-    }
-    const normalizedFilter = filter.trim().toLocaleLowerCase();
-    return state.entries.map((entry) => {
-      if (!entry.isDirectory && normalizedFilter
-        && !entry.fileName.toLocaleLowerCase().includes(normalizedFilter)) return null;
-      const path = joinProjectPath(directory, entry.fileName);
-      if (entry.isDirectory) {
-        const expandedPath = expandedPaths.get(normalizedPath(path));
-        const isExpanded = expandedPath !== undefined;
-        const current = !selectedPath && initialFile && normalizedPath(initialFile.path) === normalizedPath(path);
-        return (
-          <div key={path}>
-            <button {...contextHandlers(path, true)} aria-current={current ? "page" : undefined} className={`explorer-tree-row directory ${current || menu?.path === path ? "selected" : ""}`} style={{ paddingLeft: 10 + depth * 16 }} onClick={() => toggleDirectory(path)} title={path}>
-              <i>{isExpanded ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}</i><span className="tree-folder">{isExpanded ? <FolderOpen aria-hidden="true" /> : <Folder aria-hidden="true" />}</span><span>{entry.fileName}</span>
-            </button>
-            {isExpanded && renderDirectory(expandedPath, depth + 1)}
-          </div>
-        );
-      }
-      if (!entry.isFile) return null;
-      const isCurrentFile = selectedPath !== null && normalizedPath(selectedPath) === normalizedPath(path);
-      return (
-        <button {...contextHandlers(path, false)} key={path} className={`explorer-tree-row file ${isCurrentFile ? "current-file" : ""}`} aria-current={isCurrentFile ? "page" : undefined} style={{ paddingLeft: 30 + depth * 16 }} onClick={() => selectFile(path)} title={path}>
-          <span className="tree-file"><File aria-hidden="true" /></span><span>{entry.fileName}</span>
-        </button>
-      );
-    });
-  }
-
-  const previewLines = preview?.kind === "text" ? preview.content.split("\n") : [];
-  const menuActions: ContextMenuAction[] = [];
+  const actions: ContextMenuAction[] = [];
   if (menu) {
-    if (menu.directory) menuActions.push({ label: expandedPaths.has(normalizedPath(menu.path)) ? "折叠文件夹" : "展开文件夹", icon: <FolderOpen />, run: () => toggleDirectory(menu.path) });
+    const { path, directory } = menu;
+    const root = rootOf(path);
+    if (directory) actions.push({
+      label: directories[projectPathKey(path)] ? "折叠文件夹" : "展开文件夹",
+      icon: <FolderOpen />, run: () => toggleDirectory(path),
+    });
     else {
-      if (preview && selectedPath === menu.path && preview.kind !== "binary") menuActions.push({
-        label: preview.kind === "image" ? "预览与批注" : "在栖舟中预览", icon: <Eye />,
-        run: () => { if (preview.kind === "image") setAnnotationPath(menu.path); else selectFile(menu.path); },
+      if (files.preview?.kind === "image") actions.push({
+        label: "预览与批注", icon: <Eye />, run: () => setAnnotationPath(path),
       });
-      if (onAddToConversation) menuActions.push({ label: "添加到当前对话", icon: <Paperclip />, run: () => onAddToConversation(menu.path) });
+      else if (!menu.toolbar && !showReader && files.preview && files.preview.kind !== "binary") actions.push({
+        label: "在栖舟中预览", icon: <Eye />, run: () => navigate(path, undefined, false),
+      });
+      if (onAddToConversation) actions.push({
+        label: "添加到当前对话", icon: <Paperclip />, run: () => onAddToConversation(path),
+      });
     }
-    if (onRevealPath) menuActions.push({ label: menu.directory ? "在资源管理器中打开" : "在资源管理器中显示", icon: <FolderOpen />, run: () => onRevealPath(menu.path, menu.directory) });
-    menuActions.push(
-      { label: "复制完整路径", icon: <Copy />, run: () => writeClipboardText(menu.path) },
-      { label: "复制相对路径", icon: <Copy />, run: () => writeClipboardText(menu.path === rootPath ? "." : projectRelativePath(rootPath, menu.path)) },
-      { label: "复制文件名", icon: <Copy />, run: () => writeClipboardText(fileName(menu.path)) },
-    );
+    if (onRevealPath) actions.push({
+      label: directory ? "在资源管理器中打开" : "在资源管理器中显示",
+      icon: <FolderOpen />, run: () => onRevealPath(path, directory),
+    });
+    actions.push({ label: "复制完整路径", separatorBefore: !!actions.length, icon: <Copy />, run: () => writeClipboardText(path) });
+    if (root) actions.push({ label: "复制相对路径", icon: <Copy />, run: () =>
+      writeClipboardText(projectPathKey(path) === projectPathKey(root) ? "." : projectRelativePath(root, path)) });
+    actions.push({ label: "复制文件名", icon: <Copy />, run: () => writeClipboardText(projectName(path)) });
   }
 
-  return (
-    <div className="workspace-explorer-layer" role="dialog" aria-modal="true" aria-label="项目文件浏览器">
-      <section className="workspace-explorer-drawer">
-        <header className="explorer-header">
-          <div><strong>{projectName(rootPath)}</strong><small title={rootPath}>{rootPath}</small></div>
-          <div className="explorer-actions" aria-label="项目文件浏览器操作">
-            {watchError && <i className="explorer-watch-warning" title={watchError}>自动刷新不可用</i>}
-            <CompactIconButton onClick={(event) => { event.preventDefault(); event.stopPropagation(); onToggleMaximize(); }} label={maximized ? "恢复右侧功能区宽度" : "扩大右侧功能区"} icon={<PanelExpandIcon expanded={maximized} />} />
-            <CompactIconButton onClick={onClose} label="关闭文件浏览器" title="关闭" icon={<X aria-hidden="true" />} />
-          </div>
-        </header>
-        <div className="explorer-body" style={{ "--explorer-tree-width": `${treeWidth}px` } as CSSProperties}>
-          <aside className="explorer-tree-pane">
-            <div className="explorer-filter"><Search aria-hidden="true" /><input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="筛选已展开文件…" /></div>
-            <button {...contextHandlers(rootPath, true)} className="explorer-root" onClick={() => toggleDirectory(rootPath)}><i>{expanded.has(rootPath) ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}</i><span><FolderRoot aria-hidden="true" /></span><strong>{projectName(rootPath)}</strong></button>
-            <div ref={treeScrollRef} className="explorer-tree-scroll">{expanded.has(rootPath) && renderDirectory(rootPath, 0)}</div>
-          </aside>
-          <div className="explorer-resizer" role="separator" aria-label="调整文件树宽度" aria-orientation="vertical" onPointerDown={beginTreeResize} onPointerMove={resizeTree} onPointerUp={finishTreeResize} onPointerCancel={finishTreeResize} />
-          <main className="explorer-preview-pane">
-            {actionError && <p className="explorer-action-error" role="alert">{actionError}</p>}
-            <div className="explorer-preview-bar">
-              <span>{selectedPath ? projectRelativePath(rootPath, selectedPath) : "文件预览"}</span>
-              {preview && <small>{formatFileSize(preview.byteSize)}</small>}
-            </div>
-            {!selectedPath && <div className="explorer-empty"><span><File aria-hidden="true" /></span><strong>选择一个文件</strong><p>在左侧展开目录并单击文件，即可在这里预览内容。</p></div>}
-            {previewLoading && <div className="explorer-empty"><span className="preview-spinner"><LoaderCircle aria-hidden="true" /></span><strong>正在读取文件…</strong></div>}
-            {previewError && <div className="explorer-empty error"><span><FileWarning aria-hidden="true" /></span><strong>无法预览文件</strong><p>{previewError}</p></div>}
-            {preview?.kind === "binary" && <div className="explorer-empty"><span><FileCog aria-hidden="true" /></span><strong>二进制文件</strong><p>该文件共 {formatFileSize(preview.byteSize)}，不适合以文本方式显示。</p></div>}
-            {preview?.kind === "tooLarge" && <div className="explorer-empty"><span><FileWarning aria-hidden="true" /></span><strong>文件过大，暂不预览</strong><p>该文件共 {formatFileSize(preview.byteSize)}，超过 20 MiB 预览上限。</p></div>}
-            {preview?.kind === "image" && <div className="explorer-image-preview"><button type="button" className="explorer-image-open" onClick={() => setAnnotationPath(selectedPath)} title="打开图片预览与批注" aria-label="打开图片预览与批注"><img src={preview.dataUrl} alt={fileName(selectedPath ?? "图片预览")} /></button></div>}
-            {preview?.kind === "pdf" && <PdfPreview key={selectedPath} dataUrl={preview.dataUrl} name={fileName(selectedPath ?? "PDF")} />}
-            {preview?.kind === "text" && <div className="explorer-code-preview">
-              {preview.truncated && <div className="preview-truncated">文件较大，仅显示前 200 KB / 4000 行。</div>}
-              <pre>{previewLines.map((line, index) => <span className="preview-line" key={index} ref={index === activeLine ? targetLine : undefined} aria-current={index === activeLine ? "location" : undefined}><i>{index + 1}</i><code>{line || " "}</code></span>)}</pre>
-            </div>}
-          </main>
-        </div>
-      </section>
-      {menu && <ContextMenu label="文件操作" x={menu.x} y={menu.y} anchor={menu.anchor} actions={menuActions} onClose={closeMenu} onError={(error) => setActionError(errorMessage(error))} />}
-      {annotationPath && <AttachmentPreviewDialog key={annotationPath} target={{ kind: "image", name: fileName(annotationPath), path: annotationPath }} readFile={readFile} onClose={() => setAnnotationPath(null)} />}
+  function findFile() {
+    navigation.current++;
+    setSplitTree(true);
+    setBrowsing(true);
+    requestAnimationFrame(() => { treeInput.current?.focus(); treeInput.current?.select(); });
+  }
+
+  const openDocumentPath = useCallback((path: string, anchor?: string) => {
+    if (!rootOf(path) && onOpenPath) return onOpenPath(path, anchor);
+    navigate(path, anchor);
+  }, [rootOf, navigate, onOpenPath]);
+
+  function resize(value: number) {
+    setTreeWidth(Math.max(184, Math.min(maximum, value)));
+  }
+
+  return <div ref={layer} className="workspace-explorer-layer" role="region" aria-label="项目文件浏览器">
+    <header className="explorer-header">
+      {maximized && onReturnToConversation &&
+        <button className="explorer-return" onClick={onReturnToConversation} aria-label="返回对话" title={conversationTitle}>
+          <MessageCircle aria-hidden="true" /><span>{conversationTitle || "新对话"}</span><ChevronRight aria-hidden="true" />
+        </button>}
+      {active ? <FileTabs files={files} onSelect={path => navigate(path, undefined, false)}
+        onClose={key => {
+          navigation.current++;
+          files.close(key);
+          setActionError("");
+          setFolder(undefined);
+          if (files.tabs.length === 1) requestAnimationFrame(() => treeInput.current?.focus());
+        }} onFind={findFile} />
+        : <strong className="explorer-title">项目文件</strong>}
+      <div className="explorer-actions">
+        {tree.watchError && <span role="img" aria-label="自动刷新不可用" title={tree.watchError}><CircleAlert /></span>}
+        <CompactIconButton onClick={onToggleMaximize} label={maximized ? "恢复右侧功能区宽度" : "扩大右侧功能区"}
+          icon={<PanelExpandIcon expanded={maximized} />} />
+        <CompactIconButton onClick={onClose} label="关闭文件浏览器" title="关闭" icon={<X />} />
+      </div>
+    </header>
+    {active && <FileToolbar key={active.key} files={files} root={rootOf(active.path)} treeShown={showTree}
+      menuOpen={!!menu?.toolbar} onToggleTree={() => {
+        if (compact) setBrowsing(!browsing);
+        else { setSplitTree(!splitTree); setBrowsing(false); }
+      }}
+      onMenu={event => {
+        if (menu?.toolbar) return closeMenu();
+        const anchor = event.currentTarget;
+        const { left, bottom } = anchor.getBoundingClientRect();
+        setActionError("");
+        setMenu({ path: active.path, directory: false, x: left, y: bottom, anchor, toolbar: true });
+      }} onError={setActionError} onReveal={onRevealPath && (path => onRevealPath(path, false))} />}
+    <div className="explorer-body" style={split ? { gridTemplateColumns: `minmax(0, 1fr) 0 ${actualWidth}px` } : undefined}>
+      {active && <section className="explorer-preview-pane" inert={!showReader}>
+        <FileReader key={active.key} path={active.path} source={active.source} top={active.top}
+          preview={files.preview} error={files.error} scroll={files.scroll} selection={files.selection} onRetry={files.retry}
+          onAnnotate={() => setAnnotationPath(active.path)} onOpenPath={openDocumentPath}
+          onOpenThread={onOpenThread} onOpenError={setActionError} />
+      </section>}
+      {split && <div className="explorer-resizer" role="separator" aria-label="调整文件树宽度" aria-orientation="vertical"
+        tabIndex={0} aria-valuemin={184} aria-valuemax={maximum} aria-valuenow={actualWidth}
+        onKeyDown={event => {
+          if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+          event.preventDefault();
+          resize(actualWidth + (event.key === "ArrowLeft" ? 16 : -16));
+        }}
+        onPointerDown={event => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={event => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+            resize(layer.current!.getBoundingClientRect().right - event.clientX);
+          }
+        }} />}
+      {visible && showTree && <WorkspaceFileTree roots={roots} tree={tree} selected={folder ?? active?.key} menuPath={menu?.path}
+        input={treeInput} query={query} onQuery={setQuery} searchFiles={searchFiles}
+        onChoose={(path, directory) => navigate(path, undefined, directory)}
+        onToggle={toggleDirectory} contextHandlers={contextHandlers} />}
     </div>
-  );
+    {actionError && <div className="explorer-action-error" role="alert">{actionError}
+      <CompactIconButton label="关闭提示" icon={<X />} onClick={() => setActionError("")} /></div>}
+    {menu && <ContextMenu label="文件操作" x={menu.x} y={menu.y} anchor={menu.anchor} actions={actions} onClose={closeMenu}
+      onError={error => setActionError(errorMessage(error))} />}
+    {annotationPath && <AttachmentPreviewDialog key={annotationPath}
+      target={{ kind: "image", name: projectName(annotationPath), path: annotationPath }}
+      readFile={readFile} onClose={() => setAnnotationPath(null)} />}
+  </div>;
 }

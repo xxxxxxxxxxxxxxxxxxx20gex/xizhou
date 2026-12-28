@@ -11,13 +11,14 @@ import "./MarkdownContent.css";
 interface Props extends LinkActions {
   children: string;
   className?: string;
+  linkDirectory?: string;
 }
 
-export function MarkdownContent({ children, className, ...actions }: Props) {
+export function MarkdownContent({ children, className, linkDirectory, ...actions }: Props) {
   return (
     <div className={["markdown-content", className].filter(Boolean).join(" ")}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkConversationLinks]}
+        remarkPlugins={linkDirectory ? [remarkGfm] : [remarkGfm, remarkConversationLinks]}
         skipHtml
         // Only ConversationLink emits hrefs, after resolving the supported schemes.
         urlTransform={url => url}
@@ -29,10 +30,10 @@ export function MarkdownContent({ children, className, ...actions }: Props) {
             return <MarkdownCodeBlock codeElement={codeElement as ReactElement<{ children?: ReactNode; className?: string }>} />;
           },
           a: ({ children: label, href, title, id }) =>
-            <ConversationLink href={href} title={title} id={id} {...actions}>{label}</ConversationLink>,
+            <ConversationLink href={href} title={title} id={id} linkDirectory={linkDirectory} {...actions}>{label}</ConversationLink>,
         }}
       >
-        {protectBareLinks(normalizeFileCitations(children))}
+        {linkDirectory ? children : protectBareLinks(normalizeFileCitations(children))}
       </ReactMarkdown>
     </div>
   );

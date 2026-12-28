@@ -114,5 +114,11 @@ it("only browses cwd until the user searches, then queries all sources in one re
   expect(readDirectory).toHaveBeenCalledExactlyOnceWith({ path: cwd });
   expect(fuzzyFileSearch).not.toHaveBeenCalled();
   await result.current.searchFiles("doc");
-  expect(fuzzyFileSearch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ query: "doc", roots }));
+  expect(fuzzyFileSearch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    query: "doc", roots, cancellationToken: "xizhou-composer-file-search",
+  }));
+  await result.current.searchFiles("doc", "explorer");
+  expect(fuzzyFileSearch).toHaveBeenLastCalledWith(expect.objectContaining({
+    query: "doc", roots, cancellationToken: "xizhou-explorer-file-search",
+  }));
 });
