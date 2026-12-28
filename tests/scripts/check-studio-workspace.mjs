@@ -174,6 +174,18 @@ try {
       const pane = page.locator('.conversation');
       assert.equal(await pane.getAttribute('data-content-width'),'standard');
       const titleBar = page.locator('.window-titlebar');
+      const sidebarToggle=titleBar.locator('.drawer-toggle-left');
+      const initialToggle=await sidebarToggle.boundingBox();
+      const brand=await titleBar.locator('.window-title span').boundingBox();
+      assert(initialToggle.x>=brand.x+brand.width && initialToggle.x<=brand.x+brand.width+16);
+      assert(await sidebarToggle.evaluate(el=>!el.closest('[data-tauri-drag-region]') && el.contains(document.elementFromPoint(el.offsetLeft+2,el.offsetTop+14))));
+      await sidebarToggle.click();
+      assert.equal(await sidebarToggle.getAttribute('aria-expanded'),'false');
+      assert.deepEqual(await sidebarToggle.boundingBox(),initialToggle);
+      assert.equal(await page.locator('.sidebar').isVisible(),false);
+      await sidebarToggle.press('Space');
+      assert.equal(await sidebarToggle.getAttribute('aria-expanded'),'true');
+      assert(await page.locator('.sidebar').isVisible());
       const trigger = titleBar.getByRole('button',{name:/^预览宽度：/});
       const menu = titleBar.getByRole('menu',{name:'预览宽度'});
       assert.equal(await pane.getByRole('button',{name:/^预览宽度：/}).count(),0);

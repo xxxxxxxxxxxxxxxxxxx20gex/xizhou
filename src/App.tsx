@@ -303,6 +303,8 @@ function App() {
       {conversationImage && <AttachmentPreviewDialog key={conversationImage} target={{ kind: "image", name: conversationImage.split(/[\\/]/).pop() || "图片", path: conversationImage }} readFile={session.readWorkspaceFile} onClose={() => setConversationImage(null)} onOpenPath={openResourceInExplorer} onOpenInExplorer={openResourceInExplorer} />}
       {sketchOpen && <AttachmentPreviewDialog sketchMode target={{ kind: "image", name: "草图.png", url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='%23101112'/%3E%3C/svg%3E" }} readFile={session.readWorkspaceFile} onClose={() => setSketchOpen(false)} />}
       <WindowTitleBar>
+        <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen(open => !open)} aria-expanded={sidebarOpen}
+          aria-controls="workspace-sidebar" label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<SidebarIcon side="left" />} />
         <ContentWidthMenu value={personalization.contentWidth} busy={preferenceState === "loading" || preferenceState === "saving"} onChange={contentWidth => savePersonalization({ contentWidth })} />
       </WindowTitleBar>
       <ContextMenuPolicy projectPath={currentProjectPath} />
@@ -313,7 +315,7 @@ function App() {
           ? { ...workspaceGridStyle, "--inspector-width": "0px", "--inspector-max-width": "100%" } as CSSProperties
           : workspaceGridStyle}
       >
-        <aside className="sidebar panel">
+        <aside className="sidebar panel" id="workspace-sidebar">
           <nav className="sidebar-actions" aria-label="主要操作">
             <button className="sidebar-action sidebar-action-new" title="新建对话 (Ctrl+N)" aria-keyshortcuts="Control+N"
               onClick={() => newConversation()} {...threadButtonState(switchingThread, threadBusy)}>
@@ -354,7 +356,6 @@ function App() {
 
         <section className="conversation panel" data-content-width={personalization.contentWidth}>
           <header className="conversation-header" title={mainView === "conversation" && session.thread ? `Session ID：${session.thread.id}` : undefined}>
-            <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen((open) => !open)} label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<SidebarIcon side="left" />} />
             {mainView === "conversation" && session.thread && <ThreadIndicator state={indicator(session.thread)} />}
             <strong title={mainView === "conversation" && session.thread ? threadFullTitle(session.thread) : undefined}>{page?.label ?? (mainView === "skills" ? "插件" : session.thread ? threadTitle(session.thread) : "新对话")}</strong>
             {(!inspectorOpen || inspectorView !== "chat") && <CompactIconButton className="drawer-toggle-right" onClick={() => setInspectorOpen((open) => !open)} label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<SidebarIcon />} />}
