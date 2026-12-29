@@ -8,6 +8,8 @@
 
 ## 输入与命令
 
+[侧聊输入与临时线程](../diagrams/side-chat-composer.svg) · [Archify 源图](../diagrams/side-chat-composer.architecture.json)
+
 - [侧聊输入框](../../src/features/app/SideChatComposer.tsx)和主会话共用 `@`、`/`、`+`、技能搜索、审查面板和附件组件。标签切换时关闭候选。附件、行内引用和计划模式保存在标签草稿里，发送失败保留内容，成功只清除原版本。图片批注和草图写入侧聊。
 - [侧聊目录](../../src/features/runtime/useSideChatCatalog.ts)按临时线程的工作目录读取技能和插件。项目文件按[全部来源](workspace-thread-status.md#侧栏收录与排序)搜索，使用独立取消标识。按[客户端临时线程规则](agent-capabilities-status.md#个人插件)排除托管的个人包及其技能和服务。`/mcp` 仅读有效配置。`/plugins` 使用全局插件管理，安装和授权仍需用户确认。
 - [提交](../../src/features/runtime/useSideChat.ts)复用 [UserInput 构造](../../src/features/runtime/sessionInput.ts)，以本标签 ID 调用 `turn/start`。计划模式在标签内保持，退出后显式恢复默认模式。压缩和审查先同步侧聊模型，再调用 `thread/compact/start` 或 `review/start`。临时线程不支持 `thread/goal/set`，命令列表不提供长期目标。

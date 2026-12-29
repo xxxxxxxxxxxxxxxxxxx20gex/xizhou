@@ -1,0 +1,315 @@
+{
+  "meta": {
+    "repository": {
+      "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
+      "revision": "688aabc4bca72f94f08b14ebb644c4624b8b57bd"
+    },
+    "locale": "zh-CN",
+    "output": "side-chat-composer.html",
+    "quality_profile": "showcase",
+    "title": "栖舟 · 侧聊输入与临时线程"
+  },
+  "components": [
+    {
+      "id": "panel",
+      "type": "frontend",
+      "label": "右侧对话",
+      "sublabel": "按主会话保留标签",
+      "detail": "展开侧聊时绑定相应标签及输入框。侧聊采用局部图片批注回调，插件管理沿用工作台入口。",
+      "sources": [
+        {
+          "path": "src/App.tsx",
+          "line": 637,
+          "end_line": 647
+        },
+        {
+          "path": "src/features/app/SideChatPanel.tsx",
+          "line": 135,
+          "end_line": 141
+        },
+        {
+          "path": "src/features/app/SideChatPanel.tsx",
+          "line": 169,
+          "end_line": 171
+        }
+      ]
+    },
+    {
+      "id": "input",
+      "type": "frontend",
+      "label": "侧聊输入框",
+      "sublabel": "共用引用、命令和附件菜单",
+      "detail": "沿用主会话的文件搜索、技能与插件引用、斜杠命令和附件菜单。临时线程无长期目标，切换标签时收起候选。",
+      "sources": [
+        {
+          "path": "src/features/app/SideChatComposer.tsx",
+          "line": 45,
+          "end_line": 57
+        },
+        {
+          "path": "src/features/app/SideChatComposer.tsx",
+          "line": 171,
+          "end_line": 194
+        },
+        {
+          "path": "src/features/commands/slashCommands.ts",
+          "line": 38,
+          "end_line": 45
+        }
+      ]
+    },
+    {
+      "id": "catalog",
+      "type": "frontend",
+      "label": "可用目录",
+      "sublabel": "按标签工作目录查询",
+      "detail": "文件搜索使用独立取消标识。目录排除栖舟托管的个人包、包内技能和服务。MCP 列表只读配置，不触发服务探测。",
+      "sources": [
+        {
+          "path": "src/features/runtime/useSideChatCatalog.ts",
+          "line": 9,
+          "end_line": 25
+        },
+        {
+          "path": "src/features/extensions/useExtensions.ts",
+          "line": 6,
+          "end_line": 11
+        },
+        {
+          "path": "src/features/runtime/useSideChat.ts",
+          "line": 431,
+          "end_line": 436
+        }
+      ]
+    },
+    {
+      "id": "draft",
+      "type": "frontend",
+      "label": "标签草稿",
+      "sublabel": "文字、引用、图片和计划模式",
+      "detail": "每个标签单独保留草稿。提交成功只清除原版本，计划模式保留到主动退出。失败、切换和迟到回执不会清空新草稿。",
+      "sources": [
+        {
+          "path": "src/features/runtime/sideChatTabs.ts",
+          "line": 6,
+          "end_line": 28
+        },
+        {
+          "path": "src/features/runtime/useSideChat.ts",
+          "line": 281,
+          "end_line": 298
+        }
+      ]
+    },
+    {
+      "id": "send",
+      "type": "frontend",
+      "label": "消息发送",
+      "sublabel": "按标签组装输入与模型参数",
+      "detail": "将文件、技能、插件与图片转换成原生输入。发送前按临时线程的选模和项目来源设置参数，按回合过滤托管的个人包。",
+      "sources": [
+        {
+          "path": "src/features/runtime/sessionInput.ts",
+          "line": 97,
+          "end_line": 118
+        },
+        {
+          "path": "src/features/runtime/useSideChat.ts",
+          "line": 246,
+          "end_line": 256
+        },
+        {
+          "path": "src/features/extensions/pluginPolicy.ts",
+          "line": 83,
+          "end_line": 92
+        }
+      ]
+    },
+    {
+      "id": "commands",
+      "type": "frontend",
+      "label": "压缩与代码审查",
+      "sublabel": "先同步当前标签的模型",
+      "detail": "只操作发起命令的临时线程。同步模型失败或标签已被关闭时，不再发起压缩或审查请求。",
+      "sources": [
+        {
+          "path": "src/features/runtime/useSideChat.ts",
+          "line": 300,
+          "end_line": 325
+        },
+        {
+          "path": "src/features/runtime/useSideChat.ts",
+          "line": 332,
+          "end_line": 343
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "type": "external",
+      "label": "Codex Core",
+      "sublabel": "只读临时线程",
+      "detail": "在最近的已完成回合分叉，或独立新建。核对只读、沙箱禁网与不发起审批。客户端通过 app-server 在目标线程执行任务。",
+      "sources": [
+        {
+          "path": "src/features/runtime/useSideChat.ts",
+          "line": 165,
+          "end_line": 182
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 508,
+          "end_line": 516
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 528,
+          "end_line": 530
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "edge1",
+      "to": "input",
+      "label": "当前标签",
+      "citations": [
+        {
+          "path": "src/features/app/SideChatPanel.tsx",
+          "line": 169,
+          "end_line": 171
+        }
+      ],
+      "from": "panel"
+    },
+    {
+      "id": "edge2",
+      "to": "catalog",
+      "label": "搜索与查询",
+      "citations": [
+        {
+          "path": "src/features/app/SideChatComposer.tsx",
+          "line": 171,
+          "end_line": 173
+        },
+        {
+          "path": "src/features/app/SideChatComposer.tsx",
+          "line": 184,
+          "end_line": 191
+        },
+        {
+          "path": "src/features/runtime/useSideChatCatalog.ts",
+          "line": 14,
+          "end_line": 25
+        }
+      ],
+      "from": "input"
+    },
+    {
+      "id": "edge3",
+      "to": "draft",
+      "label": "编辑与选择",
+      "citations": [
+        {
+          "path": "src/features/app/SideChatComposer.tsx",
+          "line": 160,
+          "end_line": 181
+        },
+        {
+          "path": "src/features/runtime/useSideChat.ts",
+          "line": 283,
+          "end_line": 287
+        }
+      ],
+      "from": "input"
+    },
+    {
+      "id": "edge4",
+      "to": "commands",
+      "label": "运行命令",
+      "citations": [
+        {
+          "path": "src/features/app/SideChatComposer.tsx",
+          "line": 103,
+          "end_line": 118
+        },
+        {
+          "path": "src/features/app/SideChatComposer.tsx",
+          "line": 189,
+          "end_line": 192
+        }
+      ],
+      "from": "input"
+    },
+    {
+      "id": "edge5",
+      "to": "send",
+      "label": "提交快照",
+      "citations": [
+        {
+          "path": "src/features/runtime/useSideChat.ts",
+          "line": 289,
+          "end_line": 297
+        },
+        {
+          "path": "src/features/runtime/useSideChat.ts",
+          "line": 246,
+          "end_line": 256
+        }
+      ],
+      "from": "draft"
+    },
+    {
+      "id": "edge6",
+      "to": "core",
+      "label": "turn/start",
+      "citations": [
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 508,
+          "end_line": 516
+        },
+        {
+          "path": "src/features/runtime/extensionClient.ts",
+          "line": 75,
+          "end_line": 80
+        },
+        {
+          "path": "src/features/extensions/pluginPolicy.ts",
+          "line": 88,
+          "end_line": 92
+        }
+      ],
+      "from": "send"
+    },
+    {
+      "id": "edge7",
+      "to": "core",
+      "label": "压缩或审查",
+      "citations": [
+        {
+          "path": "src/features/runtime/useSideChat.ts",
+          "line": 318,
+          "end_line": 337
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 401,
+          "end_line": 403
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 528,
+          "end_line": 530
+        }
+      ],
+      "from": "commands"
+    }
+  ],
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "layout": {
+    "mode": "auto"
+  }
+}
