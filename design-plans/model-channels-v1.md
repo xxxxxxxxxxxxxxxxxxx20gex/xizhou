@@ -1,11 +1,10 @@
 # 模型渠道后续目标
 
-当前能力见[模型配置](../docs/status/model-config-status.md)。下列方向尚未排期。
+同一 Codex Core 已支持[多渠道按会话并发直连](../docs/decisions/ADR-011-native-providers.md)。其他协议和部分旧会话按需使用兼容组件。当前能力见[模型配置](../docs/status/model-config-status.md)。下列方向尚未排期。
 
 | 候选功能 | 开发前需要解决的问题 |
 | --- | --- |
 | 在设置里试发一条消息 | 「获取模型」只读目录。已有[开发者探针](../tests/scripts/README.md#使用客户端保存的渠道)可在授权后试发。用户入口需单独确认渠道、模型、协议和可能产生的费用。 |
 | 从文件加载模型目录 | 当前配置拒绝 `catalog.file`。先定义路径解析和目录格式，再验证真实内核能否加载。 |
 | 导入和导出渠道 | 普通导出文件不得含密钥。导入时要处理渠道 ID 冲突和数据目录隔离。 |
-| 并行运行独立的 Core Provider | 现有[单 Provider 跨渠道并发](../docs/decisions/ADR-009-conversation-model-routing.md)已能处理不同渠道的并行请求。先确认哪些任务确实需要独立进程。 |
 | 渠道代理或自动故障转移 | 先明确各请求的代理范围、历史能否发送给其他渠道，以及如何避免重复计费。 |

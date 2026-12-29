@@ -27,4 +27,4 @@
 - 已知问题：文件系统和系统凭据无法在崩溃时保证同时提交。断电、强制退出或补偿失败后可能需重新保存密钥。v1 迁移最后一步删除失败时，新配置已有效，旧凭据可能残留。单条映射受 Windows 凭据容量限制。
 - 下一步：人工验证真实系统凭据增删、迁移及容量边界；不为测试改动现有用户密钥。
 - 验证证据：2026-12-27，Rust 单测覆盖带控制字符的密钥、认证头和 URL 脱敏以及普通错误保留。回环覆盖同一连接交替使用两把密钥且不追加匿名请求、目录回显拦截、站点前缀与原生目录鉴权。内存替身和临时目录覆盖地址绑定、孤立密钥、迁移、持久化失败与补偿。未在真实系统凭据库做增删或故障注入。[跨渠道隔离验证](../verification/model-routing.md#协议与历史)
-- 相关决策：[ADR-002](../decisions/ADR-002-isolated-runtime-data.md)、[ADR-009](../decisions/ADR-009-conversation-model-routing.md)。
+- 相关决策：[数据隔离](../decisions/ADR-002-isolated-runtime-data.md) · [原生 Provider 的凭据归属](../decisions/ADR-011-native-providers.md) · [沿用的渠道和模型身份规则](../decisions/ADR-009-conversation-model-routing.md)。
