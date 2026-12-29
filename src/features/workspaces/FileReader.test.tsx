@@ -55,6 +55,28 @@ it("does not reopen the initial link after sidebar project preferences are reloa
   expect(props.readFile).toHaveBeenCalledTimes(2);
 });
 
+it("consumes a conversation link once across source changes but accepts a new click on the same path", async () => {
+  const props = setup();
+  const initialFile = { path: "D:/lib/guide.md" };
+  const roots = ["C:/work", "D:/lib"];
+  const view = render(<WorkspaceExplorer {...props} initialFile={initialFile} projectFolders={roots} />);
+  await screen.findByRole("heading", { name: "Title" });
+  fireEvent.click(button("notes.txt"));
+  await screen.findByText("notes");
+  fireEvent.click(button("关闭 guide.md"));
+  view.rerender(<WorkspaceExplorer {...props} initialFile={initialFile} />);
+  await screen.findByRole("button", { name: "notes.txt" });
+  expect(screen.queryByRole("tablist")).toBeNull();
+  view.rerender(<WorkspaceExplorer {...props} initialFile={initialFile} projectFolders={roots} />);
+  await screen.findByRole("button", { name: "lib" });
+  expect(props.readFile.mock.calls).toEqual([[initialFile.path], ["C:/work/notes.txt"]]);
+
+  view.rerender(<WorkspaceExplorer {...props} initialFile={{ ...initialFile }} projectFolders={roots} />);
+  await screen.findByRole("heading", { name: "Title" });
+  expect(props.readFile).toHaveBeenCalledTimes(3);
+  expect(tab("guide.md").getAttribute("aria-selected")).toBe("true");
+});
+
 it("keeps a nested source independent when the parent collapses and copies from the closest root", async () => {
   const props = setup();
   const writeText = vi.fn(async () => {});

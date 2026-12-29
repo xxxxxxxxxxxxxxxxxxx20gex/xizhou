@@ -2,7 +2,7 @@
 
 - 模块职责：管理项目目录、历史列表、主会话生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
-- 最近变更：项目文件复用多来源搜索，支持临时标签、Markdown 阅读和源码定位。
+- 最近变更：项目来源变化时清空文件标签，不再自动重开上一次从对话点开的文件。
 - 当前接口：`get_default_project_directory`、`set_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`read_saved_thread_summary`、`read_saved_thread_forks`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
 - 最后更新：2026-12-29
 
@@ -83,7 +83,7 @@
 - [文件搜索](../../src/features/runtime/useWorkspaceFiles.ts)对非空关键词一次查询项目全部来源，最多返回 12 项。面板和输入框的取消标识独立。面板在输入停顿 180 ms 后搜索，清空后回到原树。输入框空查询只读当前目录，选中多来源文件夹直接引用绝对路径，单目录保留逐层搜索。
 - 对话相对路径从会话工作目录解析，Markdown 文档内相对链接从文档目录解析。来源内的目录链接复用父级列表判定并展开。对话图片打开图片预览，项目外 Markdown 有当前项目时可在面板阅读，其他外部绝对路径交给资源管理器。文档沿用 [Markdown 渲染器](../../src/features/threads/MarkdownContent.tsx)，不加载远程插图，不套用对话专属引文转换。
 - [阅读器](../../src/features/workspaces/FileReader.tsx)默认排版显示 Markdown。带 `:行号[:列号]`、`#L行号` 或[标题](../../src/shared/headingAnchor.ts)的文件链接进入源码并定位起始行，未命中保留文件并提示。文档内单独的 `#标题` 在正文中跳转。
-- [文件标签](../../src/features/workspaces/useFileTabs.ts)按规范路径复用，最多 12 个，超出移除最早打开项。仅活动标签持有正文，切换时按需重读，文本按模式记住位置。后续操作优先，迟到读取不覆盖新选择。返回会话或隐藏右栏保留标签，关闭文件面板、切换会话或项目来源变化清空。
+- [文件标签](../../src/features/workspaces/useFileTabs.ts)按规范路径复用，最多 12 个，超出移除最早打开项。仅活动标签持有正文，切换时按需重读，文本按模式记住位置。后续操作优先，迟到读取不覆盖新选择。返回会话或隐藏右栏保留标签，关闭文件面板、切换会话或项目来源变化时清空。对话链接由外层面板按点击处理，来源变化后重建文件树不会再次读取旧链接。
 - [目录状态](../../src/features/workspaces/useWorkspaceTree.ts)复用同目录在途读取。折叠释放该子树的缓存与监听，隐藏面板暂停监听，再显示刷新已展开目录与当前文件。切换文件或点击新链接不会重建整棵树。
 - [附件和文件面板共用预览解码](../../src/shared/filePreview.ts)。所有本地文件预览先查 `fs/getMetadata.sizeBytes`，超过 20 MiB 不读内容。未知大小仍可读取，解码前再校验；文本读取后截取前 200,000 字节内的完整 UTF-8 字符、最多 4,000 行，HTML 按文本处理。图片批注回填草稿附原图。文件浏览器忽略已被菜单等控件处理的 Escape，图片批注或文件菜单打开时也不会随之关闭。
 - PDF.js 按需加载本地 Worker、字体和 CMap，单页 Canvas 限 800 万像素、单边 8192。切页取消旧渲染，关闭销毁 Worker。不执行 PDF 脚本或交互表单，不支持文本选择、搜索、密码输入或 WASM 图像解码。
@@ -94,5 +94,5 @@
 - 已知问题：断线后不能自动恢复任务。大型目录监听、源端分段读取和真实桌面文件定位仍缺完整验收。
 - 下一步：用真实长会话和允许通知的 Windows 环境复查后台切回，另验证大项目文件浏览。
 - 验证证据：[本地用量与首屏](../verification/conversation.md#首屏与切换)覆盖冷启动、已加载会话与实时通知优先。2026-12-22，[历史阅读](../../src/features/runtime/threadReading.test.tsx)与[生命周期](../../src/features/runtime/threadLifecycle.test.tsx)覆盖身份不匹配、并发激活、重置、退订和迟到响应。改动订阅或队列时复测[断线与编辑期间出队](testing-release-status.md#对话能力隔离核对)。
-- [文件面板回归](../../src/features/workspaces/FileReader.test.tsx)覆盖链接、嵌套来源、迟到响应、失败重试、标签位置和隐藏后的监听释放。另见[文件预览](../verification/conversation.md#侧聊与预览)、[已读回执](../verification/conversation.md#历史与阅读)和[目录迁移与排序](../verification/desktop.md#工作目录与会话列表)。
+- [文件面板回归](../../src/features/workspaces/FileReader.test.tsx)覆盖来源增删与同路径再次点击、嵌套来源、迟到响应、失败重试、标签位置和隐藏后的监听释放。另见[文件预览](../verification/conversation.md#侧聊与预览)、[已读回执](../verification/conversation.md#历史与阅读)和[目录迁移与排序](../verification/desktop.md#工作目录与会话列表)。
 - 相关决策：[运行数据隔离](../decisions/ADR-002-isolated-runtime-data.md)。

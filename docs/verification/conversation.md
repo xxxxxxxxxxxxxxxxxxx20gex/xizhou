@@ -62,7 +62,7 @@
 
 | 范围 | 验证依据 | 已验证与限制 |
 | --- | --- | --- |
-| 项目文件阅读 | 2026-12-29，Vitest、`test:explorer-menu-layout`、`test:file-citation-layout`、`test:image-annotation-layout`、Windows Debug WebView2 | 浏览器四尺寸双主题检查窄栏与全宽、树分隔线、源码换行、菜单和键盘。单测覆盖按来源定位、旧请求失效、截断和监听释放。Debug 用两个示例目录验证跨来源搜索、相对链接、图片、两页 PDF、追加内容刷新、位置恢复、返回会话和加入草稿。未发送消息，未实测资源管理器定位或大型目录。 |
+| 项目文件阅读 | 2026-12-29，Vitest、`test:explorer-menu-layout`、`test:file-citation-layout`、`test:image-annotation-layout`、Windows Debug WebView2 | 浏览器四尺寸双主题检查窄栏与全宽、树分隔线、源码换行、菜单和键盘。单测覆盖按来源定位、移除来源后不重开旧链接、再次点击同一路径、旧请求失效、截断和监听释放。Debug 用两个示例目录验证跨来源搜索、相对链接、图片、两页 PDF、追加内容刷新、位置恢复、返回会话和加入草稿。未发送消息，未实测资源管理器定位或大型目录。 |
 | 共用预览与侧聊 | 2026-12-22，`check-pdf-preview.mjs`、`check-file-citation-layout.mjs`、`check-side-chat-layout.mjs`、`check-workbench-layout.mjs` | 四尺寸浏览器回归，覆盖两页 PDF 的像素、键盘、损坏文件与卸载，文件链接与附件、侧聊切换、模型选择、后台回复、草稿和工作台布局。未实测远端模型。 |
 | PDF 内部预览 | 2026-11-05，`test:pdf-preview` 与真实 Debug WebView2 | 指定两页 PDF 在四尺寸浏览器中像素非空、翻页／键盘、损坏输入和卸载通过；打包后在真实 WebView2 从原会话链接打开同一 PDF，两页内容与翻页正常，无 CSP／Worker／渲染错误。未覆盖所有 PDF 编码、加密文件输入或交互表单。 |
 | 文件引用 | 2026-11-05，`test:file-citation-layout`、定向测试 | 四尺寸双主题验证链接、附件、键盘和溢出；覆盖指令解析、特殊路径、代码保护、非法地址与资源去重。打开回调为模拟，未验证系统 PDF 阅读器。 |

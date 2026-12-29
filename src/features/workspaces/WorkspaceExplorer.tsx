@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import {
+  useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState,
+  type ComponentProps, type Ref,
+} from "react";
 import {
   ChevronRight, CircleAlert, Copy, Eye, FolderOpen, MessageCircle, Paperclip, X,
 } from "lucide-react";
@@ -40,19 +43,25 @@ interface Props extends Pick<LinkActions, "onOpenThread" | "onOpenPath"> {
 }
 
 type MenuState = { path: string; directory: boolean; x: number; y: number; anchor: HTMLElement; toolbar?: boolean };
+type OpenLink = (path: string, anchor?: string) => void;
 
-export function WorkspaceExplorer(props: Props) {
+export function WorkspaceExplorer({ initialFile, ...props }: Props) {
   const { rootPath, projectFolders } = props;
   const roots = useMemo(() => [rootPath, ...(projectFolders ?? []).filter(path =>
     projectPathKey(path) !== projectPathKey(rootPath))], [rootPath, projectFolders]);
-  return <ProjectFiles key={JSON.stringify(roots.map(projectPathKey))} {...props} roots={roots} />;
+  // A source change resets the reader, but only a new conversation link should navigate.
+  const openLink = useRef<OpenLink>(null);
+  useEffect(() => {
+    if (initialFile) openLink.current?.(initialFile.path, initialFile.anchor);
+  }, [initialFile]);
+  return <ProjectFiles key={JSON.stringify(roots.map(projectPathKey))} {...props} roots={roots} openLink={openLink} />;
 }
 
 function ProjectFiles({
-  roots, rootPath, initialFile, conversationTitle, onClose, onReturnToConversation, readDirectory, readFile,
+  roots, rootPath, openLink, conversationTitle, onClose, onReturnToConversation, readDirectory, readFile,
   watchPath, maximized, onToggleMaximize, onAddToConversation, onRevealPath, searchFiles, visible = true,
   onOpenPath, onOpenThread,
-}: Props & { roots: string[] }) {
+}: Omit<Props, "initialFile"> & { roots: string[]; openLink: Ref<OpenLink> }) {
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [actionError, setActionError] = useState("");
   const [annotationPath, setAnnotationPath] = useState<string | null>(null);
@@ -132,10 +141,7 @@ function ProjectFiles({
     });
   }, [open, rootOf, showFolder, expand]);
 
-  const openLinkedFile = useEffectEvent(navigate);
-  useEffect(() => {
-    if (initialFile) openLinkedFile(initialFile.path, initialFile.anchor);
-  }, [initialFile]);
+  useImperativeHandle(openLink, () => navigate, [navigate]);
 
   useEffect(() => {
     if (!visible) { setMenu(null); return; }
