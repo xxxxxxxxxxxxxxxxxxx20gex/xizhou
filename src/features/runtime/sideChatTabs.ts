@@ -30,6 +30,11 @@ export interface SideChatEntry {
   retryingMessage: string | null;
 }
 
+export function sideChatTitle(entry: SideChatEntry) {
+  const message = entry.state.turns[0]?.items.find(item => item.type === "userMessage");
+  return message?.content.find(input => input.type === "text")?.text.slice(0, 160).trim().split("\n", 1)[0];
+}
+
 // A tab exists before Core returns a thread ID and survives a context refresh.
 // All parents share one bounded collection, including in-flight creations.
 export class SideChatTabs {

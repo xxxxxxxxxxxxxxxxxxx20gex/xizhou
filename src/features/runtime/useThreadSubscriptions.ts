@@ -1,6 +1,6 @@
 import { useCallback, useRef, type Dispatch, type MutableRefObject } from "react";
 import type { Thread } from "../../generated/app-server/v2/Thread";
-import { threadPermissions } from "../approvals/permissionModes";
+import { threadPermissions, type ThreadPermissions } from "../approvals/permissionModes";
 import type { AppServerClient } from "./appServerClient";
 import { workspaceChange, workspaceParams, type ProjectFolders } from "./projectWorkspace";
 import type { AgentSessionAction } from "./sessionState";
@@ -24,7 +24,7 @@ export function useThreadSubscriptions({
 }: Props) {
   const subscribedThreadIdsRef = useRef(new Set<string>());
   const detaching = useRef(new Map<string, Promise<void>>());
-  const activating = useRef(new Map<string, Promise<void>>());
+  const activating = useRef(new Map<string, Promise<ThreadPermissions | undefined>>());
   const hasMainThread = useCallback((id: string) => subscribedThreadIdsRef.current.has(id), []);
 
   const unsubscribeIfIdle = useCallback(async (threadId: string | null) => {
@@ -54,6 +54,7 @@ export function useThreadSubscriptions({
     const selected = activeThreadRef.current?.id === threadId ? activeThreadRef.current : null;
     const activate = async () => {
       let thread = selected;
+      let permissions: ThreadPermissions | undefined;
       if (!subscriptions.has(threadId)) {
         const response = await client.resumeThread({
           threadId, excludeTurns: true, ...workspaceParams(selected?.cwd, getProjectFolders, "existing"),
@@ -68,12 +69,14 @@ export function useThreadSubscriptions({
           void unsubscribeIfIdle(threadId);
           return;
         }
-        dispatch({ type: "updateThread", thread, permissions: threadPermissions(response) });
+        permissions = threadPermissions(response);
+        dispatch({ type: "updateThread", thread, permissions });
         applyThreadRuntimeState(thread);
       }
       // Settings affect future turns only. Keep the live turn and its cwd intact.
       const change = thread && workspaceChange(thread, getProjectFolders);
       if (change) await client.updateThreadSettings(change);
+      return permissions;
     };
     let pending = activating.current.get(threadId);
     if (!pending) {
@@ -82,9 +85,9 @@ export function useThreadSubscriptions({
       });
       activating.current.set(threadId, pending);
     }
-    await pending;
+    const permissions = await pending;
     if (!current()) throw new Error("当前会话已切换");
-    return { client, threadId };
+    return { client, threadId, permissions };
   }, [activeThreadRef, getProjectFolders, applyThreadRuntimeState, dispatch, ensureConnected, threadIdRef, unsubscribeIfIdle]);
 
   const resetSubscriptions = useCallback(() => {

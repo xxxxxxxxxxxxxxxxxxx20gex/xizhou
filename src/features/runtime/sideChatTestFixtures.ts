@@ -1,3 +1,4 @@
+import type { ThreadStartResponse } from "../../generated/app-server/v2/ThreadStartResponse";
 import type { ModelSettings } from "../models/types";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { Turn } from "../../generated/app-server/v2/Turn";
@@ -10,7 +11,14 @@ export const settings: ModelSettings = {
   serviceTier: "default",
 };
 
-export const sidePermissions = { sandbox: { type: "readOnly", networkAccess: false }, approvalPolicy: "never" } as const;
+export const getPermissions = async () => ({ permissions: ":workspace", approvalPolicy: "on-request", approvalsReviewer: "user" } as const);
+
+export const sidePermissions: Pick<ThreadStartResponse,
+  "activePermissionProfile" | "sandbox" | "approvalPolicy" | "approvalsReviewer"> = {
+  activePermissionProfile: { id: ":workspace", extends: null },
+  sandbox: { type: "workspaceWrite", writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false },
+  approvalPolicy: "on-request", approvalsReviewer: "user",
+};
 
 export function fakeThread(): Thread {
   return {

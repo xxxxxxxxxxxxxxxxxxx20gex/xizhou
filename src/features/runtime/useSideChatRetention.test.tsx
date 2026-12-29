@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { AppServerClient } from "./appServerClient";
 import type { Turn } from "../../generated/app-server/v2/Turn";
 import { useSideChat } from "./useSideChat";
-import { settings, fakeThread, fakeTurn, sidePermissions } from "./sideChatTestFixtures";
+import { settings, fakeThread, fakeTurn, sidePermissions, getPermissions } from "./sideChatTestFixtures";
 
 afterEach(cleanup);
 
@@ -22,6 +22,7 @@ function setup() {
   const markThreadStopped = vi.fn();
   const initialProps: { parentId: string | null; mainModel?: string } = { parentId: "main-a" };
   const hook = renderHook(({ parentId, mainModel }) => useSideChat({
+    getPermissions,
     clientRef, ensureConnected, mainThread: parentId === null ? null : { ...fakeThread(), id: parentId }, mainTurns: [],
     projectCwd: "C:\\selected", settings: mainModel ? { ...settings, modelId: mainModel } : settings, markThreadRunning: vi.fn(), markThreadStopped,
   }), { initialProps });

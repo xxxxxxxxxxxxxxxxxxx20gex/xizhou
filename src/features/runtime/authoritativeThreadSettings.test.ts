@@ -5,6 +5,7 @@ import {
   modelSettingsFromThread,
   permissionModeFromThread,
 } from "./authoritativeThreadSettings";
+import { inheritPermissions } from "./sideChatPermissions";
 
 const current: ModelSettings = {
   modelId: "pending-model",
@@ -43,6 +44,16 @@ function threadSettings(overrides: Partial<ThreadSettings> = {}): ThreadSettings
 }
 
 describe("authoritative Thread settings", () => {
+  it("keeps named and legacy parent permissions without upgrading an unknown sandbox", () => {
+    expect(inheritPermissions(threadSettings())).toEqual({
+      permissions: ":workspace", approvalPolicy: "on-request", approvalsReviewer: "auto_review",
+    });
+    expect(inheritPermissions(threadSettings({ activePermissionProfile: { id: "team", extends: ":workspace" } })))
+      .toMatchObject({ permissions: "team" });
+    expect(() => inheritPermissions(threadSettings({ sandboxPolicy: { type: "externalSandbox", networkAccess: "restricted" } })))
+      .toThrow("未命名");
+  });
+
   it("applies Core-owned model parameters without replacing provider-only settings", () => {
     expect(modelSettingsFromThread(current, threadSettings())).toEqual({
       ...current,

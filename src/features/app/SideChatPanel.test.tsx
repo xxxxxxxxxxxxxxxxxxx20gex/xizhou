@@ -65,6 +65,7 @@ describe("SideChatPanel", () => {
     const chat = fakeChat({ draft: "保留这条" });
     render(<SideChatPanel {...pluginActions} chat={chat} loadModels={loadModels} maximized={false} onToggleMaximize={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText("独立侧聊")).toBeTruthy();
+    expect(screen.getByText("权限跟随主对话")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /侧聊模型：跟随主对话/ }));
     fireEvent.click(await screen.findByText("gpt-6.1-sol"));
     expect(chat.setModelOverride).toHaveBeenCalledWith({ ...settings, modelId: "gpt-6.1-sol" });

@@ -2,7 +2,7 @@
 
 - 模块职责：管理主会话右侧的临时线程、标签、上下文和模型选择。
 - 当前状态：标签按主会话保留，切换主会话后可以继续接收消息。侧聊不进入持久历史。
-- 最近变更：侧聊与主对话共用引用、命令和附件组件，按临时线程过滤能力。每个标签独立保存输入和计划模式。
+- 最近变更：侧聊沿用所属主会话的权限档位、审批策略和审批人。每个标签保留独立上下文和选模。
 - 当前接口：[面板](../../src/features/app/SideChatPanel.tsx)负责显示与键盘操作，[标签集合](../../src/features/runtime/sideChatTabs.ts)记录每个父会话的选中项，[会话控制](../../src/features/runtime/useSideChat.ts)维护 Core 线程。
 - 最后更新：2026-12-29
 
@@ -12,7 +12,13 @@
 
 - [侧聊输入框](../../src/features/app/SideChatComposer.tsx)和主会话共用 `@`、`/`、`+`、技能搜索、审查面板和附件组件。标签切换时关闭候选。附件、行内引用和计划模式保存在标签草稿里，发送失败保留内容，成功只清除原版本。图片批注和草图写入侧聊。
 - [侧聊目录](../../src/features/runtime/useSideChatCatalog.ts)按临时线程的工作目录读取技能和插件。项目文件按[全部来源](workspace-thread-status.md#侧栏收录与排序)搜索，使用独立取消标识。按[客户端临时线程规则](agent-capabilities-status.md#个人插件)排除托管的个人包及其技能和服务。`/mcp` 仅读有效配置。`/plugins` 使用全局插件管理，安装和授权仍需用户确认。
-- [提交](../../src/features/runtime/useSideChat.ts)复用 [UserInput 构造](../../src/features/runtime/sessionInput.ts)，以本标签 ID 调用 `turn/start`。计划模式在标签内保持，退出后显式恢复默认模式。压缩和审查先同步侧聊模型，再调用 `thread/compact/start` 或 `review/start`。临时线程不支持 `thread/goal/set`，命令列表不提供长期目标。
+- [提交](../../src/features/runtime/useSideChat.ts)复用 [UserInput 构造](../../src/features/runtime/sessionInput.ts)，以本标签 ID 调用 `turn/start`。计划模式在标签内保持，退出后显式恢复默认模式。压缩和审查先同步模型、权限和当前项目来源，再调用 `thread/compact/start` 或 `review/start`。临时线程不支持 `thread/goal/set`，命令列表不提供长期目标。
+
+## 权限与审批
+
+- 主会话未创建时使用当前草稿的权限。已有会话按内核确认的设置[取权限档位和审批配置](../../src/features/runtime/sideChatPermissions.ts)。冷历史与主会话共用一次按需恢复，不使用本地展示摘要。旧会话仅在能还原内置档位时转换，未命名的自定义沙箱需先在主会话选择权限。
+- 新建、分叉和替换时核对内核返回的档位、审批策略和审批人。不一致就释放新线程，已有标签和草稿保持原样。每次发送在 `turn/start` 带上最新确认的配置。正在执行的回合和 `turn/steer` 沿用该回合的权限。
+- [审批弹窗](approvals-status.md)标明请求所属侧聊。主会话与侧聊访问同一组项目文件，关闭标签不回滚文件更改。
 
 ## 上下文与模型
 
@@ -24,9 +30,9 @@
 | 刷新标签 | 主会话新完成的回合替换原上下文，已有记录时先确认 | 所选模型可在父线程的 Provider 和协议下使用时提供 |
 
 - 新建优先使用主会话的 `cwd`，否则取所选项目或普通对话目录。目录未就绪时不连接。新建和分叉时带上来源目录，保留的标签在发送时按自身工作目录重新取来源。查找分叉点从主会话实时尾部开始，不受历史浏览位置影响。必要时按存储格式倒序调用 `thread/turns/list`，最多补查 4 页，每页 16 轮。读取失败或游标循环报错。
-- 跟随主会话恢复原生默认强度时，侧聊按自己的上次请求清除旧档位，保留主会话的待发送选择。模型清单与兼容协议由[渠道目录](model-config-status.md#目录与参数)维护。与主对话归属不兼容时保留侧聊自身模型。兼容与旧路由若允许换站，发送前提示历史去向。`turn/start` 固定本轮参数，`turn/steer` 续答仍属原回合。侧聊不提供队列、审批或写入。
-- 独立空白侧聊在首次提交前更换 Provider 时先创建只读临时线程，确认权限后替换。失败保留原标签、草稿和选择。
-- 创建使用 `ephemeral` 和 `xizhou-side-chat`。核对回执为只读、禁网、`approvalPolicy: never` 后才切到新线程。主会话新消息不会自动进入侧聊。运行或提交中不可刷新，刷新成功仅替换当前标签的线程，保留草稿和选模。失败继续使用原线程。
+- 跟随主会话恢复原生默认强度时，侧聊按自己的上次请求清除旧档位，保留主会话的待发送选择。模型清单与兼容协议由[渠道目录](model-config-status.md#目录与参数)维护。与主对话归属不兼容时保留侧聊自身模型。兼容与旧路由若允许换站，发送前提示历史去向。侧聊不提供队列。
+- 独立空白侧聊在首次提交前更换 Provider 时先创建临时线程，确认权限后替换。
+- 创建使用 `ephemeral` 和 `xizhou-side-chat`。分叉后通过[回合上下文](protocol-status.md)告知模型仅把父历史作为参考，按本侧聊的请求执行变更。主会话新消息不会自动进入侧聊。运行或提交中不可刷新，刷新成功仅替换当前标签的线程，保留草稿和选模。失败继续使用原线程。
 
 ## 标签与释放
 
@@ -40,4 +46,4 @@
 
 - 已知问题：保留的标签只存在于当前进程，断线后不能自动恢复在途任务。真实上游对长历史、跨站和工具结果的处理仍需核对。
 - 下一步：复查长历史分叉后切站提示、刷新失败回退和原生窗口焦点。
-- 验证证据：2026-12-29，[发送和命令](../../src/features/runtime/useSideChat.test.tsx)核对附件与计划模式、模型绑定、回执先后和关闭中止。2026-12-28，[路由](../../src/features/runtime/conversationRouting.test.tsx)、[保留](../../src/features/runtime/useSideChatRetention.test.tsx)和[上下文](../../src/features/runtime/sideChatContext.test.tsx)用例覆盖跟随主会话重置强度、跨主会话检查草稿、同协议刷新、旧历史来源、后台消息、创建失败、容量与释放。浏览器和隔离 Core 的边界见[侧聊与预览](../verification/conversation.md#侧聊与预览)。
+- 验证证据：2026-12-29，[会话路由](../../src/features/runtime/conversationRouting.test.tsx)和[工作区](../../src/features/runtime/projectWorkspace.test.tsx)覆盖权限跟随、审批队列隔离、移除来源及分叉上下文。[发送和命令](../../src/features/runtime/useSideChat.test.tsx)核对附件与计划模式、模型绑定、回执先后和关闭中止。[保留](../../src/features/runtime/useSideChatRetention.test.tsx)和[上下文](../../src/features/runtime/sideChatContext.test.tsx)用例覆盖跟随主会话重置强度、跨主会话检查草稿、同协议刷新、旧历史来源、后台消息、创建失败、容量与释放。浏览器和隔离 Core 的边界见[侧聊与预览](../verification/conversation.md#侧聊与预览)。

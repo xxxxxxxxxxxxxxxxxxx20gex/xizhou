@@ -28,6 +28,7 @@
   box-shadow: var(--shadow-popover);
 }
 
+.interaction-dialog .eyebrow { overflow-wrap: anywhere; }
 .interaction-dialog h2 { margin: 7px 0 5px; color: var(--text-primary); font-size: var(--text-title); font-weight: 600; }
 .interaction-dialog > p { margin: 0; color: var(--text-secondary); font-size: var(--text-meta); line-height: 16px; }
 .interaction-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }

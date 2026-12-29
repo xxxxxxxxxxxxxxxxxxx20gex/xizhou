@@ -66,9 +66,7 @@ function SideChatTabList({ chat, onClose }: Pick<Props, "chat" | "onClose">) {
     }}>
     {tabs.map((tab, index) => {
       const active = tab.id === activeTabId;
-      const message = tab.firstTurn?.items.find(item => item.type === "userMessage");
-      const title = message?.content.find(input => input.type === "text")?.text.slice(0, 160).trim().split("\n", 1)[0]
-        || (tabs.length === 1 ? "侧边聊天" : `侧聊 ${index + 1}`);
+      const title = tab.title || (tabs.length === 1 ? "侧边聊天" : `侧聊 ${index + 1}`);
       const status = tab.error ? "出错" : tab.running ? "运行中" : "";
       return <div key={tab.id} className={`side-chat-tab${active ? " active" : ""}`} role="presentation">
         <button type="button" role="tab" id={`side-chat-tab-${tab.id}`} aria-selected={active}
@@ -162,7 +160,7 @@ export function SideChatPanel(props: Props) {
             <strong>{preparing ? "正在准备侧聊…" : chat.hasNewContext ? "主对话有新回复" : chat.inheritedContext ? "已读取主对话" : "独立侧聊"}</strong>
             {!preparing && (chat.hasNewContext
               ? <button type="button" {...threadButtonState(props.addingDisabled, chat.submitting)} onClick={() => { focusInput(); void chat.restartChat(); }}>读取最新回复</button>
-              : <span>{chat.inheritedContext ? "截至最近一次完整回复 · " : ""}只读访问</span>)}
+              : <span>{chat.inheritedContext ? "截至最近一次完整回复 · " : ""}权限跟随主对话</span>)}
           </div>
         )}
       </div>

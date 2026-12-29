@@ -273,9 +273,12 @@ try {
   const forkReply = await turn(fork.thread.id, "Continue the branch");
   const nested = await client.rpc("thread/fork", { threadId: fork.thread.id, lastTurnId: forkReply, excludeTurns: true });
   await turn(nested.thread.id, "Continue the nested branch");
-  const side = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: first, ephemeral: true, excludeTurns: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "xizhou-side-chat" });
+  const sideAccess = { permissions: switched.threadSettings.activePermissionProfile.id,
+    approvalPolicy: switched.threadSettings.approvalPolicy, approvalsReviewer: switched.threadSettings.approvalsReviewer };
+  const side = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: first, ephemeral: true, excludeTurns: true, ...sideAccess, threadSource: "xizhou-side-chat" });
   assert.deepEqual(side.sandbox, { type: "readOnly", networkAccess: false });
-  assert.equal(side.approvalPolicy, "never");
+  assert.equal(side.approvalPolicy, "on-request");
+  assert.equal(side.approvalsReviewer, "user");
   assert.equal(side.thread.ephemeral, true);
   assert.deepEqual(side.thread.turns, []);
   await turn(side.thread.id, "Side chat input", { model: "gpt-6.2-sol", effort: "high" });
@@ -285,12 +288,12 @@ try {
   assert(snapshot.includes("First input") && !snapshot.includes("Replacement input"), "Side chat must inherit only up to the chosen main turn");
   const checkMain = await turn(thread.id, "Check main model");
   assert.equal(requests.at(-1).model, "gpt-6.1-sol");
-  const refreshed = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: checkMain, ephemeral: true, excludeTurns: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "xizhou-side-chat" });
+  const refreshed = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: checkMain, ephemeral: true, excludeTurns: true, ...sideAccess, threadSource: "xizhou-side-chat" });
   await turn(refreshed.thread.id, "Refreshed side input");
   const refreshedInput = JSON.stringify(requests.at(-1).input);
   assert(refreshedInput.includes("Check main model") && !refreshedInput.includes("Side chat input"), "Refresh must read the new main reply without the old side discussion");
   await client.rpc("thread/unsubscribe", { threadId: refreshed.thread.id });
-  const otherSide = await client.rpc("thread/start", { cwd: home, ephemeral: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "xizhou-side-chat" });
+  const otherSide = await client.rpc("thread/start", { cwd: home, ephemeral: true, ...sideAccess, threadSource: "xizhou-side-chat" });
   await client.rpc("thread/unsubscribe", { threadId: thread.id });
   await turn(otherSide.thread.id, "Other side chat input");
   await turn(side.thread.id, "Side chat second input", { model: "gpt-6.1-sol", effort: "medium" });

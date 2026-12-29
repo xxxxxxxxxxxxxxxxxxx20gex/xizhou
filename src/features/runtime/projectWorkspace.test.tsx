@@ -5,7 +5,8 @@ import { AppServerClient } from "./appServerClient";
 import { FakeTransport } from "./appServerClientTestSupport";
 import { workspaceChange, workspaceParams } from "./projectWorkspace";
 import { setup, thread } from "./threadControllerFixtures";
-import { fakeThread, fakeTurn, settings, sidePermissions } from "./sideChatTestFixtures";
+import { fakeThread, fakeTurn, settings, sidePermissions, getPermissions } from "./sideChatTestFixtures";
+import { sideConversationContext } from "./sideChatContext";
 import { useSideChat } from "./useSideChat";
 import { useThreadController } from "./useThreadController";
 import { useWorkspaceFiles } from "./useWorkspaceFiles";
@@ -30,6 +31,23 @@ it("serializes workspace roots on creation and local environment changes on a lo
   expect(update).toMatchObject({ method: "thread/settings/update", params: { threadId: "t", environments: [environment([cwd])] } });
   transport.emit({ id: update.id, result: {} });
   await change;
+});
+
+it("serializes the inherited profile and context boundary on a forked turn", async () => {
+  const transport = new FakeTransport();
+  const client = new AppServerClient(transport);
+  await client.start();
+  const start = client.startTurn({
+    threadId: "side", ...await getPermissions(), additionalContext: sideConversationContext,
+    input: [{ type: "text", text: "check", text_elements: [] }],
+  });
+  const message = transport.sent[transport.sent.length - 1]!;
+  expect(message).toMatchObject({ method: "turn/start", params: {
+    threadId: "side", permissions: ":workspace", approvalPolicy: "on-request", approvalsReviewer: "user",
+    additionalContext: { xizhou_side_chat: { kind: "application", value: expect.stringContaining("主对话历史仅供参考") } },
+  } });
+  transport.emit({ id: message.id, result: { turn: fakeTurn("inProgress") } });
+  await start;
 });
 
 it("does not replace the environment selection of remote or multi-environment threads", () => {
@@ -88,21 +106,43 @@ it("keeps an unsent message out of a stale writable scope if Core rejects remova
   expect(props.setError).toHaveBeenCalledWith("workspace update failed");
 });
 
-it("retains read-only side chat restrictions and resets a retained tab after detaching a source", async () => {
+it("shares the workspace profile and resets a retained side tab after detaching a source", async () => {
   const forkThread = vi.fn(async () => ({ thread: fakeThread(), ...sidePermissions }));
   const startTurn = vi.fn(async () => ({ turn: fakeTurn("completed") }));
   const client = { forkThread, startTurn } as unknown as AppServerClient;
   let sources: string[] | undefined = roots;
   const { result } = renderHook(() => useSideChat({
+    getPermissions,
     clientRef: { current: client }, ensureConnected: async () => client, getProjectFolders: () => sources,
     mainThread: thread("main"), mainTurns: [fakeTurn("completed")], settings, markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
   }));
   await act(async () => { expect(await result.current.openChat()).toBe(true); });
-  expect(forkThread).toHaveBeenCalledWith(expect.objectContaining({ cwd, permissions: ":read-only", approvalPolicy: "never", runtimeWorkspaceRoots: roots }));
+  expect(forkThread).toHaveBeenCalledWith(expect.objectContaining({ cwd, permissions: ":workspace", approvalPolicy: "on-request", runtimeWorkspaceRoots: roots }));
   sources = undefined;
   act(() => result.current.setDraft("check"));
   await act(async () => { await result.current.sendDraft(); });
-  expect(startTurn).toHaveBeenCalledWith(expect.objectContaining({ runtimeWorkspaceRoots: [cwd] }), undefined);
+  expect(startTurn).toHaveBeenCalledWith(expect.objectContaining({ runtimeWorkspaceRoots: [cwd], additionalContext: sideConversationContext }), undefined);
+});
+
+it("updates the retained local environment and permissions before a side review", async () => {
+  const forkThread = vi.fn(async () => ({
+    thread: { ...fakeThread(), environments: [environment(roots)] }, ...sidePermissions,
+  }));
+  const updateThreadSettings = vi.fn(async () => ({}));
+  const startReview = vi.fn(async () => ({ turn: fakeTurn("completed") }));
+  const client = { forkThread, updateThreadSettings, startReview } as unknown as AppServerClient;
+  let sources: string[] | undefined = roots;
+  const { result } = renderHook(() => useSideChat({
+    getPermissions, getProjectFolders: () => sources, clientRef: { current: client }, ensureConnected: async () => client,
+    mainThread: thread("main"), mainTurns: [fakeTurn("completed")], settings, markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
+  }));
+  await act(async () => { expect(await result.current.openChat()).toBe(true); });
+  sources = undefined;
+  await act(async () => { expect(await result.current.runThreadCommand({ type: "uncommittedChanges" })).toBe(true); });
+  expect(updateThreadSettings).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    threadId: "side-thread", environments: [environment([cwd])], ...await getPermissions(),
+  }));
+  expect(updateThreadSettings).toHaveBeenCalledBefore(startReview);
 });
 
 it("only browses cwd until the user searches, then queries all sources in one request", async () => {

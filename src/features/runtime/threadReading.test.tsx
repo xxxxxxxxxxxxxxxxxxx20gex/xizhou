@@ -35,6 +35,20 @@ it("uses configured folders for the local permission hint without resuming", asy
   expect(client.resumeThread).not.toHaveBeenCalled();
 });
 
+it("shares confirmed permissions from one cold activation, ignoring the saved display hint", async () => {
+  const { result, client, saved } = dormant();
+  vi.mocked(invoke).mockResolvedValueOnce(summary);
+  await act(async () => { await result.current.openThread(saved.id); });
+  await act(async () => {
+    const [main, side] = await Promise.all([result.current.ensureActiveThread(), result.current.ensureActiveThread()]);
+    expect(side.permissions).toEqual(main.permissions);
+    expect(side.permissions).toMatchObject({
+      activePermissionProfile: { id: ":read-only" }, approvalPolicy: "on-request", approvalsReviewer: "user",
+    });
+  });
+  expect(client.resumeThread).toHaveBeenCalledOnce();
+});
+
 it("reads persisted turns without subscribing and activates once on the first send", async () => {
   const { result, dispatch, client, saved } = dormant();
   vi.mocked(invoke).mockResolvedValueOnce(summary);

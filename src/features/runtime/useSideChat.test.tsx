@@ -8,7 +8,7 @@ import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { TurnStartedNotification } from "../../generated/app-server/v2/TurnStartedNotification";
 import { useSideChat } from "./useSideChat";
 
-import { settings, fakeThread, fakeTurn, sidePermissions } from "./sideChatTestFixtures";
+import { settings, fakeThread, fakeTurn, sidePermissions, getPermissions } from "./sideChatTestFixtures";
 
 function setup() {
   const markThreadRunning = vi.fn();
@@ -23,6 +23,7 @@ function setup() {
   const ensureConnected = vi.fn(async () => client);
   const clientRef = { current: client };
   const { result } = renderHook(() => useSideChat({
+    getPermissions,
     clientRef,
     ensureConnected,
     mainThread: null,
@@ -40,6 +41,7 @@ it("blocks new side chats until a directory is ready but still restores a retain
   const client = { startThread } as unknown as AppServerClient;
   const connect = vi.fn(async () => client);
   const { result, rerender, unmount } = renderHook((projectCwd: string | null) => useSideChat({
+    getPermissions,
     clientRef: { current: client }, ensureConnected: connect, mainThread: null, mainTurns: [], projectCwd,
     settings, markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
   }), { initialProps: null as string | null });
@@ -61,6 +63,7 @@ it("forks paginated side chat without requesting copied history", async () => {
   });
   const client = { forkThread } as unknown as AppServerClient;
   const { result } = renderHook(() => useSideChat({
+    getPermissions,
     clientRef: { current: client }, ensureConnected: async () => client,
     mainThread: { ...fakeThread(), id: "main", historyMode: "paginated", ephemeral: false },
     mainTurns: [fakeTurn("completed"), { ...fakeTurn("failed"), id: "failed" }, { ...fakeTurn("inProgress"), id: "active" }],
@@ -124,6 +127,7 @@ describe("useSideChat", () => {
     let finish!: (value: { thread: Thread }) => void;
     const client = { connectionStatus: "ready", startThread: vi.fn(() => new Promise<{ thread: Thread }>(r => { finish = r; })), unsubscribeThread: vi.fn(async () => ({})) };
     const hook = renderHook(({ mainThread }: { mainThread: Thread | null }) => useSideChat({
+      getPermissions,
       clientRef: { current: client as unknown as AppServerClient }, ensureConnected: async () => client as unknown as AppServerClient,
       mainThread, mainTurns: [], projectCwd: "C:/work", settings, markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
     }), { initialProps: { mainThread: null as Thread | null } });
@@ -175,7 +179,7 @@ describe("useSideChat", () => {
     expect(client.steerTurn).toHaveBeenLastCalledWith(expect.objectContaining({ threadId: "side-thread", expectedTurnId: "turn-1" }));
     act(() => result.current.subscriptionHandlers.onTurnCompleted({ threadId: "side-thread", turn: fakeTurn("completed") }));
     await act(async () => { expect(await result.current.answerQuestions("next answer")).toBe(true); });
-    expect(client.startThread).toHaveBeenCalledWith(expect.objectContaining({ permissions: ":read-only", approvalPolicy: "never" }));
+    expect(client.startThread).toHaveBeenCalledWith(expect.objectContaining({ permissions: ":workspace", approvalPolicy: "on-request" }));
     expect(vi.mocked(client.startTurn).mock.calls[0][0]).not.toHaveProperty("sandboxPolicy");
   });
   it("provides host context when creating a side chat without personalization", async () => {
@@ -191,6 +195,7 @@ describe("useSideChat", () => {
       forkThread: vi.fn(async () => ({ thread: fakeThread(), ...sidePermissions })),
     } as unknown as AppServerClient;
     const { result } = renderHook(() => useSideChat({
+      getPermissions,
       clientRef: { current: client },
       ensureConnected: async () => client,
       mainThread: fakeThread(),
@@ -204,7 +209,7 @@ describe("useSideChat", () => {
     expect(client.forkThread).toHaveBeenCalledWith(expect.objectContaining({
       developerInstructions: expect.stringContaining("</xizhou_host_context>\n\n先给结论"),
       ephemeral: true,
-      permissions: ":read-only",
+      permissions: ":workspace",
     }));
   });
 
@@ -258,6 +263,7 @@ describe("useSideChat", () => {
         unsubscribeThread,
       } as unknown as AppServerClient;
       const hook = renderHook(({ mainThread }: { mainThread: Thread | null }) => useSideChat({
+        getPermissions,
         clientRef: { current: client },
         ensureConnected: vi.fn(async () => client),
         mainThread,
@@ -347,7 +353,7 @@ it("does not start a command when selection failed or the tab closed during sett
   await act(async () => { expect(await result.current.runThreadCommand()).toBe(false); });
   expect(result.current.error).toBe("model unavailable");
   let pending!: Promise<boolean>;
-  act(() => { pending = result.current.runThreadCommand(); });
+  await act(async () => { pending = result.current.runThreadCommand(); });
   await act(async () => { await result.current.close(); finish(); expect(await pending).toBe(false); });
   expect(client.compactThread).not.toHaveBeenCalled();
 });

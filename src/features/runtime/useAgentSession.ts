@@ -10,7 +10,8 @@ import { declineResult, ServerInteractionStore as InteractionStore } from "../in
 import type { ModelDirectory } from "../models/modelDirectory";
 import { useConversationModel } from "./useConversationModel";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
-import type { ApprovalReviewerMode, PermissionMode } from "../approvals/permissionModes";
+import { permissionParams, type ApprovalReviewerMode, type PermissionMode } from "../approvals/permissionModes";
+import { inheritPermissions, type SidePermissions } from "./sideChatPermissions";
 import { AppServerClient } from "./appServerClient";
 import { TaskReminders } from "./taskReminders";
 import { FirstTurnTitles } from "./firstTurnTitles";
@@ -169,7 +170,7 @@ export function useAgentSession(
   const sideChat = useSideChat({
     clientRef, codexHome, skillsRevision, mcpRevision,
     ensureConnected,
-    mainThread: sessionState.thread,
+    mainThread: sessionState.thread, getPermissions: sidePermissions,
     mainModelId: selection.persisted,
     mainTurns: sessionState.turns,
     olderCursor: sessionState.history?.older,
@@ -212,6 +213,17 @@ export function useAgentSession(
     getRunningTurn,
     isThreadRunning,
   });
+  // A dormant thread only has a display hint. Share the normal on-demand
+  // resume with the main composer instead of using the new-chat default.
+  async function sidePermissions(): Promise<SidePermissions> {
+    if (!sessionState.thread) return permissionParams(permissionMode, approvalReviewer);
+    if (sessionState.threadSettings) return inheritPermissions(sessionState.threadSettings);
+    if (threads.currentThreadId() !== sessionState.thread.id) throw new Error("当前会话已切换");
+    const { permissions } = await threads.ensureActiveThread();
+    if (!permissions) throw new Error("未获取到主对话权限，请重新打开主对话。");
+    return inheritPermissions(permissions);
+  }
+
   const { hasMainThread, hasFollowUp, hasActiveGoal, trackGoal } = threads;
   const reminders = useStableStore(() => new TaskReminders(hasFollowUp, hasActiveGoal));
   const updateGoal = useCallback((id: string, active: boolean) => {
@@ -311,7 +323,11 @@ export function useAgentSession(
       },
       onReadStateChanged,
       onSectionChanged,
-      onThreadSettings: (notification) => dispatch({ type: "threadSettingsUpdated", notification }),
+      onThreadSettings: notification => {
+        const action = { type: "threadSettingsUpdated", notification } as const;
+        if (notification.threadId === currentThreadId()) dispatch(action);
+        else sideChatSubscriptionHandlers.dispatch(notification.threadId, action);
+      },
       onThreadGoalUpdated: (notification) => {
         updateGoal(notification.threadId, notification.goal.status === "active");
         if (notification.threadId === currentThreadId()) goalRevision.current++;
@@ -338,6 +354,9 @@ export function useAgentSession(
       onThreadUnarchived: (notification) => onThreadUnarchived(notification.threadId),
       onThreadClosed: (notification) => {
         titles.closed(notification.threadId);
+        for (const request of interactionStore.getSnapshot()) {
+          if (request.params.threadId === notification.threadId) interactionStore.dismiss(request.requestId);
+        }
         runtimeNoticeStore.dismissWhere((notice) => notice.category === "modelBuffering" && notice.threadId === notification.threadId);
         onThreadClosed(notification.threadId);
       },

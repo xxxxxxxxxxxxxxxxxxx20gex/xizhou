@@ -2,8 +2,8 @@
 
 - 模块职责：维护 app-server v2 调用面、生成类型和兼容门禁。
 - 当前状态：[生成类型](../../src/generated/app-server)与 `codex-cli 0.177.4` 的 `generate-ts --experimental` 对齐。初始化声明 `experimentalApi: true`。实验性的已读、队列编辑与调序、命令输出回读和正文搜索接口只通过协议客户端调用。已发布版本见[发布记录](testing-release-status.md#最近发布)。
-- 最近变更：通过已有的 `experimentalApi` 和[工作区适配](../../src/features/runtime/projectWorkspace.ts)传递多目录项目来源。无需修改 Core 或拼接系统提示。
-- 最后更新：2026-12-28
+- 最近变更：[侧聊](side-chat-status.md#权限与审批)通过已有的 `experimentalApi` 传递主会话权限，分叉时标识父历史的用途。
+- 最后更新：2026-12-29
 
 ## 插件与 MCP
 
@@ -14,7 +14,8 @@
 
 ## 历史读取与迁移
 
-- 多目录会话在 `thread/start`、`thread/fork`、按需 `thread/resume` 及侧聊 `turn/start` 使用实验字段 `runtimeWorkspaceRoots`。恢复单目录时显式传 `[cwd]` 清除旧来源。已加载主会话用 `thread/settings/update.environments` 更新唯一的 `local` 环境，由 `thread/settings/updated` 回填。升级时用[序列化测试](../../src/features/runtime/projectWorkspace.test.tsx)和[真实请求探针](../../tests/scripts/probe-project-roots.mjs)复核。
+- 多目录会话在 `thread/start`、`thread/fork`、按需 `thread/resume` 及侧聊 `turn/start` 使用实验字段 `runtimeWorkspaceRoots`。恢复单目录时显式传 `[cwd]` 清除旧来源。已加载主会话及执行压缩、审查的侧聊用 `thread/settings/update.environments` 更新唯一的 `local` 环境，由 `thread/settings/updated` 回填。升级时用[序列化测试](../../src/features/runtime/projectWorkspace.test.tsx)和[真实请求探针](../../tests/scripts/probe-project-roots.mjs)复核。
+- 侧聊通过 `permissions` 传递命名档位，保留 `approvalPolicy` 和 `approvalsReviewer`。分叉侧聊在 `turn/start.additionalContext` 使用独立的 `application` 条目说明父历史仅供参考，权限仍由 Core 执行。见[序列化测试](../../src/features/runtime/projectWorkspace.test.tsx)和[真实客户端探针](../../tests/scripts/plugin-probe/assistant.mjs)。
 - 会话选模复用 Provider 下的模型 ID 与既有回合设置。原生对话恢复默认推理强度时使用实验字段 `collaborationMode`，触发条件见[请求字段](../model-protocols.md#高级设置与请求字段)。随包 Core 可在一个线程中按回合提交带来源的模型 ID，验证见[多协议验证](../verification/model-routing.md)。
 
 - `thread/search`、`thread/searchOccurrences` 只用于历史工具栏。正文不可用时保留标题，命中游标交给 `thread/turns/list`。见[隔离核对](testing-release-status.md#对话能力隔离核对)。

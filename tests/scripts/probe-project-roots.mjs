@@ -20,7 +20,8 @@ await isolated(async ({ connect, cwd }) => {
   let { rpc, turn } = await connect(msg => {
     if (msg.method === "thread/settings/updated") settings.push(msg.params);
   });
-  const start = await rpc("thread/start", { cwd, runtimeWorkspaceRoots, permissions: ":workspace", approvalPolicy: "on-request" });
+  const workspace = { permissions: ":workspace", approvalPolicy: "on-request", approvalsReviewer: "user" };
+  const start = await rpc("thread/start", { cwd, runtimeWorkspaceRoots, ...workspace });
   const threadId = start.thread.id;
   assert.equal(start.cwd, cwd);
   assert.equal(start.sandbox.type, "workspaceWrite");
@@ -31,17 +32,28 @@ await isolated(async ({ connect, cwd }) => {
   assert.equal(branch.thread.cwd, cwd);
   assert.deepEqual(branch.sandbox.writableRoots, [primary]);
   const fork = await rpc("thread/fork", {
-    threadId, cwd, runtimeWorkspaceRoots, ephemeral: true, excludeTurns: true, permissions: ":read-only", approvalPolicy: "never",
+    threadId, cwd, runtimeWorkspaceRoots, ephemeral: true, excludeTurns: true, threadSource: "xizhou-side-chat", ...workspace,
   });
-  assert.equal(fork.activePermissionProfile.id, ":read-only");
-  assert.equal(fork.sandbox.type, "readOnly");
-  assert.equal(fork.sandbox.networkAccess, false);
-  assert.deepEqual(visibleRoots(await turn(fork.thread.id)), runtimeWorkspaceRoots);
+  assert.equal(fork.activePermissionProfile.id, workspace.permissions);
+  assert.equal(fork.sandbox.type, "workspaceWrite");
+  assert.deepEqual(fork.sandbox.writableRoots, [primary]);
+  assert.equal(fork.approvalPolicy, workspace.approvalPolicy);
+  assert.deepEqual(visibleRoots(await turn(fork.thread.id, [], workspace)), runtimeWorkspaceRoots);
 
-  assert(!visibleRoots(await turn(fork.thread.id, [], { runtimeWorkspaceRoots: [cwd] })).includes(primary));
-  const side = settings.findLast(item => item.threadId === fork.thread.id).threadSettings;
-  assert.equal(side.sandboxPolicy.type, "readOnly");
-  assert.equal(side.approvalPolicy, "never");
+  const sideSettings = () => settings.findLast(item => item.threadId === fork.thread.id).threadSettings;
+  const narrowedSide = await turn(fork.thread.id, [], { ...workspace, runtimeWorkspaceRoots: [cwd] });
+  assert(!visibleRoots(narrowedSide).includes(primary));
+  assert.deepEqual(sideSettings().sandboxPolicy.writableRoots, []);
+  for (const access of [
+    { permissions: ":danger-full-access", approvalPolicy: "never", approvalsReviewer: "user" },
+    { permissions: ":read-only", approvalPolicy: "on-request", approvalsReviewer: "auto_review" },
+  ]) {
+    await turn(fork.thread.id, [], access);
+    const side = sideSettings();
+    assert.equal(side.activePermissionProfile.id, access.permissions);
+    assert.equal(side.approvalPolicy, access.approvalPolicy);
+    assert.equal(side.approvalsReviewer, access.approvalsReviewer);
+  }
 
   const local = { environmentId: "local", cwd, runtimeWorkspaceRoots: [cwd] };
   await rpc("thread/settings/update", { threadId, environments: [local] });

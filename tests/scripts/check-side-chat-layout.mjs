@@ -191,14 +191,20 @@ const {default:React}=await import('/node_modules/.vite/deps/react.js');
 const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
 await import('/src/styles/tokens.css'); await import('/src/App.css');
 const {useSideChat}=await import('/src/features/runtime/useSideChat.ts');
+const {ServerInteractionDialog}=await import('/src/features/interactions/ServerInteractionDialog.tsx');
+const {ServerInteractionStore}=await import('/src/features/interactions/serverInteractionStore.ts');
+const store=new ServerInteractionStore();
+window.approval=()=>{window.decision=store.request(1,{kind:"fileChangeApproval",params:{
+  threadId:"side-1",turnId:"turn-1",itemId:"edit",startedAtMs:1,grantRoot:"C:/demo"
+}})};
 const {SideChatPanel}=await import('/src/features/app/SideChatPanel.tsx');
-const {fakeThread,fakeTurn,settings}=await import('/src/features/runtime/sideChatTestFixtures.ts');
+const {fakeThread,fakeTurn,settings,getPermissions,sidePermissions}=await import('/src/features/runtime/sideChatTestFixtures.ts');
 const loadModels=()=>["gpt-6.2-astra","gpt-6.2-sol"].map(model=>({model,protocol:"responses",
   defaults:{modelId:model,reasoningEffort:null,reasoningSummary:null,verbosity:null,serviceTier:"default"}}));
 const h=React.createElement, noop=()=>{};
 let next=0;
 window.released=[]; window.interrupted=[];
-const client={connectionStatus:'ready', startThread:async()=>({thread:{...fakeThread(),id:'side-'+(++next)},sandbox:{type:'readOnly',networkAccess:false},approvalPolicy:'never'}),
+const client={connectionStatus:'ready', startThread:async()=>({thread:{...fakeThread(),id:'side-'+(++next)},...sidePermissions}),
  forkThread:async(params)=>{window.forked=params;return client.startThread()},
  listSkills:async()=>({data:[{errors:[],skills:[{name:"report",enabled:true,path:"C:/demo/report/SKILL.md",description:"分析报告",scope:"user"},
    {name:"private-tools",enabled:true,pluginId:"private-tools@xizhou-local",path:"C:/demo/hidden",description:"private",scope:"user"}]}]}),
@@ -220,7 +226,7 @@ function Host(){
  const [error,setError]=React.useState(''); window.setSideError=setError;
  const [latest,setLatest]=React.useState(null);
  window.completeMain=()=>setLatest({...fakeTurn("completed"),id:'main-complete'});
- const chat=useSideChat({clientRef,ensureConnected,codexHome:"C:/demo",mainThread:{...fakeThread(),id:parentId,ephemeral:false,threadSource:null},mainTurns:latest&&parentId==="A"?[latest]:[],settings,markThreadRunning:noop,markThreadStopped:noop});
+ const chat=useSideChat({clientRef,ensureConnected,getPermissions,codexHome:"C:/demo",mainThread:{...fakeThread(),id:parentId,ephemeral:false,threadSource:null},mainTurns:latest&&parentId==="A"?[latest]:[],settings,markThreadRunning:noop,markThreadStopped:noop});
  window.finishA=(long=false)=>chat.subscriptionHandlers.onTurnCompleted({threadId:'side-1',turn:{...fakeTurn('completed'),completedAt:66,items:[
   {type:'userMessage',id:'user-A',content:[{type:'text',text:'问题 A',text_elements:[]}]},
   {type:'agentMessage',id:'answer-A',text:long ? '长回复段落，包含代码与表格。\\n\\n'.repeat(150) : '后台回答 A\\n\\n| 任务 | 执行人 | 当前进度 | 更新时间 |\\n| --- | --- | --- | --- |\\n| 预览 | 测试 | 完成 | 12:00 |',phase:'final_answer',memoryCitation:null,delivery:null,questions:null}
@@ -230,7 +236,8 @@ function Host(){
   h('aside',{style:{width:maximized?'100%':'288px',maxWidth:'100%',justifySelf:'end',minHeight:0}},
    (chat.thread || chat.submitting) && visible ? h(SideChatPanel,{key:parentId,chat:{...chat,error},loadModels,maximized,
     managePlugins:query=>{window.managing=query},installBuiltinPlugin:noop,onRevealFolder:async()=>{},onToggleMaximize:()=>setMaximized(v=>!v),onBack:()=>setVisible(false),onHide:()=>setVisible(false),onClose:chat.close})
-    : h('button',{onClick:async()=>{await chat.openChat();setVisible(true)}},'打开侧聊')));
+    : h('button',{onClick:async()=>{await chat.openChat();setVisible(true)}},'打开侧聊')),
+  h(ServerInteractionDialog,{store,sideChatSource:chat.approvalSource}));
 }
 ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
 </script></body></html>` }));
@@ -241,6 +248,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1436}/side-chat-fixture`);
       await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
       await page.getByRole("button", { name: "打开侧聊" }).click();
+      await page.getByText("权限跟随主对话", {exact:true}).waitFor();
+      await screenshot(page.locator('.side-chat-panel'), `permissions-${theme}-${width}.png`);
       await page.getByRole("textbox").fill("问题 A");
       await checkComposerResize(page);
       const picker = page.getByRole("button", { name: /^侧聊模型：/ });
@@ -262,12 +271,20 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       await page.getByRole("textbox").press("Enter");
       await page.getByRole("button", { name: "停止侧边聊天" }).waitFor();
       const sent = await page.evaluate(() => window.sent);
+      assert.deepEqual([sent.permissions, sent.approvalPolicy, sent.approvalsReviewer], [":workspace","on-request","user"]);
       assert.deepEqual([sent.model, sent.effort, sent.threadId], ["gpt-6.2-sol", null, "side-1"]);
       await page.getByRole("textbox").fill("草稿 A");
       await page.getByRole("button", { name: "主会话 B" }).click();
       await page.getByRole("button", { name: "打开侧聊" }).click();
       assert.equal(await page.getByRole("textbox").inputValue(), "");
       assert.match(await picker.getAttribute("aria-label"), /跟随主对话.*gpt-test/);
+      await page.evaluate(() => window.approval());
+      const approval = page.getByRole("dialog", {name:"允许修改文件？"});
+      await approval.waitFor();
+      assert.match(await approval.innerText(), /侧聊 · 问题 A/);
+      await screenshot(approval, `approval-${theme}-${width}.png`);
+      await approval.getByRole("button", {name:"本侧聊允许"}).click();
+      assert.deepEqual(await page.evaluate(() => window.decision), {decision:"acceptForSession"});
       await page.getByRole("textbox").fill("草稿 B");
       await page.evaluate(() => window.finishA());
       assert.equal(await page.getByText("后台回答 A", { exact: true }).count(), 0);

@@ -676,7 +676,7 @@ function App() {
           const thread = session.activeHistory.find(item => item.id === id);
           return !thread || visibleMainThread(thread, sidebarProjects.removed);
         }}
-        isMainThread={session.hasMainThread} onOpen={id => void returnToTask(id)} />
+        sideChatSource={session.sideChat.approvalSource} isMainThread={session.hasMainThread} onOpen={id => void returnToTask(id)} />
     </main>
     </ImageAnnotationContext.Provider>
   );

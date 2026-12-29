@@ -14,11 +14,12 @@ import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction 
 import { validateReviewTarget } from "./useThreadReview";
 import type { ReviewTarget } from "../../generated/app-server/v2/ReviewTarget";
 import { useSideChatCatalog } from "./useSideChatCatalog";
-import { SideChatTabs, emptySideDraft, type SideDraft, type SideChatEntry } from "./sideChatTabs";
+import { SideChatTabs, sideChatTitle, emptySideDraft, type SideDraft, type SideChatEntry } from "./sideChatTabs";
 import { errorMessage } from "../../shared/errors";
 import { buildHostInstructions } from "./hostInstructions";
-import { lastForkableTurn, olderForkPoint, sideSelection, needsSideRebind } from "./sideChatContext";
-import { workspaceParams, type ProjectFolders } from "./projectWorkspace";
+import { confirmedPermissions, type SidePermissions } from "./sideChatPermissions";
+import { lastForkableTurn, olderForkPoint, sideSelection, needsSideRebind, sideConversationContext } from "./sideChatContext";
+import { workspaceChange, workspaceParams, type ProjectFolders } from "./projectWorkspace";
 import { SIDE_CHAT_SOURCE } from "./threadSource";
 
 interface Props {
@@ -28,6 +29,7 @@ interface Props {
   clientRef: MutableRefObject<AppServerClient | null>;
   ensureConnected: () => Promise<AppServerClient>;
   mainThread: Thread | null;
+  getPermissions: () => Promise<SidePermissions>;
   mainModelId?: string | null;
   mainTurns: Turn[];
   olderCursor?: string | null;
@@ -54,7 +56,7 @@ const MAX_SIDE_CHATS = 10;
 
 export function useSideChat({
   codexHome = "", skillsRevision = 0, mcpRevision = 0,
-  clientRef, ensureConnected, mainThread, mainModelId, mainTurns, olderCursor, projectCwd, getProjectFolders, settings, directory, personalization,
+  clientRef, ensureConnected, getPermissions, mainThread, mainModelId, mainTurns, olderCursor, projectCwd, getProjectFolders, settings, directory, personalization,
   markThreadRunning, markThreadStopped,
 }: Props) {
   const tabsRef = useRef<SideChatTabs | null>(null);
@@ -162,8 +164,10 @@ export function useSideChat({
       const protocol = lastTurnId ? parent?.protocol : undefined;
       const model = directory ? directory.current(target, protocol, lastTurnId ? mainThread?.modelProvider : undefined) : target;
       if (!model) throw new Error(lastTurnId ? "请选择与主对话协议相同的可用模型。" : "请先选择可用模型。");
+      const access = await getPermissions();
+      if (!isRetained(entry)) return false;
       const options = {
-        approvalPolicy: "never", approvalsReviewer: "user", permissions: ":read-only",
+        ...access,
         ...threadModelParams(model), serviceTier: model.serviceTier, cwd,
         ...workspaceParams(cwd, getProjectFolders),
         developerInstructions: buildHostInstructions(personalization?.customInstructions),
@@ -176,9 +180,9 @@ export function useSideChat({
         await releaseSideThread(client, response.thread.id);
         return false;
       }
-      if (response.sandbox.type !== "readOnly" || response.sandbox.networkAccess || response.approvalPolicy !== "never") {
+      if (!confirmedPermissions(access, response)) {
         await releaseSideThread(client, response.thread.id);
-        throw new Error("内核未确认侧边聊天的只读权限，已停止打开。");
+        throw new Error("侧聊权限与主对话不一致，请确认主对话权限后重试。");
       }
       // Keep the previous side chat usable on failure. Swap only after Core
       // has confirmed the replacement's permissions, retaining draft and model.
@@ -209,7 +213,7 @@ export function useSideChat({
       if (isRetained(entry)) entry.submitting = false;
       refresh();
     }
-  }, [apply, ensureConnected, isRetained, latestCompleted, parent, parentModel, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, getProjectFolders, release, settings, directory, tabs]);
+  }, [apply, ensureConnected, getPermissions, isRetained, latestCompleted, parent, parentModel, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, getProjectFolders, release, settings, directory, tabs]);
 
   const setModelOverride = useCallback((model: ModelSettings | null) => {
     const entry = tabs.active(parentId);
@@ -234,7 +238,7 @@ export function useSideChat({
       refresh();
       return false;
     }
-    // A draft has no history to move. Replace only its empty, read-only thread
+    // A draft has no history to move. Replace only its empty thread
     // when the chosen provider changed before the first submission.
     if (needsSideRebind(entry, model)) {
       if (!await openChat("rebind") || !entry.state.thread) return false;
@@ -249,8 +253,10 @@ export function useSideChat({
       const submittedAt = Date.now() / 1_000;
       apply(entry, { type: "optimisticTurnSubmitted", clientId, userInput: input, submittedAt });
       const client = await ensureConnected();
+      const access = await getPermissions();
       if (!isRetained(entry)) return false;
       const response = await client.startTurn({
+        ...access, additionalContext: entry.forkPoint ? sideConversationContext : undefined,
         threadId, input, clientUserMessageId: clientId, ...turnModelParams(model),
         ...workspaceParams(entry.state.thread?.cwd, getProjectFolders, "existing"),
       }, turnCollaboration(model, plan ? "plan" : "default", !!previousEffort, entry.lastPlan));
@@ -276,7 +282,7 @@ export function useSideChat({
     } finally {
       if (isRetained(entry)) { entry.submitting = false; refresh(); }
     }
-  }, [apply, ensureConnected, getProjectFolders, isRetained, markThreadRunning, openChat, parentId, settings, directory, tabs]);
+  }, [apply, ensureConnected, getPermissions, getProjectFolders, isRetained, markThreadRunning, openChat, parentId, settings, directory, tabs]);
 
   const entry = tabs.active(parentId);
   const draft = entry?.draft ?? emptySideDraft;
@@ -314,8 +320,11 @@ export function useSideChat({
     refresh();
     try {
       if (target) validateReviewTarget(target);
-      // Both commands accept a thread ID only. Bind the side tab's model before either can bill a request.
+      // Review and compaction take only a thread ID. Update that tab before starting.
+      const access = await getPermissions();
+      if (!isRetained(entry)) return false;
       await entry.client.updateThreadSettings({
+        ...access, ...workspaceChange(entry.state.thread, getProjectFolders),
         threadId, ...turnModelParams(model), serviceTier: model.serviceTier === "default" ? null : model.serviceTier,
         collaborationMode: turnCollaboration(model, "default", true, entry.lastPlan),
       });
@@ -458,8 +467,14 @@ export function useSideChat({
     plansByTurnId: state.plansByTurnId, activeItemTurnIds: state.activeItemTurnIds,
     mcpProgressByItemId: state.mcpProgressByItemId, processEventsByTurnId: state.processEventsByTurnId,
     tabs: tabs.forParent(parentId).map(tab => ({
-      id: tab.id, firstTurn: tab.state.turns[0], running: tab.running, error: !!tab.error,
+      id: tab.id, title: sideChatTitle(tab), running: tab.running, error: !!tab.error,
     })),
+    approvalSource: (threadId: string) => {
+      const tab = tabs.findThread(threadId);
+      if (!tab) return;
+      const title = sideChatTitle(tab);
+      return title ? `侧聊 · ${title}` : "侧边聊天";
+    },
     activeTabId: entry?.id, selectTab,
     openChat, addChat: () => openChat("add"), restartChat: () => openChat("refresh"),
     close, closeForParent, adoptDraft, discardDraft, send, answerQuestions, interrupt, reset, subscriptionHandlers,

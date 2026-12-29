@@ -1,7 +1,7 @@
 # 桌面 UI 壳状态
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
-- 当前状态：左栏为新建对话、插件、已固定模块和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊。[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
+- 当前状态：左栏为新建对话、插件、已固定模块和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或打开侧聊。[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
 - 最近变更：<kbd>Ctrl</kbd> + <kbd>&#96;</kbd> 与标题栏右侧开关共用同一操作，保留当前文件或侧聊视图。按住不重复开合，输入法组字或模态对话框打开时忽略。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-29

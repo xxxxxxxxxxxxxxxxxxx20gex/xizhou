@@ -3,10 +3,11 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AppServerClient } from "./appServerClient";
 import { useSideChat } from "./useSideChat";
+import type { ThreadSettings } from "../../generated/app-server/v2/ThreadSettings";
 import type { ThreadStartResponse } from "../../generated/app-server/v2/ThreadStartResponse";
 import { createModelDirectory } from "../models/modelDirectory";
 import type { Channel, ProviderSettings } from "../models/types";
-import { fakeThread, fakeTurn, settings, sidePermissions } from "./sideChatTestFixtures";
+import { fakeThread, fakeTurn, settings, sidePermissions, getPermissions } from "./sideChatTestFixtures";
 import { subscribeToSessionEvents } from "./sessionSubscriptions";
 import { initialAgentSessionState } from "./sessionState";
 import { useAgentSession } from "./useAgentSession";
@@ -84,7 +85,7 @@ function setup() {
   const start = vi.spyOn(client, "startThread").mockImplementation(async params => ({
     thread: Object.assign(params.ephemeral ? fakeThread() : thread, { model: params.model ?? null, modelProvider: params.modelProvider! }),
     model: params.model, modelProvider: params.modelProvider,
-    ...(params.ephemeral ? sidePermissions : { activePermissionProfile: { id: ":workspace" }, approvalPolicy: "on-request" }),
+    ...sidePermissions,
   } as ThreadStartResponse));
   const send = vi.spyOn(client, "startTurn").mockResolvedValue({ turn: fakeTurn("inProgress") });
   const update = vi.spyOn(client, "updateThreadSettings").mockResolvedValue({});
@@ -164,6 +165,7 @@ it("forks native side chats on the parent provider when the active channel chang
   const forkThread = vi.fn(async () => ({ thread: { ...fakeThread(), modelProvider: "xz-two" }, ...sidePermissions }));
   const client = { forkThread } as unknown as AppServerClient;
   const { result } = renderHook(() => useSideChat({
+    getPermissions,
     clientRef: { current: client }, ensureConnected: async () => client,
     mainThread: { ...fakeThread(), id: "parent", modelProvider: "xz-two", model: settings.modelId },
     mainTurns: [fakeTurn("completed")], settings: second, directory: mixed,
@@ -180,6 +182,7 @@ it("restricts forked history immediately, using the authoritative parent model",
   const forkThread = vi.fn(async () => ({ thread: fakeThread(), ...sidePermissions }));
   const client = { forkThread } as unknown as AppServerClient;
   const { result } = renderHook(() => useSideChat({
+    getPermissions,
     clientRef: { current: client }, ensureConnected: async () => client,
     mainThread: { ...fakeThread(), modelProvider: "codex_shell_gateway", id: "parent", model: claude.modelId },
     mainModelId: first.modelId, mainTurns: [fakeTurn("completed")], settings: first, directory: mixed,
@@ -198,6 +201,7 @@ it("restricts forked history immediately, using the authoritative parent model",
 it("keeps the history warning when a legacy fork has no recorded channel", async () => {
   const client = { forkThread: async () => ({ thread: fakeThread(), ...sidePermissions }) } as unknown as AppServerClient;
   const { result } = renderHook(() => useSideChat({
+    getPermissions,
     clientRef: { current: client }, ensureConnected: async () => client,
     mainThread: { ...fakeThread(), modelProvider: "codex_shell_gateway", id: "parent", model: settings.modelId },
     mainTurns: [fakeTurn("completed")], settings: second, directory: mixed,
@@ -213,6 +217,7 @@ it("keeps the history warning when a legacy fork has no recorded channel", async
 it("only offers a context refresh when the selected side model can inherit the parent", async () => {
   const client = { startThread: async () => ({ thread: fakeThread(), ...sidePermissions }) } as unknown as AppServerClient;
   const { result, rerender } = renderHook((completed: boolean) => useSideChat({
+    getPermissions,
     clientRef: { current: client }, ensureConnected: async () => client,
     mainThread: { ...fakeThread(), modelProvider: "codex_shell_gateway", id: "parent", model: first.modelId },
     mainTurns: completed ? [fakeTurn("completed")] : [], settings: first, directory: mixed,
@@ -389,4 +394,52 @@ it("uses the original protocol when switching to a model with another preferred 
   expect(send.mock.lastCall?.[0].model).toBe("shared");
   expect(send.mock.lastCall?.[1]).toMatchObject({ mode: "default", settings: { model: "shared", reasoning_effort: null } });
   expect(result.current.modelProtocol).toBe("responses");
+});
+
+it("routes side approvals and removes only that thread's requests on close", async () => {
+  const { result, events } = setup();
+  await act(async () => { await result.current.sideChat.openChat(); });
+  const sideId = result.current.sideChat.thread!.id;
+  expect(result.current.sideChat.approvalSource(sideId)).toBe("侧边聊天");
+  const request = (threadId: string) => events.requestInteraction(threadId, { kind: "fileChangeApproval", params: {
+    threadId, turnId: "turn", itemId: "item", startedAtMs: 1,
+  } });
+  void request("other");
+  void request(sideId);
+  const store = result.current.interactionStore;
+  expect(store.getSnapshot().map(item => item.requestId)).toEqual(["other", sideId]);
+  act(() => events.onThreadClosed({ threadId: sideId }));
+  expect(store.getSnapshot().map(item => item.requestId)).toEqual(["other"]);
+});
+
+// Both the draft and each existing thread can have different permissions.
+it("uses the draft selection, then follows confirmed parent changes on a retained tab", async () => {
+  const { result, start, send, events, finish, client, update, thread } = setup();
+  await act(async () => { expect(await result.current.sideChat.openChat()).toBe(true); });
+  expect(start).toHaveBeenCalledWith(expect.objectContaining({
+    ephemeral: true, permissions: ":workspace", approvalPolicy: "on-request", approvalsReviewer: "user",
+  }));
+  await act(async () => { await result.current.send("main"); });
+  finish();
+  const change = (permissions: string, approvalPolicy: string, approvalsReviewer: string) => {
+    act(() => events.onThreadSettings({ threadId: thread.id, threadSettings: {
+      cwd: thread.cwd, model: settings.modelId, activePermissionProfile: { id: permissions, extends: null },
+      approvalPolicy, approvalsReviewer,
+    } as ThreadSettings }));
+  };
+  change(":danger-full-access", "never", "user");
+  await act(async () => { expect(await result.current.sideChat.send("edit")).toBe(true); });
+  expect(send.mock.lastCall?.[0]).toMatchObject({
+    threadId: "side-thread", permissions: ":danger-full-access", approvalPolicy: "never", approvalsReviewer: "user",
+  });
+  change(":read-only", "on-request", "auto_review");
+  expect(update).not.toHaveBeenCalled();
+  act(() => result.current.sideChat.subscriptionHandlers.onTurnCompleted({ threadId: "side-thread", turn: fakeTurn("completed") }));
+  const compact = vi.spyOn(client, "compactThread").mockResolvedValue({});
+  await act(async () => { expect(await result.current.sideChat.runThreadCommand()).toBe(true); });
+  expect(update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    threadId: "side-thread", permissions: ":read-only", approvalPolicy: "on-request", approvalsReviewer: "auto_review",
+  }));
+  expect(compact).toHaveBeenCalledExactlyOnceWith({ threadId: "side-thread" });
+  expect(start).toHaveBeenCalledTimes(2);
 });

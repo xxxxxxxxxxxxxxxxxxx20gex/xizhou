@@ -14,6 +14,7 @@ interface Props {
   store: ServerInteractionStore;
   activeThreadId?: string | null;
   isMainThread?: (id: string) => boolean;
+  sideChatSource?: (id: string) => string | undefined;
   onOpen?: (id: string) => void;
   visible?: (id: string) => boolean;
 }
@@ -44,7 +45,8 @@ function approvalLines(interaction: ServerInteraction) {
   ].filter(Boolean) as string[];
 }
 
-function ApprovalInteraction({ interaction, store }: Props & { interaction: ServerInteraction }) {
+function ApprovalInteraction({ interaction, store, sideChatSource }: Props & { interaction: ServerInteraction }) {
+  const source = sideChatSource?.(interaction.params.threadId);
   const title = interaction.kind === "commandApproval"
     ? "允许执行命令？"
     : interaction.kind === "fileChangeApproval"
@@ -52,16 +54,16 @@ function ApprovalInteraction({ interaction, store }: Props & { interaction: Serv
       : "允许额外权限？";
   return (
     <>
-      <span className="eyebrow">需要你的确认</span>
+      <span className="eyebrow">{source ?? "需要你的确认"}</span>
       <h2 id="interaction-title">{title}</h2>
-      <p>Codex 请求在当前任务中执行受保护操作。请核对范围后再允许。</p>
+      {!source && <p>Codex 请求在当前任务中执行受保护操作。请核对范围后再允许。</p>}
       <div className="interaction-details">
         {approvalLines(interaction).map((line) => <code key={line}>{line}</code>)}
       </div>
       <footer>
         <button className="secondary-button danger-button" onClick={() => store.declineCurrent(interaction)}>拒绝</button>
         <button className="secondary-button" onClick={() => store.approveCurrent("turn", interaction)}>仅本次允许</button>
-        <button className="primary-button" onClick={() => store.approveCurrent("session", interaction)}>本会话允许</button>
+        <button className="primary-button" onClick={() => store.approveCurrent("session", interaction)}>{source ? "本侧聊允许" : "本会话允许"}</button>
       </footer>
     </>
   );
@@ -407,17 +409,17 @@ function McpFormInteraction({ interaction, store }: Props & { interaction: Serve
   );
 }
 
-function InteractionContent({ interaction, store }: Props & { interaction: ServerInteraction }) {
+function InteractionContent({ interaction, store, sideChatSource }: Props & { interaction: ServerInteraction }) {
   if (interaction.kind === "userInput") {
     return <UserInputInteraction interaction={interaction} store={store} />;
   }
   if (interaction.kind === "mcpElicitation") {
     return <McpFormInteraction interaction={interaction} store={store} />;
   }
-  return <ApprovalInteraction interaction={interaction} store={store} />;
+  return <ApprovalInteraction interaction={interaction} store={store} sideChatSource={sideChatSource} />;
 }
 
-export function ServerInteractionDialog({ store, activeThreadId, isMainThread, visible, onOpen }: Props) {
+export function ServerInteractionDialog({ store, activeThreadId, isMainThread, sideChatSource, visible, onOpen }: Props) {
   const all = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const interactions = all.filter(({ params }) => !isMainThread?.(params.threadId) || params.threadId === activeThreadId);
   const interaction = interactions[0];
@@ -432,7 +434,7 @@ export function ServerInteractionDialog({ store, activeThreadId, isMainThread, v
     <div className="interaction-backdrop" role="presentation">
       <section className="interaction-dialog" role="dialog" aria-modal="true" aria-labelledby="interaction-title">
         {interactions.length > 1 && <small className="interaction-queue-count">待处理 {interactions.length} 项</small>}
-        <InteractionContent key={interaction.sequence} interaction={interaction} store={store} />
+        <InteractionContent key={interaction.sequence} interaction={interaction} store={store} sideChatSource={sideChatSource} />
       </section>
     </div>
   );

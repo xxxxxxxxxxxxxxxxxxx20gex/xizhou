@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AppServerClient } from "./appServerClient";
-import { fakeThread, fakeTurn, settings, sidePermissions } from "./sideChatTestFixtures";
+import { fakeThread, fakeTurn, settings, sidePermissions, getPermissions } from "./sideChatTestFixtures";
 import { useSideChat } from "./useSideChat";
 
 afterEach(cleanup);
@@ -22,6 +22,7 @@ function setup(olderCursor?: string) {
   const transport = client as unknown as AppServerClient;
   const main = { ...fakeThread(), id: "main", threadSource: null, ephemeral: false, historyMode: "paginated" as const };
   const hook = renderHook((turnId: string) => useSideChat({
+    getPermissions,
     mainThread: main, mainTurns: turnId ? [completed(turnId), fakeTurn("inProgress")] : [fakeTurn("failed")],
     olderCursor, settings, clientRef: { current: transport }, ensureConnected: async () => transport,
     markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
@@ -39,7 +40,7 @@ it("follows the older cursor only when the loaded tail has no completed turns", 
   });
   expect(client.listThreadTurns).toHaveBeenNthCalledWith(2, expect.objectContaining({ cursor: "last" }));
   expect(client.forkThread).toHaveBeenCalledWith(expect.objectContaining({
-    threadId: "main", lastTurnId: "latest", excludeTurns: true, ephemeral: true, permissions: ":read-only", approvalPolicy: "never",
+    threadId: "main", lastTurnId: "latest", excludeTurns: true, ephemeral: true, permissions: ":workspace", approvalPolicy: "on-request",
   }));
   expect(result.current.inheritedContext).toBe(true);
   expect(result.current.turns).toEqual([]);
@@ -79,6 +80,19 @@ it("starts another tab at the latest completed main reply without replacing the 
   expect(client.unsubscribeThread).toHaveBeenCalledExactlyOnceWith({ threadId: "side-1" });
   await act(async () => { await result.current.close(); });
   expect(result.current.thread?.id).toBe("side-2");
+});
+
+it("releases a replacement with the wrong permissions without losing the current tab or draft", async () => {
+  const { result, client, rerender } = setup();
+  await act(async () => { await result.current.openChat(); });
+  act(() => result.current.setDraft("keep"));
+  rerender("next");
+  client.forkThread.mockResolvedValueOnce({ ...response("unexpected"), approvalPolicy: "never" });
+  await act(async () => { expect(await result.current.restartChat()).toBe(false); });
+  expect(result.current.thread?.id).toBe("side-1");
+  expect(result.current.draft).toBe("keep");
+  expect(result.current.error).toContain("权限");
+  expect(client.unsubscribeThread).toHaveBeenCalledExactlyOnceWith({ threadId: "unexpected" });
 });
 
 it("reads a new main reply on request and preserves the old side discussion on failure", async () => {

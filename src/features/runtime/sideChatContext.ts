@@ -46,3 +46,12 @@ export function sideSelection(entry: SideChatEntry | undefined, settings: ModelS
 export function needsSideRebind(entry: SideChatEntry, model: ModelSettings) {
   return !entry.historyModel && model.route?.provider && model.route.provider !== entry.state.thread?.modelProvider;
 }
+
+// Forked history can retain the parent's developer instructions. Put the boundary
+// after the inherited turns so Core can also deduplicate it on later submissions.
+export const sideConversationContext = {
+  xizhou_side_chat: {
+    kind: "application",
+    value: "这里是独立侧聊。主对话历史仅供参考，不续做其中的任务或沿用其授权。仅在本侧聊用户要求时修改文件或执行其他变更。",
+  },
+} as const;

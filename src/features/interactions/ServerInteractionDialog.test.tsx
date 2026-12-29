@@ -11,6 +11,23 @@ vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 afterEach(cleanup);
 
 describe("ServerInteractionDialog", () => {
+  it("identifies the requesting side tab and scopes its approval to that request", async () => {
+    const store = new ServerInteractionStore();
+    const request = (threadId: string) => store.request(threadId, { kind: "fileChangeApproval", params: {
+      threadId, turnId: "turn", itemId: "item", startedAtMs: 1, grantRoot: "C:/work",
+    } });
+    const main = request("main");
+    const side = request("side");
+    render(<ServerInteractionDialog store={store} isMainThread={id => id === "main"}
+      sideChatSource={id => id === "side" ? "侧聊 · 修改文档" : undefined} />);
+    expect(screen.getByText("侧聊 · 修改文档")).toBeTruthy();
+    fireEvent.click(screen.getByText("本侧聊允许"));
+    await expect(side).resolves.toEqual({ decision: "acceptForSession" });
+    expect(store.getSnapshot().map(row => row.requestId)).toEqual(["main"]);
+    store.declineCurrent();
+    await expect(main).resolves.toEqual({ decision: "decline" });
+  });
+
   it("answers only the displayed request and leaves background questions for their own thread", async () => {
     const store = new ServerInteractionStore();
     const request = (threadId: string) => store.request(threadId, { kind: "userInput", params: {
