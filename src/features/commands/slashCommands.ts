@@ -37,10 +37,11 @@ export function activeSlashCommandQuery(text: string) {
   return match ? match[1].toLocaleLowerCase() : null;
 }
 
-export function matchingSlashCommands(query: string) {
+export function matchingSlashCommands(query: string, sideChat = false) {
   const normalized = query.trim().toLocaleLowerCase();
-  if (!normalized) return SLASH_COMMANDS;
-  return SLASH_COMMANDS.filter((command) => command.id.includes(normalized)
+  const commands = sideChat ? SLASH_COMMANDS.filter(item => item.id !== "goal") : SLASH_COMMANDS;
+  if (!normalized) return commands;
+  return commands.filter((command) => command.id.includes(normalized)
     || command.label.toLocaleLowerCase().includes(normalized));
 }
 

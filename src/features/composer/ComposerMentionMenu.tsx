@@ -25,6 +25,7 @@ interface Props {
   listLocalPlugins: ExtensionClient["listLocalPlugins"];
   listSkills: () => Promise<SkillMetadata[]>;
   revision?: number;
+  sideChat?: boolean;
   installBuiltinPlugin: (home: string, id: string) => Promise<void>;
   onFile: (file: FuzzyFileSearchResult) => void;
   onAttachments: () => void;
@@ -258,12 +259,12 @@ export function ComposerMentionMenu(props: Props): ReactElement {
     return () => input?.removeAttribute("aria-activedescendant");
   }, [list, index, query, expanded, items.length]);
 
-  return <div ref={list} className="file-mention-menu" role="listbox" id="composer-mentions" aria-label={(expanded && builtinPlugins.byId(expanded)?.reference.label) || "技能、插件与项目文件"}>
+  return <div ref={list} className="file-mention-menu" role="listbox" id={props.sideChat ? "side-mentions" : "composer-mentions"} aria-label={(expanded && builtinPlugins.byId(expanded)?.reference.label) || "技能、插件与项目文件"}>
     {items.map(({ key, section, Icon, title, subtitle, fullPath, choose, expand }, i) => <Fragment key={key}>
       {section && <div className="mention-section" role="presentation">{section}</div>}
       <div className="mention-row" role="presentation" onMouseDown={event => event.preventDefault()}
         onMouseMove={() => { if (i !== index) setSelection(key); }}>
-        <button type="button" role="option" disabled={install?.busy} id={`mention-option-${i}`} aria-selected={i === index} tabIndex={-1}
+        <button type="button" role="option" disabled={install?.busy} id={`${props.sideChat ? "side-" : ""}mention-option-${i}`} aria-selected={i === index} tabIndex={-1}
           title={fullPath ?? (expand ? "引用整组 · " + subtitle : subtitle ? title + " · " + subtitle : title)}
           aria-keyshortcuts={key === "attach" ? "Control+U" : undefined} onClick={choose}>
           <Icon aria-hidden="true" />

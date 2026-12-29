@@ -21,7 +21,7 @@ export function useWorkspaceFiles(
   projectCwd: string | null,
   getProjectFolders?: ProjectFolders,
 ) {
-  const searchFiles = useCallback(async (query: string, scope: "composer" | "explorer" = "composer"): Promise<FuzzyFileSearchResult[]> => {
+  const searchFiles = useCallback(async (query: string, scope: "composer" | "explorer" | "side-chat" = "composer"): Promise<FuzzyFileSearchResult[]> => {
     if (!projectCwd) return [];
     const client = await ensureConnected();
     if (!query.trim()) {

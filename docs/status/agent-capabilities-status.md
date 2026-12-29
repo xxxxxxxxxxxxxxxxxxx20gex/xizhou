@@ -1,9 +1,9 @@
 # 智能体命令与扩展能力状态
 
-- 模块职责：管理智能体命令、插件包与技能目录，协调主输入框 `@` 引用、`/` 命令、目标和计划。
+- 模块职责：管理智能体命令、插件包与技能目录，协调主会话与侧聊的 `@` 引用、`/` 命令、目标和计划。
 - 当前状态：工作台管理内置聚合包、个人插件包、独立 Skill 和用户级 MCP，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：主输入框命令与技能列表随输入框宽度和上方空间布局。`/mcp` 打开[只读服务列表](mcp-status.md#查询与启动)。
-- 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
+- 最近变更：[临时侧聊](side-chat-status.md#输入与命令)复用输入框命令与扩展候选，排除长期目标和托管个人包。
+- 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。主会话和侧聊分别在自己的线程发起审查。
 - 最后更新：2026-12-29
 
 ## 管理页刷新

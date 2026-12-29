@@ -34,7 +34,7 @@ export function ReviewPanel({ startReview, onStarted, onClose }: Props) {
     setStarting(true);
     setError("");
     try {
-      if (await startReview(reviewTarget)) onStarted();
+      if (await startReview(reviewTarget) && menu.current) onStarted();
     } catch (startError) {
       setError(errorMessage(startError));
     } finally {

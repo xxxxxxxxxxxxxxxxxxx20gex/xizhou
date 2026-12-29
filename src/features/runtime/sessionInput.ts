@@ -15,10 +15,10 @@ export function turnModelParams(settings: ModelSettings) {
   };
 }
 
-export function turnCollaboration(settings: ModelSettings, mode: ModeKind, applySelection = false): CollaborationMode | undefined {
+export function turnCollaboration(settings: ModelSettings, mode: ModeKind, applySelection = false, previousPlan = false): CollaborationMode | undefined {
   // Core retains the previous effort for a top-level null. A mode override clears it.
   const reset = applySelection && settings.route?.protocol === "responses" && settings.reasoningEffort === null;
-  if (mode !== "plan" && !reset) return;
+  if (mode !== "plan" && !previousPlan && !reset) return;
   return {
     mode,
     settings: {

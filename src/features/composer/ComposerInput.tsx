@@ -7,10 +7,12 @@ interface Props {
   value: string;
   skills: ExtensionMention[];
   placeholder: string;
+  sideChat?: boolean;
+  readOnly?: boolean;
   controls?: string;
   onChange: (text: string, skills?: ExtensionMention[]) => void;
-  onBlur: () => void;
-  onPaste: (event: ClipboardEvent<HTMLElement>) => void;
+  onBlur?: () => void;
+  onPaste?: (event: ClipboardEvent<HTMLElement>) => void;
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 }
 
@@ -54,7 +56,7 @@ function renderEditor(editor: HTMLElement, text: string, skills: ExtensionMentio
   editor.replaceChildren(fragment);
 }
 
-export function ComposerInput({ inputRef, value, skills, placeholder, controls, onChange, onBlur, onPaste, onKeyDown }: Props) {
+export function ComposerInput({ inputRef, value, skills, placeholder, sideChat, readOnly, controls, onChange, onBlur, onPaste, onKeyDown }: Props) {
   const inline = useMemo(() => [...skills]
     .sort((a, b) => (a.offset ?? 0) - (b.offset ?? 0)), [skills]);
   const previous = useRef<HTMLElement | null>(null);
@@ -66,8 +68,8 @@ export function ComposerInput({ inputRef, value, skills, placeholder, controls, 
     previous.current = input;
     const switched = old && old !== input;
     const focus = document.activeElement === input || (switched && document.activeElement === document.body);
-    if (switched && old.dataset.manualHeight) {
-      input.dataset.manualHeight = "true";
+    if (switched && (old.dataset.manualHeight || sideChat)) {
+      if (!sideChat) input.dataset.manualHeight = "true";
       input.style.height = old.style.height;
     }
     if (input instanceof HTMLTextAreaElement) {
@@ -89,7 +91,7 @@ export function ComposerInput({ inputRef, value, skills, placeholder, controls, 
         }
       }
     }
-    if (input.dataset.manualHeight && (value || inline.length)) return;
+    if (sideChat || (input.dataset.manualHeight && (value || inline.length))) return;
     if (input.dataset.manualHeight) {
       delete input.dataset.manualHeight;
       input.style.removeProperty("height");
@@ -99,17 +101,17 @@ export function ComposerInput({ inputRef, value, skills, placeholder, controls, 
       input.style.height = "auto";
       input.style.height = input.scrollHeight + "px";
     }
-  }, [inputRef, value, inline]);
+  }, [inputRef, value, inline, sideChat]);
 
   const shared = {
     className: "composer-input",
-    "aria-label": "任务内容",
+    "aria-label": sideChat ? "侧聊消息" : "任务内容",
     "aria-controls": controls,
     ref: (node: HTMLElement | null) => { inputRef.current = node; },
     onBlur, onPaste,
   };
   if (!inline.length) {
-    return <textarea {...shared} onKeyDown={onKeyDown} value={value} placeholder={placeholder} onChange={event => onChange(event.target.value)} />;
+    return <textarea {...shared} readOnly={readOnly} rows={sideChat ? 2 : undefined} onKeyDown={onKeyDown} value={value} placeholder={placeholder} onChange={event => onChange(event.target.value)} />;
   }
 
   function readChange(editor: HTMLElement) {
@@ -130,9 +132,10 @@ export function ComposerInput({ inputRef, value, skills, placeholder, controls, 
     onChange(current.text, changed ? next : undefined);
   }
 
-  return <div {...shared} role="textbox" aria-multiline="true" contentEditable="plaintext-only"
+  return <div {...shared} role="textbox" aria-multiline="true" aria-readonly={readOnly} contentEditable={readOnly ? false : "plaintext-only"}
     onInput={event => readChange(event.currentTarget)}
     onKeyDown={event => {
+      if (readOnly) return;
       const token = event.target;
       if (token instanceof HTMLElement && tokens.has(token)) {
         if (event.key === "Enter" || event.key === " ") {
@@ -144,6 +147,7 @@ export function ComposerInput({ inputRef, value, skills, placeholder, controls, 
       onKeyDown(event);
     }}
     onClick={event => {
+      if (readOnly) return;
       const token = event.target;
       if (!(token instanceof HTMLElement) || !tokens.has(token)) return;
       event.currentTarget.focus({ preventScroll: true });

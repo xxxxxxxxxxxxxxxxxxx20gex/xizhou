@@ -27,16 +27,8 @@ async function readCatalog<T>(name: string, read: (page: { cursor: string | null
   throw new Error(`${name}超过 10 页，无法加载完整列表。`);
 }
 
-export function useAgentCommands(
-  ensureConnected: EnsureConnected,
-  ensureActiveThread: EnsureActiveThread,
-  currentThreadId: () => string | null,
-  projectCwd: string | null,
-  markThreadRunning: (threadId: string, turnId: string | null, kind: RunningTurnKind) => void,
-  markThreadStopped: (threadId: string) => void,
-  ensureModelThread = ensureActiveThread,
-) {
-  const listSkills = useCallback(async (forceReload = false): Promise<SkillMetadata[]> => {
+export function useListSkills(ensureConnected: EnsureConnected, projectCwd: string | null) {
+  return useCallback(async (forceReload = false): Promise<SkillMetadata[]> => {
     const client = await ensureConnected();
     const response = await client.listSkills({
       cwds: projectCwd ? [projectCwd] : [],
@@ -46,7 +38,18 @@ export function useAgentCommands(
     if (errors.length) throw new Error(errors.map((error) => `${error.path}: ${error.message}`).join("\n"));
     return response.data.flatMap((entry) => entry.skills);
   }, [ensureConnected, projectCwd]);
+}
 
+export function useAgentCommands(
+  ensureConnected: EnsureConnected,
+  ensureActiveThread: EnsureActiveThread,
+  currentThreadId: () => string | null,
+  projectCwd: string | null,
+  markThreadRunning: (threadId: string, turnId: string | null, kind: RunningTurnKind) => void,
+  markThreadStopped: (threadId: string) => void,
+  ensureModelThread = ensureActiveThread,
+) {
+  const listSkills = useListSkills(ensureConnected, projectCwd);
   const setSkillEnabled = useCallback(async (path: string, enabled: boolean) => {
     const client = await ensureConnected();
     return (await client.writeSkillConfig({ path, enabled })).effectiveEnabled;

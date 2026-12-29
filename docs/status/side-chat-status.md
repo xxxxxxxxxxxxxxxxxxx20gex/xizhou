@@ -2,9 +2,15 @@
 
 - 模块职责：管理主会话右侧的临时线程、标签、上下文和模型选择。
 - 当前状态：标签按主会话保留，切换主会话后可以继续接收消息。侧聊不进入持久历史。
-- 最近变更：临时侧聊可见[项目全部来源](workspace-thread-status.md#侧栏收录与排序)，保留只读、禁网和不请求审批的限制。
+- 最近变更：侧聊与主对话共用引用、命令和附件组件，按临时线程过滤能力。每个标签独立保存输入和计划模式。
 - 当前接口：[面板](../../src/features/app/SideChatPanel.tsx)负责显示与键盘操作，[标签集合](../../src/features/runtime/sideChatTabs.ts)记录每个父会话的选中项，[会话控制](../../src/features/runtime/useSideChat.ts)维护 Core 线程。
-- 最后更新：2026-12-28
+- 最后更新：2026-12-29
+
+## 输入与命令
+
+- [侧聊输入框](../../src/features/app/SideChatComposer.tsx)和主会话共用 `@`、`/`、`+`、技能搜索、审查面板和附件组件。标签切换时关闭候选。附件、行内引用和计划模式保存在标签草稿里，发送失败保留内容，成功只清除原版本。图片批注和草图写入侧聊。
+- [侧聊目录](../../src/features/runtime/useSideChatCatalog.ts)按临时线程的工作目录读取技能和插件。项目文件按[全部来源](workspace-thread-status.md#侧栏收录与排序)搜索，使用独立取消标识。按[客户端临时线程规则](agent-capabilities-status.md#个人插件)排除托管的个人包及其技能和服务。`/mcp` 仅读有效配置。`/plugins` 使用全局插件管理，安装和授权仍需用户确认。
+- [提交](../../src/features/runtime/useSideChat.ts)复用 [UserInput 构造](../../src/features/runtime/sessionInput.ts)，以本标签 ID 调用 `turn/start`。计划模式在标签内保持，退出后显式恢复默认模式。压缩和审查先同步侧聊模型，再调用 `thread/compact/start` 或 `review/start`。临时线程不支持 `thread/goal/set`，命令列表不提供长期目标。
 
 ## 上下文与模型
 
@@ -25,11 +31,11 @@
 - 打开文件预览时保留当前标签和草稿，打开会话链接时回到目标主会话。切回原主会话可继续使用保留的标签。
 - 全局最多 10 个标签，计入创建中的标签。切换或归档主会话时保留整组。首次建立主会话接收空白页下的标签，放弃新对话则清理。新增失败恢复之前的标签，已切走时仅移除失败项。
 - `Ctrl+Alt+S` 或显式打开时聚焦输入框，准备期间只读。准备完成或切回主会话不抢焦点。标签显示首问或空白编号，滚轮横移，方向键、Home、End 切换。上边框拖动或方向键调高输入区（42–120 px），Esc 还原。共用宽度和分隔线由[窗口布局](ui-shell-status.md#输入反馈与文件操作)管理。
-- 每个标签独立保留提交锁、草稿版本及订阅。隐藏时继续按线程 ID 接收[客户端事件](app-server-client-status.md#连接和消息归属)，并参与配置重启互锁。完成通知不提前解锁，迟到的启动回执不覆盖终态。
+- 每个标签独立保留提交锁、草稿快照及订阅。隐藏时继续按线程 ID 接收[客户端事件](app-server-client-status.md#连接和消息归属)，并参与配置重启互锁。完成通知不提前解锁，迟到的启动回执不覆盖终态。
 - 关闭选中项优先显示右侧邻居，最后一项关闭后回到功能区。先移除标签，再在原连接上中断并退订。迟到创建的线程只做释放，不为清理重连。永久删除主会话释放该组，重置或退出释放全部。[模型设置](model-config-status.md#保存与切换)触发重启前检查所有保留标签，包括其他主会话和已收起的侧聊。
 
 ## 风险与验证
 
 - 已知问题：保留的标签只存在于当前进程，断线后不能自动恢复在途任务。真实上游对长历史、跨站和工具结果的处理仍需核对。
 - 下一步：复查长历史分叉后切站提示、刷新失败回退和原生窗口焦点。
-- 验证证据：2026-12-28，[路由](../../src/features/runtime/conversationRouting.test.tsx)、[保留](../../src/features/runtime/useSideChatRetention.test.tsx)和[上下文](../../src/features/runtime/sideChatContext.test.tsx)用例覆盖跟随主会话重置强度、跨主会话检查草稿、同协议刷新、旧历史来源、后台消息、创建失败、容量与释放。浏览器和隔离 Core 的边界见[侧聊与预览](../verification/conversation.md#侧聊与预览)。
+- 验证证据：2026-12-29，[发送和命令](../../src/features/runtime/useSideChat.test.tsx)核对附件与计划模式、模型绑定、回执先后和关闭中止。2026-12-28，[路由](../../src/features/runtime/conversationRouting.test.tsx)、[保留](../../src/features/runtime/useSideChatRetention.test.tsx)和[上下文](../../src/features/runtime/sideChatContext.test.tsx)用例覆盖跟随主会话重置强度、跨主会话检查草稿、同协议刷新、旧历史来源、后台消息、创建失败、容量与释放。浏览器和隔离 Core 的边界见[侧聊与预览](../verification/conversation.md#侧聊与预览)。

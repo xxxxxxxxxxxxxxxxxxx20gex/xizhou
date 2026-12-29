@@ -8,12 +8,13 @@ import {
   type ApprovalReviewerMode,
   type PermissionMode,
 } from "../approvals/permissionModes";
-import { commandDisabled } from "../commands/SlashCommandMenu";
+import { commandDisabled, nextCommandIndex } from "../commands/SlashCommandMenu";
 import { builtinPlugins } from "../extensions/builtinPlugins";
 import { refreshSelectedSkills } from "../commands/skillSelection";
 import { activeSlashCommandQuery, matchingSlashCommands } from "../commands/slashCommands";
 import { composerSubmitAction } from "../composer/SendModeControl";
 import { useComposerSubmission } from "../composer/useComposerSubmission";
+import { pasteComposerImage, splitAttachmentPaths } from "../composer/composerAttachments";
 import { useDropPaths } from "../../shared/useDropPaths";
 import { useComposerDraft } from "../composer/useComposerDraft";
 import { projectPathKey } from "../../shared/projectPath";
@@ -30,7 +31,7 @@ import {
   activeFileMentionQuery,
   type DefaultProjectDirectory,
   replaceActiveMention,
-  resolveFileSearchPath,
+  selectFileMention,
 } from "../workspaces/workspaceState";
 import { errorMessage } from "../../shared/errors";
 import type { ProjectIndex } from "../threads/historyGroups";
@@ -272,7 +273,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       if (reason === "escape" && commandPanel === "skills") closeSkillPicker();
       else setCommandPanel(null);
     },
-    isInside: (target) => target instanceof Element && Boolean(target.closest(".slash-command-menu, .agent-command-panel, .composer-add-menu, .file-mention-menu")
+    isInside: (target) => target instanceof Element && composerRef.current?.contains(target) === true
+      && Boolean(target.closest(".slash-command-menu, .agent-command-panel, .composer-add-menu, .file-mention-menu")
       || (mentionQuery !== null && target.closest(".composer-input"))),
   });
 
@@ -317,19 +319,9 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   }
 
   function selectMention(result: FuzzyFileSearchResult) {
-    if (result.match_type === "directory") {
-      if (projectFolders && projectFolders.length > 1 && mentionQuery) {
-        addDroppedPaths([resolveFileSearchPath(result)], true);
-        setDraft(current => replaceActiveMention(current, ""));
-        return;
-      }
-      const directoryQuery = result.path.replace(/\\/g, "/").replace(/\/$/, "");
-      setDraft((current) => replaceActiveMention(current, `@${directoryQuery}/`));
-      return;
-    }
-    const mention = { name: result.file_name, path: resolveFileSearchPath(result) };
-    setMentions((current) => current.some((item) => item.path === mention.path) ? current : [...current, mention]);
-    setDraft((current) => replaceActiveMention(current, "@" + result.file_name + " "));
+    const { mention, text } = selectFileMention(draft, result, !!projectFolders && projectFolders.length > 1);
+    if (mention) setMentions(current => current.some(item => item.path === mention.path) ? current : [...current, mention]);
+    setDraft(text);
   }
 
   function selectExtension(item: ExtensionMention) {
@@ -344,37 +336,12 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     setUiError("");
   }
 
-  async function handleComposerPaste(event: ClipboardEvent<HTMLElement>) {
-    const item = Array.from(event.clipboardData.items).find((entry) => entry.type.startsWith("image/"));
-    const file = item?.getAsFile();
-    if (!file) return;
-    event.preventDefault();
-    try {
-      const url = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("无法读取剪贴板图片"));
-        reader.onerror = () => reject(reader.error ?? new Error("无法读取剪贴板图片"));
-        reader.readAsDataURL(file);
-      });
-      if (!("__TAURI_INTERNALS__" in window)) {
-        setImages((current) => [...current, { name: `粘贴图片 ${current.length + 1}`, url }]);
-      } else {
-        const path = await invoke<string>("save_pasted_image", { dataUrl: url });
-        setImages((current) => [...current, { name: path.split(/[\\/]/).pop() ?? "粘贴图片", path }]);
-      }
-      setUiError("");
-    } catch (error) {
-      setUiError(errorMessage(error));
-    }
+  function handleComposerPaste(event: ClipboardEvent<HTMLElement>) {
+    return pasteComposerImage(event, setImages, setUiError);
   }
 
   function addDroppedPaths(paths: string[], directory = false) {
-    const files: string[] = [];
-    const images: string[] = [];
-    for (const path of new Set(paths)) {
-      if (!directory && /\.(avif|png|jpe?g|gif|webp|bmp)$/i.test(path)) images.push(path);
-      else files.push(path);
-    }
+    const { files, images } = splitAttachmentPaths(paths, directory);
     if (images.length) addImages(images);
     if (files.length) setMentions(current => [
       ...current,
@@ -408,13 +375,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
         const direction = event.key === "ArrowDown" ? 1 : -1;
-        const count = slashCommands.length;
-        for (let step = 1; step <= count; step++) {
-          const next = (slashSelectedIndex + step * direction + count) % count;
-          if (commandDisabled(slashCommands[next], Boolean(session.thread), session.running)) continue;
-          setSlashSelectedIndex(next);
-          break;
-        }
+        setSlashSelectedIndex(nextCommandIndex(slashCommands, slashSelectedIndex, direction, !!session.thread, session.running));
         return;
       }
       if (event.key === "Escape") {

@@ -1,6 +1,17 @@
+import type { ExtensionMention, FileMention, ImageAttachment } from "./sessionInput";
 import type { ModelSettings } from "../models/types";
 import type { AppServerClient } from "./appServerClient";
 import { initialAgentSessionState, type AgentSessionState } from "./sessionState";
+
+export interface SideDraft {
+  text: string;
+  mentions: FileMention[];
+  skills: ExtensionMention[];
+  images: ImageAttachment[];
+  plan: boolean;
+}
+
+export const emptySideDraft: SideDraft = { text: "", mentions: [], skills: [], images: [], plan: false };
 
 export interface SideChatEntry {
   id: number;
@@ -10,8 +21,8 @@ export interface SideChatEntry {
   submitting: boolean;
   running: boolean;
   error: string;
-  draft: string;
-  draftVersion: number;
+  draft: SideDraft;
+  lastPlan?: boolean;
   completedTurnId: string | null;
   historyModel?: ModelSettings;
   modelOverride: ModelSettings | null;
@@ -48,7 +59,7 @@ export class SideChatTabs {
   create(parentId: string | null) {
     const entry: SideChatEntry = {
       id: this.nextId++, parentId, state: initialAgentSessionState, client: null,
-      submitting: true, running: false, error: "", draft: "", draftVersion: 0,
+      submitting: true, running: false, error: "", draft: emptySideDraft,
       completedTurnId: null, modelOverride: null, forkPoint: null, retryingMessage: null,
     };
     this.all.add(entry);

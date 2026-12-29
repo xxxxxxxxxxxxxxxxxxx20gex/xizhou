@@ -80,10 +80,29 @@
   border-radius: 1px;
   background: var(--accent-info);
 }
-.side-chat-composer textarea { width: 100%; height: 42px; min-height: 42px; max-height: 120px; resize: none; border: 0; outline: 0; color: var(--text-primary); background: transparent; font: var(--text-title)/20px var(--font-ui); }
+.side-chat-composer .composer-input { min-width: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; width: 100%; height: 42px; min-height: 42px; max-height: 120px; resize: none; border: 0; outline: 0; color: var(--text-primary); background: transparent; font: var(--text-title)/20px var(--font-ui); }
 .side-chat-composer textarea::placeholder { color: var(--text-muted); }
 .side-chat-composer-footer { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.side-chat-composer-footer .model-picker-anchor { position: static; }
+.side-chat-composer .attachment-gallery { max-height: 100px; overflow-y: auto; overscroll-behavior: contain; }
+.side-chat-composer-footer .composer-add-menu-anchor { position: static; }
+.side-chat-composer-footer .composer-add-menu { width: min(250px, 100%); max-height: min(390px, 46vh); }
+.side-chat-composer-footer .model-picker-anchor { position: static; min-width: 0; margin-right: auto; }
+.side-chat-composer-footer :is(.send-button, .stop-button) { flex: none; }
+.side-chat-plan {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height-compact);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface-selected);
+  color: var(--text-primary);
+  font-size: var(--text-label);
+  cursor: pointer;
+}
+.side-chat-plan svg { width: 14px; height: 14px; color: var(--accent-info); }
+.side-chat-plan svg:last-child { color: var(--text-muted); }
 .side-chat-composer-footer .model-button { max-width: 100%; padding-inline: var(--space-1); }
 .side-chat-composer-footer .model-button svg { flex: none; }
 .side-chat-composer-footer .model-picker-popover { width: min(278px, 100%); max-height: calc(100vh - 300px); overflow-y: auto; }

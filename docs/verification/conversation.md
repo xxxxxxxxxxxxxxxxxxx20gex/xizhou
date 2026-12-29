@@ -62,6 +62,7 @@
 
 | 范围 | 验证依据 | 已验证与限制 |
 | --- | --- | --- |
+| 侧聊输入和命令 | 2026-12-29，Vitest、`test:side-chat-layout`、`runtime:probe-plugins I02` | Chrome 四尺寸双主题验证窄栏键盘和鼠标操作、文件搜索、技能、插件、MCP 列表和计划模式跨标签保留。组件测试验证切换标签后审查回执不抢焦点。Windows Debug 实窗验证打开侧聊、引用技能、退出计划模式、取消审查和附件菜单，主草稿保持原样。打开 `/mcp` 只触发一次配置读取，未请求连接状态、重载或写配置。隔离 Core 0.177.4 接收文件路径、办公插件和技能，计划、压缩、审查均完成。另验临时线程拒绝设置目标。使用本地模拟模型。 |
 | 项目文件阅读 | 2026-12-29，Vitest、`test:explorer-menu-layout`、`test:file-citation-layout`、`test:image-annotation-layout`、Windows Debug WebView2 | 浏览器四尺寸双主题检查窄栏与全宽、树分隔线、源码换行、菜单和键盘。单测覆盖按来源定位、移除来源后不重开旧链接、再次点击同一路径、旧请求失效、截断和监听释放。Debug 用两个示例目录验证跨来源搜索、相对链接、图片、两页 PDF、追加内容刷新、位置恢复、返回会话和加入草稿。未发送消息，未实测资源管理器定位或大型目录。 |
 | 共用预览与侧聊 | 2026-12-22，`check-pdf-preview.mjs`、`check-file-citation-layout.mjs`、`check-side-chat-layout.mjs`、`check-workbench-layout.mjs` | 四尺寸浏览器回归，覆盖两页 PDF 的像素、键盘、损坏文件与卸载，文件链接与附件、侧聊切换、模型选择、后台回复、草稿和工作台布局。未实测远端模型。 |
 | PDF 内部预览 | 2026-11-05，`test:pdf-preview` 与真实 Debug WebView2 | 指定两页 PDF 在四尺寸浏览器中像素非空、翻页／键盘、损坏输入和卸载通过；打包后在真实 WebView2 从原会话链接打开同一 PDF，两页内容与翻页正常，无 CSP／Worker／渲染错误。未覆盖所有 PDF 编码、加密文件输入或交互表单。 |

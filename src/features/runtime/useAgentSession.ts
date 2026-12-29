@@ -167,7 +167,7 @@ export function useAgentSession(
   }, [readSandboxReadiness]);
 
   const sideChat = useSideChat({
-    clientRef,
+    clientRef, codexHome, skillsRevision, mcpRevision,
     ensureConnected,
     mainThread: sessionState.thread,
     mainModelId: selection.persisted,

@@ -3,12 +3,12 @@ import type { AppServerClient } from "../runtime/appServerClient";
 import { applyPackage, type PackageChange } from "./pluginPackages";
 import { enabledMcpServers, mcpHttpUrl, mcpKey, userMcpConfig, type McpConfig } from "./mcpConfig";
 
-export function useExtensions(ensureConnected: () => Promise<AppServerClient>, projectCwd?: string | null) {
+export function useExtensions(ensureConnected: () => Promise<AppServerClient>, projectCwd?: string | null, sideChat = false) {
   const listEnabledMcp = useCallback(async (home: string, threadId?: string) => {
     const { extensions } = await ensureConnected();
     const { config } = await extensions.readConfig(projectCwd, false);
-    return enabledMcpServers(config, extensions.catalogUnavailable ? [] : extensions.packages(), home, { cwd: projectCwd, threadId });
-  }, [ensureConnected, projectCwd]);
+    return enabledMcpServers(config, sideChat || extensions.catalogUnavailable ? [] : extensions.packages(), home, { cwd: projectCwd, threadId });
+  }, [ensureConnected, projectCwd, sideChat]);
   const readMcpConfig = useCallback(async () => {
     const { extensions } = await ensureConnected();
     const config = await extensions.readConfig(projectCwd);

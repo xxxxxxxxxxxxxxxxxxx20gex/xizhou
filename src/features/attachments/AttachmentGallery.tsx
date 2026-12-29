@@ -200,6 +200,10 @@ export function AttachmentPreviewDialog({ target, readFile, onClose, onOpenPath,
   );
 }
 
+export function SketchDialog({ readFile, onClose }: { readFile: ReadFile; onClose: () => void }) {
+  return <AttachmentPreviewDialog sketchMode target={{ kind: "image", name: "草图.png", url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='%23101112'/%3E%3C/svg%3E" }} readFile={readFile} onClose={onClose} />;
+}
+
 export function AttachmentGallery({
   files,
   images,

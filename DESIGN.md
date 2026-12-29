@@ -351,7 +351,7 @@ Radii:
 
 ## Responsive Behavior
 
-- Side chats use a single row of compact tabs. Use the first question as the title and distinguish empty tabs by number. Keep the selected tab in view as the strip scrolls. Keep the add button beside the strip even when the chat is empty or running. Closing affects only that tab.
+- Side chats use a single row of compact tabs. Use the first question as the title and distinguish empty tabs by number. Share the main input’s mention, command and attachment menus within the side composer width. Keep its plan mode, references and attachments in the selected tab. Close suggestions when switching tabs. Keep the selected tab in view as the strip scrolls. Keep the add button beside the strip even when the chat is empty or running. Closing affects only that tab.
 - Offer context refresh separately. Confirm before replacing a populated chat. Keep maximize and hide at the far right. The two-corner control expands or restores the panel. The divided rectangle hides it and keeps all its tabs.
 - The inspector starts closed. At `>= 1180px`, opening it adds an inline column alongside the conversation and any visible sidebar.
 - From `900px` to `1179px`, the inspector opens as an overlay.

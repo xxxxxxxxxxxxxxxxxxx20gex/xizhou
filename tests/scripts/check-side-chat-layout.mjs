@@ -53,6 +53,88 @@ async function checkComposerResize(page) {
   assert.deepEqual(await footer.boundingBox(), toolbar);
 }
 
+async function checkSideCommands(page, theme, width) {
+  await page.getByRole("button", { name: "打开侧聊" }).click();
+  await page.getByRole("button", { name: "恢复侧边栏宽度" }).click();
+  const input = page.getByLabel("侧聊消息");
+  const composer = page.locator(".side-chat-composer");
+  async function checkMenu(selector) {
+    const menu = composer.locator(selector);
+    await menu.waitFor();
+    assert(await menu.evaluate(el => {
+      const a = el.getBoundingClientRect(), b = el.parentElement.getBoundingClientRect();
+      return a.y > 85 && a.bottom < b.top && Math.abs(a.width - b.width) < 1 && el.scrollWidth <= el.clientWidth;
+    }), selector + " should stay within the side panel above the editor");
+  }
+  await input.fill("/");
+  await checkMenu(".slash-command-menu");
+  assert.equal(await page.locator("#side-command-goal").count(), 0);
+  assert.equal(await page.locator("#side-commands [role=option]").count(), 7);
+  await screenshot(page.locator(".side-chat-panel"), `slash-${theme}-${width}.png`);
+  await input.press("ArrowDown");
+  assert.equal(await input.getAttribute("aria-activedescendant"), "side-command-plugins");
+  await input.press("Escape");
+  assert.equal(await input.inputValue(), "/");
+  await input.fill("/plugins");
+  await input.press("Enter");
+  assert.equal(await page.evaluate(()=>window.managing), "");
+  await input.fill("/mcp");
+  await input.press("Enter");
+  const mcp = page.getByRole("region", { name: "可用 MCP 服务" });
+  await mcp.getByText("docs").waitFor();
+  assert.equal(await mcp.getByRole("listitem").count(), 1);
+  assert.equal(await mcp.locator('button,form').count(), 0);
+  await input.click();
+  await mcp.waitFor({state:"hidden"});
+  await input.fill("@");
+  await checkMenu(".file-mention-menu");
+  await page.getByRole("option", { name: /README.md/ }).waitFor();
+  assert.equal(await page.getByText("private-tools").count(), 0);
+  await screenshot(page.locator(".side-chat-panel"), `mentions-${theme}-${width}.png`);
+  await input.press("Enter");
+  await page.getByRole("menuitem", { name: "添加文件夹" }).waitFor();
+  await page.keyboard.press("Escape");
+  await input.fill("@readme");
+  await page.getByRole("option", { name: /README.md/ }).click();
+  await input.press("Control+u");
+  await page.getByRole("menuitem", { name: "添加文件", exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await input.pressSequentially("/skills");
+  await input.press("Enter");
+  const search = page.getByPlaceholder("搜索技能或组合");
+  await search.fill("分析报告");
+  await page.locator(".skill-picker button[aria-pressed=false]").first().waitFor();
+  await checkMenu(".skill-picker");
+  await search.press("Enter");
+  await page.locator(".skill-picker button[aria-pressed=true]").waitFor();
+  await page.keyboard.press("Escape");
+  assert(await input.evaluate(el => el === document.activeElement));
+  await input.pressSequentially("@reports");
+  await page.getByRole("option", { name: /reports/ }).click();
+  await input.pressSequentially(" /plan");
+  await input.press("Enter");
+  await page.getByRole("button",{name:"退出计划模式"}).waitFor();
+  await page.getByRole("button", { name: "新建侧聊" }).click();
+  assert.equal(await composer.locator(".composer-reference").count(),0);
+  assert.equal(await input.inputValue(), "");
+  await page.getByRole("tablist").getByRole("tab").first().click();
+  assert.equal(await composer.locator(".composer-reference").count(),2);
+  await page.getByRole("button",{name:"退出计划模式"}).waitFor();
+  await page.getByRole("button",{name:"发送",exact:true}).click();
+  await page.getByRole("button",{name:"停止侧边聊天"}).waitFor();
+  const {input: sent, threadId} = await page.evaluate(()=>window.sent);
+  assert.equal(threadId, "side-7");
+  assert(sent[0].text.includes("README.md"));
+  assert.equal(sent[0].text_elements.length,1);
+  assert(sent.some(item => item.type==="skill" && item.name==="report"));
+  assert(sent.some(item => item.type==="mention" && item.path==="plugin://reports@example"));
+  assert.equal(await page.evaluate(()=>window.mode), "plan");
+  assert.equal(await input.inputValue(), "");
+  assert.equal(await composer.locator(".composer-reference").count(),0);
+  await page.getByRole("button",{name:"退出计划模式"}).click();
+  assert.equal(await page.getByRole("button",{name:"退出计划模式"}).count(),0);
+}
+
 async function checkSiblingTabs(page, theme, width) {
   const add = page.getByRole("button", { name: "新建侧聊" });
   const strip = page.getByRole("tablist", { name: "侧聊标签" });
@@ -118,7 +200,16 @@ let next=0;
 window.released=[]; window.interrupted=[];
 const client={connectionStatus:'ready', startThread:async()=>({thread:{...fakeThread(),id:'side-'+(++next)},sandbox:{type:'readOnly',networkAccess:false},approvalPolicy:'never'}),
  forkThread:async(params)=>{window.forked=params;return client.startThread()},
- startTurn:async(params)=>{window.sent=params;return {turn:fakeTurn('inProgress')}},
+ listSkills:async()=>({data:[{errors:[],skills:[{name:"report",enabled:true,path:"C:/demo/report/SKILL.md",description:"分析报告",scope:"user"},
+   {name:"private-tools",enabled:true,pluginId:"private-tools@xizhou-local",path:"C:/demo/hidden",description:"private",scope:"user"}]}]}),
+ extensions:{listLocalPlugins:async()=>[{id:"reports@example",title:"reports",enabled:true}],
+   readConfig:async()=>({config:{mcp_servers:{docs:{command:"docs"},off:{command:"node",enabled:false}}}})},
+ readDirectory:async()=>({entries:[{fileName:"README.md",isFile:true}]}),
+ fuzzyFileSearch:async({query,roots,cancellationToken})=>{
+   if(cancellationToken!=="xizhou-side-chat-file-search")throw Error("Unexpected search scope");
+   return {files:query==="readme"?[{root:roots[0],path:"README.md",file_name:"README.md",match_type:"file"}]:[]};
+ },
+ startTurn:async(params,mode)=>{window.sent=params;window.mode=mode?.mode;return {turn:fakeTurn('inProgress')}},
  unsubscribeThread:async({threadId})=>{window.released.push(threadId);return {status:'unsubscribed'}},
  interruptTurn:async({threadId})=>{window.interrupted.push(threadId);return {}}};
 const clientRef={current:client}, ensureConnected=async()=>client;
@@ -129,7 +220,7 @@ function Host(){
  const [error,setError]=React.useState(''); window.setSideError=setError;
  const [latest,setLatest]=React.useState(null);
  window.completeMain=()=>setLatest({...fakeTurn("completed"),id:'main-complete'});
- const chat=useSideChat({clientRef,ensureConnected,mainThread:{...fakeThread(),id:parentId,ephemeral:false,threadSource:null},mainTurns:latest&&parentId==="A"?[latest]:[],settings,markThreadRunning:noop,markThreadStopped:noop});
+ const chat=useSideChat({clientRef,ensureConnected,codexHome:"C:/demo",mainThread:{...fakeThread(),id:parentId,ephemeral:false,threadSource:null},mainTurns:latest&&parentId==="A"?[latest]:[],settings,markThreadRunning:noop,markThreadStopped:noop});
  window.finishA=(long=false)=>chat.subscriptionHandlers.onTurnCompleted({threadId:'side-1',turn:{...fakeTurn('completed'),completedAt:66,items:[
   {type:'userMessage',id:'user-A',content:[{type:'text',text:'问题 A',text_elements:[]}]},
   {type:'agentMessage',id:'answer-A',text:long ? '长回复段落，包含代码与表格。\\n\\n'.repeat(150) : '后台回答 A\\n\\n| 任务 | 执行人 | 当前进度 | 更新时间 |\\n| --- | --- | --- | --- |\\n| 预览 | 测试 | 完成 | 12:00 |',phase:'final_answer',memoryCitation:null,delivery:null,questions:null}
@@ -137,7 +228,8 @@ function Host(){
  return h('div',{style:{height:'100vh',display:'grid',gridTemplateRows:'40px minmax(0,1fr)'}},
   h('nav',null,...['A','B'].map(id=>h('button',{key:id,onClick:()=>{setParentId(id);setVisible(true)}},'主会话 '+id)),h('button',{onClick:()=>chat.reset()},'模拟 Runtime 重置')),
   h('aside',{style:{width:maximized?'100%':'288px',maxWidth:'100%',justifySelf:'end',minHeight:0}},
-   (chat.thread || chat.submitting) && visible ? h(SideChatPanel,{key:parentId,chat:{...chat,error},loadModels,maximized,onToggleMaximize:()=>setMaximized(v=>!v),onBack:()=>setVisible(false),onHide:()=>setVisible(false),onClose:chat.close})
+   (chat.thread || chat.submitting) && visible ? h(SideChatPanel,{key:parentId,chat:{...chat,error},loadModels,maximized,
+    managePlugins:query=>{window.managing=query},installBuiltinPlugin:noop,onRevealFolder:async()=>{},onToggleMaximize:()=>setMaximized(v=>!v),onBack:()=>setVisible(false),onHide:()=>setVisible(false),onClose:chat.close})
     : h('button',{onClick:async()=>{await chat.openChat();setVisible(true)}},'打开侧聊')));
 }
 ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
@@ -236,6 +328,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       assert.equal(small, 0, await panel.locator('button,small,strong,textarea').evaluateAll(elements => JSON.stringify(elements.filter(el => el.getClientRects().length && parseFloat(getComputedStyle(el).fontSize)<11).map(el => ({html:el.outerHTML,font:getComputedStyle(el).fontSize})))));
       await page.getByRole("textbox").focus();
       await page.keyboard.press("Tab");
+      assert(await panel.getByRole("button", { name: "添加与命令" }).evaluate(el => el === document.activeElement));
+      await page.keyboard.press("Tab");
       assert(await picker.evaluate(el => el === document.activeElement));
       await page.keyboard.press("Enter");
       await menu.getByText("跟随主对话").click();
@@ -280,6 +374,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       await page.getByRole("button", { name: "打开侧聊" }).waitFor();
       assert.deepEqual(await page.evaluate(() => window.released), ["side-1", "side-3", "side-2"]);
       await checkSiblingTabs(page, theme, width);
+      await checkSideCommands(page, theme, width);
     }
     console.log(`${width}x${height}: side chat tabs, keyboard, resize, model picker, background reply, drafts, context refresh, close/reset and layout passed`);
   }

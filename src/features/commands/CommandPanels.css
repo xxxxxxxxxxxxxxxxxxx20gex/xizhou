@@ -110,8 +110,8 @@
 }
 .review-editor { display: flex; min-height: 0; overflow-y: auto; flex-direction: column; gap: 10px; padding: 11px; }
 .review-editor label { display: flex; flex-direction: column; gap: 5px; color: var(--text-secondary); font-size: var(--text-meta); }
-.review-editor input, .review-editor select, .composer .review-editor textarea { box-sizing: border-box; width: 100%; padding: 8px 9px; border: 1px solid var(--border-input); border-radius: var(--radius-control); outline: 0; color: var(--text-primary); background: var(--surface-input); font-size: var(--text-ui); }
-.composer .review-editor textarea { height: 70px; resize: vertical; }
+.review-editor input, .review-editor select, :is(.composer, .side-chat-composer) .review-editor textarea { box-sizing: border-box; width: 100%; padding: 8px 9px; border: 1px solid var(--border-input); border-radius: var(--radius-control); outline: 0; color: var(--text-primary); background: var(--surface-input); font-size: var(--text-ui); }
+:is(.composer, .side-chat-composer) .review-editor textarea { height: 70px; resize: vertical; }
 .review-editor > div { display: flex; justify-content: flex-end; gap: 7px; }
 .review-editor button { min-height: 28px; padding: 4px 10px; font-size: var(--text-meta); }
 

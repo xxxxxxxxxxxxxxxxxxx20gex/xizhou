@@ -1,9 +1,8 @@
-import { ArrowUp, ChevronLeft, MessageCirclePlus, Plus, RefreshCw, Square, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
+import { ChevronLeft, MessageCirclePlus, Plus, RefreshCw, X } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import type { ModelDirectory } from "../models/modelDirectory";
-import { ComposerResizeHandle } from "../composer/ComposerResizeHandle";
-import { ScopedModelPicker } from "../models/ScopedModelPicker";
-import { TransientNotice } from "../../shared/TransientNotice";
+import { SideChatComposer } from "./SideChatComposer";
+import { ImageAnnotationContext } from "../attachments/ImageAnnotationContext";
 import type { LinkActions } from "../threads/conversationLinks";
 import { ConversationTimeline } from "../threads/ConversationTimeline";
 import { PanelExpandIcon, SidebarIcon } from "../../shared/PanelIcons";
@@ -14,11 +13,14 @@ import "./SideChatPanel.css";
 
 interface Props extends Pick<LinkActions, "onOpenPath" | "onOpenThread"> {
   chat: SideChat;
+  onRevealFolder: (path: string) => Promise<void>;
+  managePlugins: (query: string) => void;
+  installBuiltinPlugin: (home: string, id: string) => Promise<void>;
   loadModels: ModelDirectory["choices"];
   maximized: boolean;
   onToggleMaximize: () => void;
   onClose: (id: number) => void;
-  inputRef?: RefObject<HTMLTextAreaElement | null>;
+  inputRef?: RefObject<HTMLElement | null>;
   addingDisabled?: boolean;
   onBack?: () => void;
   onHide?: () => void;
@@ -86,7 +88,7 @@ function SideChatTabList({ chat, onClose }: Pick<Props, "chat" | "onClose">) {
 
 function SideChatHeader({
   chat, maximized, onToggleMaximize, onClose, onBack, onHide, addingDisabled, focusInput,
-}: Omit<Props, "loadModels" | "inputRef"> & { focusInput: () => void }) {
+}: Omit<Props, "loadModels" | "inputRef" | "onRevealFolder" | "managePlugins" | "installBuiltinPlugin"> & { focusInput: () => void }) {
   const restartDialog = useRef<HTMLDialogElement>(null);
   const restart = threadButtonState(addingDisabled, !chat.thread || chat.running || chat.submitting);
 
@@ -121,30 +123,20 @@ function SideChatHeader({
 
 export function SideChatPanel(props: Props) {
   const { chat, loadModels } = props;
-  const draft = chat.draft;
   const [linkError, setLinkError] = useState("");
-  const localInput = useRef<HTMLTextAreaElement>(null);
+  const localInput = useRef<HTMLElement>(null);
   const inputRef = props.inputRef ?? localInput;
   const preparing = !chat.thread;
   function focusInput() {
     inputRef.current?.focus({ preventScroll: true });
   }
 
-  async function submit(event?: FormEvent) {
-    event?.preventDefault();
-    if (!chat.thread || !draft.trim() || chat.running || chat.submitting) return;
-    await chat.sendDraft();
-  }
-
-  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      void submit();
-    }
-  }
-
   return (
+    <ImageAnnotationContext.Provider value={(image, text) => chat.updateDraft(previous => ({
+      images: previous.images.some(item => (item.path ?? item.url ?? item.fileId) === (image.path ?? image.url ?? image.fileId))
+        ? previous.images : [...previous.images, image],
+      text: text ? [previous.text, text].filter(Boolean).join("\n\n") : previous.text,
+    }))}>
     <section className="side-chat-panel" aria-label="侧边聊天">
       <SideChatHeader {...props} focusInput={focusInput} />
       {chat.error && <div className="side-chat-error" role="alert">{chat.error}</div>}
@@ -174,24 +166,10 @@ export function SideChatPanel(props: Props) {
           </div>
         )}
       </div>
-      <form className="side-chat-composer" onSubmit={submit}>
-        <ComposerResizeHandle inputRef={inputRef} variant="edge" />
-        <TransientNotice key={chat.activeTabId} message={linkError} onDismiss={() => setLinkError("")} />
-        {chat.modelNotice && <div role="status" className="model-route-notice">{chat.modelNotice}</div>}
-        <textarea ref={inputRef} aria-label="侧聊消息" value={draft} onChange={(event) => chat.setDraft(event.target.value)} onKeyDown={handleKeyDown}
-          placeholder={!chat.thread ? "正在准备侧聊…" : chat.running ? "可先起草，回复后再发送…" : "输入侧聊消息…"}
-          readOnly={preparing || chat.submitting} rows={2} />
-        <div className="side-chat-composer-footer">
-          <ScopedModelPicker key={chat.thread?.id} scope="侧聊" settings={chat.modelSettings} loadModels={loadModels}
-            protocol={chat.protocol} canFollowMain={chat.canFollowMain}
-            disabled={!chat.thread || chat.submitting} running={chat.running} followsMain={chat.followsMain} onChange={chat.setModelOverride} />
-          {chat.running ? (
-            <button type="button" className="stop-button" onClick={() => void chat.interrupt()} title="停止侧边聊天" aria-label="停止侧边聊天"><Square aria-hidden="true" /></button>
-          ) : (
-            <button type="submit" className="send-button" disabled={!chat.thread || !draft.trim() || chat.submitting} title="Enter 发送 · Shift+Enter 换行" aria-label="发送"><ArrowUp aria-hidden="true" /></button>
-          )}
-        </div>
-      </form>
+      <SideChatComposer chat={chat} inputRef={inputRef} loadModels={loadModels}
+        managePlugins={props.managePlugins} installBuiltinPlugin={props.installBuiltinPlugin}
+        onOpenPath={props.onOpenPath} onRevealFolder={props.onRevealFolder} error={linkError} setError={setLinkError} />
     </section>
+    </ImageAnnotationContext.Provider>
   );
 }

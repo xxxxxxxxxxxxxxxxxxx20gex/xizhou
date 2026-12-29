@@ -10,7 +10,7 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { PermissionModeSelector } from "./features/approvals/PermissionModeSelector";
-import { AttachmentGallery, AttachmentPreviewDialog } from "./features/attachments/AttachmentGallery";
+import { AttachmentGallery, AttachmentPreviewDialog, SketchDialog } from "./features/attachments/AttachmentGallery";
 import { ImageAnnotationContext } from "./features/attachments/ImageAnnotationContext";
 import { McpCommandList } from "./features/commands/McpCommandList";
 import { ReviewPanel } from "./features/commands/ReviewPanel";
@@ -188,7 +188,7 @@ function App() {
     root.toggleAttribute("data-animations-off", !personalization.uiAnimations);
     return () => root.removeAttribute("data-animations-off");
   }, [personalization.uiAnimations]);
-  const sideChatInput = useRef<HTMLTextAreaElement>(null);
+  const sideChatInput = useRef<HTMLElement>(null);
   const [sideChatFocus, focusSideChat] = useState(0);
   useLayoutEffect(() => {
     if (sideChatFocus) sideChatInput.current?.focus({ preventScroll: true });
@@ -340,7 +340,7 @@ function App() {
       {commandPanel && typeof commandPanel === "object" && <PluginAssistant key={session.codexHome} session={session}
         initial={commandPanel.plugins} ask={request => session.askPluginAgent(request, conversation)} onClose={() => setCommandPanel(null)} />}
       {conversationImage && <AttachmentPreviewDialog key={conversationImage} target={{ kind: "image", name: conversationImage.split(/[\\/]/).pop() || "图片", path: conversationImage }} readFile={session.readWorkspaceFile} onClose={() => setConversationImage(null)} onOpenPath={openResourceInExplorer} onOpenInExplorer={openResourceInExplorer} />}
-      {sketchOpen && <AttachmentPreviewDialog sketchMode target={{ kind: "image", name: "草图.png", url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='%23101112'/%3E%3C/svg%3E" }} readFile={session.readWorkspaceFile} onClose={() => setSketchOpen(false)} />}
+      {sketchOpen && <SketchDialog readFile={session.readWorkspaceFile} onClose={() => setSketchOpen(false)} />}
       <WindowTitleBar>
         <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen(open => !open)} aria-expanded={sidebarOpen}
           aria-controls="workspace-sidebar" label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<SidebarIcon side="left" />} />
@@ -637,6 +637,8 @@ function App() {
           {inspectorView === "chat" && <SideChatPanel
             key={session.thread?.id ?? "new"}
             onOpenPath={openConversationPath} onOpenThread={openLinkedThread}
+            onRevealFolder={openResourceInExplorer} managePlugins={plugins => setCommandPanel({ plugins })}
+            installBuiltinPlugin={session.installBuiltinPlugin}
             chat={session.sideChat} inputRef={sideChatInput} loadModels={loadModels} maximized={inspectorMaximized}
             onToggleMaximize={toggleInspectorMaximized}
             onHide={hideInspector}

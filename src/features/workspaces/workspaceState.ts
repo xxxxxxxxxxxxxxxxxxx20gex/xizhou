@@ -48,3 +48,13 @@ export function resolveFileSearchPath(result: FuzzyFileSearchResult) {
   if (/^(?:[a-zA-Z]:[\\/]|\\\\|\/)/.test(result.path)) return result.path;
   return joinProjectPath(result.root, result.path);
 }
+
+export function selectFileMention(draft: string, result: FuzzyFileSearchResult, multiRoot: boolean) {
+  const directory = result.match_type === "directory";
+  if (directory && !(multiRoot && activeFileMentionQuery(draft))) {
+    const folder = result.path.replace(/\\/g, "/").replace(/\/$/, "");
+    return { text: replaceActiveMention(draft, `@${folder}/`) };
+  }
+  const mention = { name: result.file_name, path: resolveFileSearchPath(result), ...(directory && { directory }) };
+  return { mention, text: replaceActiveMention(draft, directory ? "" : "@" + result.file_name + " ") };
+}

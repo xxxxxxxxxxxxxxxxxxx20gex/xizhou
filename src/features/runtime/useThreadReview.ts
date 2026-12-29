@@ -16,6 +16,15 @@ interface Props {
   setError: Dispatch<SetStateAction<string>>;
 }
 
+export function validateReviewTarget(target: ReviewTarget) {
+  if (target.type === "custom") assertModelVisibleInput(target.instructions, "自定义审查要求");
+  if (target.type === "baseBranch") assertModelVisibleInput(target.branch, "基础分支");
+  if (target.type === "commit") {
+    assertModelVisibleInput(target.sha, "Commit SHA");
+    if (target.title) assertModelVisibleInput(target.title, "Commit 标题");
+  }
+}
+
 export function useThreadReview({
   threadIdRef,
   completedTurnIdRef,
@@ -31,12 +40,7 @@ export function useThreadReview({
     threadOperationRef.current = token;
     setError("");
     try {
-      if (target.type === "custom") assertModelVisibleInput(target.instructions, "自定义审查要求");
-      if (target.type === "baseBranch") assertModelVisibleInput(target.branch, "基础分支");
-      if (target.type === "commit") {
-        assertModelVisibleInput(target.sha, "Commit SHA");
-        if (target.title) assertModelVisibleInput(target.title, "Commit 标题");
-      }
+      validateReviewTarget(target);
       const { client, threadId } = await ensureActiveThread();
       if (threadOperationRef.current !== token) return false;
       const startedAt = Date.now() / 1_000;

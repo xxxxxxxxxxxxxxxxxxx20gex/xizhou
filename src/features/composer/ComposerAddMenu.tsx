@@ -10,6 +10,7 @@ import { moveMenuFocus } from "../../shared/menuNavigation";
 
 interface Props {
   hasThread: boolean;
+  sideChat?: boolean;
   running: boolean;
   onSelectPaths: (paths: string[], directory: boolean) => void;
   onCommand: (id: SlashCommandId) => void;
@@ -64,14 +65,14 @@ export function ComposerAttachmentMenu(props: AttachmentProps) {
   </div>;
 }
 
-export function ComposerAddMenu({ hasThread, running, onSelectPaths, onCommand, onError, onOpen }: Props) {
+export function ComposerAddMenu({ hasThread, sideChat, running, onSelectPaths, onCommand, onError, onOpen }: Props) {
   const [openState, setOpenState] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const rootRef = useDismissiblePopover<HTMLDivElement>({
     open: openState,
     onClose: () => setOpenState(false),
   });
-  const commands = matchingSlashCommands("");
+  const commands = matchingSlashCommands("", sideChat);
 
   useEffect(() => {
     if (openState) menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();

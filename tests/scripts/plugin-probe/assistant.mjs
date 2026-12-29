@@ -26,6 +26,43 @@ function transport(ctx) {
   };
 }
 
+async function checkSideCommands(client, ctx, office, guide, buildUserInput) {
+  const { thread, sandbox, approvalPolicy } = await client.startThread({
+    cwd: ctx.cwd, permissions: ":read-only", approvalPolicy: "never", ephemeral: true, threadSource: "xizhou-side-chat",
+  });
+  const threadId = thread.id;
+  assert(thread.ephemeral && sandbox.type === "readOnly" && !sandbox.networkAccess && approvalPolicy === "never");
+  const mode = mode => ({ mode, settings: { model: "gpt-6-sol", reasoning_effort: null, developer_instructions: null } });
+  async function run(start) {
+    const done = Promise.withResolvers();
+    const off = client.onNotification("turn/completed", event => {
+      if (event.threadId === threadId) done.resolve(event.turn);
+    });
+    try {
+      await start();
+      const timer = setTimeout(() => done.reject(Error("Missing side completion")), 12000);
+      const result = await done.promise.finally(() => clearTimeout(timer));
+      assert.equal(result.status, "completed", result.error?.message);
+      return JSON.stringify(ctx.requests.at(-1).payload.input);
+    } finally { off(); }
+  }
+  try {
+    const file = { name: "report.md", path: resolve(ctx.cwd, "report.md") };
+    const input = buildUserInput("Plan the report", [file], [office]);
+    const plan = await run(() => client.startTurn({ threadId, input }, mode("plan")));
+    assert(plan.includes("Plan Mode") && plan.includes("report.md") && plan.includes("Capabilities from the `栖舟办公` plugin"));
+    const single = await run(() => client.startTurn({ threadId,
+      input: buildUserInput("Check", [], [{ name: guide.name, path: guide.path }]) }, mode("default")));
+    assert(single.includes("跨格式任务先核对源材料"));
+    await client.updateThreadSettings({ threadId, model: "gpt-6-sol", collaborationMode: mode("default") });
+    await run(() => client.compactThread({ threadId }));
+    await run(() => client.startReview({ threadId, target: { type: "custom", instructions: "Review just the text" } }));
+    console.log("I02 side chat: read-only, file, native mention, skill, plan, compact and review passed");
+  } finally {
+    await client.unsubscribeThread({ threadId });
+  }
+}
+
 async function ordinaryTurn(client, ctx, prompt, skill, service) {
   const { thread } = await client.startThread({ cwd: ctx.cwd, approvalPolicy: "never", sandbox: "read-only" });
   const input = [{ type: "text", text: prompt, text_elements: [] }];
@@ -206,6 +243,7 @@ export async function checkAssistant(ctx, candidate, updated, mixed, changed) {
     assert(!whole.includes("跨格式任务先核对源材料"));
     const single = await ordinaryTurn(client, ctx, "use selected", guides[0]);
     assert(single.includes("跨格式任务先核对源材料"));
+    await checkSideCommands(client, ctx, office, guides[0], buildUserInput);
     await client.extensions.uninstallPlugin({ pluginId: officeId });
     console.log("I02 office: native install, identity, mention, explicit skill and removal passed");
     console.log("I02 client: tools, proposal, explicit install, rollback, retry, turn filtering and removal passed");

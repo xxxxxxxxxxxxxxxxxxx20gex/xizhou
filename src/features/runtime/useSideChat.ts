@@ -8,16 +8,23 @@ import { defaultConversation } from "../models/channels";
 import { threadModelParams, type ModelDirectory } from "../models/modelDirectory";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import { buildUserInput, turnCollaboration, turnModelParams, type FileMention, type ImageAttachment, type ExtensionMention } from "./sessionInput";
+import type { RunningTurnKind } from "./useRunningTurns";
 import type { AppServerClient } from "./appServerClient";
 import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction } from "./sessionState";
-import { SideChatTabs, type SideChatEntry } from "./sideChatTabs";
+import { validateReviewTarget } from "./useThreadReview";
+import type { ReviewTarget } from "../../generated/app-server/v2/ReviewTarget";
+import { useSideChatCatalog } from "./useSideChatCatalog";
+import { SideChatTabs, emptySideDraft, type SideDraft, type SideChatEntry } from "./sideChatTabs";
 import { errorMessage } from "../../shared/errors";
 import { buildHostInstructions } from "./hostInstructions";
-import { HISTORY_PAGE_SIZE, historyItemsView } from "./threadHistoryClient";
+import { lastForkableTurn, olderForkPoint, sideSelection, needsSideRebind } from "./sideChatContext";
 import { workspaceParams, type ProjectFolders } from "./projectWorkspace";
 import { SIDE_CHAT_SOURCE } from "./threadSource";
 
 interface Props {
+  codexHome?: string;
+  skillsRevision?: number;
+  mcpRevision?: number;
   clientRef: MutableRefObject<AppServerClient | null>;
   ensureConnected: () => Promise<AppServerClient>;
   mainThread: Thread | null;
@@ -29,33 +36,8 @@ interface Props {
   settings: ModelSettings;
   directory?: ModelDirectory;
   personalization?: PersonalizationSettings;
-  markThreadRunning: (threadId: string, turnId: string | null, kind: "regular" | "unknown") => void;
+  markThreadRunning: (threadId: string, turnId: string | null, kind: RunningTurnKind) => void;
   markThreadStopped: (threadId: string) => void;
-}
-
-function lastForkableTurn(turns: Turn[]) {
-  for (let i = turns.length - 1; i >= 0; i--) {
-    if (turns[i].status === "completed") return turns[i].id;
-  }
-  return null;
-}
-
-// The live tail can contain only interrupted, failed or in-flight turns.
-// Follow its older cursor without changing the main timeline or its scroll position.
-async function olderForkPoint(client: AppServerClient, main: Thread, cursor: string, retained: () => boolean) {
-  const visited = new Set<string>();
-  for (let page = 0; page < 4 && retained(); page++) {
-    if (visited.has(cursor)) throw new Error("主对话历史分页未前进，请重新打开主对话。");
-    visited.add(cursor);
-    const result = await client.listThreadTurns({
-      threadId: main.id, cursor, limit: HISTORY_PAGE_SIZE, sortDirection: "desc", itemsView: historyItemsView(main.historyMode),
-    });
-    const completed = result.data.find(turn => turn.status === "completed");
-    if (completed) return completed.id;
-    if (!result.nextCursor) break;
-    cursor = result.nextCursor;
-  }
-  return null;
 }
 
 async function releaseSideThread(client: AppServerClient | null, threadId: string, turnId?: string) {
@@ -70,19 +52,8 @@ async function releaseSideThread(client: AppServerClient | null, threadId: strin
 
 const MAX_SIDE_CHATS = 10;
 
-// A blank side chat can choose its own protocol. Forked or submitted history
-// stays on its protocol even if the parent draft later chooses another model.
-function sideSelection(entry: SideChatEntry | undefined, settings: ModelSettings, directory?: ModelDirectory) {
-  const history = entry?.historyModel;
-  const protocol = history && (history.route?.protocol ?? directory?.protocolFor(history.modelId));
-  const provider = history && entry?.state.thread?.modelProvider;
-  const canFollowMain = protocol === undefined || !!directory?.current(settings, protocol, provider);
-  const target = entry?.modelOverride ?? (history && !canFollowMain ? history : settings);
-  const model = directory ? directory.current(target, protocol, provider) : target;
-  return { model, protocol, canFollowMain };
-}
-
 export function useSideChat({
+  codexHome = "", skillsRevision = 0, mcpRevision = 0,
   clientRef, ensureConnected, mainThread, mainModelId, mainTurns, olderCursor, projectCwd, getProjectFolders, settings, directory, personalization,
   markThreadRunning, markThreadStopped,
 }: Props) {
@@ -214,6 +185,7 @@ export function useSideChat({
       if (existing) {
         void release(existing);
         entry.state = initialAgentSessionState;
+        entry.lastPlan = false;
         entry.completedTurnId = null;
         entry.retryingMessage = null;
       }
@@ -248,7 +220,7 @@ export function useSideChat({
   }, [directory, parentId, settings, tabs]);
 
   const send = useCallback(async (
-    text: string, mentions: FileMention[] = [], skills: ExtensionMention[] = [], images: ImageAttachment[] = [],
+    text: string, mentions: FileMention[] = [], skills: ExtensionMention[] = [], images: ImageAttachment[] = [], plan = false,
   ) => {
     const entry = tabs.active(parentId);
     let threadId = entry?.state.thread?.id;
@@ -264,7 +236,7 @@ export function useSideChat({
     }
     // A draft has no history to move. Replace only its empty, read-only thread
     // when the chosen provider changed before the first submission.
-    if (!entry.historyModel && model.route?.provider && model.route.provider !== entry.state.thread?.modelProvider) {
+    if (needsSideRebind(entry, model)) {
       if (!await openChat("rebind") || !entry.state.thread) return false;
       threadId = entry.state.thread.id;
     }
@@ -281,7 +253,7 @@ export function useSideChat({
       const response = await client.startTurn({
         threadId, input, clientUserMessageId: clientId, ...turnModelParams(model),
         ...workspaceParams(entry.state.thread?.cwd, getProjectFolders, "existing"),
-      }, turnCollaboration(model, "default", !!previousEffort));
+      }, turnCollaboration(model, plan ? "plan" : "default", !!previousEffort, entry.lastPlan));
       if (!isRetained(entry)) {
         await releaseSideThread(client, threadId, response.turn.id);
         return false;
@@ -292,6 +264,7 @@ export function useSideChat({
         entry.running = true;
       }
       entry.historyModel = model;
+      entry.lastPlan = plan;
       apply(entry, { type: "turnSubmitted", turn: response.turn, clientId, userInput: input, submittedAt });
       return true;
     } catch (error) {
@@ -305,25 +278,77 @@ export function useSideChat({
     }
   }, [apply, ensureConnected, getProjectFolders, isRetained, markThreadRunning, openChat, parentId, settings, directory, tabs]);
 
-  const setDraft = useCallback((draft: string) => {
-    const entry = tabs.active(parentId);
-    if (!entry) return;
-    entry.draft = draft;
-    entry.draftVersion += 1;
+  const entry = tabs.active(parentId);
+  const draft = entry?.draft ?? emptySideDraft;
+  function updateDraft(change: Partial<SideDraft> | ((previous: SideDraft) => Partial<SideDraft>), tab = entry) {
+    if (!tab || !isRetained(tab)) return;
+    tab.draft = { ...tab.draft, ...(typeof change === "function" ? change(tab.draft) : change) };
     refresh();
-  }, [parentId, tabs]);
+  }
 
-  const sendDraft = useCallback(async () => {
-    const entry = tabs.active(parentId);
-    if (!entry) return false;
-    const version = entry.draftVersion;
-    const sent = await send(entry.draft);
-    if (sent && isRetained(entry) && version === entry.draftVersion) {
-      entry.draft = "";
+  async function sendDraft() {
+    if (!entry || tabs.active(parentId) !== entry) return false;
+    const current = entry.draft;
+    const sent = await send(current.text, current.mentions, current.skills, current.images, current.plan);
+    if (sent && isRetained(entry) && current === entry.draft) {
+      entry.draft = current.plan ? { ...emptySideDraft, plan: true } : emptySideDraft;
       refresh();
     }
     return sent;
-  }, [isRetained, parentId, send, tabs]);
+  }
+
+  async function runThreadCommand(target?: ReviewTarget) {
+    if (!entry?.state.thread || !entry.client || entry.running || entry.submitting || tabs.active(parentId) !== entry) return false;
+    const { model } = sideSelection(entry, settings, directory);
+    if (!model) {
+      entry.error = "请重新选择可用模型。";
+      refresh();
+      return false;
+    }
+    if (needsSideRebind(entry, model) && !await openChat("rebind")) return false;
+    const threadId = entry.state.thread.id;
+    entry.submitting = true;
+    entry.error = "";
+    const previous = entry.completedTurnId;
+    setOpenError(null);
+    refresh();
+    try {
+      if (target) validateReviewTarget(target);
+      // Both commands accept a thread ID only. Bind the side tab's model before either can bill a request.
+      await entry.client.updateThreadSettings({
+        threadId, ...turnModelParams(model), serviceTier: model.serviceTier === "default" ? null : model.serviceTier,
+        collaborationMode: turnCollaboration(model, "default", true, entry.lastPlan),
+      });
+      if (!isRetained(entry)) return false;
+      entry.lastPlan = false;
+      if (target) {
+        const { turn } = await entry.client.startReview({ threadId, target });
+        entry.historyModel = model;
+        if (!isRetained(entry)) {
+          await releaseSideThread(entry.client, threadId, turn.id);
+          return false;
+        }
+        if (entry.completedTurnId !== turn.id && turn.status === "inProgress") {
+          entry.running = true;
+          markThreadRunning(threadId, turn.id, "review");
+          apply(entry, { type: "turnStarted", turn, startedAt: Date.now() / 1000 });
+        }
+      } else {
+        await entry.client.compactThread({ threadId });
+        entry.historyModel = model;
+        if (isRetained(entry) && !entry.running && previous === entry.completedTurnId) {
+          entry.running = true;
+          markThreadRunning(threadId, null, "compact");
+        }
+      }
+      return true;
+    } catch (error) {
+      if (isRetained(entry)) entry.error = errorMessage(error);
+      return false;
+    } finally {
+      if (isRetained(entry)) { entry.submitting = false; refresh(); }
+    }
+  }
 
   const answerQuestions = useCallback(async (text: string) => {
     const entry = tabs.active(parentId);
@@ -406,8 +431,8 @@ export function useSideChat({
     onTurnStarted, onTurnCompleted, onError,
   }), [apply, onError, onTurnCompleted, onTurnStarted, tabs]);
 
-  const entry = tabs.active(parentId);
   const state = entry?.state ?? initialAgentSessionState;
+  const catalog = useSideChatCatalog(ensureConnected, state.thread?.cwd ?? null, getProjectFolders);
   const { model, protocol, canFollowMain } = sideSelection(entry, settings, directory);
   const modelSettings = model ?? defaultConversation();
   const destination = modelSettings.route;
@@ -423,9 +448,12 @@ export function useSideChat({
     retryingMessage: entry?.retryingMessage ?? null,
     running: entry?.running ?? false, submitting: entry?.submitting ?? false,
     anySubmitting: [...tabs.all].some((item) => item.submitting),
-    hasContent: () => [...tabs.all].some(tab => tab.state.turns.length > 0 || tab.draft.trim() !== ""),
+    hasContent: () => [...tabs.all].some(tab => tab.state.turns.length > 0 || tab.draft.text.trim() !== ""
+      || tab.draft.mentions.length > 0 || tab.draft.skills.length > 0 || tab.draft.images.length > 0),
     error: openError?.parentId === parentId ? openError.message : entry?.error ?? "",
-    draft: entry?.draft ?? "", setDraft, sendDraft,
+    draft: draft.text, setDraft: (text: string) => updateDraft({ text }, tabs.active(parentId)), sendDraft,
+    mentions: draft.mentions, skills: draft.skills, images: draft.images, plan: draft.plan, updateDraft,
+    catalog, codexHome, skillsRevision, mcpRevision, runThreadCommand,
     tokenUsage: state.tokenUsage,
     plansByTurnId: state.plansByTurnId, activeItemTurnIds: state.activeItemTurnIds,
     mcpProgressByItemId: state.mcpProgressByItemId, processEventsByTurnId: state.processEventsByTurnId,

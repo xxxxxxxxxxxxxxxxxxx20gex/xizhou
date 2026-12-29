@@ -284,3 +284,70 @@ describe("useSideChat", () => {
     expect(client.startThread).toHaveBeenCalledTimes(1);
   });
 });
+
+it("keeps references on failure and returns to normal mode only after leaving plan mode", async () => {
+  const { result, client } = setup();
+  const start = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ turn: fakeTurn("completed") });
+  client.startTurn = start;
+  await act(async () => { await result.current.openChat(); });
+  act(() => result.current.updateDraft({ mentions: [{ name: "readme", path: "C:/work/readme" }],
+    images: [{ name: "chart.png", path: "C:/work/chart.png" }],
+    skills: [{ name: "sample", path: "C:/skills/sample/SKILL.md", offset: 0 }], plan: true }));
+  expect(result.current.hasContent()).toBe(true);
+  await act(async () => { expect(await result.current.sendDraft()).toBe(false); });
+  expect(result.current.mentions).toHaveLength(1);
+  expect(result.current.skills).toHaveLength(1);
+  expect(result.current.images).toHaveLength(1);
+  expect(result.current.plan).toBe(true);
+  await act(async () => { expect(await result.current.sendDraft()).toBe(true); });
+  expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ threadId: "side-thread",
+    input: [expect.objectContaining({ text: expect.stringContaining("C:/work/readme") }),
+      { type: "skill", name: "sample", path: "C:/skills/sample/SKILL.md" },
+      { type: "localImage", path: "C:/work/chart.png" }] }), expect.objectContaining({ mode: "plan" }));
+  expect(result.current.plan).toBe(true);
+  act(() => result.current.updateDraft({ plan: false }));
+  expect(result.current.skills).toEqual([]);
+  expect(result.current.images).toEqual([]);
+  expect(result.current.mentions).toEqual([]);
+  await act(async () => { expect(await result.current.send("next")).toBe(true); });
+  expect(start).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ mode: "default" }));
+});
+
+it("runs review and compaction on the selected side model without reviving finished turns", async () => {
+  const { result, client } = setup();
+  const update = vi.fn().mockResolvedValue({});
+  client.updateThreadSettings = update;
+  client.startReview = vi.fn().mockResolvedValue({ turn: fakeTurn("inProgress") });
+  client.compactThread = vi.fn().mockImplementation(async () => {
+    result.current.subscriptionHandlers.onTurnCompleted({ threadId: "side-thread", turn: { ...fakeTurn("completed"), id: "compact" } });
+    return {};
+  });
+  await act(async () => { await result.current.openChat(); });
+  act(() => { result.current.setModelOverride({ ...settings, modelId: "side-model" }); result.current.setDraft("kept"); });
+  const target = { type: "custom", instructions: "Review this" } as const;
+  await act(async () => { expect(await result.current.runThreadCommand(target)).toBe(true); });
+  expect(update).toHaveBeenCalledWith(expect.objectContaining({ threadId: "side-thread", model: "side-model" }));
+  expect(client.startReview).toHaveBeenCalledWith({ threadId: "side-thread", target });
+  expect(result.current.running).toBe(true);
+  await act(async () => { expect(await result.current.runThreadCommand()).toBe(false); });
+  act(() => result.current.subscriptionHandlers.onTurnCompleted({ threadId: "side-thread", turn: fakeTurn("completed") }));
+  await act(async () => { expect(await result.current.runThreadCommand()).toBe(true); });
+  expect(client.compactThread).toHaveBeenCalledExactlyOnceWith({ threadId: "side-thread" });
+  expect(result.current.running).toBe(false);
+  expect(result.current.draft).toBe("kept");
+});
+
+it("does not start a command when selection failed or the tab closed during settings update", async () => {
+  const { result, client } = setup();
+  let finish!: () => void;
+  client.updateThreadSettings = vi.fn().mockRejectedValueOnce(new Error("model unavailable"))
+    .mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+  client.compactThread = vi.fn();
+  await act(async () => { await result.current.openChat(); });
+  await act(async () => { expect(await result.current.runThreadCommand()).toBe(false); });
+  expect(result.current.error).toBe("model unavailable");
+  let pending!: Promise<boolean>;
+  act(() => { pending = result.current.runThreadCommand(); });
+  await act(async () => { await result.current.close(); finish(); expect(await pending).toBe(false); });
+  expect(client.compactThread).not.toHaveBeenCalled();
+});
