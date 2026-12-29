@@ -16,6 +16,7 @@ import type { ReviewTarget } from "../../generated/app-server/v2/ReviewTarget";
 import { useSideChatCatalog } from "./useSideChatCatalog";
 import { SideChatTabs, sideChatTitle, emptySideDraft, type SideDraft, type SideChatEntry } from "./sideChatTabs";
 import { errorMessage } from "../../shared/errors";
+import { projectPathKey } from "../../shared/projectPath";
 import { buildHostInstructions } from "./hostInstructions";
 import { confirmedPermissions, type SidePermissions } from "./sideChatPermissions";
 import { lastForkableTurn, olderForkPoint, sideSelection, needsSideRebind, sideConversationContext } from "./sideChatContext";
@@ -62,11 +63,15 @@ export function useSideChat({
   const tabsRef = useRef<SideChatTabs | null>(null);
   if (!tabsRef.current) tabsRef.current = new SideChatTabs();
   const tabs = tabsRef.current;
-  const parentId = mainThread?.id ?? null;
+  // A blank conversation may switch folders before Core assigns a thread ID.
+  // Preserve the current group while its directory is being refreshed.
+  const draftParent = useRef("");
+  if (!mainThread && projectCwd) draftParent.current = "draft:" + projectPathKey(projectCwd);
+  const parentId = mainThread?.id ?? draftParent.current;
   const visibleParentId = useRef(parentId);
   visibleParentId.current = parentId;
   const [, refresh] = useReducer((value: number) => value + 1, 0);
-  const [openError, setOpenError] = useState<{ parentId: string | null; message: string } | null>(null);
+  const [openError, setOpenError] = useState<{ parentId: string; message: string } | null>(null);
 
   // Entry identity fences off replies from closed/reset chats, while switches
   // keep the same entry alive for background events and pending RPCs.
@@ -93,7 +98,7 @@ export function useSideChat({
     for (const entry of previous) void release(entry);
   }, [release, tabs]);
 
-  const closeForParent = useCallback(async (id: string | null) => {
+  const closeForParent = useCallback(async (id: string) => {
     const siblings = tabs.forParent(id);
     for (const tab of siblings) tabs.remove(tab);
     setOpenError(error => error?.parentId === id ? null : error);
@@ -115,18 +120,21 @@ export function useSideChat({
     setOpenError(error => error?.parentId === parentId ? null : error);
     refresh();
   }, [parentId, tabs]);
-  const discardDraft = useCallback(() => { void closeForParent(null); }, [closeForParent]);
+  const discardDraft = useCallback(() => {
+    const id = draftParent.current;
+    draftParent.current = "";
+    if (tabs.active(id)) void closeForParent(id);
+  }, [closeForParent, tabs]);
   const adoptDraft = useCallback((id: string) => {
-    tabs.adoptDraft(id);
+    tabs.adoptDraft(parentId, id);
     setOpenError(null);
     refresh();
-  }, [tabs]);
+  }, [parentId, tabs]);
 
-  // Opening existing history abandons the unnamed draft; creation explicitly
-  // adopts it before publishing the new main thread to React.
+  // A newly created main thread adopts its draft before this effect runs.
   useEffect(() => {
-    if (parentId !== null && tabs.active(null)) discardDraft();
-  }, [discardDraft, parentId, tabs]);
+    if (mainThread?.id) discardDraft();
+  }, [discardDraft, mainThread?.id]);
 
   const latestCompleted = useMemo(() => mainThread && lastForkableTurn(mainTurns), [mainThread, mainTurns]);
   const parentModel = mainModelId ?? mainThread?.model ?? "";

@@ -20,11 +20,11 @@ function setup() {
   const clientRef = { current: client as unknown as AppServerClient };
   const ensureConnected = vi.fn(async () => clientRef.current);
   const markThreadStopped = vi.fn();
-  const initialProps: { parentId: string | null; mainModel?: string } = { parentId: "main-a" };
-  const hook = renderHook(({ parentId, mainModel }) => useSideChat({
+  const initialProps: { parentId: string | null; mainModel?: string; folder?: string } = { parentId: "main-a" };
+  const hook = renderHook(({ parentId, mainModel, folder }) => useSideChat({
     getPermissions,
     clientRef, ensureConnected, mainThread: parentId === null ? null : { ...fakeThread(), id: parentId }, mainTurns: [],
-    projectCwd: "C:\\selected", settings: mainModel ? { ...settings, modelId: mainModel } : settings, markThreadRunning: vi.fn(), markThreadStopped,
+    projectCwd: folder ?? "C:\\selected", settings: mainModel ? { ...settings, modelId: mainModel } : settings, markThreadRunning: vi.fn(), markThreadStopped,
   }), { initialProps });
   return { ...hook, client, ensureConnected, markThreadStopped };
 }
@@ -348,6 +348,30 @@ it("bounds retained chats without silently evicting messages and frees capacity 
   rerender({ parentId: "overflow" });
   await act(async () => { expect(await result.current.openChat()).toBe(true); });
   expect(result.current.error).toBe("");
+});
+
+it("isolates pending project tabs before the main thread exists, then adopts only that folder", async () => {
+  const { result, rerender, client } = setup();
+  rerender({ parentId: null, folder: "D:/A" });
+  await act(async () => { await result.current.openChat(); });
+  act(() => result.current.setDraft("edit A"));
+  rerender({ parentId: null, folder: "D:/B" });
+  expect(result.current.thread).toBeNull();
+  expect(result.current.tabs).toHaveLength(0);
+  await act(async () => { expect(await result.current.sendDraft()).toBe(false); });
+  await act(async () => { await result.current.openChat(); });
+  expect(client.startThread).toHaveBeenLastCalledWith(expect.objectContaining({ cwd: "D:/B" }));
+  act(() => result.current.setDraft("edit B"));
+  rerender({ parentId: null, folder: "d:\\a\\" });
+  expect(result.current.draft).toBe("edit A");
+  act(() => result.current.adoptDraft("created-a"));
+  rerender({ parentId: "created-a" });
+  expect(result.current.tabs).toHaveLength(1);
+  await act(async () => { expect(await result.current.sendDraft()).toBe(true); });
+  expect(client.startTurn).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ threadId: "side-1" }), undefined);
+  rerender({ parentId: null, folder: "D:/B" });
+  expect(result.current.thread?.id).toBe("side-2");
+  expect(result.current.draft).toBe("edit B");
 });
 
 it("adopts an unnamed side chat on first main creation without reusing it in another draft", async () => {

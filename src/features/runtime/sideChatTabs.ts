@@ -15,7 +15,7 @@ export const emptySideDraft: SideDraft = { text: "", mentions: [], skills: [], i
 
 export interface SideChatEntry {
   id: number;
-  parentId: string | null;
+  parentId: string;
   state: AgentSessionState;
   client: AppServerClient | null;
   submitting: boolean;
@@ -39,10 +39,10 @@ export function sideChatTitle(entry: SideChatEntry) {
 // All parents share one bounded collection, including in-flight creations.
 export class SideChatTabs {
   private nextId = 1;
-  private selected = new Map<string | null, SideChatEntry>();
+  private selected = new Map<string, SideChatEntry>();
   readonly all = new Set<SideChatEntry>();
 
-  active(parentId: string | null) {
+  active(parentId: string) {
     return this.selected.get(parentId);
   }
 
@@ -57,11 +57,11 @@ export class SideChatTabs {
     }
   }
 
-  forParent(parentId: string | null) {
+  forParent(parentId: string) {
     return [...this.all].filter(entry => entry.parentId === parentId);
   }
 
-  create(parentId: string | null) {
+  create(parentId: string) {
     const entry: SideChatEntry = {
       id: this.nextId++, parentId, state: initialAgentSessionState, client: null,
       submitting: true, running: false, error: "", draft: emptySideDraft,
@@ -72,11 +72,11 @@ export class SideChatTabs {
     return entry;
   }
 
-  get(parentId: string | null, id: number) {
+  get(parentId: string, id: number) {
     return this.forParent(parentId).find(item => item.id === id);
   }
 
-  select(parentId: string | null, id: number) {
+  select(parentId: string, id: number) {
     const tab = this.get(parentId, id);
     if (tab) this.selected.set(parentId, tab);
   }
@@ -92,11 +92,11 @@ export class SideChatTabs {
     return true;
   }
 
-  adoptDraft(parentId: string) {
-    const selected = this.active(null);
+  adoptDraft(draftId: string, parentId: string) {
+    const selected = this.active(draftId);
     if (!selected) return;
-    for (const tab of this.forParent(null)) tab.parentId = parentId;
-    this.selected.delete(null);
+    for (const tab of this.forParent(draftId)) tab.parentId = parentId;
+    this.selected.delete(draftId);
     this.selected.set(parentId, selected);
   }
 }
