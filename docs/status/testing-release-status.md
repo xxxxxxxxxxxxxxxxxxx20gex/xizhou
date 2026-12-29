@@ -1,7 +1,7 @@
 # 测试与发布状态
 
 - 模块职责：维护质量门禁、Runtime 兼容验证、Windows 发布证据及未覆盖边界；模块行为由对应状态文档维护，历史由 Git 保留。
-- 当前状态：[最近发布](#最近发布)仅记录已上传资产。v0.7.0 已在 GitHub 和下载站发布。自动下载默认关闭，安装需要用户确认。
+- 当前状态：[最近发布](#最近发布)仅记录已上传资产。v0.8.0 已在 GitHub 和下载站发布。自动下载默认关闭，安装需要用户确认。
 - 最近变更：[Windows 发布流程](../windows-release.md)在 GitHub 发布并核对摘要后直接同步下载站。客户端构建与质量检查仍在本机执行。
 - 当前接口：[`pnpm test:quality`](../../tests/scripts/README.md#日常检查)使用已暂存的 Core。Rust 检查在独立缓存中执行。浏览器和原生界面专项单独按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择。
 - 已知问题：缺少客户端 CI、Windows Authenticode 和超长活动虚拟化。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。
@@ -15,11 +15,11 @@
 | 专项 | 最近验证与边界 |
 | --- | --- |
 | 并发稳定性 | 2026-12-24，Windows 上 4 个 Vitest 工作进程曾在 MCP 同名服务的资源选择用例超时。单独复测、2 个工作进程及后续 4 个工作进程的完整门禁均通过。原因未确认，复现见[并发检查](../../tests/scripts/README.md#日常检查)。 |
-| 提交与协议 | 2026-12-26，`pnpm test:commit` 通过。2026-12-28，`pnpm test:protocol-surface` 通过。分别检查[本地提交格式](../../AGENTS.md#提交与复查)与源码调用面，真实内核另做探针。 |
+| 提交与协议 | 2026-12-29，`pnpm test:commit` 与 `pnpm test:protocol-surface` 通过。分别检查[本地提交格式](../../AGENTS.md#提交与复查)与源码调用面，真实内核另做探针。 |
 | Debug | 2026-12-29，`pnpm desktop:build` 原位更新 `src-tauri/target/debug/xizhou.exe`，核对 Core 0.177.4、配套程序哈希与[内置技能和插件资源](../verification/extensions.md#随包技能)。2026-12-23，`runtime:probe-tools` 隔离 PATH 核对随包 rg。实窗覆盖见[项目文件](../verification/conversation.md#侧聊与预览)、[历史与阅读](../verification/conversation.md#历史与阅读)、[窗口与设置](../verification/desktop.md#窗口与设置)、[渠道和参数](../verification/model-routing.md#渠道和参数)。 |
-| 安装器与更新 | 2026-12-24，[Windows 专项](../../tests/scripts/README.md#windows-与发布专项)覆盖快捷方式迁移、输出目录、命名、签名配对及清理、默认和镜像下载地址、无效地址拒绝、中文摘要。2026-12-26，`pnpm test:release` 覆盖 GitHub 主下载、官网备用链接和分发失败后单独重试。偏好设置测试核对 GitHub 更新地址和网络失败提示。 |
-| 资源与发布流程 | 2026-12-26，`pnpm test:release` 18 项通过，覆盖资源与提交比对、模拟密钥拦截、环境恢复、模拟签名、上传中断、补传和冲突。实际产物见[最近发布](#最近发布)。 |
-| 下载页 | 2026-12-26，Edge 四档桌面和三档手机尺寸、双主题核对主备与飞书入口，另验切章、键盘焦点、播放和视频失败回退。未登录可读飞书安装说明，下载附件的 SHA-256 与 GitHub 正式版一致。[分发脚本测试](../../tests/scripts/check-release-site.sh)覆盖重复发布、传输中断、摘要不符、保留旧下载和回退页面。 |
+| 安装器与更新 | 2026-12-29，[Windows 专项](../../tests/scripts/README.md#windows-与发布专项)覆盖快捷方式迁移、输出目录、命名、签名配对及清理、默认和镜像下载地址、无效地址拒绝、中文摘要。2026-12-29，`pnpm test:release` 覆盖 GitHub 主下载、官网备用链接和分发失败后单独重试。偏好设置测试核对 GitHub 更新地址和网络失败提示。 |
+| 资源与发布流程 | 2026-12-29，`pnpm test:release` 18 项通过，覆盖资源与提交比对、模拟密钥拦截、环境恢复、模拟签名、上传中断、补传和冲突。实际产物见[最近发布](#最近发布)。 |
+| 下载页 | 2026-12-29，Chrome 在四档桌面、三档手机尺寸和双主题核对本版页面的版本、主备链接与飞书入口布局。`pnpm test:release` 验证演示资源和切换、播放中断与失败回退。[分发脚本测试](../../tests/scripts/check-release-site.sh)覆盖重复发布、传输中断、摘要不符、保留旧下载和回退页面。 |
 
 ## 专项覆盖与边界
 
@@ -74,11 +74,12 @@ Windows 上的[隔离探针](../../tests/scripts/plugin-probe/runtime.mjs)核对
 
 [发布 Windows 安装包](../windows-release.md) · [操作与排障](../windows-release.md#排查和续发)
 
-[栖舟 v0.7.0](../releases/v0.7.0.md) · 2026-12-26 · Core 0.177.4。发布分支 `release/v0.7.0` 和标签 `v0.7.0` 均指向 `b5cd1a9d`。[GitHub Release](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/tag/v0.7.0) 已设为 Latest，[Windows 下载站](https://xizhou.doublell.online/)已同步。
+[栖舟 v0.8.0](../releases/v0.8.0.md) · 2026-12-29 · Core 0.177.4。发布分支 `release/v0.8.0` 和标签 `v0.8.0` 均指向 `11221e31`。[GitHub Release](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/tag/v0.8.0) 已设为 Latest，[Windows 下载站](https://xizhou.doublell.online/)已同步。
 
-- **客户端**　[完整门禁](PROJECT_STATUS.md#完整验证基线)、109 处协议调用与订阅、生成类型检查通过。`pnpm release:publish --check` 和 `pnpm release:publish` 成功。`pnpm release:verify` 核对更新签名、清单和内核哈希。正式构建目录的 `runtime:probe-tools` 在隔离 PATH 下通过。
-- **安装器**　`xizhou_0.7.0_x64-setup.exe` 共 128,272,928 字节，SHA-256 为 `e526bdc5173bd8f756855b1586c153f6a9fd5fc88d375ea7d913a66e5f3a8456`。打包输入与构建产物检查通过。只读解包核对 1 个主程序、6 个配套程序、46 份资源及内嵌的 72 个 GIF。未发现旧版程序，主程序和安装器头未检出本机用户或仓库绝对路径。
-- **客户端更新**　GitHub 三件资产的 SHA-256 与本地一致。v0.6.0、v0.5.0、v0.4.0 的更新入口均返回本版 `latest.json`，签名文件回读一致。本机单次整包下载超时，改用 Range 分段回读，全部字节与本地签名安装器一致。旧入口依赖仓库改名重定向，勿复用旧仓库名。
-- **下载站**　`pnpm release:site --check` 通过，线上首页与本地生成结果一致，两个主按钮指向 GitHub，备用链接指向本站同版安装器。分发任务完成公网断点续传和整包摘要验证。本机直连官网备用包 150 秒超时，未完成本机整包复验。
+- **客户端**　[完整门禁](PROJECT_STATUS.md#完整验证基线)、110 处协议调用与订阅、生成类型兼容性和项目来源探针通过。`pnpm release:publish --check` 和 `pnpm release:publish` 成功。`pnpm release:verify` 核对更新签名、清单和内核哈希。正式构建目录的 `runtime:probe-tools` 在隔离 PATH 下通过。
+- **安装器**　`xizhou_0.8.0_x64-setup.exe` 共 128,621,857 字节，SHA-256 为 `3f6efd4a91638b1de0273e6393c2199905124d107bf488af336f0e0c2d2e1998`。打包输入和产物检查通过。只读解包比对 6 个配套程序及 46 份资源。主程序与构建产物仅差 Tauri 写入的 NSIS 类型标记。主程序和安装器头未检出本机用户或仓库绝对路径。
+- **客户端更新**　GitHub 三件资产的 SHA-256 与本地一致。v0.4.0 至 v0.7.0 的更新公钥一致，新旧入口都返回本版 `latest.json`。公开签名文件与本地一致，从 GitHub 分段下载的安装器逐字节比对通过。旧入口依赖仓库改名重定向，勿复用旧仓库名。
+- **下载站**　`pnpm release:site --check` 通过。线上首页与本地生成结果一致，两个主按钮指向 GitHub，备用链接指向官网同版安装器。分发任务通过公网断点续传及整包摘要验证。本机核对了备用包首尾各 64 KiB。
+- **飞书附件**　发布后匿名打开官网的「飞书下载」，页面仍列出 v0.7.0。该附件独立维护，未随下载站任务更新。
 
 未在干净 Windows 环境实测安装、卸载或客户端覆盖升级。Tauri Updater 验签通过，安装器未使用 Windows Authenticode。
