@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, createPublicKey, verify } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -49,19 +49,29 @@ export async function verifyInstaller(folder, version, publicKeyBase64) {
   return { version, installer, sha256: (await fileDigest(file)).toString("hex") };
 }
 
-// Page-only artwork travels with index.html so an existing version directory stays immutable.
-export const pageArtwork = {
-  harbor: "site/harbor.webp",
-  workshop: "docs/assets/workshop.webp",
-};
+// This allowlist also bounds what the production receiver fetches from the public checkout.
+export const demoFiles = [
+  "base.css", "race.css", "scenes.css", "demo.css", "records.js", "race.js", "motion.js", "demo.js",
+  "figtree.woff2", "han.woff2", "hand.woff2", "fonts.txt",
+  "paint.webp", "pencil.webp", "blueprint.webp", "dusk.webp", "bay.webp", "blue.webp", "red.webp",
+  "sail-paint.webp", "sail-pencil.webp", "project.webp", "side.webp", "channels.webp", "sketch.webp", "workshop.webp",
+  "replay.html", "tracks.csv", "report.xlsx", "orange.jpg", "teal.jpg", "indigo.jpg", "puffin.zip",
+];
 
-export function renderPage(template, { repo, tag, installer, sha256, bytes }, readArtwork) {
+// A page-only update can share a release tag, but never overwrite the rollback page's scripts or artwork.
+export function demoDirectory(folder) {
+  const digest = createHash("sha256");
+  for (const name of demoFiles) {
+    const bytes = readFileSync(join(folder, name));
+    digest.update(name + ":" + bytes.length + ":").update(bytes);
+  }
+  return "demo-" + digest.digest("hex").slice(0, 20);
+}
+
+export function renderPage(template, { repo, tag, installer, sha256, bytes, bundle }) {
   const download = repo + "/releases/download/" + tag + "/" + installer;
-  const fields = { repo, tag, installer, download, sha256, size: (bytes / 1048576).toFixed(1) };
+  const fields = { repo, tag, installer, download, sha256, bundle, size: (bytes / 1048576).toFixed(1) };
   return template.replace(/{{(\w+)}}/g, (_, key) => {
-    if (Object.hasOwn(pageArtwork, key)) {
-      return "data:image/webp;base64," + readArtwork(pageArtwork[key]).toString("base64");
-    }
     assert(Object.hasOwn(fields, key), "Unknown site field: " + key);
     return fields[key];
   });

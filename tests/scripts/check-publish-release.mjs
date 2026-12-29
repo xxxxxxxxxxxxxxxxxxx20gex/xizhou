@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { Window } from "happy-dom";
 import { checkRefs, matchAssets, newer } from "../../scripts/publish-release.mjs";
-import { releaseRepository, renderPage } from "../../site/release.mjs";
+import { demoDirectory, demoFiles, releaseRepository, renderPage } from "../../site/release.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const head = "a".repeat(40);
@@ -17,16 +17,26 @@ const tag = "v1.0.0";
 const main = head + "\trefs/heads/main";
 const pushed = main + "\n" + head + "\trefs/heads/release/" + tag + "\n" + head + "\trefs/tags/" + tag;
 
-test("The download page embeds its artwork but keeps downloads and demo media versioned", () => {
+test("The download page references a complete demo bundle and immutable release downloads", () => {
   const template = readFileSync(join(root, "site/index.html"), "utf8");
   const repo = "https://github.com/example/xizhou";
   const installer = "xizhou_1.0.0_x64-setup.exe";
   const sha256 = "b".repeat(64);
-  const html = renderPage(template, { repo, tag, installer, bytes: 123456, sha256 }, path => {
-    const bytes = readFileSync(join(root, path));
-    assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
-    return bytes;
-  });
+  const source = join(root, "site/voyage");
+  const bundle = demoDirectory(source);
+  assert.match(bundle, /^demo-[a-f0-9]{20}$/);
+  const html = renderPage(template, { repo, tag, installer, bytes: 123456, sha256, bundle });
+  const files = Array.from(html.matchAll(/(?:href|src)="\.\/demo-[a-f0-9]+\/([^"]+)"/g), match => match[1]);
+  for (const name of demoFiles) {
+    const bytes = readFileSync(join(source, name));
+    if (name.endsWith(".webp")) assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+    if (name.endsWith(".css")) {
+      for (const match of bytes.toString().matchAll(/url\(["']?([\w.-]+)["']?\)/g)) files.push(match[1]);
+    }
+  }
+  assert.deepEqual(new Set(files), new Set(demoFiles));
+  assert.equal(html.match(/data-output=/g).length, 7);
+  assert.equal(html.match(/role="tab"/g).length, 5);
   assert(!html.includes("{{"));
   assert(html.includes('href="./' + tag + "/" + installer + '" download'));
   assert.match(html, /href="https:\/\/www\.feishu\.cn\/docx\/[A-Za-z0-9]+"[^>]*>飞书下载/);
@@ -50,26 +60,45 @@ test("The tour ignores interrupted playback but offers a fallback for an unavail
   const window = new Window();
   t.after(() => window.close());
   const { document } = window;
-  document.write(readFileSync(join(root, "site/index.html"), "utf8"));
-  runInNewContext(document.querySelector("script").textContent, {
-    document, innerHeight: 900, scrollY: 0, addEventListener: window.addEventListener.bind(window),
+  const template = readFileSync(join(root, "site/index.html"), "utf8");
+  document.write(template.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<link [^>]*>/g, ""));
+  const scripts = [...template.matchAll(/<script src="\.\/{{bundle}}\/([\w.-]+)"/g)];
+  runInNewContext(scripts.map(([, name]) => readFileSync(join(root, "site/voyage", name), "utf8")).join("\n"), {
+    document, matchMedia: window.matchMedia.bind(window), IntersectionObserver: window.IntersectionObserver,
+    addEventListener: window.addEventListener.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window), setTimeout: window.setTimeout.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window), performance,
+    Option: function (text) {
+      const option = document.createElement("option");
+      option.textContent = text;
+      return option;
+    },
   });
-  const video = document.querySelector(".stage video");
-  const fallback = document.querySelector(".stage a");
-  const replay = document.querySelector(".chapters button:last-child");
+  const video = document.querySelector("#media video");
+  const fallback = document.querySelector("#media a");
+  const replay = document.querySelector("[data-movie]");
+  const close = document.querySelector("dialog button");
   const pending = Promise.withResolvers();
   video.play = () => pending.promise;
-  document.querySelector("[data-video]").click();
+  replay.click();
+  close.click();
   video.play = async () => {};
   replay.click();
   pending.reject(new DOMException("interrupted", "AbortError"));
   await Promise.resolve();
   assert(!video.hidden && fallback.hidden);
-
+  close.click();
   video.play = async () => { throw new DOMException("missing", "NotSupportedError"); };
   replay.click();
   await Promise.resolve();
   assert(video.hidden && !fallback.hidden);
+  assert.equal(fallback.getAttribute("href"), video.getAttribute("src"));
+  close.click();
+  document.querySelector("#tab-4").click();
+  assert.equal(document.querySelector("#deliver").download, "海鹦动作.zip");
+  document.querySelector("#tab-3").click();
+  document.querySelector(".choices button:last-child").click();
+  assert.match(document.querySelector("#deliver").href, /indigo\.jpg$/);
 });
 
 test("Publishing cannot move an existing tag or branch, resume requires both exact refs", () => {

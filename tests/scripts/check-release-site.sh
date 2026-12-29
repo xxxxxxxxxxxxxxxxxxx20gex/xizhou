@@ -38,4 +38,23 @@ checks=$(cd source && sha256sum index.html v2/installer)
 if publish v2 >error 2>&1; then exit 1; fi
 [[ $(cat host/public/index.html) == v2 && $(cat host/public/v2/installer) == 'new release' ]]
 [[ $(cat host/previous.html) == v1 && -z $(find host -maxdepth 1 -name 'incoming.*' -print -quit) ]]
-echo 'PASS: publish, repeat, partial upload, mismatch, retained downloads and rollback page'
+# A new homepage may use new demo files while keeping the same verified installer.
+printf 'new release' > source/v2/installer
+for id in 11111111111111111111 22222222222222222222; do
+  dir="demo-$id"
+  mkdir "source/$dir"
+  printf '%s' "$id" > "source/$dir/demo.js"
+  printf '%s' "$dir" > source/index.html
+  checks=$(cd source && sha256sum index.html v2/installer "$dir/demo.js")
+  (cd source && tar -cf - index.html v2/installer "$dir/demo.js") |
+    bash "$project/site/publish.sh" "$scratch/host" v2 "$checks"
+done
+[[ $(cat host/previous.html) == demo-11111111111111111111 ]]
+[[ -f host/public/$(cat host/previous.html)/demo.js ]]
+printf 'wrong bytes' > "source/$dir/demo.js"
+printf 'do not publish' > source/index.html
+checks=$(cd source && sha256sum index.html v2/installer "$dir/demo.js")
+if (cd source && tar -cf - index.html v2/installer "$dir/demo.js") |
+   bash "$project/site/publish.sh" "$scratch/host" v2 "$checks" >error 2>&1; then exit 1; fi
+[[ $(cat host/public/index.html) == "$dir" && $(cat host/public/"$dir"/demo.js) == "$id" ]]
+echo 'PASS: publish, repeat, partial upload, mismatch, retained downloads, demo files and rollback page'

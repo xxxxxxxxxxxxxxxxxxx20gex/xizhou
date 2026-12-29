@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { fileDigest, releaseRepository, renderPage } from "../site/release.mjs";
+import { demoDirectory, demoFiles, fileDigest, releaseRepository, renderPage } from "../site/release.mjs";
 import { once } from "node:events";
 import { copyFileSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -46,7 +46,11 @@ if (values.check || values.publish) {
 
 const bytes = statSync(file).size;
 const template = readFileSync(join(root, "site/index.html"), "utf8").replaceAll("\r\n", "\n");
-const html = renderPage(template, { repo, tag, installer, sha256, bytes }, path => readFileSync(join(root, path)));
+const source = join(root, "site/voyage");
+const bundle = demoDirectory(source);
+const html = renderPage(template, { repo, tag, installer, sha256, bytes, bundle });
+mkdirSync(join(output, bundle), { recursive: true });
+for (const name of demoFiles) copyFileSync(join(source, name), join(output, bundle, name));
 const assets = new Map([
   [installer, file],
   ["icon.svg", join(root, "assets/branding/xizhou-app-icon.svg")],
@@ -63,7 +67,8 @@ console.log(join(output, "index.html"), tag, bytes + " bytes");
 
 if (values.publish) {
   // Only send the files generated above. Never serve the build tree or older working files.
-  const files = ["index.html", ...Array.from(assets.keys(), name => tag + "/" + name)];
+  const files = ["index.html", ...Array.from(assets.keys(), name => tag + "/" + name),
+    ...demoFiles.map(name => bundle + "/" + name)];
   const checks = [];
   for (const name of files) {
     const hash = name === tag + "/" + installer ? sha256 : await digest(join(output, name));

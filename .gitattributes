@@ -1,3 +1,8 @@
 .githooks/commit-msg text eol=lf
 site/publish.sh text eol=lf
 tests/scripts/check-release-site.sh text eol=lf
+site/index.html text eol=lf
+site/release.mjs text eol=lf
+site/voyage/* text=auto eol=lf
+site/voyage/replay.html binary
+site/voyage/tracks.csv -text whitespace=cr-at-eol

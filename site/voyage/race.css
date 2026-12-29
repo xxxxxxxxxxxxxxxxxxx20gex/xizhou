@@ -1,0 +1,101 @@
+.race-window {
+  overflow: hidden;
+  position: absolute;
+  inset: 0;
+  background: #d2e0e4 url(bay.webp) center/100% 100%;
+  color: #112c44;
+  container-type: inline-size;
+}
+.skipper {
+  position: absolute;
+  width: 23%;
+  z-index: 2;
+  transform-origin: 50% 95%;
+  will-change: left, transform;
+}
+.skipper.red {
+  top: 87%;
+}
+.skipper.blue {
+  top: 69.5%;
+  width: 18.5%;
+  z-index: 1;
+}
+.skipper img {
+  display: block;
+  width: 100%;
+  position: relative;
+}
+.skipper i {
+  position: absolute;
+  width: 146%;
+  height: 5%;
+  bottom: 5%;
+  right: 7%;
+  transform: skewX(-60deg) rotate(-1deg);
+  opacity: 0.94;
+  background: repeating-linear-gradient(
+    168deg,
+    #fff4d9 0 0.13cqw,
+    transparent 0.14cqw 0.26cqw,
+    #faf6de 0.28cqw 0.44cqw,
+    transparent 0.5cqw 0.8cqw
+  );
+  clip-path: polygon(0% 50%, 70% 0%, 100% 41%, 76% 96%, 14% 87%);
+}
+.skipper i::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  width: 63%;
+  height: 60%;
+  top: 20%;
+  background: #fffdfa;
+}
+.race-window:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #f5f4e9dd, transparent 36%, transparent 76%, #05264dc9);
+}
+.race-title {
+  position: absolute;
+  inset: 5% 5% auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 3cqw;
+  font-weight: 650;
+}
+.race-title b {
+  font-size: 1.85em;
+  font-weight: 640;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.distance {
+  position: absolute;
+  inset: auto 5% 3.1%;
+  color: white;
+  display: flex;
+  gap: 4cqw;
+  font-size: max(11px, 2.28cqw);
+  font-weight: 580;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.distance span::before,
+.plot-label span:not(:first-child)::before {
+  content: "";
+  display: inline-block;
+  vertical-align: 0.08em;
+  width: 0.65em;
+  height: 0.65em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: #fb592f;
+}
+.distance span:last-child::before {
+  background: #79cffc;
+}

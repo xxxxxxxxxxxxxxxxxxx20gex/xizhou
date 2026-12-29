@@ -12,15 +12,26 @@ stage=$(mktemp -d "$root/incoming.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 tar -xf - -C "$stage"
 (cd "$stage" && sha256sum --check --strict - <<< "$checks")
-chmod 755 "$stage/$tag"
-chmod 644 "$stage/index.html" "$stage/$tag/"*
+chmod 644 "$stage/index.html"
 
-# Do not replace a running installer's bytes or break old download URLs.
-if test -e "public/$tag"; then
-  (cd public && tail -n +2 <<< "$checks" | sha256sum --check --strict -)
-else
-  mv -T "$stage/$tag" "public/$tag"
-fi
+# Check existing directories before publishing either one. Old pages may still use both.
+shopt -s nullglob
+dirs=("$stage/$tag" "$stage"/demo-*)
+for dir in "${dirs[@]}"; do
+  name=${dir##*/}
+  [[ "$name" == "$tag" || "$name" =~ ^demo-[0-9a-f]{20}$ ]] || exit 1
+  if test -e "public/$name"; then
+    (cd public && awk -v prefix="$name/" 'index($2, prefix) == 1 || index($2, "*" prefix) == 1' <<< "$checks" | sha256sum --check --strict -)
+  fi
+done
+for dir in "${dirs[@]}"; do
+  target="public/${dir##*/}"
+  if ! test -e "$target"; then
+    chmod 755 "$dir"
+    chmod 644 "$dir/"*
+    mv -T "$dir" "$target"
+  fi
+done
 if test -f public/index.html && ! cmp -s public/index.html "$stage/index.html"; then
   cp public/index.html "$stage/previous.html"
   mv -f "$stage/previous.html" previous.html
