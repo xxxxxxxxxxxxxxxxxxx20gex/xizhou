@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "2c7a73305235145e3756d3568c3c845ba2deb259"
+      "revision": "1187d343b3a4bdf87f27041fe2f4f9ddd6603eed"
     },
     "locale": "zh-CN",
     "output": "side-chat-composer.html",
@@ -14,23 +14,23 @@
       "id": "panel",
       "type": "frontend",
       "label": "右侧对话",
-      "sublabel": "按主会话保留标签",
-      "detail": "展开侧聊时绑定相应标签及输入框。侧聊采用局部图片批注回调，插件管理沿用工作台入口。",
+      "sublabel": "先按目录，再按主会话分组",
+      "detail": "主对话创建前按工作目录保留标签与草稿。创建后只接收当前目录的侧聊，切换主会话后可返回原组。",
       "sources": [
         {
-          "path": "src/App.tsx",
-          "line": 637,
-          "end_line": 647
+          "path": "src/features/runtime/useSideChat.ts",
+          "line": 63,
+          "end_line": 72
         },
         {
-          "path": "src/features/app/SideChatPanel.tsx",
-          "line": 135,
-          "end_line": 141
+          "path": "src/features/runtime/useSideChat.ts",
+          "line": 123,
+          "end_line": 137
         },
         {
-          "path": "src/features/app/SideChatPanel.tsx",
-          "line": 167,
-          "end_line": 169
+          "path": "src/features/runtime/sideChatTabs.ts",
+          "line": 95,
+          "end_line": 101
         }
       ]
     },
@@ -39,12 +39,12 @@
       "type": "frontend",
       "label": "侧聊输入框",
       "sublabel": "共用引用、命令和附件菜单",
-      "detail": "沿用主会话的文件搜索、技能与插件引用、斜杠命令和附件菜单。临时线程无长期目标，切换标签时收起候选。",
+      "detail": "复用主输入框的选择器和命令清单，点击候选保留前文。计划与审查支持多行指令。侧聊不提供长期目标。",
       "sources": [
         {
           "path": "src/features/app/SideChatComposer.tsx",
-          "line": 45,
-          "end_line": 57
+          "line": 70,
+          "end_line": 79
         },
         {
           "path": "src/features/app/SideChatComposer.tsx",
@@ -54,7 +54,7 @@
         {
           "path": "src/features/commands/slashCommands.ts",
           "line": 38,
-          "end_line": 45
+          "end_line": 56
         }
       ]
     },
@@ -77,8 +77,8 @@
         },
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 443,
-          "end_line": 446
+          "line": 451,
+          "end_line": 454
         }
       ]
     },
@@ -96,8 +96,8 @@
         },
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 287,
-          "end_line": 304
+          "line": 295,
+          "end_line": 312
         }
       ]
     },
@@ -115,8 +115,8 @@
         },
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 246,
-          "end_line": 262
+          "line": 254,
+          "end_line": 270
         },
         {
           "path": "src/features/extensions/pluginPolicy.ts",
@@ -129,18 +129,23 @@
       "id": "commands",
       "type": "frontend",
       "label": "压缩与代码审查",
-      "sublabel": "同步模型、权限和来源",
-      "detail": "仅操作发起命令的临时线程。设置同步失败或标签关闭时，取消后续请求。",
+      "sublabel": "同步权限、来源与插件范围",
+      "detail": "在同一次设置更新中同步模型与执行范围，首次直接审查也排除托管个人包。设置更新失败或标签关闭后不再启动命令。",
       "sources": [
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 306,
-          "end_line": 331
+          "line": 329,
+          "end_line": 342
         },
         {
-          "path": "src/features/runtime/useSideChat.ts",
-          "line": 332,
-          "end_line": 347
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 491,
+          "end_line": 498
+        },
+        {
+          "path": "src/features/extensions/pluginPolicy.ts",
+          "line": 83,
+          "end_line": 92
         }
       ]
     },
@@ -177,18 +182,18 @@
       "sources": [
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 167,
-          "end_line": 190
+          "line": 175,
+          "end_line": 198
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 508,
-          "end_line": 516
+          "line": 517,
+          "end_line": 525
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 528,
-          "end_line": 530
+          "line": 537,
+          "end_line": 539
         }
       ]
     },
@@ -201,8 +206,8 @@
       "sources": [
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 472,
-          "end_line": 477
+          "line": 480,
+          "end_line": 485
         },
         {
           "path": "src/features/interactions/ServerInteractionDialog.tsx",
@@ -223,6 +228,16 @@
       "to": "input",
       "label": "当前标签",
       "citations": [
+        {
+          "path": "src/App.tsx",
+          "line": 637,
+          "end_line": 647
+        },
+        {
+          "path": "src/features/app/SideChatPanel.tsx",
+          "line": 135,
+          "end_line": 141
+        },
         {
           "path": "src/features/app/SideChatPanel.tsx",
           "line": 167,
@@ -266,8 +281,8 @@
         },
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 289,
-          "end_line": 293
+          "line": 297,
+          "end_line": 301
         }
       ],
       "from": "input"
@@ -297,13 +312,13 @@
       "citations": [
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 295,
-          "end_line": 304
+          "line": 303,
+          "end_line": 312
         },
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 246,
-          "end_line": 262
+          "line": 254,
+          "end_line": 270
         }
       ],
       "from": "draft"
@@ -320,8 +335,8 @@
         },
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 254,
-          "end_line": 262
+          "line": 262,
+          "end_line": 270
         }
       ],
       "from": "access"
@@ -333,8 +348,18 @@
       "citations": [
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 323,
-          "end_line": 331
+          "line": 331,
+          "end_line": 339
+        },
+        {
+          "path": "src/features/runtime/appServerClient.ts",
+          "line": 491,
+          "end_line": 498
+        },
+        {
+          "path": "src/features/runtime/extensionClient.ts",
+          "line": 61,
+          "end_line": 80
         }
       ],
       "from": "access"
@@ -346,8 +371,8 @@
       "citations": [
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 508,
-          "end_line": 516
+          "line": 517,
+          "end_line": 525
         },
         {
           "path": "src/features/runtime/extensionClient.ts",
@@ -369,8 +394,8 @@
       "citations": [
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 323,
-          "end_line": 346
+          "line": 331,
+          "end_line": 354
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
@@ -379,8 +404,8 @@
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
-          "line": 528,
-          "end_line": 530
+          "line": 537,
+          "end_line": 539
         }
       ],
       "from": "commands"

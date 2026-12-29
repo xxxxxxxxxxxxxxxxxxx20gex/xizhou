@@ -1133,12 +1133,12 @@ opened. The complete license is preserved in
 `modules/code-analysis/overlay/vendor/THREE-LICENSE.txt` in the packaged Skill.</metadata>
         <title id="archify-diagram-title">栖舟 · 侧聊输入与临时线程</title>
         <desc id="archify-diagram-description">由 Archify 生成的架构图。
-panel · 右侧对话 — 展开侧聊时绑定相应标签及输入框。侧聊采用局部图片批注回调，插件管理沿用工作台入口。
-input · 侧聊输入框 — 沿用主会话的文件搜索、技能与插件引用、斜杠命令和附件菜单。临时线程无长期目标，切换标签时收起候选。
+panel · 右侧对话 — 主对话创建前按工作目录保留标签与草稿。创建后只接收当前目录的侧聊，切换主会话后可返回原组。
+input · 侧聊输入框 — 复用主输入框的选择器和命令清单，点击候选保留前文。计划与审查支持多行指令。侧聊不提供长期目标。
 catalog · 可用目录 — 文件搜索使用独立取消标识。目录排除栖舟托管的个人包、包内技能和服务。MCP 列表只读配置，不触发服务探测。
 draft · 标签草稿 — 每个标签单独保留草稿。提交成功只清除原版本，计划模式保留到主动退出。失败、切换和迟到回执不会清空新草稿。
 send · 消息发送 — 分叉侧聊在父历史后注明其只供参考。按临时线程的选模、项目来源和主会话权限提交，过滤托管的个人包。
-commands · 压缩与代码审查 — 仅操作发起命令的临时线程。设置同步失败或标签关闭时，取消后续请求。
+commands · 压缩与代码审查 — 在同一次设置更新中同步模型与执行范围，首次直接审查也排除托管个人包。设置更新失败或标签关闭后不再启动命令。
 access · 主对话权限 — 主会话未创建时取草稿选择。打开冷历史后按需恢复，使用内核回执。无法确认权限时保留旧标签和草稿。
 core · Codex Core — 最近完成的回合可分叉，空白侧聊独立新建。权限回执不符时释放新线程。已在执行的回合保留原设置。
 approval · 侧聊审批 — 审批弹窗标明发起请求的侧聊。切换到其他主会话后仍可处理。线程关闭时移除该线程的请求。</desc>
@@ -1244,8 +1244,8 @@ approval · 侧聊审批 — 审批弹窗标明发起请求的侧聊。切换到
         </g>
 
         <!-- Components -->
-        <g id="node-panel" data-node-id="panel" data-node-detail="展开侧聊时绑定相应标签及输入框。侧聊采用局部图片批注回调，插件管理沿用工作台入口。" data-node-label="右侧对话" tabindex="0" role="button" aria-label="聚焦右侧对话，按主会话保留标签, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="按主会话保留标签" data-node-context="架构组件" data-node-card="" aria-description="展开侧聊时绑定相应标签及输入框。侧聊采用局部图片批注回调，插件管理沿用工作台入口。">
-          <title>右侧对话 · 按主会话保留标签 · 架构组件</title>
+        <g id="node-panel" data-node-id="panel" data-node-detail="主对话创建前按工作目录保留标签与草稿。创建后只接收当前目录的侧聊，切换主会话后可返回原组。" data-node-label="右侧对话" tabindex="0" role="button" aria-label="聚焦右侧对话，先按目录，再按主会话分组, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="先按目录，再按主会话分组" data-node-context="架构组件" data-node-card="" aria-description="主对话创建前按工作目录保留标签与草稿。创建后只接收当前目录的侧聊，切换主会话后可返回原组。">
+          <title>右侧对话 · 先按目录，再按主会话分组 · 架构组件</title>
           <rect x="70" y="69" width="194" height="66" rx="8" class="c-mask"/>
           <rect x="70" y="69" width="194" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(82 94) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -1255,10 +1255,10 @@ approval · 侧聊审批 — 审批弹窗标明发起请求的侧聊。切换到
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" x="108" y="102" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="150">右侧对话</text>
-          <text x="108" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">按主会话保留标签</text>
+          <text x="108" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">先按目录，再按主会话分组</text>
         </g>
 
-        <g id="node-input" data-node-id="input" data-node-detail="沿用主会话的文件搜索、技能与插件引用、斜杠命令和附件菜单。临时线程无长期目标，切换标签时收起候选。" data-node-label="侧聊输入框" tabindex="0" role="button" aria-label="聚焦侧聊输入框，共用引用、命令和附件菜单, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="共用引用、命令和附件菜单" data-node-context="架构组件" data-node-card="" aria-description="沿用主会话的文件搜索、技能与插件引用、斜杠命令和附件菜单。临时线程无长期目标，切换标签时收起候选。">
+        <g id="node-input" data-node-id="input" data-node-detail="复用主输入框的选择器和命令清单，点击候选保留前文。计划与审查支持多行指令。侧聊不提供长期目标。" data-node-label="侧聊输入框" tabindex="0" role="button" aria-label="聚焦侧聊输入框，共用引用、命令和附件菜单, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="共用引用、命令和附件菜单" data-node-context="架构组件" data-node-card="" aria-description="复用主输入框的选择器和命令清单，点击候选保留前文。计划与审查支持多行指令。侧聊不提供长期目标。">
           <title>侧聊输入框 · 共用引用、命令和附件菜单 · 架构组件</title>
           <rect x="70" y="213" width="194" height="66" rx="8" class="c-mask"/>
           <rect x="70" y="213" width="194" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
@@ -1314,8 +1314,8 @@ approval · 侧聊审批 — 审批弹窗标明发起请求的侧聊。切换到
           <text x="764" y="262" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">按标签组装输入与模型参数</text>
         </g>
 
-        <g id="node-commands" data-node-id="commands" data-node-detail="仅操作发起命令的临时线程。设置同步失败或标签关闭时，取消后续请求。" data-node-label="压缩与代码审查" tabindex="0" role="button" aria-label="聚焦压缩与代码审查，同步模型、权限和来源, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="同步模型、权限和来源" data-node-context="架构组件" data-node-card="" aria-description="仅操作发起命令的临时线程。设置同步失败或标签关闭时，取消后续请求。">
-          <title>压缩与代码审查 · 同步模型、权限和来源 · 架构组件</title>
+        <g id="node-commands" data-node-id="commands" data-node-detail="在同一次设置更新中同步模型与执行范围，首次直接审查也排除托管个人包。设置更新失败或标签关闭后不再启动命令。" data-node-label="压缩与代码审查" tabindex="0" role="button" aria-label="聚焦压缩与代码审查，同步权限、来源与插件范围, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="同步权限、来源与插件范围" data-node-context="架构组件" data-node-card="" aria-description="在同一次设置更新中同步模型与执行范围，首次直接审查也排除托管个人包。设置更新失败或标签关闭后不再启动命令。">
+          <title>压缩与代码审查 · 同步权限、来源与插件范围 · 架构组件</title>
           <rect x="398" y="357" width="194" height="66" rx="8" class="c-mask"/>
           <rect x="398" y="357" width="194" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(410 382) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -1325,7 +1325,7 @@ approval · 侧聊审批 — 审批弹窗标明发起请求的侧聊。切换到
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" x="436" y="390" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="150">压缩与代码审查</text>
-          <text x="436" y="406" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">同步模型、权限和来源</text>
+          <text x="436" y="406" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">同步权限、来源与插件范围</text>
         </g>
 
         <g id="node-access" data-node-id="access" data-node-detail="主会话未创建时取草稿选择。打开冷历史后按需恢复，使用内核回执。无法确认权限时保留旧标签和草稿。" data-node-label="主对话权限" tabindex="0" role="button" aria-label="聚焦主对话权限，档位、审批策略和审批人, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="档位、审批策略和审批人" data-node-context="架构组件" data-node-card="" aria-description="主会话未创建时取草稿选择。打开冷历史后按需恢复，使用内核回执。无法确认权限时保留旧标签和草稿。">
@@ -1425,4 +1425,4 @@ approval · 侧聊审批 — 审批弹窗标明发起请求的侧聊。切换到
             <text x="152" y="619" class="t-muted" font-size="10" font-weight="500">外部系统</text>
           </g>
         </g>
-      <text x="16" y="662" style="white-space: pre; font-size: 13px; fill: var(--text);">1. panel — 右侧对话 — 展开侧聊时绑定相应标签及输入框。侧聊采用局部图片批注回调，插件管理沿用工作台入口。</text><text x="16" y="689" style="white-space: pre; font-size: 13px; fill: var(--text);">2. input — 侧聊输入框 — 沿用主会话的文件搜索、技能与插件引用、斜杠命令和附件菜单。临时线程无长期目标，切换标签时收起候选。</text><text x="16" y="716" style="white-space: pre; font-size: 13px; fill: var(--text);">3. catalog — 可用目录 — 文件搜索使用独立取消标识。目录排除栖舟托管的个人包、包内技能和服务。MCP 列表只读配置，不触发服务探测。</text><text x="16" y="743" style="white-space: pre; font-size: 13px; fill: var(--text);">4. draft — 标签草稿 — 每个标签单独保留草稿。提交成功只清除原版本，计划模式保留到主动退出。失败、切换和迟到回执不会清空新草稿。</text><text x="16" y="770" style="white-space: pre; font-size: 13px; fill: var(--text);">5. send — 消息发送 — 分叉侧聊在父历史后注明其只供参考。按临时线程的选模、项目来源和主会话权限提交，过滤托管的个人包。</text><text x="16" y="797" style="white-space: pre; font-size: 13px; fill: var(--text);">6. commands — 压缩与代码审查 — 仅操作发起命令的临时线程。设置同步失败或标签关闭时，取消后续请求。</text><text x="16" y="824" style="white-space: pre; font-size: 13px; fill: var(--text);">7. access — 主对话权限 — 主会话未创建时取草稿选择。打开冷历史后按需恢复，使用内核回执。无法确认权限时保留旧标签和草稿。</text><text x="16" y="851" style="white-space: pre; font-size: 13px; fill: var(--text);">8. core — Codex Core — 最近完成的回合可分叉，空白侧聊独立新建。权限回执不符时释放新线程。已在执行的回合保留原设置。</text><text x="16" y="878" style="white-space: pre; font-size: 13px; fill: var(--text);">9. approval — 侧聊审批 — 审批弹窗标明发起请求的侧聊。切换到其他主会话后仍可处理。线程关闭时移除该线程的请求。</text></svg>
+      <text x="16" y="662" style="white-space: pre; font-size: 13px; fill: var(--text);">1. panel — 右侧对话 — 主对话创建前按工作目录保留标签与草稿。创建后只接收当前目录的侧聊，切换主会话后可返回原组。</text><text x="16" y="689" style="white-space: pre; font-size: 13px; fill: var(--text);">2. input — 侧聊输入框 — 复用主输入框的选择器和命令清单，点击候选保留前文。计划与审查支持多行指令。侧聊不提供长期目标。</text><text x="16" y="716" style="white-space: pre; font-size: 13px; fill: var(--text);">3. catalog — 可用目录 — 文件搜索使用独立取消标识。目录排除栖舟托管的个人包、包内技能和服务。MCP 列表只读配置，不触发服务探测。</text><text x="16" y="743" style="white-space: pre; font-size: 13px; fill: var(--text);">4. draft — 标签草稿 — 每个标签单独保留草稿。提交成功只清除原版本，计划模式保留到主动退出。失败、切换和迟到回执不会清空新草稿。</text><text x="16" y="770" style="white-space: pre; font-size: 13px; fill: var(--text);">5. send — 消息发送 — 分叉侧聊在父历史后注明其只供参考。按临时线程的选模、项目来源和主会话权限提交，过滤托管的个人包。</text><text x="16" y="797" style="white-space: pre; font-size: 13px; fill: var(--text);">6. commands — 压缩与代码审查 — 在同一次设置更新中同步模型与执行范围，首次直接审查也排除托管个人包。设置更新失败或标签关闭后不再启动命令。</text><text x="16" y="824" style="white-space: pre; font-size: 13px; fill: var(--text);">7. access — 主对话权限 — 主会话未创建时取草稿选择。打开冷历史后按需恢复，使用内核回执。无法确认权限时保留旧标签和草稿。</text><text x="16" y="851" style="white-space: pre; font-size: 13px; fill: var(--text);">8. core — Codex Core — 最近完成的回合可分叉，空白侧聊独立新建。权限回执不符时释放新线程。已在执行的回合保留原设置。</text><text x="16" y="878" style="white-space: pre; font-size: 13px; fill: var(--text);">9. approval — 侧聊审批 — 审批弹窗标明发起请求的侧聊。切换到其他主会话后仍可处理。线程关闭时移除该线程的请求。</text></svg>

@@ -17,7 +17,7 @@
 
 - 托管包声明没有环境，按服务名和完整插件 ID [匹配唯一注册](../../src/features/extensions/mcpConfig.ts)。列表已指定环境时必须同时匹配该环境。未匹配或结果含糊时提示刷新。OAuth 与资源读取沿用匹配到的 `environmentId`。
 - 只以 `runtimeStatus` 判断连接。未探测的声明显示配置状态，探测无运行状态显示「状态未知」。搜索可匹配服务名和所属插件名。
-- 主动查询历史会话的状态时会[按需恢复订阅](workspace-thread-status.md#目录与历史)。随包 Core 0.177.4 默认开启 [mcp_lazy_stdio_startup](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/features/src/lib.rs#L1984-L1987)。普通会话中，具备可用工具目录的可选 STDIO 服务可延迟到调用时启动。首次发现、必需服务、显式选择插件及 HTTP 连接不能据此推断。退订也不保证进程立即退出。实测范围见[传输与启动探针](../verification/extensions.md#mcp-传输与启动)。
+- 在历史会话中展开服务或主动刷新时，客户端会[按需恢复订阅](workspace-thread-status.md#打开与订阅)。随包 Core 0.177.4 默认开启 [mcp_lazy_stdio_startup](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/features/src/lib.rs#L1984-L1987)。普通会话中，具备可用工具目录的可选 STDIO 服务可延迟到调用时启动。首次发现、必需服务、显式选择插件及 HTTP 连接不能据此推断。退订也不保证进程立即退出。实测范围见[传输与启动探针](../verification/extensions.md#mcp-传输与启动)。
 
 ## 配置与反馈
 
