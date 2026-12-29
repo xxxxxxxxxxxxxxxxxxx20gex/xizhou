@@ -59,11 +59,10 @@ export function useAgentCommands(
   const clientForThread = useCallback(async (threadId: string | null) =>
     threadId ? (await ensureActiveThread()).client : ensureConnected(), [ensureActiveThread, ensureConnected]);
 
-  const listMcpServers = useCallback(async (query?: McpQuery): Promise<McpServerStatus[] | null> => {
+  const listMcpServers = useCallback(async (query: McpQuery): Promise<McpServerStatus[]> => {
     const threadId = currentThreadId();
-    // Even toolsAndAuthOnly probes every enabled server when no thread exists.
-    if (!threadId && !query) return null;
-    const target = query && query !== "discover" ? query : null;
+    // A bulk toolsAndAuthOnly request can start dormant stdio servers even with a thread.
+    const target = query === "discover" ? null : query;
     const client = await clientForThread(threadId);
     return readCatalog("MCP 状态", page => client.listMcpServers({
       threadId, detail: target ? "full" : "toolsAndAuthOnly",

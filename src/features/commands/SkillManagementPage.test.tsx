@@ -442,9 +442,9 @@ it("refreshes only the active catalog and suspends MCP reads while its draft is 
   view.rerender(page(0, 1));
   expect(listPackages).toHaveBeenCalledOnce();
   selectTab("MCP");
-  await screen.findByText(/尚未添加服务器/);
+  await screen.findByText(/暂无配置，点「刷新」/);
   view.rerender(page(0, 2));
-  expect(props.mcp.loadServers).toHaveBeenCalledTimes(2);
+  expect(props.mcp.readConfig).toHaveBeenCalledTimes(2);
   view.rerender(page(1, 2));
   fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
   selectTab("功能模块");
@@ -452,16 +452,16 @@ it("refreshes only the active catalog and suspends MCP reads while its draft is 
   expect(props.loadSkills).toHaveBeenCalledOnce();
   expect(listPackages).toHaveBeenCalledOnce();
   expect(invoke).not.toHaveBeenCalled();
-  expect(props.mcp.loadServers).toHaveBeenCalledTimes(2);
+  expect(props.mcp.readConfig).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole("button", { name: "添加" })).toBeNull();
   selectTab("技能");
   view.rerender(page(1, 3));
-  expect(props.mcp.loadServers).toHaveBeenCalledTimes(2);
+  expect(props.mcp.readConfig).toHaveBeenCalledTimes(2);
   expect(props.loadSkills).toHaveBeenCalledTimes(2);
   expect(invoke).toHaveBeenCalledOnce();
   selectTab("MCP");
-  expect(props.mcp.loadServers).toHaveBeenCalledTimes(3);
-  expect(props.mcp.readConfig).toHaveBeenCalledOnce();
+  expect(props.mcp.readConfig).toHaveBeenCalledTimes(3);
+  expect(props.mcp.loadServers).not.toHaveBeenCalled();
 });
 
 it("keeps only an open MCP draft across workbench navigation and pauses hidden catalog reads", async () => {
@@ -486,9 +486,9 @@ it("keeps only an open MCP draft across workbench navigation and pauses hidden c
   expect(screen.getByRole("searchbox")).toHaveProperty("value", "demo");
   selectTab("MCP");
   expect(screen.getByLabelText("可执行命令")).toHaveProperty("value", "local-command");
-  const reads = props.mcp.loadServers.mock.calls.length;
+  const reads = props.mcp.readConfig.mock.calls.length;
   view.rerender(page(false, 2));
-  expect(props.mcp.loadServers).toHaveBeenCalledTimes(reads);
+  expect(props.mcp.readConfig).toHaveBeenCalledTimes(reads);
   view.rerender(page(true, 2));
   expect(screen.getByLabelText("可执行命令")).toHaveProperty("value", "local-command");
   fireEvent.click(screen.getByRole("button", { name: "取消" }));
@@ -530,8 +530,14 @@ it("separates MCP registrations by source without granting plugin or environment
   render(<SkillManagementPage {...props} mcp={{ ...props.mcp, readConfig, loadServers }} />);
   selectTab("MCP");
   await screen.findByRole("button", { name: "编辑 docs" });
+  expect(loadServers).not.toHaveBeenCalled();
+  selectTab("系统内置");
+  expect(screen.getByText(/暂无配置，点「刷新」/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+  await screen.findByText("system-host");
+  selectTab("个人");
+  await screen.findByText(/环境：dev/);
   expect(screen.getAllByText("docs")).toHaveLength(2);
-  expect(screen.getByText(/环境：dev/)).toBeTruthy();
   expect(screen.getByText("notes")).toBeTruthy();
   expect(screen.getByText("external")).toBeTruthy();
   expect(screen.queryByText("system-host")).toBeNull();
@@ -548,8 +554,8 @@ it("separates MCP registrations by source without granting plugin or environment
   expect(screen.getByText("没有匹配的 MCP 服务器")).toBeTruthy();
   selectTab("个人");
   expect(screen.getByText("notes")).toBeTruthy();
-  expect(loadServers).toHaveBeenCalledOnce();
-  expect(readConfig).toHaveBeenCalledOnce();
+  expect(loadServers).toHaveBeenCalledExactlyOnceWith("discover");
+  expect(readConfig).toHaveBeenCalledTimes(2);
 });
 
 it("loads MCP on demand and keeps search and unsaved changes local across tabs and a failed save", async () => {
@@ -598,7 +604,7 @@ it("blocks switching while MCP saves, then shows the new service outside the old
   selectTab("MCP");
   await screen.findByRole("button", { name: "编辑 first" });
   selectTab("系统内置");
-  expect(screen.getByText(/当前环境没有内置 MCP/)).toBeTruthy();
+  expect(screen.getByText(/暂无配置，点「刷新」/)).toBeTruthy();
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "first" } });
   fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
   fireEvent.change(screen.getByLabelText("服务器名称"), { target: { value: "second" } });

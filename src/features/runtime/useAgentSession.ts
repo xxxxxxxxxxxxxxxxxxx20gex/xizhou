@@ -452,10 +452,7 @@ export function useAgentSession(
           message: notification.error ?? (notification.success ? "app-server 已完成 OAuth 登录。" : "请重新发起 OAuth 登录。"),
         });
       },
-      onMcpServerStatusUpdated: (notification) => {
-        mcpChanged();
-        runtimeNoticeStore.updateMcpStartup(notification);
-      },
+      onMcpServerStatusUpdated: runtimeNoticeStore.updateMcpStartup,
       onStopped: () => {
         if (!changingHome.current && currentThreadId() && !restartThreadRef.current) {
           restartThreadRef.current = currentThreadId();
@@ -537,7 +534,7 @@ export function useAgentSession(
     markThreadStopped,
     threads.ensureModelThread,
   );
-  const extensions = useExtensions(ensureConnected);
+  const extensions = useExtensions(ensureConnected, activeProjectCwd);
   const {
     getThreadGoal: readThreadGoal,
     setThreadGoal: writeThreadGoal,

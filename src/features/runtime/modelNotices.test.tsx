@@ -30,17 +30,18 @@ it("routes MCP and skill notifications independently and refreshes both after pa
   const revisions = () => [result.current.skillsRevision, result.current.mcpRevision];
   const startup = { name: "notes", threadId: "main", environmentId: null, failureReason: null };
   act(() => handlers().onMcpServerStatusUpdated({ ...startup, status: "failed", error: "离线" }));
-  expect(revisions()).toEqual([0, 1]);
+  expect(revisions()).toEqual([0, 0]);
   expect(store.getSnapshot()[0]?.category).toBe("mcpStartup");
   act(() => handlers().onMcpServerStatusUpdated({ ...startup, status: "ready", error: null }));
   expect(store.getSnapshot()).toHaveLength(0);
+  expect(revisions()).toEqual([0, 0]);
   act(() => handlers().onMcpOauthLoginCompleted({ name: "notes", threadId: null, success: true }));
   expect(store.getSnapshot()[0]?.title).toContain("登录成功");
-  expect(revisions()).toEqual([0, 3]);
+  expect(revisions()).toEqual([0, 1]);
   act(() => handlers().onSkillsChanged?.());
-  expect(revisions()).toEqual([1, 3]);
+  expect(revisions()).toEqual([1, 1]);
   act(() => result.current.extensionsChanged());
-  expect(revisions()).toEqual([2, 4]);
+  expect(revisions()).toEqual([2, 2]);
 });
 
 it("keeps buffering visible until its matching clear event, isolating threads and turns", () => {

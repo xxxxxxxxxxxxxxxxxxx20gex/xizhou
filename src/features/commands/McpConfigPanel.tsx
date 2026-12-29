@@ -18,6 +18,8 @@ interface Props {
   onChanged: () => void;
   registrations: McpRegistration[] | null;
   refreshRevision: number;
+  catalogRevision?: number;
+  visible: boolean;
   workspace?: {
     source: CatalogSource;
     onSource: (source: CatalogSource) => void;
@@ -25,7 +27,6 @@ interface Props {
     refreshButton: ReactNode;
     feedback: ReactNode;
     pending: boolean;
-    hasStatus: boolean;
   };
   renderServer: (servers: McpRegistration[], actions?: ReactNode, config?: McpConfig) => ReactNode;
 }
@@ -62,7 +63,7 @@ function serverRows(config: UserMcpConfig | null, groups: Map<string, McpRegistr
   });
 }
 
-export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, onAdded, registrations, renderServer, refreshRevision, workspace }: Props) {
+export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, onAdded, registrations, renderServer, refreshRevision, catalogRevision, visible: panelVisible, workspace }: Props) {
   const [config, setConfig] = useState<UserMcpConfig | null>(null);
   const [editor, setEditor] = useState<{ server: string | null; snapshot: UserMcpConfig; draft: McpDraft } | null>(null);
   const editorOpen = editor !== null;
@@ -87,12 +88,13 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
   }, [confirmDelete]);
 
   useEffect(() => {
+    if (!panelVisible) return;
     let active = true;
     void read().then((value) => {
       if (active) { setConfig(value); setReadError(""); }
     }).catch((value) => { if (active) setReadError(errorMessage(value)); });
     return () => { active = false; };
-  }, [read, revision, refreshRevision]);
+  }, [panelVisible, read, revision, refreshRevision, catalogRevision]);
 
   async function reloadSavedConfig() {
     try { await reload(); setFailedReload(null); }
@@ -193,9 +195,10 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
         <button className="skill-enable-switch" type="button" role="switch" aria-label={`启用 ${name}`} aria-checked={value.enabled !== false} disabled={busy} onClick={() => void change(name, { ...value, enabled: value.enabled === false })}><span /></button>
       </div>, value)}
     </div>)}
-    {config && !readError && (!workspace || workspace.hasStatus) && !visible.length && <div className="mcp-empty" role="status">
-      {workspace?.query ? "没有匹配的 MCP 服务器" : workspace?.source === "系统内置"
-        ? "当前环境没有内置 MCP 服务。" : "尚未添加服务器。点击“添加服务器”连接本地工具或 HTTP 服务。"}
+    {config && !readError && !visible.length && <div className="mcp-empty" role="status">
+      {workspace?.query ? "没有匹配的 MCP 服务器"
+        : registrations === null ? "暂无配置，点「刷新」查找更多服务。"
+        : workspace?.source === "系统内置" ? "未发现内置 MCP 服务。" : "尚未添加服务器。"}
     </div>}
   </>;
   return <section className="mcp-config-panel">

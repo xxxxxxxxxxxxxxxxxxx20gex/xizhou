@@ -10,14 +10,17 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) })
 
 afterEach(cleanup);
 
+function refresh() {
+  fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+}
+
 describe("McpStatusPanel", () => {
   it("resolves the unique environment of a declared plugin and keeps its identity for resource reads", async () => {
     const declaration = { name: "proof", pluginId: "sample@xizhou-local" };
     const resource = { name: "guide", uri: "docs://guide" };
     const local = { ...declaration, environmentId: "local", authStatus: "unsupported", runtimeStatus: null,
       tools: {}, resources: [resource] };
-    const loadServers = vi.fn().mockResolvedValueOnce(null)
-      .mockResolvedValueOnce([{ ...local, pluginId: null }, local])
+    const loadServers = vi.fn().mockResolvedValueOnce([{ ...local, pluginId: null }, local])
       .mockResolvedValueOnce([local, { ...local, environmentId: "other" }]);
     const readResource = vi.fn(async () => []);
     render(<McpStatusPanel loadServers={loadServers} loginServer={vi.fn()} reloadServers={vi.fn()}
@@ -38,18 +41,25 @@ describe("McpStatusPanel", () => {
   it("keeps a configured row's expanded details across unrelated renders but refreshes on a new list", async () => {
     const server = { name: "docs", pluginId: null, runtimeStatus: null, authStatus: "unsupported",
       tools: {}, resources: [{ name: "guide", uri: "docs://guide" }] };
-    const loadServers = vi.fn().mockImplementation(async query => query ? [server] : [{ ...server, pluginId: "other@provider" }]);
+    const loadServers = vi.fn().mockImplementation(async query => query !== "discover" ? [server] : [{ ...server, pluginId: "other@provider" }]);
     const props = { loadServers, loginServer: vi.fn(), reloadServers: vi.fn(), readResource: vi.fn(),
       onClose: vi.fn(), writeConfig: vi.fn(), readConfig: async () => ({ version: "1", servers: { docs: { command: "node" } } }) };
     const view = render(<McpStatusPanel {...props} />);
+    await screen.findByRole("button", { name: "编辑 docs" });
+    expect(loadServers).not.toHaveBeenCalled();
+    refresh();
     await screen.findByText("插件 · other · 无需登录");
     fireEvent.click(screen.getAllByText("工具与资源")[0]);
     await screen.findByText("guide");
     view.rerender(<McpStatusPanel {...props} />);
     expect(loadServers).toHaveBeenCalledTimes(2);
-    view.rerender(<McpStatusPanel {...props} revision={1} />);
+    refresh();
     await waitFor(() => expect(loadServers).toHaveBeenCalledTimes(4));
     expect(screen.getByText("guide")).toBeTruthy();
+    view.rerender(<McpStatusPanel {...props} revision={1} />);
+    await screen.findByText("已配置");
+    expect(screen.queryByText("guide")).toBeNull();
+    expect(loadServers).toHaveBeenCalledTimes(4);
   });
 
   it("keeps inactive configuration separate from a successful temporary probe and a live session", async () => {
@@ -59,7 +69,7 @@ describe("McpStatusPanel", () => {
       serverCapabilities: null, httpOrigin: null, tools: {}, toolListMeta: null, toolsError: null,
       resourceTemplates: [], resources: [{ name: "guide", uri: "docs://guide" }],
     };
-    const loadServers = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce([server])
+    const loadServers = vi.fn().mockResolvedValueOnce([server])
       .mockResolvedValue([{ ...server, runtimeStatus: "connected" }]);
     const read = async () => ({ version: "1", servers: { docs: { command: "node" }, off: { enabled: false } },
       declarations: [{ name: "docs", pluginId: null }, { name: "off", pluginId: null }, { name: "tools", pluginId: "code@xizhou-local" }] });
@@ -69,7 +79,7 @@ describe("McpStatusPanel", () => {
     expect(screen.getByText("已禁用")).toBeTruthy();
     expect(screen.getAllByText("已配置")).toHaveLength(2);
     expect(screen.getAllByRole("switch")).toHaveLength(2);
-    expect(loadServers).toHaveBeenCalledOnce();
+    expect(loadServers).not.toHaveBeenCalled();
     fireEvent.click(screen.getAllByText("工具与资源")[0]);
     await screen.findByText("guide");
     expect(loadServers).toHaveBeenLastCalledWith({ name: "docs", environmentId: undefined });
@@ -90,6 +100,7 @@ describe("McpStatusPanel", () => {
       .mockResolvedValueOnce([{ ...server, resources: [resource] }]);
     render(<McpStatusPanel loadServers={loadServers} loginServer={vi.fn()} reloadServers={vi.fn()}
       readResource={vi.fn()} onClose={vi.fn()} />);
+    refresh();
     const toggle = await screen.findByText("工具与资源");
     fireEvent.click(toggle);
     await screen.findByRole("alert");
@@ -111,6 +122,7 @@ describe("McpStatusPanel", () => {
       resources: [{ name: environmentId, uri: "docs://same" }],
     }));
     render(<McpStatusPanel loadServers={async () => servers} loginServer={login} reloadServers={vi.fn()} readResource={read} onClose={vi.fn()} />);
+    refresh();
     fireEvent.click((await screen.findAllByText("工具与资源"))[1]);
     fireEvent.click(await screen.findByText("two"));
     await waitFor(() => expect(read).toHaveBeenCalledWith("docs", "docs://same", "two"));
@@ -130,6 +142,7 @@ describe("McpStatusPanel", () => {
       readResource={vi.fn()} onClose={vi.fn()} writeConfig={vi.fn()}
       readConfig={async () => ({ version: "1", servers: { docs: { command: "node" } } })} />);
     await screen.findByRole("button", { name: "编辑 docs" });
+    refresh();
     await screen.findByText(/环境：second/);
     expect(screen.getAllByText("docs")).toHaveLength(3);
     expect(screen.getByText(/环境：first/)).toBeTruthy();
@@ -200,6 +213,7 @@ describe("McpStatusPanel", () => {
       />,
     );
 
+    refresh();
     fireEvent.click(await screen.findByText("工具与资源"));
     fireEvent.click(await screen.findByText("Large docs"));
     await waitFor(() => expect(readResource).toHaveBeenCalledWith("docs", "docs://large", null));
@@ -233,6 +247,7 @@ describe("McpStatusPanel", () => {
       />,
     );
 
+    refresh();
     fireEvent.click(await screen.findByRole("button", { name: "OAuth 登录" }));
     expect(await screen.findByText("MCP 服务器返回了不安全的 OAuth 地址")).toBeTruthy();
   });
@@ -261,6 +276,7 @@ describe("McpStatusPanel", () => {
       />,
     );
 
+    refresh();
     fireEvent.click(await screen.findByRole("button", { name: "OAuth 登录" }));
     await waitFor(() => expect(openUrl).toHaveBeenCalledWith("https://example.com/oauth"));
   });

@@ -2,9 +2,9 @@
 
 - 模块职责：管理智能体命令、插件包与技能目录，协调主输入框 `@` 引用、`/` 命令、目标和计划。
 - 当前状态：工作台管理内置聚合包、个人插件包、独立 Skill 和用户级 MCP，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：管理入口区分「插件包」与[功能模块](ui-shell-status.md#内置-ui-插件与桌宠)。仅插件包和技能页读取技能，个人安装记录只在插件包页查询。功能模块不进入对话候选。
+- 最近变更：个人插件的「始终可用」表示普通回合可选用该包。浏览 MCP 列表仅查配置，启动通知不触发目录或服务查询。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
-- 最后更新：2026-12-28
+- 最后更新：2026-12-29
 
 ## 管理页刷新
 
@@ -12,7 +12,7 @@
 
 - [管理页](../../src/features/commands/SkillManagementPage.tsx)协调标签、搜索、包选择和焦点恢复。[技能读写](../../src/features/commands/useManagedSkills.ts)负责列表、安装、更新和卸载。独立技能和包内成员共用[列表与开关](../../src/features/commands/SkillRows.tsx)，启停统一通过 [useAgentCommands](../../src/features/runtime/useAgentCommands.ts) 写入。
 - [插件目录](../../src/features/commands/PluginCatalog.tsx)默认打开「系统内置」。个人标签按插件 ID 合并安装记录和内核返回的技能，也列出其他来源插件和个人组合。点击包名查看成员，托管包通过「管理插件」检查更新或卸载。刷新时按 ID 保留详情，确认卸载后回到列表。个人包目录读取失败时，详情提供重试，重新获取记录前不展示旧服务清单或管理入口。
-- [会话](../../src/features/runtime/useAgentSession.ts)分发目录和服务两类刷新信号。[个人插件操作](../../src/features/commands/PluginAssistant.tsx)提交成功时同时通知两者，当前视图只读取所需数据。MCP 通知不会重查已选技能。服务启动时机、环境匹配与失败恢复见[MCP 服务](mcp-status.md)。
+- [会话](../../src/features/runtime/useAgentSession.ts)分发目录和服务两类刷新信号。[个人插件操作](../../src/features/commands/PluginAssistant.tsx)提交成功时同时通知两者，当前视图只读取所需数据。配置写入和 OAuth 结果只更新 MCP 视图。启动通知只处理运行提示。服务启动时机、环境匹配与失败恢复见[MCP 服务](mcp-status.md)。
 
 ## 输入框候选与引用
 
@@ -31,7 +31,7 @@
 - [管理窗口](../../src/features/commands/PluginAssistant.tsx)根据输入开头区分直接来源与自然语言。直接来源只检查包，`询问 AI` 通过临时对话生成提案，用户确认后才能检查提议的来源或执行变更。[目录工具](../../src/features/extensions/planPluginChange.ts)每页最多返回 30 项。技能或 MCP 读取失败时仍可查询包，成员查询标明缺失类别，不向模型返回错误详情。见[操作说明](../user-guide.md#个人插件)和[数据传输范围](../user-guide.md#隐私与数据传输)。
 - [宿主](../../src-tauri/src/plugin_packages/mod.rs)仅从本机目录、ZIP 或公开仓库默认分支生成私有索引。名称限 1–64 位小写字母、数字、短横线或下划线，以字母或数字开头；技能目录须与技能名相符。仅支持清单中声明的 `skills/` 和根目录 `.mcp.json`，不接入钩子、额外技能配置或外部 UI。用户原始文件不修改。最多保留 200 个个人包，单包最多 100 个技能和 8 个本机 stdio 服务。栖舟生成的索引、回执和外层目录单独核对，不计入技能包容量；预览时计入 ZIP 未显式列出的技能目录。
 - [变更协调](../../src/features/extensions/pluginPackages.ts)先核对目录、原记录、来源摘要、同名与权限，再调用内核；含服务的包必须携带用户允许的内容摘要，才会生成索引。核对内核声明、刷新技能列表，涉及服务时额外核对包注册再提交副本。检查不主动探活。提交失败尝试卸掉新包或重装旧副本，不能确认恢复时显示失败。不是跨进程原子事务；如中途断电或记录损坏，先保留原数据目录并核对内核与 `xizhou-plugins` 的差异，不直接删除缓存。
-- [选择规则](../../src/features/extensions/pluginPolicy.ts)仅处理宿主管理的包，按本机数据目录存储，最多 2,000 条。自动发现按包名、技能或服务标识匹配，不作语义推理。`/skills` 单项和组合均跳过当前范围禁用的包。临时线程的普通发送排除托管包，不撤销继承的历史。独立 Skill 和 MCP 不支持逐线程过滤。
+- [选择规则](../../src/features/extensions/pluginPolicy.ts)仅处理宿主管理的包，按本机数据目录存储，最多 2,000 条。「按需」匹配显式引用或消息中的包名、技能和服务标识。选「始终可用」后，普通回合无需命中这些标识，是否调用仍由内核和模型决定。`/skills` 单项和组合均跳过当前范围禁用的包。临时线程的普通发送排除托管包，不撤销继承的历史。独立 Skill 和 MCP 不支持逐线程过滤。
 - [发送前检查](../../src/features/runtime/appServerClient.ts)遇到安装记录不可读时，从内核配置识别并排除托管包，含纯服务包。选择规则损坏时保留记录、排除全部已知托管包，独立技能仍可选。无法安全核对目录时停止提交。
 
 ## 技能来源与能力边界

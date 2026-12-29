@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { isolated } from "./plugin-probe/runtime.mjs";
 import { mcpResponse } from "./plugin-probe/mcp-response.mjs";
 
@@ -11,6 +12,54 @@ const legacyVersion = "2025-06-18";
 
 for (const mode of ["default", "legacy", "modern", "fallback"]) {
   await isolated(ctx => probe(ctx, mode), process.argv[2]);
+}
+await isolated(probeStartup, process.argv[2]);
+
+async function probeStartup({ cwd, connect }) {
+  const names = ["demo", "second", "disabled"];
+  const servers = {};
+  for (const name of names) {
+    const log = join(cwd, name + ".jsonl");
+    await writeFile(log, "");
+    servers[name] = { command: process.execPath, args: [join(import.meta.dirname, "plugin-probe/mcp.mjs"), log],
+      enabled: name !== "disabled" };
+  }
+  const counts = method => Promise.all(names.map(async name => {
+    const log = await readFile(join(cwd, name + ".jsonl"), "utf8");
+    return log.split("\n").filter(line => line && JSON.parse(line).method === method).length;
+  }));
+  const setup = await connect();
+  await setup.rpc("config/batchWrite", { edits: [{ keyPath: "mcp_servers", value: servers, mergeStrategy: "replace" }] });
+
+  // Keep the same Core process across threads so they share a usable tool catalog.
+  const { rpc, start, turn } = await connect();
+  const readConfig = () => rpc("config/read", { includeLayers: true, cwd });
+  await readConfig();
+  assert.deepEqual(await counts("start"), [0, 0, 0]);
+  await turn(await start());
+  for (let i = 0; i < 100 && (await counts("tools/list")).slice(0, 2).includes(0); i++) await delay(50);
+  assert.deepEqual(await counts("tools/list"), [1, 1, 0]);
+  assert.deepEqual(await counts("tools/call"), [0, 0, 0]);
+
+  const threadId = await start();
+  await turn(threadId);
+  await readConfig();
+  assert.deepEqual(await counts("start"), [1, 1, 0]);
+  const result = await rpc("mcpServer/tool/call", { threadId, server: "demo", tool: "ping", arguments: {} });
+  assert.match(JSON.stringify(result), /MCP_RESULT_987/);
+  assert.deepEqual(await counts("tools/call"), [1, 0, 0]);
+  assert.deepEqual(await counts("start"), [2, 1, 0]);
+
+  const details = await rpc("mcpServerStatus/list", { threadId: await start(), detail: "full", serverName: "second" });
+  assert.deepEqual(details.data.map(row => row.name), ["second"]);
+  const before = await counts("start");
+  assert.equal(before[0], 2);
+  assert.equal(before[2], 0);
+  await rpc("mcpServerStatus/list", { threadId: await start(), detail: "toolsAndAuthOnly" });
+  const after = await counts("start");
+  assert.equal(after[2], 0);
+  console.log("STDIO startup: cold 2, warm turn + config 0, tool 1, named lookup", before[1] - 1,
+    "bulk lookup", after[0] + after[1] - before[0] - before[1]);
 }
 
 async function probe({ cwd, home, connect }, mode) {

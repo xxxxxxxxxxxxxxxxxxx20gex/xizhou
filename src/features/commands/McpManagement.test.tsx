@@ -225,15 +225,29 @@ describe("MCP mutation boundaries", () => {
 });
 
 describe("MCP refresh lifecycle", () => {
-  it("does not insert a loading row during a background refresh, including an empty list", async () => {
-    const props = defaults(); const pending = deferred<McpServerStatus[]>();
+  it("asks Core for the current project's layers without making project entries editable", async () => {
+    const readConfig = vi.fn().mockResolvedValue({ layers: [
+      { name: { type: "user" }, version: "1", config: {} },
+      { name: { type: "project" }, config: { mcp_servers: { docs: { command: "node" } } } },
+    ] });
+    const client = { extensions: { readConfig, packages: () => [] } } as unknown as AppServerClient;
+    const { result } = renderHook(() => useExtensions(async () => client, "C:/project"));
+    const config = await result.current.readMcpConfig();
+    expect(readConfig).toHaveBeenCalledWith("C:/project");
+    expect(config.declarations).toEqual([{ name: "docs", pluginId: null }]);
+    expect(config.servers).toEqual({});
+  });
+
+  it("opens from configuration and does not trigger server discovery on background changes", async () => {
+    const props = defaults();
     const view = render(<McpStatusPanel {...props} revision={0} />);
-    await screen.findByText(/尚未添加服务器/);
-    props.loadServers.mockImplementationOnce(() => pending.promise);
+    await screen.findByText(/暂无配置，点「刷新」/);
+    props.readConfig.mockResolvedValueOnce({ version: "v2", servers: { notes: { command: "node" } } });
     view.rerender(<McpStatusPanel {...props} revision={1} />);
-    expect(props.loadServers).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(/正在读取 MCP 状态/)).toBeNull();
-    await act(async () => pending.resolve([]));
+    await screen.findByText("notes");
+    expect(props.loadServers).not.toHaveBeenCalled();
+    expect(props.reloadServers).not.toHaveBeenCalled();
   });
 
   it("refreshes only once after a mutation when the parent supplies revisions", async () => {
@@ -244,15 +258,19 @@ describe("MCP refresh lifecycle", () => {
     }
     render(<Fixture />); await addHttp("https://example.com/mcp");
     fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
-    await waitFor(() => expect(props.loadServers).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(props.readConfig).toHaveBeenCalledTimes(2));
+    expect(props.loadServers).not.toHaveBeenCalled();
+    expect(props.reloadServers).toHaveBeenCalledOnce();
   });
 
   it("ignores an older response that finishes after the latest refresh", async () => {
     const props = defaults(); const old = deferred<McpServerStatus[]>();
     props.loadServers.mockImplementationOnce(() => old.promise);
     const view = render(<McpStatusPanel {...props} revision={0} />);
+    fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+    await waitFor(() => expect(props.loadServers).toHaveBeenCalledWith("discover"));
     view.rerender(<McpStatusPanel {...props} revision={1} />);
-    await waitFor(() => expect(props.loadServers).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(props.readConfig).toHaveBeenCalledTimes(2));
     await act(async () => { old.resolve([{ name: "stale", tools: {}, resources: [], authStatus: "unsupported" } as unknown as McpServerStatus]); });
     expect(screen.queryByText("stale")).toBeNull();
   });

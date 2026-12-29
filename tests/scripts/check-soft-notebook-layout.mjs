@@ -285,6 +285,8 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await personalTab.getAttribute("aria-selected"), "true");
           assert.equal(await locator.locator('.mcp-connection-state[data-state="disabled"]').count(), 1);
           await screenshot(page, `mcp-${theme}-${width}.png`);
+          await locator.getByRole("button", { name: "刷新", exact: true }).click();
+          await locator.locator('.mcp-connection-state[data-state="connected"]').waitFor();
           await personalTab.press("Home");
           assert(await builtinTab.evaluate(el => el === document.activeElement && el.matches(":focus-visible")));
           await locator.getByText("office", {exact:true}).waitFor();
@@ -626,7 +628,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
       await page.getByText(/当前禁用/).waitFor();
       await page.getByLabel("设置范围").selectOption("thread:thread");
       await mode.selectOption("always");
-      await page.getByText(/当前常驻/).waitFor();
+      await page.getByText(/当前始终可用/).waitFor();
       await mode.selectOption("");
       await page.getByText(/当前禁用/).waitFor();
       await page.evaluate(() => window.show("picker"));

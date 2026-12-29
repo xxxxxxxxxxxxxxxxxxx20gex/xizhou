@@ -8,7 +8,7 @@ export const managedPackageName = (id?: string | null) =>
   id?.endsWith(packageSuffix) ? id.slice(0, -packageSuffix.length) : null;
 
 export type PluginMode = "auto" | "always" | "off";
-export const modeLabels = { auto: "按需", always: "常驻", off: "禁用" } as const;
+export const modeLabels = { auto: "按需", always: "始终可用", off: "禁用" } as const;
 export interface Scope { cwd?: string | null; threadId?: string | null }
 export type Rule = { name: string; scope: string; mode: PluginMode };
 

@@ -24,8 +24,9 @@ try {
     await import("/src/features/commands/CommandPanels.css");
     const {McpStatusPanel}=await import("/src/features/commands/McpStatusPanel.tsx");
     const config={version:"v1",servers:{browser:{command:"npx",args:["browser-tools"]},"long-server-name-that-needs-truncation-in-a-narrow-window-123456789":{url:"https://example.com/mcp",enabled:false}}};
-    const servers=[{name:"browser",runtimeStatus:"connected",authStatus:"unsupported",tools:{navigate:{},screenshot:{}},resources:[],resourceTemplates:[]}];
-    const props={loadServers:async()=>{if(window.delay)await new Promise(resolve=>{window.finish=resolve;});return servers;},readConfig:async()=>config,writeConfig:async(name,value)=>{window.__writes=(window.__writes??0)+1; config.servers[name]=value;},reloadServers:async()=>{},loginServer:async()=>"",readResource:async()=>[]};
+    window.queries=[];
+    const servers=[{name:"browser",pluginId:null,runtimeStatus:"connected",authStatus:"unsupported",tools:{navigate:{},screenshot:{}},resources:[],resourceTemplates:[]}];
+    const props={loadServers:async query=>{window.queries.push(query);if(window.delay)await new Promise(resolve=>{window.finish=resolve;});return servers;},readConfig:async()=>config,writeConfig:async(name,value)=>{window.__writes=(window.__writes??0)+1; config.servers[name]=value;},reloadServers:async()=>{},loginServer:async()=>"",readResource:async()=>[]};
     function Fixture(){const [open,setOpen]=React.useState(true);return React.createElement("div",{className:"fixture"},open&&React.createElement(McpStatusPanel,{...props,onClose:()=>setOpen(false)}));}
     ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(Fixture));
   </script></body></html>` }));
@@ -46,10 +47,19 @@ try {
     await page.evaluate(()=>document.documentElement.toggleAttribute('data-animations-off',true));
     assert.equal(await page.locator('[role="switch"] span').first().evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration)<=0.001),true);
     await screenshot(page, `list-${theme}-${width}.png`);
+    assert.deepEqual(await page.evaluate(()=>window.queries),[]);
+    const details=panel.locator("summary").first();
+    await details.click();
+    await panel.getByText("navigate",{exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.queries.map(q=>q.name)),["browser"]);
+    await details.click();
+    await panel.getByText("navigate",{exact:true}).waitFor({state:"detached"});
+    await panel.getByText("已连接",{exact:true}).waitFor();
     const bounds = await panel.boundingBox();
     await page.evaluate(()=>{window.delay=true;});
     await page.getByRole('button',{name:'刷新',exact:true}).click();
     await page.waitForFunction(()=>!!window.finish);
+    assert.deepEqual(await page.evaluate(()=>window.queries.slice(1)),["discover"]);
     assert.deepEqual(await panel.boundingBox(),bounds);
     await page.evaluate(()=>{window.delay=false;window.finish();});
     await page.getByRole("button",{name:"编辑 browser",exact:true}).click();

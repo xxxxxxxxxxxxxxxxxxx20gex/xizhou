@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { ChevronRight, Server } from "lucide-react";
 import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
 import { errorMessage } from "../../shared/errors";
@@ -14,9 +14,10 @@ const statusLabels = {
 
 interface Props {
   registration: McpRegistration;
+  refreshRevision: number;
   actions?: ReactNode;
   config?: McpConfig;
-  loadServers: (query?: McpQuery) => Promise<McpServerStatus[] | null>;
+  loadServers: (query: McpQuery) => Promise<McpServerStatus[]>;
   busy: boolean;
   loggingIn: boolean;
   login: (server: McpServerStatus) => void;
@@ -29,31 +30,37 @@ function sourceLabel(pluginId: string | null, config?: McpConfig): string {
   return config.url ? "独立 · 流式 HTTP" : "独立 · 本地命令";
 }
 
-export function McpServerRow({ registration, actions, config, loadServers, busy, loggingIn, login, preview }: Props) {
+export function McpServerRow({ registration, refreshRevision, actions, config, loadServers, busy, loggingIn, login, preview }: Props) {
   const { name, pluginId } = registration;
   const disabled = config?.enabled === false;
   const listed = "runtimeStatus" in registration ? registration : undefined;
   const inactive = listed?.runtimeStatus ? listed.runtimeStatus === "disabled" : disabled;
   const [open, setOpen] = useState(false);
-  const [result, setResult] = useState<{ forRow: McpRegistration; data?: McpServerStatus; error?: string }>();
+  const [result, setResult] = useState<{ revision: number; data?: McpServerStatus; error?: string }>();
+  // The row key already scopes name, plugin and environment. A config reread is not another probe.
+  const readDetails = useEffectEvent(async () => {
+    const rows = await loadServers({ name, environmentId: registration.environmentId });
+    const data = matchMcpRegistration(registration, rows);
+    if (!data) throw Error("无法确定对应的服务，请刷新列表。");
+    return data;
+  });
   useEffect(() => {
-    if (!open || inactive) {
+    if (inactive) {
       setOpen(false);
       setResult(undefined);
       return;
     }
+    if (!open) return;
     let current = true;
-    void loadServers({ name, environmentId: registration.environmentId }).then(rows => {
-      const data = matchMcpRegistration(registration, rows ?? []);
-      if (!data) throw Error("无法确定对应的服务，请刷新列表。");
-      if (current) setResult({ forRow: registration, data });
+    void readDetails().then(data => {
+      if (current) setResult({ revision: refreshRevision, data });
     }).catch(error => {
-      if (current) setResult({ forRow: registration, error: errorMessage(error) });
+      if (current) setResult({ revision: refreshRevision, error: errorMessage(error) });
     });
     return () => { current = false; };
-  }, [open, inactive, registration, loadServers, name]);
+  }, [open, inactive, refreshRevision]);
 
-  const details = result?.forRow === registration ? result : undefined;
+  const details = result?.revision === refreshRevision ? result : undefined;
   const server = details?.data ?? listed;
   const tools = Object.keys(server?.tools ?? {});
   const fallback = server ? "unknown" : "configured";
@@ -68,12 +75,15 @@ export function McpServerRow({ registration, actions, config, loadServers, busy,
       <span className="mcp-connection-state" data-state={status}>{statusLabels[status]}</span>
       {actions}
     </div>
-    {!inactive && <details className="mcp-server-details" onToggle={event => setOpen(event.currentTarget.open)}>
+    {!inactive && <details className="mcp-server-details" onToggle={event => {
+      if (event.currentTarget.open) setResult(undefined);
+      setOpen(event.currentTarget.open);
+    }}>
       <summary><ChevronRight aria-hidden="true" />工具与资源
         <span>{server ? tools.length + " 个工具" : "展开时连接"}{details?.data && " · " + details.data.resources.length + " 个资源"}</span>
       </summary>
       {open && !details && <small role="status">正在读取…</small>}
-      {details?.error && <p className="error" role="alert">{details.error}</p>}
+      {open && details?.error && <p className="error" role="alert">{details.error}</p>}
       {open && server && !details?.error && <>
         <div className="mcp-tool-list">{tools.length ? tools.map(tool => <code key={tool}>{tool}</code>)
           : !server.toolsError && <small>暂无可用工具</small>}</div>

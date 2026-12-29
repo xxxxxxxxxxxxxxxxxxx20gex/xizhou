@@ -6,13 +6,12 @@ import type { AppServerClient } from "./appServerClient";
 import { useAgentCommands } from "./useAgentCommands";
 
 describe("useAgentCommands", () => {
-  it("avoids automatic MCP probes without a thread and scopes detail requests to one registration", async () => {
+  it("only discovers MCP servers on request and scopes detail requests to one registration", async () => {
     let thread: string | null = null;
     const listMcpServers = vi.fn().mockResolvedValue({ data: [], nextCursor: null });
     const connect = vi.fn(async () => ({ listMcpServers } as unknown as AppServerClient));
     const activate = vi.fn(async () => ({ client: await connect(), threadId: "a" }));
     const { result } = renderHook(() => useAgentCommands(connect, activate, () => thread, null, vi.fn(), vi.fn()));
-    await expect(result.current.listMcpServers()).resolves.toBeNull();
     expect(connect).not.toHaveBeenCalled();
     await result.current.listMcpServers({ name: "docs" });
     await result.current.listMcpServers("discover");
@@ -20,7 +19,7 @@ describe("useAgentCommands", () => {
     expect(activate).not.toHaveBeenCalled();
     thread = "a";
     listMcpServers.mockResolvedValueOnce({ data: [], nextCursor: "next" });
-    await result.current.listMcpServers();
+    await result.current.listMcpServers("discover");
     await result.current.listMcpServers({ name: "docs", environmentId: "dev" });
     expect(activate).toHaveBeenCalledTimes(2);
     const page = { cursor: null, limit: 100 };

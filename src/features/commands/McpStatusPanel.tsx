@@ -13,7 +13,7 @@ import "./McpManagement.css";
 import type { UserMcpConfig, McpConfig, McpQuery, McpRegistration } from "../extensions/mcpConfig";
 
 interface McpActions {
-  loadServers: (query?: McpQuery) => Promise<McpServerStatus[] | null>;
+  loadServers: (query: McpQuery) => Promise<McpServerStatus[]>;
   loginServer: (name: string, environmentId?: string | null) => Promise<string>;
   reloadServers: () => Promise<void>;
   readResource: (server: string, uri: string, environmentId?: string | null) => Promise<ResourceContent[]>;
@@ -56,15 +56,7 @@ function buildResourcePreview(contents: ResourceContent[]) {
 export function McpStatusPanel({ loadServers, loginServer, reloadServers, readResource, onClose, workspace, readConfig, writeConfig, onChanged, revision }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [configBusy, setConfigBusy] = useState(false);
-  const requestSequence = useRef(0);
   const lifecycle = useRef(0);
-  const mounted = useRef(false);
-  useEffect(() => {
-    const generation = ++lifecycle.current;
-    requestSequence.current++;
-    mounted.current = true;
-    return () => { mounted.current = false; lifecycle.current = generation + 1; };
-  }, [loadServers]);
   useEffect(() => {
     if (!onClose || configBusy) return;
     const outside = (event: PointerEvent) => { if (!panelRef.current?.contains(event.target as Node)) onClose(); };
@@ -73,38 +65,21 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, [onClose, configBusy]);
-  const [servers, setServers] = useState<McpServerStatus[] | null>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
+  const [inventory, setInventory] = useState<{ revision?: number; rows: McpServerStatus[] }>();
+  const servers = inventory && inventory.revision === revision ? inventory.rows : null;
   const [error, setError] = useState("");
   const [actionServer, setActionServer] = useState<string | null>(null);
   const [authorizationUrl, setAuthorizationUrl] = useState("");
   const [resourcePreview, setResourcePreview] = useState("");
-  const [configRevision, setConfigRevision] = useState(0);
-
-  const refresh = useCallback(async (discover = false) => {
-    if (!mounted.current) return;
-    const request = ++requestSequence.current;
-    try {
-      const result = await loadServers(discover ? "discover" : undefined);
-      if (mounted.current && request === requestSequence.current) {
-        setServers(result);
-        setLoadError("");
-      }
-    } catch (value) {
-      if (mounted.current && request === requestSequence.current) {
-        setServers(null);
-        setLoadError(errorMessage(value));
-      }
-    } finally {
-      if (mounted.current && request === requestSequence.current) setLoading(false);
-    }
-  }, [loadServers]);
+  const [refreshRevision, setRefreshRevision] = useState(0);
 
   const active = workspace?.active ?? true;
   useEffect(() => {
-    if (active) void refresh();
-  }, [active, refresh, revision]);
+    setActionServer(null);
+    setAuthorizationUrl("");
+    const generation = lifecycle.current;
+    return () => { lifecycle.current = generation + 1; };
+  }, [loadServers, revision]);
 
   async function login(server: McpServerStatus, key: string) {
     const generation = lifecycle.current;
@@ -131,8 +106,10 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     try {
       await reloadServers();
       if (generation !== lifecycle.current) return;
-      await refresh(true);
-      if (generation === lifecycle.current) setConfigRevision((value) => value + 1);
+      const rows = await loadServers("discover");
+      if (generation !== lifecycle.current) return;
+      setInventory({ revision, rows });
+      setRefreshRevision(value => value + 1);
     } catch (value) {
       if (generation === lifecycle.current) setError(errorMessage(value));
     } finally {
@@ -158,8 +135,9 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
   function renderServer(rows: McpRegistration[], actions?: ReactNode, config?: McpConfig) {
     return rows.map(server => {
       const editable = server.environmentId == null && !server.pluginId;
-      const key = JSON.stringify([server.name, server.environmentId, server.pluginId]);
-      return <McpServerRow key={key} registration={server} actions={editable && actions}
+      const key = JSON.stringify([server.name, server.environmentId, server.pluginId, revision]);
+      return <McpServerRow key={key} registration={server} refreshRevision={refreshRevision}
+        actions={editable && actions}
         config={editable ? config : undefined}
         loadServers={loadServers} busy={actionServer !== null} loggingIn={actionServer === key}
         login={entry => void login(entry, key)} preview={previewResource} />;
@@ -167,8 +145,8 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
   }
 
   function configChanged() {
+    setInventory(undefined);
     onChanged?.();
-    if (!onChanged || revision === undefined) void refresh();
   }
 
   function selectSource(source: CatalogSource) {
@@ -179,7 +157,7 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     workspace.onSource(source);
   }
 
-  const refreshButton = <button className="mcp-refresh" title="重新加载配置并检查已启用的服务" disabled={configBusy || actionServer !== null}
+  const refreshButton = <button className="mcp-refresh" title="重新加载配置并检查所有已启用的服务" disabled={configBusy || actionServer !== null}
     onClick={() => void reload()}><RefreshCw aria-hidden="true" />刷新</button>;
   const formChanged = workspace?.onFormChange;
   const handleForm = useCallback((busy: boolean, editing: boolean) => {
@@ -187,9 +165,9 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     formChanged?.({ busy, editing });
   }, [formChanged]);
   const feedback = <>
-    {loading && <p>正在读取 MCP 状态…</p>}{(error || loadError) && <p className="error">{error || loadError}</p>}
-    {servers === null && !loadError && <p className="mcp-config-hint">当前仅显示配置，刷新会连接已启用的服务。</p>}
-    {!readConfig && !loading && !error && !loadError && !servers?.length && <p>当前没有配置 MCP 服务器。</p>}
+    {error && <p className="error">{error}</p>}
+    {servers === null && readConfig && <p className="mcp-config-hint">刷新可能启动所有已启用的服务。</p>}
+    {!readConfig && !error && servers?.length === 0 && <p>当前没有配置 MCP 服务器。</p>}
     {authorizationUrl && <p className="mcp-auth-link">浏览器未打开？<a href={authorizationUrl} target="_blank" rel="noreferrer" onClick={(event) => { event.preventDefault(); void openUrl(authorizationUrl).catch((value) => setError(errorMessage(value))); }}>继续 OAuth 登录</a></p>}
     {resourcePreview && <div className="mcp-resource-preview"><button onClick={() => setResourcePreview("")}>关闭预览</button><pre>{resourcePreview}</pre></div>}
   </>;
@@ -198,10 +176,10 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
     {onClose && <header><strong>MCP 服务器</strong><span>{refreshButton}<button className="mcp-close" disabled={configBusy} onClick={onClose} aria-label="关闭 MCP" title="关闭"><X aria-hidden="true" /></button></span></header>}
     <div className="command-panel-list">
       {!workspace && feedback}
-      {readConfig && writeConfig ? <McpConfigPanel refreshRevision={configRevision} read={readConfig} write={writeConfig}
+      {readConfig && writeConfig ? <McpConfigPanel refreshRevision={refreshRevision} catalogRevision={revision} visible={active} read={readConfig} write={writeConfig}
         reload={reloadServers} onFormChange={handleForm} onAdded={workspace?.onAdded}
         workspace={workspace && { source: workspace.source, onSource: selectSource, query: workspace.query,
-          refreshButton, feedback, pending: actionServer !== null, hasStatus: !loading && !loadError }}
+          refreshButton, feedback, pending: actionServer !== null }}
         onChanged={configChanged} registrations={servers} renderServer={renderServer} />
         : renderServer(servers ?? [])}
     </div>
