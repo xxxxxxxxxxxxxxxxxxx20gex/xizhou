@@ -33,6 +33,25 @@ it("serializes workspace roots on creation and local environment changes on a lo
   await change;
 });
 
+it("applies personal plugin exclusions to the first side command in the same settings update", async () => {
+  const transport = new FakeTransport();
+  const client = new AppServerClient(transport);
+  await client.start();
+  const side = fakeThread();
+  client.extensions.setPackages({ Ok: [{
+    name: "docs", version: "1", source: "local", digest: "d", skills: [], resources: 0, mcpServers: ["proof"],
+  }] });
+  client.extensions.track({ thread: side, cwd, disabledPluginIds: ["other@local"] });
+  const before = transport.sent.length;
+  const change = client.prepareSideChatCommand({ threadId: side.id, ...await getPermissions() });
+  expect(transport.sent.slice(before)).toMatchObject([{
+    method: "thread/settings/update",
+    params: { threadId: side.id, permissions: ":workspace", disabledPluginIds: ["other@local", "docs@xizhou-local"] },
+  }]);
+  transport.emit({ id: transport.sent[before].id, result: {} });
+  await change;
+});
+
 it("serializes the inherited profile and context boundary on a forked turn", async () => {
   const transport = new FakeTransport();
   const client = new AppServerClient(transport);
@@ -128,9 +147,9 @@ it("updates the retained local environment and permissions before a side review"
   const forkThread = vi.fn(async () => ({
     thread: { ...fakeThread(), environments: [environment(roots)] }, ...sidePermissions,
   }));
-  const updateThreadSettings = vi.fn(async () => ({}));
+  const prepareSideChatCommand = vi.fn(async () => ({}));
   const startReview = vi.fn(async () => ({ turn: fakeTurn("completed") }));
-  const client = { forkThread, updateThreadSettings, startReview } as unknown as AppServerClient;
+  const client = { forkThread, prepareSideChatCommand, startReview } as unknown as AppServerClient;
   let sources: string[] | undefined = roots;
   const { result } = renderHook(() => useSideChat({
     getPermissions, getProjectFolders: () => sources, clientRef: { current: client }, ensureConnected: async () => client,
@@ -139,10 +158,10 @@ it("updates the retained local environment and permissions before a side review"
   await act(async () => { expect(await result.current.openChat()).toBe(true); });
   sources = undefined;
   await act(async () => { expect(await result.current.runThreadCommand({ type: "uncommittedChanges" })).toBe(true); });
-  expect(updateThreadSettings).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+  expect(prepareSideChatCommand).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
     threadId: "side-thread", environments: [environment([cwd])], ...await getPermissions(),
   }));
-  expect(updateThreadSettings).toHaveBeenCalledBefore(startReview);
+  expect(prepareSideChatCommand).toHaveBeenCalledBefore(startReview);
 });
 
 it("only browses cwd until the user searches, then queries all sources in one request", async () => {

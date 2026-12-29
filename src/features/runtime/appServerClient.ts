@@ -488,6 +488,15 @@ export class AppServerClient {
     return Object.keys(plugins ?? {}).filter(id => managedPackageName(id));
   }
 
+  // These commands can start a turn before the first chat message has set plugin scope.
+  async prepareSideChatCommand(params: ThreadSettingsUpdateParams) {
+    const unavailable = this.extensions.catalogUnavailable ? await this.unavailablePlugins() : undefined;
+    const { disabledPluginIds } = this.extensions.filterTurn(
+      { threadId: params.threadId, input: [] }, this.serverInfo?.codexHome, unavailable,
+    );
+    return this.updateThreadSettings({ ...params, disabledPluginIds });
+  }
+
   // Activating a goal starts Core's own turn. Apply the same per-thread policy first.
   async activateGoal(params: TurnStartParams & { model: string }, objective?: string) {
     const generation = this.generation;

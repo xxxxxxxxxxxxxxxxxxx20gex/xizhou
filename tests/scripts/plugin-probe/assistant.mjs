@@ -26,6 +26,22 @@ function transport(ctx) {
   };
 }
 
+async function sideRequest(client, ctx, threadId, start) {
+  const before = ctx.requests.length;
+  const done = Promise.withResolvers();
+  const off = client.onNotification("turn/completed", event => {
+    if (event.threadId === threadId) done.resolve(event.turn);
+  });
+  try {
+    await start();
+    const timer = setTimeout(() => done.reject(Error("Missing side completion")), 12000);
+    const result = await done.promise.finally(() => clearTimeout(timer));
+    assert.equal(result.status, "completed", result.error?.message);
+    assert(ctx.requests.length > before);
+    return JSON.stringify(ctx.requests.at(-1).payload.input);
+  } finally { off(); }
+}
+
 async function checkSideCommands(client, ctx, office, guide, buildUserInput, load) {
   const { permissionParams } = await load("approvals/permissionModes");
   const { sideConversationContext: additionalContext } = await load("runtime/sideChatContext");
@@ -36,19 +52,7 @@ async function checkSideCommands(client, ctx, office, guide, buildUserInput, loa
   const threadId = thread.id;
   assert(thread.ephemeral && sandbox.type === "workspaceWrite" && approvalPolicy === access.approvalPolicy);
   const mode = mode => ({ mode, settings: { model: "gpt-6-sol", reasoning_effort: null, developer_instructions: null } });
-  async function run(start) {
-    const done = Promise.withResolvers();
-    const off = client.onNotification("turn/completed", event => {
-      if (event.threadId === threadId) done.resolve(event.turn);
-    });
-    try {
-      await start();
-      const timer = setTimeout(() => done.reject(Error("Missing side completion")), 12000);
-      const result = await done.promise.finally(() => clearTimeout(timer));
-      assert.equal(result.status, "completed", result.error?.message);
-      return JSON.stringify(ctx.requests.at(-1).payload.input);
-    } finally { off(); }
-  }
+  const run = start => sideRequest(client, ctx, threadId, start);
   try {
     const file = { name: "report.md", path: resolve(ctx.cwd, "report.md") };
     const input = buildUserInput("Plan the report", [file], [office]);
@@ -58,7 +62,7 @@ async function checkSideCommands(client, ctx, office, guide, buildUserInput, loa
       input: buildUserInput("Check", [], [{ name: guide.name, path: guide.path }]) }, mode("default")));
     assert(single.includes("跨格式任务先核对源材料"));
     assert.equal(single.split(additionalContext.xizhou_side_chat.value).length, 2);
-    await client.updateThreadSettings({ threadId, ...access, model: "gpt-6-sol", collaborationMode: mode("default") });
+    await client.prepareSideChatCommand({ threadId, ...access, model: "gpt-6-sol", collaborationMode: mode("default") });
     await run(() => client.compactThread({ threadId }));
     await run(() => client.startReview({ threadId, target: { type: "custom", instructions: "Review just the text" } }));
     console.log("I02 side chat: workspace, context boundary, file, native mention, skill, plan, compact and review passed");
@@ -215,6 +219,21 @@ export async function checkAssistant(ctx, candidate, updated, mixed, changed) {
     assert.deepEqual(native, { type: "mention", name: pluginName, path: reference.path });
     const mentioned = await ordinaryTurn(client, ctx, "use the selected package", native, "proof");
     assert(mentioned.includes("Capabilities from the") && mentioned.includes(skill.name) && !mentioned.includes("SKILL_BODY_234"));
+    // No ordinary turn has filtered the new side thread's catalog yet.
+    const { thread: side } = await client.startThread({
+      cwd: ctx.cwd, ephemeral: true, threadSource: "xizhou-side-chat", permissions: ":workspace", approvalPolicy: "on-request",
+    });
+    try {
+      await client.prepareSideChatCommand({ threadId: side.id, model: "gpt-6-sol" });
+      const review = await sideRequest(client, ctx, side.id, () => client.startReview({
+        threadId: side.id, target: { type: "custom", instructions: "Review the fixture." },
+      }));
+      assert(!review.includes(skill.name), "A first side review must not advertise a managed personal skill");
+      const { data } = await client.listMcpServers({ threadId: side.id });
+      assert(!data.some(row => row.pluginId === entry.id), "A first side review must exclude managed MCP servers");
+    } finally {
+      await client.unsubscribeThread({ threadId: side.id });
+    }
     const changeService = {previous:mixed.package, candidate:changed};
     await assert.rejects(applyPackage(client, home, {...changeService, approvedMcpDigest:mixed.package.digest}), /允许/);
     const approved = {...changeService, approvedMcpDigest:changed.package.digest};

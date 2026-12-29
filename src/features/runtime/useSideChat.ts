@@ -323,7 +323,7 @@ export function useSideChat({
       // Review and compaction take only a thread ID. Update that tab before starting.
       const access = await getPermissions();
       if (!isRetained(entry)) return false;
-      await entry.client.updateThreadSettings({
+      await entry.client.prepareSideChatCommand({
         ...access, ...workspaceChange(entry.state.thread, getProjectFolders),
         threadId, ...turnModelParams(model), serviceTier: model.serviceTier === "default" ? null : model.serviceTier,
         collaborationMode: turnCollaboration(model, "default", true, entry.lastPlan),

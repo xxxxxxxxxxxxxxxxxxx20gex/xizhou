@@ -322,7 +322,7 @@ it("keeps references on failure and returns to normal mode only after leaving pl
 it("runs review and compaction on the selected side model without reviving finished turns", async () => {
   const { result, client } = setup();
   const update = vi.fn().mockResolvedValue({});
-  client.updateThreadSettings = update;
+  client.prepareSideChatCommand = update;
   client.startReview = vi.fn().mockResolvedValue({ turn: fakeTurn("inProgress") });
   client.compactThread = vi.fn().mockImplementation(async () => {
     result.current.subscriptionHandlers.onTurnCompleted({ threadId: "side-thread", turn: { ...fakeTurn("completed"), id: "compact" } });
@@ -346,7 +346,7 @@ it("runs review and compaction on the selected side model without reviving finis
 it("does not start a command when selection failed or the tab closed during settings update", async () => {
   const { result, client } = setup();
   let finish!: () => void;
-  client.updateThreadSettings = vi.fn().mockRejectedValueOnce(new Error("model unavailable"))
+  client.prepareSideChatCommand = vi.fn().mockRejectedValueOnce(new Error("model unavailable"))
     .mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
   client.compactThread = vi.fn();
   await act(async () => { await result.current.openChat(); });
