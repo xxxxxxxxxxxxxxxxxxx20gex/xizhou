@@ -74,7 +74,7 @@ export function SideChatComposer({ chat, inputRef, loadModels, managePlugins, in
     onClose: reason => close(reason === "escape"),
     returnFocus: false,
     isInside: target => target instanceof Element && Boolean(target.closest(
-      ".side-chat-composer :is(.agent-command-panel, .file-mention-menu, .composer-attachment-menu)",
+      ".side-chat-composer :is(.composer-command-menu, .file-mention-menu, .composer-attachment-menu)",
     ) || mention !== null && target === inputRef.current),
   });
 

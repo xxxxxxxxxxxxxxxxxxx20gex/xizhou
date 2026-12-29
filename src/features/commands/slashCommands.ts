@@ -46,7 +46,12 @@ export function matchingSlashCommands(query: string, sideChat = false) {
 }
 
 export function parseSlashCommand(text: string) {
-  const match = /^\/(skills|plugins|mcp|compact|plan|goal|review|绘图)(?:\s+(.*))?$/i.exec(text.trim());
+  const match = /^\/(\S+)(?:\s+(.*))?$/is.exec(text.trim());
   if (!match) return null;
-  return { id: match[1].toLocaleLowerCase() as SlashCommandId, args: match[2]?.trim() ?? "" };
+  const name = match[1].toLocaleLowerCase();
+  const command = SLASH_COMMANDS.find(item => item.id === name);
+  if (!command) return null;
+  // A menu command at the top of a pasted message must not consume its body.
+  if (name !== "plan" && name !== "review" && name !== "goal" && /[\r\n]/.test(match[0])) return null;
+  return { id: command.id, args: match[2]?.trim() ?? "" };
 }

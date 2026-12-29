@@ -2,7 +2,7 @@
 
 - 模块职责：管理智能体命令、插件包与技能目录，协调主会话与侧聊的 `@` 引用、`/` 命令、目标和计划。
 - 当前状态：工作台管理内置聚合包、个人插件包、独立 Skill 和用户级 MCP，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：[临时侧聊](side-chat-status.md#输入与命令)复用输入框命令与扩展候选，排除长期目标和托管个人包。
+- 最近变更：主对话和[侧聊](side-chat-status.md#输入与命令)的 `/plan`、`/review` 保留多行指令。主对话的 `/goal` 也支持多行目标。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。主会话和侧聊分别在自己的线程发起审查。
 - 最后更新：2026-12-29
 
@@ -16,7 +16,7 @@
 
 ## 输入框候选与引用
 
-- [快捷命令](../../src/features/commands/SlashCommandMenu.tsx)按命令 ID 或中文名筛选，鼠标与上下键共用选中项，方向键跳过禁用命令。压缩项有用量数据时显示当前占比。[技能选择器](../../src/features/commands/SkillPicker.tsx)支持搜索、键盘选择和多选，关闭后保留原草稿。
+- [快捷命令](../../src/features/commands/SlashCommandMenu.tsx)和[文本解析](../../src/features/commands/slashCommands.ts)共用命令清单。候选按命令 ID 或中文名筛选，鼠标与上下键共用选中项，方向键跳过禁用命令。压缩项有用量数据时显示当前占比。[技能选择器](../../src/features/commands/SkillPicker.tsx)支持搜索、键盘选择和多选，关闭后保留原草稿。
 - [主输入框](../../src/features/composer/ComposerMentionMenu.tsx)打开 `@` 时并行读取本地插件目录、技能目录与个人安装记录，键入后在本地检索名称、显示名、说明和别名。空查询先显示[附件入口](ui-shell-status.md#输入反馈与文件操作)，再展示至多四个插件入口和四个独立技能。搜索时最多展示十二个扩展候选，可按显示名选包或直接选包内技能。[文件搜索](workspace-thread-status.md#项目文件与工作台事件)独立防抖，输入关键词后覆盖所有项目来源。文件名精确匹配优先于技能说明命中。
 - [本地目录](../../src/features/runtime/extensionClient.ts)按完整插件 ID 合并，过滤未安装、未启用或被管理员禁用的记录。显式禁用优先于技能推断。目录未列出某包时，可由启用技能或托管服务记录补齐。输入真实包名可单独引用办公源包。包名完全匹配时整包排在同名技能前。
 - [候选过滤](../../src/features/commands/skillSelection.ts)只保留已启用技能，托管包按会话、项目、全局规则排除禁用项。`@` 还要求托管包有安装记录，含本机服务的包无需技能也可列出。独立 MCP 不参与引用，不查询服务状态。个人组合仍走 `/skills`。

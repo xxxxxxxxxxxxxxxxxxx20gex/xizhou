@@ -16,9 +16,18 @@ describe("slash command parsing", () => {
     expect(matchingSlashCommands("ski").map((command) => command.id)).toEqual(["skills"]);
     expect(parseSlashCommand("/goal build the app")).toEqual({ id: "goal", args: "build the app" });
     expect(parseSlashCommand("/plan migrate the database")).toEqual({ id: "plan", args: "migrate the database" });
-  expect(parseSlashCommand("/review focus on lifecycle leaks")).toEqual({ id: "review", args: "focus on lifecycle leaks" });
-  expect(parseSlashCommand("/绘图")).toEqual({ id: "绘图", args: "" });
+    expect(parseSlashCommand("/review focus on lifecycle leaks")).toEqual({ id: "review", args: "focus on lifecycle leaks" });
+    expect(parseSlashCommand("/绘图")).toEqual({ id: "绘图", args: "" });
     expect(parseSlashCommand("/unknown")).toBeNull();
+  });
+
+  it.each(["plan", "review", "goal"])("preserves multiline /%s instructions as one command", id => {
+    const args = "先检查工作区\r\n然后说明改法";
+    expect(parseSlashCommand("/" + id + " " + args)).toEqual({ id, args });
+  });
+
+  it("does not discard pasted paragraphs after a menu command", () => {
+    expect(parseSlashCommand("/mcp\n保留这段文字")).toBeNull();
   });
 
   it("enables plan mode while idle and blocks switching during a running turn", () => {

@@ -75,6 +75,11 @@ async function checkSideCommands(page, theme, width) {
   assert.equal(await input.getAttribute("aria-activedescendant"), "side-command-plugins");
   await input.press("Escape");
   assert.equal(await input.inputValue(), "/");
+  await input.fill("保留草稿 /");
+  await page.locator("#side-command-mcp").click();
+  assert.equal(await input.inputValue(), "保留草稿 ", "点击侧聊命令应该只移除末尾命令");
+  await page.getByRole("region", { name: "可用 MCP 服务" }).waitFor();
+  await page.keyboard.press("Escape");
   await input.fill("/plugins");
   await input.press("Enter");
   assert.equal(await page.evaluate(()=>window.managing), "");
@@ -133,6 +138,18 @@ async function checkSideCommands(page, theme, width) {
   assert.equal(await composer.locator(".composer-reference").count(),0);
   await page.getByRole("button",{name:"退出计划模式"}).click();
   assert.equal(await page.getByRole("button",{name:"退出计划模式"}).count(),0);
+
+  await page.getByRole("button", { name: "新建侧聊" }).click();
+  const instructions = "先查当前改动\n再检查测试";
+  await input.fill("/review " + instructions);
+  await input.press("Enter");
+  await page.waitForFunction(() => window.reviewTarget);
+  assert.deepEqual(await page.evaluate(() => window.reviewTarget), { type: "custom", instructions });
+  await input.fill("/plan " + instructions);
+  await input.press("Enter");
+  await page.getByRole("button",{name:"停止侧边聊天"}).waitFor();
+  assert.equal(await page.evaluate(() => window.mode), "plan");
+  assert.equal(await page.evaluate(() => window.sent.input[0].text), instructions);
 }
 
 async function checkSiblingTabs(page, theme, width) {
@@ -215,6 +232,8 @@ const client={connectionStatus:'ready', startThread:async()=>({thread:{...fakeTh
    if(cancellationToken!=="xizhou-side-chat-file-search")throw Error("Unexpected search scope");
    return {files:query==="readme"?[{root:roots[0],path:"README.md",file_name:"README.md",match_type:"file"}]:[]};
  },
+ prepareSideChatCommand:async()=>({}),
+ startReview:async({target})=>{window.reviewTarget=target;return {turn:fakeTurn('completed')}},
  startTurn:async(params,mode)=>{window.sent=params;window.mode=mode?.mode;return {turn:fakeTurn('inProgress')}},
  unsubscribeThread:async({threadId})=>{window.released.push(threadId);return {status:'unsubscribed'}},
  interruptTurn:async({threadId})=>{window.interrupted.push(threadId);return {}}};
