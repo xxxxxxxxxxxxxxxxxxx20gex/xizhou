@@ -46,7 +46,7 @@ Archify Atlas 3D 基于 [`2c0252f` 的前端源码](https://github.com/xxxxxxxxx
 | 内置 UI 插件主窗激活、独立窗口与临时智能体调用 | [SVG](diagrams/plugin-host.svg) | [Archify JSON](diagrams/plugin-host.architecture.json) | [宿主接入](plugin-development.md#按需加载与重试) · [桌宠](../src/features/desktopPet/README.md#维护与验证) |
 | 功能模块的交付、侧栏固定与页面加载边界（设计） | [SVG](diagrams/workbench-modules.svg) | [Archify JSON](diagrams/workbench-modules.architecture.json) | [ADR-013](decisions/ADR-013-workbench-modules.md) |
 | 个人插件安装授权、失败回退、内置声明与 `@` 引用整包或单项技能 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [内置聚合包](status/agent-capabilities-status.md#内置聚合包接入) · [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
-| 插件与技能刷新、MCP 配置读取和按需连接 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |
+| 插件与技能刷新、`/mcp` 只读列表与管理页连接查询 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |
 | 首次发送的即时显示、权限核对与草稿恢复 | [SVG](diagrams/first-send.svg) | [Archify JSON](diagrams/first-send.architecture.json) | [输入确认与历史编辑](status/timeline-status.md#输入确认与历史编辑) |
 | 项目来源、对话工作区、输入框与文件面板搜索、归档 | [SVG](diagrams/sidebar-projects.svg) | [Archify JSON](diagrams/sidebar-projects.architecture.json) | [侧栏收录与排序](status/workspace-thread-status.md#侧栏收录与排序) |
 | 本地阅读、用量与权限、原文定位和按需恢复会话 | [SVG](diagrams/conversation-history.svg) | [Archify JSON](diagrams/conversation-history.architecture.json) | [历史读取与定位](status/timeline-status.md#历史读取与定位) · [目录与历史](status/workspace-thread-status.md#目录与历史) · [权限回显](status/approvals-status.md) |

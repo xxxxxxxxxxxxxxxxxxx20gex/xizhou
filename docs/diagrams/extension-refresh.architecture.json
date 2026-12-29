@@ -2,12 +2,12 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "6d730cdc686911add03f34796f7a2369c67e9e78"
+      "revision": "5cb0ec493192b932f9ca76d3b8a5392cb6ce18cf"
     },
     "locale": "zh-CN",
     "output": "extension-refresh.html",
     "quality_profile": "showcase",
-    "title": "栖舟 · 插件管理页刷新与 MCP 查询"
+    "title": "栖舟 · 插件刷新与 MCP 查询"
   },
   "components": [
     {
@@ -37,8 +37,8 @@
       "sources": [
         {
           "path": "src/features/commands/PluginAssistant.tsx",
-          "line": 116,
-          "end_line": 132
+          "line": 118,
+          "end_line": 134
         }
       ],
       "detail": "安装、更新或卸载个人插件时，一个包可能同时提供技能和服务。"
@@ -85,8 +85,8 @@
         },
         {
           "path": "src/App.tsx",
-          "line": 398,
-          "end_line": 403
+          "line": 407,
+          "end_line": 412
         }
       ],
       "detail": "插件包和技能视图共享技能数据。切至 MCP 或功能模块时暂停技能读取。"
@@ -99,13 +99,13 @@
       "sources": [
         {
           "path": "src/App.tsx",
-          "line": 316,
-          "end_line": 320
+          "line": 325,
+          "end_line": 329
         },
         {
           "path": "src/features/commands/McpStatusPanel.tsx",
-          "line": 102,
-          "end_line": 117
+          "line": 87,
+          "end_line": 103
         },
         {
           "path": "src/features/runtime/useAgentCommands.ts",
@@ -113,7 +113,7 @@
           "end_line": 72
         }
       ],
-      "detail": "管理页和命令浮窗共用查询逻辑。手动刷新先重载配置，再请求工具和认证列表，可能临时启动所有已启用的服务。"
+      "detail": "插件页提供配置、授权和连接查询。手动刷新先重载配置，再按需请求工具和认证列表，可能临时启动所有已启用的服务。"
     },
     {
       "id": "plugins",
@@ -161,26 +161,26 @@
     {
       "id": "read",
       "type": "frontend",
-      "label": "MCP 服务列表",
-      "sublabel": "打开时只读配置",
+      "label": "管理页服务列表",
+      "sublabel": "读取配置层与插件声明",
       "sources": [
         {
           "path": "src/features/extensions/useExtensions.ts",
-          "line": 6,
-          "end_line": 11
+          "line": 12,
+          "end_line": 16
         },
         {
           "path": "src/features/extensions/mcpConfig.ts",
-          "line": 46,
-          "end_line": 68
+          "line": 36,
+          "end_line": 63
         },
         {
           "path": "src/features/commands/McpConfigPanel.tsx",
           "line": 34,
-          "end_line": 61
+          "end_line": 63
         }
       ],
-      "detail": "在新对话和历史会话里都按当前目录读取配置层，合并可见的托管包声明。浏览和搜索无需探测服务。仅运行时可见的服务可通过刷新发现。"
+      "detail": "管理页按当前工作目录读取配置层，合并可见的托管包声明。浏览和搜索无需探测服务。仅运行时可见的服务可以通过刷新发现。"
     },
     {
       "id": "draft",
@@ -195,13 +195,13 @@
         },
         {
           "path": "src/features/commands/McpConfigPanel.tsx",
-          "line": 89,
-          "end_line": 98
+          "line": 90,
+          "end_line": 97
         },
         {
           "path": "src/features/commands/McpConfigPanel.tsx",
-          "line": 110,
-          "end_line": 117
+          "line": 109,
+          "end_line": 116
         }
       ],
       "detail": "在同一会话切换页面时保留未提交的草稿和原始配置版本。返回 MCP 标签时再读取配置。"
@@ -229,6 +229,30 @@
         }
       ],
       "detail": "展开时按名查询完整详情。按服务名和完整插件 ID 匹配唯一注册，已知环境必须一致。手动刷新会更新展开项。收起后保留状态。"
+    },
+    {
+      "id": "command",
+      "type": "frontend",
+      "label": "对话中的 /mcp",
+      "sublabel": "仅列可选服务",
+      "detail": "读取当前项目合并配置。独立服务按启用和工具策略筛选，已注册的个人包按会话、项目和全局规则筛选。列表展示来源，不查询连接状态或写入配置。",
+      "sources": [
+        {
+          "path": "src/features/commands/McpCommandList.tsx",
+          "line": 15,
+          "end_line": 43
+        },
+        {
+          "path": "src/features/extensions/useExtensions.ts",
+          "line": 6,
+          "end_line": 11
+        },
+        {
+          "path": "src/features/extensions/mcpConfig.ts",
+          "line": 76,
+          "end_line": 107
+        }
+      ]
     }
   ],
   "connections": [
@@ -263,8 +287,8 @@
       "citations": [
         {
           "path": "src/features/commands/PluginAssistant.tsx",
-          "line": 120,
-          "end_line": 131
+          "line": 118,
+          "end_line": 134
         },
         {
           "path": "src/features/runtime/useAgentSession.ts",
@@ -291,8 +315,8 @@
         },
         {
           "path": "src/App.tsx",
-          "line": 398,
-          "end_line": 403
+          "line": 407,
+          "end_line": 412
         }
       ],
       "variant": "emphasis",
@@ -315,8 +339,8 @@
         },
         {
           "path": "src/App.tsx",
-          "line": 316,
-          "end_line": 320
+          "line": 325,
+          "end_line": 329
         }
       ],
       "variant": "emphasis",
@@ -366,18 +390,18 @@
       "citations": [
         {
           "path": "src/features/commands/McpStatusPanel.tsx",
-          "line": 178,
-          "end_line": 183
+          "line": 153,
+          "end_line": 158
         },
         {
           "path": "src/features/commands/McpConfigPanel.tsx",
-          "line": 89,
-          "end_line": 98
+          "line": 90,
+          "end_line": 97
         },
         {
           "path": "src/features/extensions/useExtensions.ts",
-          "line": 7,
-          "end_line": 11
+          "line": 12,
+          "end_line": 16
         }
       ],
       "variant": "emphasis",
@@ -395,8 +419,8 @@
         },
         {
           "path": "src/features/commands/McpConfigPanel.tsx",
-          "line": 89,
-          "end_line": 98
+          "line": 90,
+          "end_line": 97
         }
       ],
       "id": "edge8"
@@ -421,6 +445,29 @@
           "path": "src/features/runtime/useAgentCommands.ts",
           "line": 62,
           "end_line": 72
+        }
+      ]
+    },
+    {
+      "from": "session",
+      "to": "command",
+      "label": "打开或配置更新",
+      "id": "edge10",
+      "citations": [
+        {
+          "path": "src/App.tsx",
+          "line": 517,
+          "end_line": 518
+        },
+        {
+          "path": "src/features/commands/McpCommandList.tsx",
+          "line": 19,
+          "end_line": 28
+        },
+        {
+          "path": "src/features/extensions/useExtensions.ts",
+          "line": 7,
+          "end_line": 11
         }
       ]
     }
