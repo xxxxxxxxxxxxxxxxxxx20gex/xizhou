@@ -2,8 +2,10 @@
 /* Cover the spaces between controls without making the controls drag targets. */
 .window-title { display: flex; min-width: 0; height: 100%; align-items: center; gap: var(--space-2); padding-inline: var(--space-3) var(--space-2); font-size: var(--text-label); line-height: 16px; }
 .window-title::before { content: ""; position: absolute; inset: 0; z-index: -1; }
-.window-titlebar .drawer-toggle-left { margin-right: auto; color: var(--text-secondary); }
-.window-titlebar .drawer-toggle-left:hover { color: var(--text-primary); }
+.window-titlebar .drawer-toggle-left { margin-right: auto; }
+.window-titlebar .drawer-toggle-right { margin-right: var(--space-1); }
+.window-titlebar .compact-icon-button { color: var(--text-secondary); }
+.window-titlebar .compact-icon-button:hover { color: var(--text-primary); }
 .window-title > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .window-title-mark { width: 18px; height: 18px; flex: 0 0 18px; pointer-events: none; user-select: none; }
 .window-controls { display: flex; height: 100%; flex: 0 0 auto; }

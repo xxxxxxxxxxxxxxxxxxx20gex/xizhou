@@ -23,7 +23,16 @@ button:disabled:where(:not([data-switch-lock])) { cursor: not-allowed; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
 
 .app-shell { display: grid; width: 100%; height: 100%; grid-template-rows: var(--control-height-large) minmax(0, 1fr); background: var(--surface-canvas); }
-.workspace-grid { --inspector-visible-width: min(var(--inspector-width), 100% - var(--sidebar-width) - 440px); position: relative; display: grid; min-height: 0; height: 100%; overflow: hidden; grid-template-columns: var(--sidebar-width) minmax(440px, 1fr) var(--inspector-visible-width); }
+.workspace-grid {
+  --inspector-split-width: min(var(--inspector-width), 100% - var(--sidebar-width) - 440px);
+  --inspector-visible-width: var(--inspector-split-width);
+  position: relative;
+  display: grid;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  grid-template-columns: var(--sidebar-width) minmax(440px, 1fr) var(--inspector-split-width);
+}
 .workspace-grid.resizing { cursor: col-resize; user-select: none; }
 .panel { min-width: 0; min-height: 0; background: var(--surface-sidebar); }
 .sidebar { grid-column: 1; display: flex; overflow: hidden; flex-direction: column; padding: 0; border-right: 1px solid var(--border-subtle); }
@@ -237,10 +246,14 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .panel-resizer.collapsed { width: 0; cursor: default; }
 .panel-resizer.collapsed::before { display: none; }
 .inspector-heading { display: flex; height: var(--header-height); align-items: center; justify-content: space-between; padding: 0 var(--space-3); }
-@media (min-width: 1180px) { .inspector-heading .drawer-close-overlay { display: none; } }
-.workspace-grid.inspector-maximized { grid-template-columns: var(--sidebar-width) 0 minmax(0, 1fr) !important; }
-.workspace-grid.inspector-maximized > .inspector { position: relative; z-index: 19; grid-column: 3; width: auto; height: 100%; min-width: 0; min-height: 0; overflow: hidden; visibility: visible !important; transform: none !important; pointer-events: auto; }
-.workspace-grid.inspector-maximized > .inspector-resizer { display: none; }
+/* Files can extend over the conversation beyond the width reserved by the grid. */
+.workspace-grid.inspector-files { --inspector-visible-width: var(--inspector-width); }
+.inspector-files > .inspector { position: absolute; z-index: 19; grid-column: auto; inset: 0 0 0 auto; width: var(--inspector-visible-width); }
+.inspector-files > .inspector-resizer { z-index: 20; }
+.inspector-files.inspector-maximized > .inspector-resizer { width: 8px; }
+.workspace-grid.inspector-maximized:not(.inspector-files) { grid-template-columns: var(--sidebar-width) 0 minmax(0, 1fr); }
+.inspector-maximized > .inspector-chat { position: relative; z-index: 19; grid-column: 3; width: auto; height: 100%; }
+.inspector-maximized:not(.inspector-files) > .inspector-resizer { display: none; }
 .inspector-heading > div { display: grid; min-width: 0; gap: 2px; }
 .inspector-heading strong { overflow: hidden; font-size: var(--text-title); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .inspector-home { display: grid; gap: var(--space-1); padding: 0 var(--space-2); }
@@ -578,6 +591,7 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
   .workspace-grid { --inspector-visible-width: min(var(--inspector-width), max(240px, 100% - 440px)); grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
   .inspector { position: absolute; grid-column: auto; z-index: 17; top: 0; right: 0; bottom: 0; width: var(--inspector-visible-width); box-shadow: -8px 0 28px color-mix(in srgb, var(--scrim) 48%, transparent); transition: transform var(--motion-fast), visibility 0s; }
   .inspector-hidden .inspector { transform: translateX(100%); visibility: hidden; transition: transform var(--motion-fast), visibility 0s linear var(--motion-fast); }
+  .inspector-files > .inspector { transition: none; }
   .template-grid { grid-template-columns: repeat(2, 1fr); }
 }
 

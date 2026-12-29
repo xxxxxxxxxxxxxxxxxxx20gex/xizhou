@@ -23,7 +23,7 @@ try {
     for (const theme of ['light','dark']) {
       await page.evaluate(t => { document.documentElement.dataset.theme=t; document.querySelector('.app-shell').dataset.theme=t; }, theme);
       for (const side of ['sidebar','inspector']) {
-        const toggle = page.locator('.drawer-toggle-right');
+        const toggle = page.locator('.window-titlebar .drawer-toggle-right');
         if (side === 'inspector') await toggle.click();
         const divider = page.locator(`.${side}-resizer`);
         await divider.waitFor({state:'visible'});
@@ -56,7 +56,7 @@ try {
             return [panel.width, panel.left - edge.left];
           });
           assert.deepEqual(box,[Math.min(width - 440,480),0]);
-          await (width < 1180 ? page.getByRole('button',{name:'收起功能区'}) : toggle).click();
+          await toggle.click();
         }
       }
       await draft.fill('保留这份草稿');
@@ -198,11 +198,20 @@ try {
       const dragPoints = [[entry.x+entry.width/2,entry.y/2], [entry.x+entry.width/2,entry.y+entry.height+entry.y/2]];
       if (gap>0) dragPoints.push([minimize.x-gap/2,entry.y+entry.height/2]);
       assert(await page.evaluate(points=>points.every(([x,y])=>document.elementFromPoint(x,y)?.hasAttribute('data-tauri-drag-region')),dragPoints), 'title-bar gaps must remain draggable');
-      await pane.locator('.drawer-toggle-right').click();
+      const rightToggle = titleBar.locator('.drawer-toggle-right');
+      const rightBox = await rightToggle.boundingBox();
+      const rightGap = entry.x - rightBox.x - rightBox.width;
+      assert(rightGap>=0 && rightGap<=8 && rightBox.y===entry.y);
+      assert(await rightToggle.evaluate(el => !el.closest('[data-tauri-drag-region], .window-controls')));
+      assert.equal(await pane.locator('.drawer-toggle-right').count(),0);
+      await rightToggle.click();
+      assert.equal(await rightToggle.getAttribute('aria-expanded'),'true');
+      assert.deepEqual(await rightToggle.boundingBox(),rightBox);
       assert.deepEqual(await trigger.boundingBox(),entry);
       await trigger.click();
       await menu.getByRole('menuitemradio',{name:'标准'}).click();
-      await (width < 1180 ? page.getByRole('button',{name:'收起功能区'}) : pane.locator('.drawer-toggle-right')).click();
+      await rightToggle.click();
+      assert.equal(await rightToggle.getAttribute('aria-expanded'),'false');
       await trigger.focus();
       await page.keyboard.press('Enter');
       assert(await menu.getByRole('menuitemradio',{name:'标准',checked:true}).evaluate(el=>el===document.activeElement));
@@ -246,4 +255,77 @@ try {
     console.log(`${width}x${height}: mode, draft, navigation, appearance keyboard and focus passed`);
   }
 
+  await checkFileResize(browser, process.argv[4] ?? 1435);
 } finally { await browser.close(); }
+
+async function checkFileResize(browser, port) {
+  const page = await browser.newPage({ reducedMotion:'reduce' });
+  await page.addInitScript(() => localStorage.setItem('codex-shell.sidebar-projects:/', JSON.stringify({
+    added:['c:/project'], pinned:[], removed:[], configured:[{folders:['C:/project'], name:'文档工作区'}],
+  })));
+  await page.goto(`http://127.0.0.1:${port}`);
+  await page.locator('.history-project-heading').first().hover();
+  await page.getByRole('button',{name:'在 文档工作区 中新建对话'}).click();
+  const toggle = page.locator('.window-titlebar .drawer-toggle-right');
+  const panel = page.locator('#workspace-inspector');
+  const handle = page.locator('.inspector-resizer');
+  const button = name => panel.getByRole('button',{name,exact:true});
+  const panelWidth = async () => (await panel.boundingBox()).width;
+  const drag = async x => {
+    const grip = await handle.boundingBox();
+    const y = grip.y + grip.height / 2;
+    await page.mouse.move(grip.x + 5, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 5, y, { steps:4 });
+    await page.mouse.up();
+    assert.equal((await handle.boundingBox()).x, (await panel.boundingBox()).x);
+  };
+  await toggle.click();
+  await button('项目文件').click();
+  await panel.locator('.workspace-explorer-layer').waitFor();
+  for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
+    await page.setViewportSize({width,height});
+    for (const theme of ['light','dark']) {
+      await page.evaluate(t => { document.documentElement.dataset.theme=t; document.querySelector('.app-shell').dataset.theme=t; }, theme);
+      const start = await toggle.boundingBox();
+      await drag(width - 416);
+      await drag(0);
+      assert.equal(await panelWidth(),width);
+      assert.equal(await handle.getAttribute('aria-valuemax'),String(width));
+      assert.equal(await handle.getAttribute('aria-valuenow'),String(width));
+      assert.equal(await page.locator('.conversation[inert], .sidebar[inert]').count(),2);
+      assert.deepEqual(await toggle.boundingBox(),start);
+      await handle.click();
+      assert.equal(await panelWidth(),width);
+      await handle.press('Tab');
+      assert(await panel.evaluate(el => el.contains(document.activeElement)));
+      await button('恢复右侧功能区宽度').click();
+      assert.equal(await panelWidth(),416);
+      await button('扩大右侧功能区').click();
+      await drag(width - 480);
+      assert.equal(await panelWidth(),480);
+      await drag(0);
+      await toggle.click();
+      assert.equal(await panel.isVisible(),false);
+      await toggle.click();
+      assert.equal(await panelWidth(),480);
+      assert.equal(await page.locator('.conversation[inert], .sidebar[inert]').count(),0);
+    }
+  }
+  await drag(0);
+  await page.setViewportSize({width:1440,height:900});
+  assert.equal(await panelWidth(),1440);
+  await page.locator('.window-titlebar .drawer-toggle-left').click();
+  assert.equal(await panelWidth(),480);
+  assert(await page.locator('.sidebar').isVisible());
+  await drag(0);
+  await handle.press('ArrowRight');
+  assert.equal(await panelWidth(),1424);
+  await handle.press('ArrowLeft');
+  assert.equal(await panelWidth(),1440);
+  await page.keyboard.press('Escape');
+  await button('项目文件').waitFor();
+  assert.equal(await panelWidth(),288);
+  await page.close();
+  console.log('Full-width project files, reverse drag, keyboard, resize and restore passed');
+}

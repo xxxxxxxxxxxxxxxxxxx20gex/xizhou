@@ -58,4 +58,30 @@ describe("useResizablePanels", () => {
       "--inspector-width": "0px",
     });
   });
+
+  it("keeps the file split width for restore and lets the keyboard pull the edge back", () => {
+    const { result } = renderHook(useResizablePanels);
+    const grid = document.createElement("section");
+    const handle = document.createElement("div");
+    const width = window.innerWidth;
+    grid.getBoundingClientRect = () => new DOMRect(0, 0, width, 720);
+    result.current.workspaceGridRef.current = grid;
+    act(() => { result.current.setInspectorView("files"); result.current.setInspectorOpen(true); });
+    function step(key: string, x: number) {
+      handle.getBoundingClientRect = () => new DOMRect(x, 0, 8, 720);
+      act(() => result.current.resizePanelByKey({
+        currentTarget: handle, key, preventDefault() {},
+      } as React.KeyboardEvent<HTMLDivElement>, "inspector"));
+    }
+    step("ArrowLeft", width - 400);
+    step("ArrowLeft", 16);
+    expect(result.current.inspectorMaximized).toBe(true);
+    expect(result.current.workspaceGridStyle["--inspector-width"]).toBe("100%");
+    act(() => result.current.setInspectorMaximized(false));
+    expect(result.current.inspectorWidth).toBe(416);
+    act(() => result.current.setInspectorMaximized(true));
+    step("ArrowRight", 0);
+    expect(result.current.inspectorMaximized).toBe(false);
+    expect(result.current.inspectorWidth).toBe(width - 16);
+  });
 });

@@ -6,6 +6,7 @@ const DEFAULT_INSPECTOR_WIDTH = 288;
 const FILE_INSPECTOR_WIDTH = 400;
 const CHAT_INSPECTOR_WIDTH = 480;
 const THREE_PANEL_BREAKPOINT = 1180;
+export const FILE_EDGE_SNAP = 16;
 
 const MIN_CONVERSATION_WIDTH = 440;
 export const PANEL_LIMITS: Record<ResizablePanel, { minimum: number; maximum: number }> = {
@@ -25,14 +26,19 @@ export function defaultInspectorWidth(view: InspectorView) {
 }
 
 export function resizedPanelWidth(
-  panel: ResizablePanel,
+  panel: ResizablePanel | "files",
   pointerX: number,
   bounds: WorkspaceBounds,
   oppositePanelWidth: number,
   currentSidebarWidth = 0,
 ) {
-  const limits = PANEL_LIMITS[panel];
   const desiredWidth = panel === "sidebar" ? pointerX - bounds.left : bounds.right - pointerX;
+  if (panel === "files") {
+    return pointerX < bounds.left + FILE_EDGE_SNAP
+      ? bounds.width
+      : Math.max(PANEL_LIMITS.inspector.minimum, desiredWidth);
+  }
+  const limits = PANEL_LIMITS[panel];
   const available = bounds.width - MIN_CONVERSATION_WIDTH;
   // Once the grid has compressed the inspector, let it follow the divider in both directions.
   const compressed = panel === "sidebar" && currentSidebarWidth + oppositePanelWidth > available;

@@ -23,6 +23,15 @@ describe("resizedPanelWidth", () => {
     expect(resizedPanelWidth("inspector", 400, inline, 244)).toBe(496);
   });
 
+  it("lets only project files cover the conversation and sidebar up to the workspace edge", () => {
+    expect(resizedPanelWidth("files", 1490, bounds, 248)).toBe(240);
+    expect(resizedPanelWidth("files", 350, bounds, 248)).toBe(1150);
+    expect(resizedPanelWidth("files", 116, bounds, 248)).toBe(1384);
+    expect(resizedPanelWidth("files", 105, bounds, 248)).toBe(1400);
+    expect(resizedPanelWidth("files", 0, bounds, 248)).toBe(1400);
+    expect(resizedPanelWidth("inspector", 0, bounds, 0)).toBe(760);
+  });
+
   it("does not count the opposite panel twice when the inspector overlays the workspace", () => {
     const overlay = { left: 0, right: 900, width: 900 };
     expect(resizedPanelWidth("sidebar", 400, overlay, 310)).toBe(400);

@@ -31,7 +31,9 @@ try {
  const {PermissionModeSelector}=await import('/src/features/approvals/PermissionModeSelector.tsx');
  const {ComposerGoalStatus}=await import('/src/features/composer/ComposerGoalStatus.tsx');
  const {CompactIconButton}=await import('/src/shared/CompactIconButton.tsx');
- const {PanelLeft,PanelRight,Plus,Settings,Folder,MessageSquare}=await import('/node_modules/.vite/deps/lucide-react.js');
+ const {WindowTitleBar}=await import('/src/features/window/WindowTitleBar.tsx');
+ const {ContentWidthMenu}=await import('/src/features/layout/ContentWidthMenu.tsx');
+ const {PanelLeft,PanelRight,Plus,Settings,Folder}=await import('/node_modules/.vite/deps/lucide-react.js');
  const h=React.createElement,noop=()=>{};
  const threads=Array.from({length:9},(_,i)=>({id:'thread-'+i,name:i===0?'优化工作台布局、统一按钮及提示信息并检查长标题显示':'检查项目界面与交互 '+(i+1),preview:'',path:null,updatedAt:1786334400-i*1000,cwd:i<5?'C:/projects/新池-网关':'D:/projects/栖舟',source:'cli',modelProvider:'openai'}));
  const fence=String.fromCharCode(96).repeat(3);
@@ -47,9 +49,11 @@ try {
  window.setSwitching=setSwitching;
  const history=h(ThreadHistoryList,{threads,archived:false,openingThreadId:switching?'thread-1':null,activeThreadId:'thread-0',loading:false,error:'',disabled:false,actionThreadId:null,runningThreadIds:new Set(['thread-2']),hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onShowArchived:noop,onLoadMore:noop});
  const iconButton=(label,Icon,cls)=>h(CompactIconButton,{className:cls,label,icon:h(Icon)});
- return h('div',{className:'app-shell'},h('div',{style:{padding:'4px 12px',fontSize:13}},'栖舟'),h('div',{className:'workspace-grid'+(innerWidth<1180?' inspector-hidden':''),style:{'--sidebar-width':'248px','--inspector-width':'288px'}},
+ return h('div',{className:'app-shell'},h(WindowTitleBar,null,
+ iconButton('显示左侧',PanelLeft,'drawer-toggle-left'),iconButton('显示右侧',PanelRight,'drawer-toggle-right'),
+ h(ContentWidthMenu,{value:'standard',busy:false,onChange:noop})),h('div',{className:'workspace-grid'+(innerWidth<1180?' inspector-hidden':''),style:{'--sidebar-width':'248px','--inspector-width':'288px'}},
  h('aside',{className:'sidebar panel'},h('div',{className:'sidebar-actions'},h('button',{className:'sidebar-action sidebar-action-new',...threadButtonState(switching)},h(Plus),'新建对话')),history,h('div',{className:'sidebar-footer'},h('button',{className:'sidebar-settings'},h(Settings),h('strong',null,'设置')))),
- h('section',{className:'conversation panel'},h('header',{className:'conversation-header'},iconButton('显示左侧',PanelLeft,'drawer-toggle'),h('strong',null,'工作台 UI 优化'),iconButton('显示右侧',PanelRight,'drawer-toggle drawer-toggle-right')),
+ h('section',{className:'conversation panel'},h('header',{className:'conversation-header'},h('strong',null,'工作台 UI 优化')),
  h('div',{className:'timeline-shell'},h('div',{className:'timeline'},h('div',{className:'conversation-turn-frame first'},h(ConversationTurn,{turn,active:false,canFork:true,onEditMessage:noop,onFork:noop,activeItemTurnIds:{},mcpProgressByItemId:{}})))),
  h('div',{className:'composer-wrap'},h(ComposerGoalStatus,{goal:{objective:'统一交互与视觉层级',status:'active',tokensUsed:0,tokenBudget:null,timeUsedSeconds:80},onClear:noop}),h('div',{className:'composer'},h('textarea',{placeholder:'交给 Codex 一个任务…'}),h('div',{className:'composer-toolbar'},h('div',{className:'composer-tools'},h(ComposerAddMenu,{hasThread:true,running:false,onSelectPaths:noop,onCommand:noop,onError:noop,onOpen:noop})),h('div',{className:'composer-actions'},h(PermissionModeSelector,{switching,loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:'read',reviewer:'user',onChange:noop,onReviewerChange:noop}),h('button',{className:'model-button'},'GPT-6')))))),
  h('aside',{className:'inspector panel'},h('header',{className:'inspector-heading'},h('strong',null,'工作区')),h('div',{className:'inspector-home'},h('button',{className:'inspector-feature-entry'},h('span',{className:'inspector-feature-icon'},h(Folder)),h('span',null,h('strong',null,'项目文件'),h('small',null,'浏览项目目录')))))));

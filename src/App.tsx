@@ -8,7 +8,7 @@ import {
   Boxes,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { PermissionModeSelector } from "./features/approvals/PermissionModeSelector";
 import { AttachmentGallery, AttachmentPreviewDialog } from "./features/attachments/AttachmentGallery";
 import { ImageAnnotationContext } from "./features/attachments/ImageAnnotationContext";
@@ -76,7 +76,6 @@ function App() {
   const [mainView, setMainView] = useState<MainView>("conversation");
   const modules = useWorkbenchModules(pluginPages, defaultPins);
   const page = modules.pages.find(plugin => plugin.id === mainView);
-  const [sideChatMaximized, setSideChatMaximized] = useState(false);
   const {
     workspaceGridRef,
     workspaceGridStyle,
@@ -86,6 +85,9 @@ function App() {
     setInspectorOpen,
     sidebarWidth,
     inspectorWidth,
+    inspectorMaxWidth,
+    inspectorMaximized,
+    setInspectorMaximized,
     inspectorView,
     setInspectorView,
     resizingPanel,
@@ -167,7 +169,7 @@ function App() {
   const windowRestore = useTaskbarBadge(session, indicator, sidebarProjects.removed, personalization.taskNotifications !== false);
   const returnToTask = useTaskReturn({
     session, hidden: sidebarProjects.removed, positions, report: setUiError,
-    showConversation: () => { setSideChatMaximized(false); setMainView("conversation"); },
+    showConversation: () => { setInspectorMaximized(false); setMainView("conversation"); },
   });
   const typing = useComposerActivity(session.thread?.id, mainView === "conversation" && !!draft);
 
@@ -199,7 +201,7 @@ function App() {
       // not a request to change the active feature.
       setInspectorView("files");
     }
-    setSideChatMaximized((value) => !value);
+    setInspectorMaximized((value) => !value);
   }
 
   const inspectorParentId = useRef(session.thread?.id);
@@ -208,17 +210,28 @@ function App() {
     const switched = inspectorParentId.current !== session.thread?.id;
     inspectorParentId.current = session.thread?.id;
     if (switched) {
-      setSideChatMaximized(false);
+      setInspectorMaximized(false);
       setInspectorView(session.sideChat.thread || session.sideChat.submitting ? "chat" : "home");
     } else if (inspectorView === "chat" && !session.sideChat.thread && !session.sideChat.submitting) {
-      setSideChatMaximized(false);
+      setInspectorMaximized(false);
       setInspectorView("home");
     }
-  }, [inspectorView, session.thread?.id, session.sideChat.submitting, session.sideChat.thread, setInspectorView]);
+  }, [inspectorView, session.thread?.id, session.sideChat.submitting, session.sideChat.thread, setInspectorMaximized, setInspectorView]);
+
+  const filesMaximized = inspectorView === "files" && inspectorMaximized;
+
+  function hideInspector() {
+    setInspectorMaximized(false);
+    setInspectorOpen(false);
+  }
+
+  function showInspectorHome() {
+    setInspectorMaximized(false);
+    setInspectorView("home");
+  }
 
   function returnFromFiles() {
-    setSideChatMaximized(false);
-    setInspectorOpen(false);
+    hideInspector();
     setMainView("conversation");
   }
 
@@ -260,10 +273,10 @@ function App() {
   const [conversationImage, setConversationImage] = useState<string | null>(null);
   const openPage = useCallback((id: MainView) => {
     setMainView(id);
-    setSideChatMaximized(false);
+    setInspectorMaximized(false);
     setCommandPanel(null);
     setModelPickerOpen(false);
-  }, [setCommandPanel, setModelPickerOpen]);
+  }, [setCommandPanel, setInspectorMaximized, setModelPickerOpen]);
 
   const switchingThread = session.openingThreadId !== null;
   const needsModelSetup = !session.thread && !session.modelPending && !!session.modelNotice && !directory.hasAvailable;
@@ -302,7 +315,7 @@ function App() {
       setImages((current) => current.some((item) => (item.path ?? item.url ?? item.fileId) === (image.path ?? image.url ?? image.fileId)) ? current : [...current, image]);
       if (text) setDraft((current) => current ? `${current}\n\n${text}` : text);
       setMainView("conversation");
-      setSideChatMaximized(false);
+      setInspectorMaximized(false);
       setCommandNotice(text ? "图片与批注已加入草稿，请确认后发送。" : "草图已加入附件，请确认后发送。");
     }}>
     <main className="app-shell" data-theme={personalization.theme}>
@@ -311,19 +324,23 @@ function App() {
       {conversationImage && <AttachmentPreviewDialog key={conversationImage} target={{ kind: "image", name: conversationImage.split(/[\\/]/).pop() || "图片", path: conversationImage }} readFile={session.readWorkspaceFile} onClose={() => setConversationImage(null)} onOpenPath={openResourceInExplorer} onOpenInExplorer={openResourceInExplorer} />}
       {sketchOpen && <AttachmentPreviewDialog sketchMode target={{ kind: "image", name: "草图.png", url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='%23101112'/%3E%3C/svg%3E" }} readFile={session.readWorkspaceFile} onClose={() => setSketchOpen(false)} />}
       <WindowTitleBar>
-        <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen(open => !open)} aria-expanded={sidebarOpen}
-          aria-controls="workspace-sidebar" label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<SidebarIcon side="left" />} />
+        <CompactIconButton className="drawer-toggle-left" onClick={() => {
+          if (filesMaximized) setInspectorMaximized(false);
+          setSidebarOpen(filesMaximized || !sidebarOpen);
+        }} aria-expanded={sidebarOpen && !filesMaximized}
+          aria-controls="workspace-sidebar" label={sidebarOpen && !filesMaximized ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<SidebarIcon side="left" />} />
+        <CompactIconButton className="drawer-toggle-right" onClick={inspectorOpen ? hideInspector : () => setInspectorOpen(true)}
+          aria-expanded={inspectorOpen} aria-controls="workspace-inspector"
+          label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<SidebarIcon />} />
         <ContentWidthMenu value={personalization.contentWidth} busy={preferenceState === "loading" || preferenceState === "saving"} onChange={contentWidth => savePersonalization({ contentWidth })} />
       </WindowTitleBar>
       <ContextMenuPolicy projectPath={currentProjectPath} />
       <section
         ref={workspaceGridRef}
-        className={`workspace-grid ${sidebarOpen ? "" : "sidebar-hidden"} ${inspectorOpen ? "" : "inspector-hidden"} ${resizingPanel ? "resizing" : ""} ${sideChatMaximized && (inspectorView === "chat" || inspectorView === "files") ? "inspector-maximized" : ""}`}
-        style={sideChatMaximized && (inspectorView === "chat" || inspectorView === "files")
-          ? { ...workspaceGridStyle, "--inspector-width": "0px", "--inspector-max-width": "100%" } as CSSProperties
-          : workspaceGridStyle}
+        className={`workspace-grid ${sidebarOpen ? "" : "sidebar-hidden"} ${inspectorOpen ? "" : "inspector-hidden"} ${resizingPanel ? "resizing" : ""} ${inspectorView === "files" ? "inspector-files" : ""} ${inspectorMaximized ? "inspector-maximized" : ""}`}
+        style={workspaceGridStyle}
       >
-        <aside className="sidebar panel" id="workspace-sidebar">
+        <aside className="sidebar panel" id="workspace-sidebar" inert={filesMaximized}>
           <nav className="sidebar-actions" aria-label="主要操作">
             <button className="sidebar-action sidebar-action-new" title="新建对话 (Ctrl+N)" aria-keyshortcuts="Control+N"
               onClick={() => newConversation()} {...threadButtonState(switchingThread, threadBusy)}>
@@ -351,6 +368,7 @@ function App() {
           className={`panel-resizer sidebar-resizer ${sidebarOpen ? "" : "collapsed"}`}
           role="separator"
           aria-label="调整左侧功能区宽度"
+          inert={filesMaximized}
           aria-orientation="vertical"
           aria-valuenow={sidebarWidth}
           aria-valuemin={PANEL_LIMITS.sidebar.minimum}
@@ -363,11 +381,10 @@ function App() {
           onPointerCancel={finishPanelResize}
         />
 
-        <section className="conversation panel" data-content-width={personalization.contentWidth}>
+        <section className="conversation panel" inert={inspectorMaximized} data-content-width={personalization.contentWidth}>
           <header className="conversation-header" title={mainView === "conversation" && session.thread ? `Session ID：${session.thread.id}` : undefined}>
             {mainView === "conversation" && session.thread && <ThreadIndicator state={indicator(session.thread)} />}
             <strong title={mainView === "conversation" && session.thread ? threadFullTitle(session.thread) : undefined}>{page?.label ?? (mainView === "skills" ? "插件" : session.thread ? threadTitle(session.thread) : "新对话")}</strong>
-            {(!inspectorOpen || inspectorView !== "chat") && <CompactIconButton className="drawer-toggle-right" onClick={() => setInspectorOpen((open) => !open)} label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<SidebarIcon />} />}
           </header>
           {pluginPages.map(({ id, Panel }) => <AgentPluginPage key={id} Panel={Panel} active={mainView === id} askAgent={session.askPluginAgent}
             directory={directory} settings={conversation} loadModels={loadModels}
@@ -392,7 +409,7 @@ function App() {
               retryingMessage={session.retryingMessage}
               threadId={session.thread?.id}
               windowRestore={windowRestore}
-              readState={!session.historyWindow.restoring && !session.historyWindow.newer && !session.historyWindow.busy && !session.historyWindow.focus && session.thread && !settingsOpen && !preferencesOpen && !sideChatMaximized && !session.historyArchived
+              readState={!session.historyWindow.restoring && !session.historyWindow.newer && !session.historyWindow.busy && !session.historyWindow.focus && session.thread && !settingsOpen && !preferencesOpen && !inspectorMaximized && !session.historyArchived
                 ? session.historyReadStates.get(session.thread.id) : undefined}
               onMarkRead={session.markThreadRead}
               forkDisabled={threadBusy}
@@ -549,24 +566,18 @@ function App() {
           aria-orientation="vertical"
           aria-valuenow={inspectorWidth}
           aria-valuemin={PANEL_LIMITS.inspector.minimum}
-          aria-valuemax={PANEL_LIMITS.inspector.maximum}
+          aria-valuemax={inspectorMaxWidth}
           tabIndex={inspectorOpen ? 0 : -1}
           onKeyDown={(event) => inspectorOpen && resizePanelByKey(event, "inspector")}
-          onPointerDown={(event) => {
-            if (!inspectorOpen) return;
-            if (sideChatMaximized) setSideChatMaximized(false);
-            beginPanelResize(event, "inspector");
-          }}
+          onPointerDown={(event) => inspectorOpen && beginPanelResize(event, "inspector")}
           onPointerMove={(event) => resizePanel(event, "inspector")}
           onPointerUp={finishPanelResize}
           onPointerCancel={finishPanelResize}
         />
 
-        <aside className={`inspector panel ${inspectorView !== "home" ? "inspector-detail" : ""} ${inspectorView === "chat" ? "inspector-chat" : ""}`}>
+        <aside id="workspace-inspector" className={`inspector panel ${inspectorView !== "home" ? "inspector-detail" : ""} ${inspectorView === "chat" ? "inspector-chat" : ""}`}>
           {inspectorView === "home" && <>
-            <div className="inspector-heading"><strong>功能区</strong>
-              <CompactIconButton className="drawer-close-overlay" onClick={() => setInspectorOpen(false)} label="收起功能区" icon={<SidebarIcon />} />
-            </div>
+            <div className="inspector-heading"><strong>功能区</strong></div>
             {session.sideChat.error && <p className="error" role="alert">{session.sideChat.error}</p>}
             <div className="inspector-home" aria-label="右侧功能入口">
               <button type="button" className="inspector-feature-entry" onClick={() => {
@@ -592,8 +603,8 @@ function App() {
           {inspectorView === "files" && currentProjectPath ? (
             <WorkspaceExplorer rootPath={currentProjectPath} projectFolders={projectFolders} visible={inspectorOpen}
               initialFile={workspaceExplorerInitialFile} conversationTitle={session.thread ? threadTitle(session.thread) : "新对话"}
-              maximized={sideChatMaximized} onToggleMaximize={() => toggleInspectorMaximized("files")}
-              onReturnToConversation={returnFromFiles} onClose={() => { setSideChatMaximized(false); setInspectorView("home"); }}
+              maximized={inspectorMaximized} onToggleMaximize={() => toggleInspectorMaximized("files")}
+              onReturnToConversation={returnFromFiles} onClose={showInspectorHome}
               readDirectory={session.readWorkspaceDirectory} readFile={session.readWorkspaceFile}
               watchPath={session.watchWorkspacePath} searchFiles={session.searchFiles}
               onOpenPath={openConversationPath} onOpenThread={openLinkedThread}
@@ -603,16 +614,16 @@ function App() {
                 setCommandNotice("文件已加入草稿，请确认后发送。");
               }} />
           ) : inspectorView === "files" && <>
-            <div className="inspector-heading inspector-detail-heading"><CompactIconButton onClick={() => setInspectorView("home")} label="返回功能区" icon={<ChevronLeft aria-hidden="true" />} /><strong>项目文件</strong></div>
+            <div className="inspector-heading inspector-detail-heading"><CompactIconButton onClick={showInspectorHome} label="返回功能区" icon={<ChevronLeft aria-hidden="true" />} /><strong>项目文件</strong></div>
             <div className="inspector-project-empty">项目路径尚未准备好。选择项目或等待默认工作区加载后，再从功能区打开项目文件。</div>
           </>}
           {inspectorView === "chat" && <SideChatPanel
             key={session.thread?.id ?? "new"}
             onOpenPath={openConversationPath} onOpenThread={openLinkedThread}
-            chat={session.sideChat} inputRef={sideChatInput} loadModels={loadModels} maximized={sideChatMaximized}
+            chat={session.sideChat} inputRef={sideChatInput} loadModels={loadModels} maximized={inspectorMaximized}
             onToggleMaximize={toggleInspectorMaximized}
-            onHide={() => { setSideChatMaximized(false); setInspectorOpen(false); }}
-            onBack={() => { setSideChatMaximized(false); setInspectorView("home"); }}
+            onHide={hideInspector}
+            onBack={showInspectorHome}
             onClose={session.sideChat.close} addingDisabled={switchingThread}
           />}
         </aside>

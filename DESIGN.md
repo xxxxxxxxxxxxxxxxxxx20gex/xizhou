@@ -162,7 +162,7 @@ Stable dimensions:
 - regular control and list row: `32px` high;
 - history row: `32px` high with a single-line title; project headings: `40px`;
 - composer toolbar: `32px` high;
-- sidebar target width: `248px`, inspector home opens at `288px`, files at `400px` and side chat at `480px`. Retain each view’s chosen width for this window. Keep at least `440px` for the main conversation at supported window sizes and place the divider at the visible edge.
+- sidebar target width: `248px`, inspector home opens at `288px`, files at `400px` and side chat at `480px`. Retain each view’s chosen width for this window. Keep at least `440px` for the conversation in split layout. The [file reader](#project-file-reader) can extend over it. Keep the divider on the visible edge.
 - region header: `48px` high (`--header-height`) for the conversation, inspector home, project files, and side chat so their bottom borders align; secondary bars inside a region (such as the file preview path bar) use `32px`;
 - main content column: the [title-bar width menu](#window-chrome) saves the choice on selection. It sets `--column-content-width` for new and existing conversations (including turns, notices, queue, goal and composer), Plugins and Desktop Pet. Standard is `760px` by default, Wide is `1120px`, and Fill uses the available pane. Center the content, not its scrollport: keep the vertical scrollbar at the pane's right edge. Always shrink to fit, reserving room for navigation and the docked pet. Side chat, file preview and dialogs size independently;
 
@@ -246,6 +246,7 @@ Radii:
 
 ### Project file reader
 
+- Let the outer divider move from a 240px panel to the full workspace below the title bar. At the left edge, keep a drag target for pulling back. Expanding by drag or button preserves the last split width for restore. Keep covered panes out of keyboard navigation in full view.
 - Use the region header for a scrollable file tab strip and panel controls. In full view, keep a route back to the current conversation. Keep path and file actions on the secondary bar. Move less frequent actions into the menu before labels or controls wrap.
 - Show the tree alone until a file opens. Below 600px of panel width, switch between tree and reader. At 600px and above, place the collapsible tree on the right. Dragging its divider left widens the tree. Support arrow keys and keep at least 364px for content.
 - Render Markdown as prose by default. Source views keep their logical line numbers when wrapping. Constrain wide tables and fenced code to their own scroll area.
@@ -282,7 +283,7 @@ Radii:
 - When a normal window changes monitor, DPI, or work area, refresh its minimum size and constrain only geometry that no longer fits. Preserve manual size and position where possible; do not reset to 85% or recenter on ordinary moves. Maximized/minimized windows defer these adjustments until restored.
 - Windows uses a 40px product-owned frameless title bar instead of native decorations.
 - The whole non-interactive title-bar area remains draggable; double-click toggles maximize and restore.
-- Place the single preview width menu immediately before Minimize. Pair the bounded-column icon with “预览宽度” to distinguish content width from window resizing. Keep its trigger and menu outside the drag target and the caption button group.
+- Keep the right panel toggle fixed immediately before the preview width menu, outside the drag target. Place the menu immediately before Minimize. Pair the bounded-column icon with “预览宽度” to distinguish content width from window resizing. Keep its trigger and menu outside the drag target and the caption button group.
 - Minimize, maximize/restore, and close stay in a fixed right-side control group. Maximize/restore uses the Rust window-layout command so monitor geometry stays in the system layer; minimize and close call Tauri window APIs directly.
 - On Windows, Minimize keeps the taskbar entry. Main Close and system close requests hide to the tray without dismissing auxiliary windows; fall back to taskbar minimization if the tray is unavailable. Describe backgrounding and Shift-click to quit in the label and tooltip. Left-click or launching again restores the same window; the native tray menu offers Show and Quit.
 - Window buttons are borderless and rectangular. Only the close button uses danger color, and only on hover.
@@ -355,7 +356,7 @@ Radii:
 - From `900px` to `1179px`, the inspector opens as an overlay.
 - Below `900px`, sidebar and inspector are independent overlays; the conversation and composer remain primary.
 - Resizers remain keyboard reachable and do not overlap row text.
-- Panel visibility buttons stay reachable in the header. Highlight the divider on hover, focus or drag. Keep the restore button visible when collapsed.
+- Keep both panel toggles reachable in the window title bar. Highlight the divider on hover, focus or drag.
 - Full-screen modal backdrops sit above resizers and window chrome, so background panel controls cannot show through or receive pointer input.
 - No text or control may shrink below the defined minimum sizes to preserve a three-column layout.
 

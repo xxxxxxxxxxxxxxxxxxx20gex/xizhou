@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、已固定模块和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊。[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
-- 最近变更：项目文件按面板宽度切换阅读与目录布局，全宽时可从会话标题返回并保留文件标签。
+- 最近变更：右栏开关移到标题栏，项目文件可拖到窗口最左侧全宽阅读，也可从左边缘拉回分栏。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-29
 
@@ -21,7 +21,7 @@
 ### 窗口、托盘与图标
 
 - 默认窗口：启动最大化；标题栏还原按钮和双击共用 `toggle_window_maximized`，按当前显示器工作区宽、高的 85% 居中。最小外框为 900×640 逻辑像素，换算 DPI 并受工作区上限约束。普通窗口跨显示器、DPI 或工作区变化时只校正不再适配的边界，最大化／最小化时暂缓；不保存退出位置和大小。原生拖拽／快捷键还原沿用 Windows 保存位置。自绘标题栏不保证 Windows 11 Snap Layout 悬停菜单。
-- [标题栏](../../src/features/window/WindowTitleBar.css)的侧栏开关独立于窗口拖动区，展开和隐藏时保持位置。对话标题和模块标题从内容区左侧开始。
+- [标题栏](../../src/features/window/WindowTitleBar.css)的左、右栏开关分别位于产品名右侧和「预览宽度」左侧，独立于窗口拖动区，开合时保持原位。对话标题和模块标题从内容区左侧开始。
 - [系统托盘](../../src-tauri/src/window_tray.rs)仅拦截主窗 `CloseRequested`。关闭时查不到托盘图标或隐藏失败则最小化；最小化按钮始终使用任务栏。托盘左键、「显示栖舟」、桌宠菜单与[再次启动](../../src-tauri/src/single_instance.rs)共用恢复逻辑。Windows 登录会话内 Debug 和正式版各保留一个实例，不区分数据目录。托盘「退出栖舟」与 Shift 点击 × 共用[退出保护](runtime-status.md)。
 - 收起托盘时同步设置 [WebView2 可见性](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2controller#get_isvisible)。支持 `ICoreWebView2_19` 时把内存目标调为 `LOW`，恢复时切回 `NORMAL`。不挂起脚本或停止内核，回收量由系统决定。
 - Windows 名称：产品名、文件描述和发布者为“栖舟”。安装路径、旧注册键与快捷方式归属见[安装兼容说明](../../src-tauri/installer/README.md)。从 v0.4.0 起，普通安装创建快捷方式时也会检查同名冲突。
@@ -78,7 +78,8 @@
 - 已建会话的[上下文控件](../../src/features/threads/ContextUsageControl.tsx)显示当前用量占窗口上限的百分比，悬停或键盘聚焦可查看具体数值和会话累计。[打开历史](workspace-thread-status.md#打开与订阅)后若窗口未知，保留已知计数，百分比显示「—」。完全没有记录时显示「暂无用量记录」。空闲时点击可请求压缩，运行中与请求未完成时仅可查看。
 - [useComposerSubmission](../../src/features/composer/useComposerSubmission.ts) 协调输入、引导、斜杠命令与编辑，`useComposerDraft` 管理草稿版本。
 - 功能首页、项目文件和侧聊在窗口内分别记住宽度。[文件阅读布局](../../DESIGN.md#project-file-reader)按面板实际宽度切换，标签、返回和释放规则见[项目文件](workspace-thread-status.md#项目文件与工作台事件)。侧聊的快捷键、焦点与标签切换见[侧聊交互](side-chat-status.md#标签与释放)。
-- 三栏并排时主对话至少保留 440 px。右栏被窗口挤窄后，左分隔线仍能从当前位置双向拖动或用方向键每次移动 16 px。调左栏不覆盖右栏的偏好宽度。
+- 三栏并排时主对话至少保留 440 px。分隔线支持拖动和方向键微调，每次按键移动 16 px。调左栏不覆盖右栏的偏好宽度。
+- 只有项目文件能拖过并排宽度，继续覆盖对话和左栏。拖到左边缘与点击放大共用全宽状态，保留上次分栏宽度。全宽时仅停用被遮挡区域的交互，左边缘仍可反拖，收起后重开按分栏宽度显示。
 - 新建对话：`Ctrl+N` 与侧栏操作共用工作台入口。切换会话、提交和对话框打开时不触发，忽略按键重复和输入法组字。已有会话的草稿按[会话归属](workspace-thread-status.md#目录与历史)保留。
 - 输入区：目标和队列为 Composer 上方独立无框行；提示关闭、目标清除、队列操作复用紧凑图标按钮。主输入框在支持 `field-sizing` 的 WebView2 中随内容和列宽自动调整，旧版按输入测高。右上手柄和方向键可指定 64–320px 的高度，清空草稿后恢复自动调整。Escape 取消拖动并还原原先的高度模式。编辑历史消息直接显示原文。叠放布局和导航避让见 [时间线](timeline-status.md)，队列及提交生命周期见 [项目与线程](workspace-thread-status.md)。
 

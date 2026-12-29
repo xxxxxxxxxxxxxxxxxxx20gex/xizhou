@@ -52,8 +52,8 @@ export async function checkFileReader(browser, port) {
   for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
     await page.setViewportSize({width,height});
     for (const theme of ["light","dark"]) {
-      for (const size of [240,400,740,width-224]) {
-        if (size===width-224) await button("扩大右侧功能区").click();
+      for (const size of [240,400,740,width-224,width]) {
+        if (size===width) await button("扩大右侧功能区").click();
         await page.evaluate(({theme,size})=>{
           document.documentElement.dataset.theme=theme;
           document.querySelector("#root").style.width=size+"px";
@@ -76,7 +76,7 @@ export async function checkFileReader(browser, port) {
         await button("查看源码").click();
         await checkContent(".explorer-code-preview");
         await button("阅读文档").click();
-        if (size === width-224) {
+        if (size === width) {
           await button("返回对话").click();
           assert.equal(await page.evaluate(()=>window.returned),true);
           await button("恢复右侧功能区宽度").click();
