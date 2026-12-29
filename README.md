@@ -56,7 +56,7 @@
 | 选用支持图片的模型。打开截图，点「编辑草图」圈出天空，写下「加几只海鸟，保留落日和小船」。改完打开文件看效果。 | 在工坊拖动节点，让小狗在执行时敲键盘、等你确认时抬头。还可以导入自己的 GIF，或让 AI 编排动作。 |
 
 - **切换模型**　可保存多个[模型渠道][channel-guide]。新对话从当前渠道选模型，首条消息发出后只显示同协议模型。换协议时新建对话。
-- **并行处理任务**　切换项目时，原任务继续运行。按 `Ctrl+Alt+S` 打开[侧聊](docs/user-guide.md#使用临时侧聊)，单独讨论细节。v0.7.0 的侧聊只读，开发版可按主对话权限修改项目文件。
+- **并行处理任务**　切换项目时，原任务继续运行。按 `Ctrl+Alt+S` 打开[侧聊](docs/user-guide.md#使用临时侧聊)，单独讨论细节。侧聊跟随主对话权限，可在授权范围内修改项目文件。
 - **调用插件与技能**　输入 `@` 搜索文件、文件夹、插件或技能。例如，用 `@办公` 引用栖舟办公，按需选用文档和表格技能。还可通过 [MCP](docs/user-guide.md#mcp-服务器) 连接外部工具。
 
 ## 技术架构
@@ -95,11 +95,11 @@
 
 ## 文档与开发
 
-- [v0.7.0 正式版使用指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.7.0/docs/user-guide.md) · [开发版使用指南](docs/user-guide.md) · [桌宠素材仅供非商用](licenses/MALTESE-NOTICE.txt)
+- [v0.8.0 正式版使用指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.8.0/docs/user-guide.md) · [本版更新](docs/releases/v0.8.0.md) · [桌宠素材仅供非商用](licenses/MALTESE-NOTICE.txt)
 - [从源码运行](docs/development.md#从源码运行)介绍 Windows 开发环境和内核准备步骤。仓库不包含 Codex 可执行文件。
 - [内置插件开发](docs/plugin-development.md)说明如何接入自己的工具和界面。[项目文档](docs/README.md)按模块整理了架构图、设计决策和验证方法。
 
-[channel-guide]: https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.7.0/docs/user-guide.md#配置-gpt--deepseek
+[channel-guide]: https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.8.0/docs/user-guide.md#配置-gpt--deepseek
 [file-preview]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/previews/file-preview.webp
 [workshop]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/assets/previews/workshop.webp
 [workbench]: https://cdn.jsdelivr.net/gh/xxxxxxxxxxxxxxxxxxx20gex/xizhou@3d9cb8f90925802914e0b00db93068b0354ffd70/docs/diagrams/workbench.svg
