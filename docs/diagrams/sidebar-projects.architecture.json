@@ -81,7 +81,7 @@
       "id": "side",
       "type": "external",
       "label": "临时侧聊",
-      "sublabel": "只读且不联网"
+      "sublabel": "沿用主对话权限和审批设置"
     }
   ],
   "connections": [

@@ -24,7 +24,7 @@
 | 生成类型、实验能力、兼容门禁 | [协议与生成类型](status/protocol-status.md) |
 | 渠道与模型、兼容协议、参数和凭据保存 | [模型配置](status/model-config-status.md) · [凭据安全](status/credentials-status.md) |
 | 项目分组、历史回执、待发队列与文件预览 | [工作区与线程](status/workspace-thread-status.md) |
-| 侧聊分叉、上下文刷新、选模和标签释放 | [临时侧聊](status/side-chat-status.md) |
+| 侧聊权限、分叉、上下文刷新、选模和标签释放 | [临时侧聊](status/side-chat-status.md) |
 | 消息顺序、编辑、问答、附件和文件统计 | [任务时间线](status/timeline-status.md) · [Diff 与文件变更](status/diff-status.md) |
 | 权限、审批、反向请求 | [审批](status/approvals-status.md) |
 | 个人插件、技能、回合引用、命令和目标 | [智能体命令与扩展能力](status/agent-capabilities-status.md) |
@@ -47,9 +47,9 @@ Archify Atlas 3D 基于 [`2c0252f` 的前端源码](https://github.com/xxxxxxxxx
 | 功能模块的交付、侧栏固定与页面加载边界（设计） | [SVG](diagrams/workbench-modules.svg) | [Archify JSON](diagrams/workbench-modules.architecture.json) | [ADR-013](decisions/ADR-013-workbench-modules.md) |
 | 个人插件安装授权、失败回退、内置声明与 `@` 引用整包或单项技能 | [SVG](diagrams/personal-plugins.svg) | [Archify JSON](diagrams/personal-plugins.architecture.json) | [内置聚合包](status/agent-capabilities-status.md#内置聚合包接入) · [ADR-007](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008](decisions/ADR-008-plugin-service-consent.md) |
 | 插件与技能刷新、`/mcp` 只读列表与管理页连接查询 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |
-| 侧聊输入、标签草稿与临时线程命令 | [SVG](diagrams/side-chat-composer.svg) | [Archify JSON](diagrams/side-chat-composer.architecture.json) | [侧聊输入与命令](status/side-chat-status.md#输入与命令) |
+| 侧聊输入、主对话权限、命令和审批 | [SVG](diagrams/side-chat-composer.svg) | [Archify JSON](diagrams/side-chat-composer.architecture.json) | [侧聊输入与命令](status/side-chat-status.md#输入与命令) |
 | 首次发送的即时显示、权限核对与草稿恢复 | [SVG](diagrams/first-send.svg) | [Archify JSON](diagrams/first-send.architecture.json) | [输入确认与历史编辑](status/timeline-status.md#输入确认与历史编辑) |
-| 项目来源、对话工作区、输入框与文件面板搜索、归档 | [SVG](diagrams/sidebar-projects.svg) | [Archify JSON](diagrams/sidebar-projects.architecture.json) | [侧栏收录与排序](status/workspace-thread-status.md#侧栏收录与排序) |
+| 项目来源、工作区写入范围、侧聊权限、文件搜索和归档 | [SVG](diagrams/sidebar-projects.svg) | [Archify JSON](diagrams/sidebar-projects.architecture.json) | [侧栏收录与排序](status/workspace-thread-status.md#侧栏收录与排序) |
 | 本地阅读、用量与权限、原文定位和按需恢复会话 | [SVG](diagrams/conversation-history.svg) | [Archify JSON](diagrams/conversation-history.architecture.json) | [历史读取与定位](status/timeline-status.md#历史读取与定位) · [目录与历史](status/workspace-thread-status.md#目录与历史) · [权限回显](status/approvals-status.md) |
 | 会话红点、应用内待办、后台通知和返回原窗口 | [SVG](diagrams/task-return.svg) | [Archify JSON](diagrams/task-return.architecture.json) | [后台任务提醒](status/ui-shell-status.md#后台任务提醒) |
 

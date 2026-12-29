@@ -675,14 +675,14 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
 }
 @keyframes archify-relay-comet-10 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.114% { opacity: var(--flow-peak, 0.9); }
-  10.568% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  14.142%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  2.05% { opacity: var(--flow-peak, 0.9); }
+  10.249% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  13.823%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-10 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  10.568% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  30.672%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  10.249% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  30.352%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-node-0 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
@@ -740,9 +740,9 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
 }
 @keyframes archify-relay-node-9 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  45.414% { filter: var(--ambient-node-base-filter, none); }
-  48.094%, 54.795% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  72.218% { filter: var(--ambient-node-base-filter, none); }
+  45.095% { filter: var(--ambient-node-base-filter, none); }
+  47.775%, 54.476% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  71.899% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-10 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
@@ -1263,8 +1263,8 @@ opened. The complete license is preserved in
           <path data-edge-from="start" data-edge-to="writes" data-edge-label="选择工作区写入" data-edge-key="9" data-edge-id="scope-write" data-composition-points="126,484;126,552" data-composition-crossover="halo" data-composition-independent="true" d="M 126 484 L 126 552" class="a-security" data-animate="edge" style="--step: 9;" stroke-width="1.5" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:10">
-          <path data-graph-role="automatic-crossover-underlay" d="M 210 468 L 251 468 Q 263 468 263 480 L 263 552" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="start" data-edge-to="side" data-edge-label="打开侧聊" data-edge-key="10" data-edge-id="scope-side" data-composition-points="210,468;263,468;263,552" data-composition-crossover="halo" data-composition-independent="true" d="M 210 468 L 251 468 Q 263 468 263 480 L 263 552" class="a-default" data-animate="edge" style="--step: 10;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 210 468 L 247 468 Q 259 468 259 480 L 259 552" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="start" data-edge-to="side" data-edge-label="打开侧聊" data-edge-key="10" data-edge-id="scope-side" data-composition-points="210,468;259,468;259,552" data-composition-crossover="halo" data-composition-independent="true" d="M 210 468 L 247 468 Q 259 468 259 480 L 259 552" class="a-default" data-animate="edge" style="--step: 10;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
@@ -1410,16 +1410,16 @@ opened. The complete license is preserved in
           <text x="71" y="594" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="133">可修改全部来源目录</text>
         </g>
 
-        <g id="node-side" data-node-id="side" data-node-label="临时侧聊" tabindex="0" role="button" aria-label="聚焦临时侧聊，只读且不联网, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="只读且不联网" data-node-context="架构组件" data-node-card="">
-          <title>临时侧聊 · 只读且不联网 · 架构组件</title>
-          <rect x="247" y="552" width="128" height="60" rx="8" class="c-mask"/>
-          <rect x="247" y="552" width="128" height="60" rx="8" class="c-external" data-animate="node" style="--step: 11; --flow-node-name: archify-relay-node-9;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(256 576) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-side" data-node-id="side" data-node-label="临时侧聊" tabindex="0" role="button" aria-label="聚焦临时侧聊，沿用主对话权限和审批设置, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="沿用主对话权限和审批设置" data-node-context="架构组件" data-node-card="">
+          <title>临时侧聊 · 沿用主对话权限和审批设置 · 架构组件</title>
+          <rect x="243" y="552" width="176" height="60" rx="8" class="c-mask"/>
+          <rect x="243" y="552" width="176" height="60" rx="8" class="c-external" data-animate="node" style="--step: 11; --flow-node-name: archify-relay-node-9;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(252 576) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="276" y="577.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="93">临时侧聊</text>
-          <text x="276" y="594" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="93">只读且不联网</text>
+          <text data-node-label="" x="272" y="577.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="141">临时侧聊</text>
+          <text x="272" y="594" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">沿用主对话权限和审批设置</text>
         </g>
 
         <!-- Connection labels -->
@@ -1464,8 +1464,8 @@ opened. The complete license is preserved in
           <text x="81.4" y="521" class="t-edge-security" font-size="9.5" font-weight="500" text-anchor="middle">选择工作区写入</text>
         </g>
         <g data-edge-from="start" data-edge-to="side" data-edge-label="打开侧聊" data-edge-key="10" data-edge-id="scope-side">
-          <rect x="213.81886792452866" y="495.2222222222216" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="238.01886792452865" y="505.2222222222216" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">打开侧聊</text>
+          <rect x="259.7811320754724" y="478.5" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
+          <text x="283.9811320754724" y="488.5" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">打开侧聊</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->

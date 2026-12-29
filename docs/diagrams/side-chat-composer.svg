@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 711 922" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="10" data-reader-primary-text="14" style="--flow-cycle: 7.782s; width: 711px; height: 922px; min-width: 0px;" width="711" height="922" xmlns="http://www.w3.org/2000/svg"><style>
+<svg data-layout-choice="%7B%22strategy%22%3A%22folded-tiers-7%22%2C%22candidates%22%3A%5B%7B%22strategy%22%3A%22tiers-4-2%22%2C%22score%22%3A113.67%2C%22coverage%22%3A0.17%2C%22crossings%22%3A1%2C%22bends%22%3A11%2C%22length%22%3A2937%2C%22stretch%22%3A1.02%7D%2C%7B%22strategy%22%3A%22tiers-3-1%22%2C%22score%22%3A111.93%2C%22coverage%22%3A0.19%2C%22crossings%22%3A1%2C%22bends%22%3A9%2C%22length%22%3A1749%2C%22stretch%22%3A1.08%7D%2C%7B%22strategy%22%3A%22tiers-4-3%22%2C%22score%22%3A125.39%2C%22coverage%22%3A0.11%2C%22crossings%22%3A1%2C%22bends%22%3A7%2C%22length%22%3A2238%2C%22stretch%22%3A1%7D%2C%7B%22strategy%22%3A%22folded-tiers-0%22%2C%22score%22%3A86.7%2C%22coverage%22%3A0.15%2C%22crossings%22%3A0%2C%22bends%22%3A10%2C%22length%22%3A1903%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22folded-tiers-1%22%2C%22score%22%3A99.19%2C%22coverage%22%3A0.17%2C%22crossings%22%3A1%2C%22bends%22%3A6%2C%22length%22%3A1788%2C%22stretch%22%3A1.02%7D%2C%7B%22strategy%22%3A%22folded-tiers-2%22%2C%22score%22%3A107.66%2C%22coverage%22%3A0.17%2C%22crossings%22%3A1%2C%22bends%22%3A5%2C%22length%22%3A2073%2C%22stretch%22%3A1%7D%2C%7B%22strategy%22%3A%22folded-tiers-5%22%2C%22score%22%3A119.2%2C%22coverage%22%3A0.24%2C%22crossings%22%3A2%2C%22bends%22%3A8%2C%22length%22%3A1824%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22folded-tiers-7%22%2C%22score%22%3A67.73%2C%22coverage%22%3A0.19%2C%22crossings%22%3A0%2C%22bends%22%3A5%2C%22length%22%3A1397%2C%22stretch%22%3A1%7D%2C%7B%22strategy%22%3A%22compact-tiers-3%22%2C%22score%22%3A70.1%2C%22coverage%22%3A0.23%2C%22crossings%22%3A0%2C%22bends%22%3A8%2C%22length%22%3A1788%2C%22stretch%22%3A1%7D%2C%7B%22strategy%22%3A%22compact-tiers-8%22%2C%22score%22%3A81.87%2C%22coverage%22%3A0.13%2C%22crossings%22%3A0%2C%22bends%22%3A7%2C%22length%22%3A1967%2C%22stretch%22%3A1.04%7D%2C%7B%22strategy%22%3A%22compact-tiers-11%22%2C%22score%22%3A93.5%2C%22coverage%22%3A0.19%2C%22crossings%22%3A1%2C%22bends%22%3A6%2C%22length%22%3A1569%2C%22stretch%22%3A1.03%7D%5D%7D" viewBox="0 0 960 894" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="10" data-reader-primary-text="14" data-degradation-rung="1" style="--flow-cycle: 8.478s; width: 960px; height: 894px; min-width: 0px;" width="960" height="894" xmlns="http://www.w3.org/2000/svg"><style>
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
 These fixed bytes are shared by the viewer and its SVG/raster exports.
@@ -561,126 +561,171 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
 }
 @keyframes archify-relay-ripple {
   0% { r: 2px; opacity: var(--flow-peak, 0.6); }
-  17.523%, 100% { r: 20px; opacity: 0; }
+  16.084%, 100% { r: 20px; opacity: 0; }
 }
 @keyframes archify-relay-comet-0 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.963% { opacity: var(--flow-peak, 0.9); }
-  9.813% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  13.551%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.801% { opacity: var(--flow-peak, 0.9); }
+  9.007% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  12.438%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-0 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  9.813% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  30.841%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  9.007% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  28.307%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-1 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.228% { opacity: var(--flow-peak, 0.9); }
-  11.138% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  14.876%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.801% { opacity: var(--flow-peak, 0.9); }
+  9.007% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  12.438%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-1 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  11.138% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  32.166%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  9.007% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  28.307%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-2 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.963% { opacity: var(--flow-peak, 0.9); }
-  9.813% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  13.551%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  2.573% { opacity: var(--flow-peak, 0.9); }
+  17.891% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  21.322%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-2 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  9.813% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  30.841%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  17.891% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  37.191%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-3 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.804% { opacity: var(--flow-peak, 0.9); }
-  19.649% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  23.388%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  2.573% { opacity: var(--flow-peak, 0.9); }
+  17.758% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  21.189%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-3 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  19.649% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  40.677%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  17.758% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  37.058%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-4 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.963% { opacity: var(--flow-peak, 0.9); }
-  9.813% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  13.551%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  2.573% { opacity: var(--flow-peak, 0.9); }
+  19.49% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  22.921%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-4 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  9.813% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  30.841%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  19.49% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  38.791%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-5 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.963% { opacity: var(--flow-peak, 0.9); }
-  9.813% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  13.551%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  2.053% { opacity: var(--flow-peak, 0.9); }
+  10.263% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  13.694%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-5 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  9.813% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  30.841%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  10.263% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  29.563%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-6 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.228% { opacity: var(--flow-peak, 0.9); }
-  11.138% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  14.876%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.801% { opacity: var(--flow-peak, 0.9); }
+  9.007% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  12.438%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-6 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  11.138% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  32.166%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  9.007% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  28.307%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+}
+@keyframes archify-relay-comet-7 {
+  0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  1.801% { opacity: var(--flow-peak, 0.9); }
+  9.007% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  12.438%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+}
+@keyframes archify-relay-wake-7 {
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  9.007% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  28.307%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+}
+@keyframes archify-relay-comet-8 {
+  0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  2.053% { opacity: var(--flow-peak, 0.9); }
+  10.263% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  13.694%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+}
+@keyframes archify-relay-wake-8 {
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  10.263% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  29.563%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+}
+@keyframes archify-relay-comet-9 {
+  0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  1.801% { opacity: var(--flow-peak, 0.9); }
+  9.007% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  12.438%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+}
+@keyframes archify-relay-wake-9 {
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  9.007% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  28.307%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-node-0 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   0% { filter: var(--ambient-node-base-filter, none); }
-  2.804%, 9.813% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  28.037% { filter: var(--ambient-node-base-filter, none); }
+  2.573%, 9.007% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  25.734% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-1 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  9.813% { filter: var(--ambient-node-base-filter, none); }
-  12.617%, 19.626% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  37.85% { filter: var(--ambient-node-base-filter, none); }
+  0% { filter: var(--ambient-node-base-filter, none); }
+  2.573%, 9.007% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  25.734% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-2 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  23.288% { filter: var(--ambient-node-base-filter, none); }
-  26.091%, 33.101% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  51.325% { filter: var(--ambient-node-base-filter, none); }
+  9.007% { filter: var(--ambient-node-base-filter, none); }
+  11.58%, 18.014% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  34.741% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-3 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  21.963% { filter: var(--ambient-node-base-filter, none); }
-  24.766%, 31.776% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  50% { filter: var(--ambient-node-base-filter, none); }
+  10.263% { filter: var(--ambient-node-base-filter, none); }
+  12.836%, 19.27% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  35.997% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-4 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  31.799% { filter: var(--ambient-node-base-filter, none); }
-  34.603%, 41.612% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  59.836% { filter: var(--ambient-node-base-filter, none); }
+  9.007% { filter: var(--ambient-node-base-filter, none); }
+  11.58%, 18.014% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  34.741% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-5 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  34.112% { filter: var(--ambient-node-base-filter, none); }
-  36.916%, 43.925% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  62.15% { filter: var(--ambient-node-base-filter, none); }
+  20.158% { filter: var(--ambient-node-base-filter, none); }
+  22.732%, 29.165% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  45.892% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-6 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  45.273% { filter: var(--ambient-node-base-filter, none); }
-  48.077%, 55.087% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  73.311% { filter: var(--ambient-node-base-filter, none); }
+  29.042% { filter: var(--ambient-node-base-filter, none); }
+  31.615%, 38.049% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  54.776% { filter: var(--ambient-node-base-filter, none); }
+}
+@keyframes archify-relay-node-7 {
+  0%, 100% { filter: var(--ambient-node-base-filter, none); }
+  21.414% { filter: var(--ambient-node-base-filter, none); }
+  23.988%, 30.421% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  47.148% { filter: var(--ambient-node-base-filter, none); }
+}
+@keyframes archify-relay-node-8 {
+  0%, 100% { filter: var(--ambient-node-base-filter, none); }
+  32.566% { filter: var(--ambient-node-base-filter, none); }
+  35.139%, 41.572% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  58.299% { filter: var(--ambient-node-base-filter, none); }
 }
 svg[data-node-ui] [data-node-id] &gt; rect:not(.c-mask) { stroke-width: 1.25px; }
 :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] &gt; rect:not(.c-mask).c-frontend { fill: color-mix(in srgb, var(--frontend-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--frontend-stroke) 72%, var(--mask)); }
@@ -701,14 +746,14 @@ svg[data-node-ui] .phase-chip { stroke: var(--lane-stroke); stroke-width: 0.75px
 svg[data-node-ui] g[data-edge-from] &gt; rect.c-mask:not(.c-pill) { rx: 7px; stroke: var(--lane-stroke); stroke-width: 0.75px; }
 svg[data-node-ui][data-preset="blueprint"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask:not(.c-pill), .phase-chip) { rx: 2px; }
 svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask:not(.c-pill), .phase-chip) { rx: 3px; }
-svg[data-node-ui] [data-legend] text { font-size: 10px; }
+svg[data-node-ui] [data-legend] text { font-size: 11px; }
 svg[data-node-ui] [data-legend] &gt; text { font-size: 12px; }
 :root, svg { --bg: #020617; --grid: #1e293b; --canvas-dot: rgba(148, 163, 184, 0.16); --text: #ffffff; --text-muted: #94a3b8; --text-dim: #475569; --text-faint: #7d8da1; --text-heading: color-mix(in srgb, #94a3b8 70%, #ffffff); --panel: rgba(15, 23, 42, 0.5); --panel-border: #1e293b; --lane-fill: rgba(15, 23, 42, 0.22); --lane-stroke: #334155; --arrow: #94a3b8; --arrow-emphasis: #34d399; --arrow-security: #e28295; --arrow-dashed: #9d8df1; --edge-label: #94a3b8; --mask: #0f172a; --sigil-fill-mix: 25%; --sigil-stroke-mix: 95%; --frontend-fill: rgba(8, 51, 68, 0.4); --frontend-stroke: #22d3ee; --backend-fill: rgba(6, 78, 59, 0.4); --backend-stroke: #34d399; --database-fill: rgba(76, 29, 149, 0.4); --database-stroke: #a78bfa; --cloud-fill: rgba(120, 53, 15, 0.3); --cloud-stroke: #fbbf24; --security-fill: rgba(136, 19, 55, 0.4); --security-stroke: #fb7185; --messagebus-fill: rgba(251, 146, 60, 0.3); --messagebus-stroke: #fb923c; --external-fill: rgba(30, 41, 59, 0.5); --external-stroke: #94a3b8; --frontend-card-fill: rgba(8, 51, 68, 0.4); --backend-card-fill: rgba(6, 78, 59, 0.4); --database-card-fill: rgba(76, 29, 149, 0.4); --cloud-card-fill: rgba(120, 53, 15, 0.3); --security-card-fill: rgba(136, 19, 55, 0.4); --messagebus-card-fill: rgba(251, 146, 60, 0.3); --external-card-fill: rgba(30, 41, 59, 0.5); --toolbar-bg: rgba(15, 23, 42, 0.8); --toolbar-border: #334155; --toolbar-text: #e2e8f0; --toolbar-hover: rgba(15, 23, 42, 0.95); --toolbar-menu-bg: #0f172a; --reader-accent: ; --sketch-region-fill: ; --sketch-region-stroke: ; --sketch-sg-fill: ; --sketch-sg-stroke: ; --sketch-hachure-opacity: ; --sketch-hachure-fill-opacity: ; --sketch-hachure-extra-display: ; --sketch-hachure-extra-fill-opacity: ; --sketch-edge-width: ; --sketch-soft-shadow-color: ; --sketch-soft-shadow-opacity: ; --sketch-shadow: ; --sketch-ink: ; --archify-active-label-clip: ; --archify-read-pill: ; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
 @media (prefers-color-scheme: light) { :root, svg { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --text-heading: color-mix(in srgb, #5b6474 70%, #111827); --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --arrow-security: #b43b57; --arrow-dashed: #6d4fc2; --edge-label: #5b6474; --mask: #ffffff; --sigil-fill-mix: 11%; --sigil-stroke-mix: 88%; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --frontend-card-fill: color-mix(in srgb, #0891b2 6%, #ffffff); --backend-card-fill: color-mix(in srgb, #059669 6%, #ffffff); --database-card-fill: color-mix(in srgb, #7c3aed 5%, #ffffff); --cloud-card-fill: color-mix(in srgb, #d97706 5%, #ffffff); --security-card-fill: color-mix(in srgb, #e11d48 5%, #ffffff); --messagebus-card-fill: color-mix(in srgb, #ea580c 6%, #ffffff); --external-card-fill: color-mix(in srgb, #64748b 6%, #ffffff); --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --reader-accent: #077f9c; --sketch-region-fill: ; --sketch-region-stroke: ; --sketch-sg-fill: ; --sketch-sg-stroke: ; --sketch-hachure-opacity: ; --sketch-hachure-fill-opacity: ; --sketch-hachure-extra-display: ; --sketch-hachure-extra-fill-opacity: ; --sketch-edge-width: ; --sketch-soft-shadow-color: ; --sketch-soft-shadow-opacity: ; --sketch-shadow: ; --sketch-ink: ; --archify-active-label-clip: ; --archify-read-pill: ; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; } }
 svg[data-theme="light"] { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --text-heading: color-mix(in srgb, #5b6474 70%, #111827); --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --arrow-security: #b43b57; --arrow-dashed: #6d4fc2; --edge-label: #5b6474; --mask: #ffffff; --sigil-fill-mix: 11%; --sigil-stroke-mix: 88%; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --frontend-card-fill: color-mix(in srgb, #0891b2 6%, #ffffff); --backend-card-fill: color-mix(in srgb, #059669 6%, #ffffff); --database-card-fill: color-mix(in srgb, #7c3aed 5%, #ffffff); --cloud-card-fill: color-mix(in srgb, #d97706 5%, #ffffff); --security-card-fill: color-mix(in srgb, #e11d48 5%, #ffffff); --messagebus-card-fill: color-mix(in srgb, #ea580c 6%, #ffffff); --external-card-fill: color-mix(in srgb, #64748b 6%, #ffffff); --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --reader-accent: #077f9c; --sketch-region-fill: ; --sketch-region-stroke: ; --sketch-sg-fill: ; --sketch-sg-stroke: ; --sketch-hachure-opacity: ; --sketch-hachure-fill-opacity: ; --sketch-hachure-extra-display: ; --sketch-hachure-extra-fill-opacity: ; --sketch-edge-width: ; --sketch-soft-shadow-color: ; --sketch-soft-shadow-opacity: ; --sketch-shadow: ; --sketch-ink: ; --archify-active-label-clip: ; --archify-read-pill: ; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
 svg[data-theme="dark"] { --bg: #020617; --grid: #1e293b; --canvas-dot: rgba(148, 163, 184, 0.16); --text: #ffffff; --text-muted: #94a3b8; --text-dim: #475569; --text-faint: #7d8da1; --text-heading: color-mix(in srgb, #94a3b8 70%, #ffffff); --panel: rgba(15, 23, 42, 0.5); --panel-border: #1e293b; --lane-fill: rgba(15, 23, 42, 0.22); --lane-stroke: #334155; --arrow: #94a3b8; --arrow-emphasis: #34d399; --arrow-security: #e28295; --arrow-dashed: #9d8df1; --edge-label: #94a3b8; --mask: #0f172a; --sigil-fill-mix: 25%; --sigil-stroke-mix: 95%; --frontend-fill: rgba(8, 51, 68, 0.4); --frontend-stroke: #22d3ee; --backend-fill: rgba(6, 78, 59, 0.4); --backend-stroke: #34d399; --database-fill: rgba(76, 29, 149, 0.4); --database-stroke: #a78bfa; --cloud-fill: rgba(120, 53, 15, 0.3); --cloud-stroke: #fbbf24; --security-fill: rgba(136, 19, 55, 0.4); --security-stroke: #fb7185; --messagebus-fill: rgba(251, 146, 60, 0.3); --messagebus-stroke: #fb923c; --external-fill: rgba(30, 41, 59, 0.5); --external-stroke: #94a3b8; --frontend-card-fill: rgba(8, 51, 68, 0.4); --backend-card-fill: rgba(6, 78, 59, 0.4); --database-card-fill: rgba(76, 29, 149, 0.4); --cloud-card-fill: rgba(120, 53, 15, 0.3); --security-card-fill: rgba(136, 19, 55, 0.4); --messagebus-card-fill: rgba(251, 146, 60, 0.3); --external-card-fill: rgba(30, 41, 59, 0.5); --toolbar-bg: rgba(15, 23, 42, 0.8); --toolbar-border: #334155; --toolbar-text: #e2e8f0; --toolbar-hover: rgba(15, 23, 42, 0.95); --toolbar-menu-bg: #0f172a; --reader-accent: ; --sketch-region-fill: ; --sketch-region-stroke: ; --sketch-sg-fill: ; --sketch-sg-stroke: ; --sketch-hachure-opacity: ; --sketch-hachure-fill-opacity: ; --sketch-hachure-extra-display: ; --sketch-hachure-extra-fill-opacity: ; --sketch-edge-width: ; --sketch-soft-shadow-color: ; --sketch-soft-shadow-opacity: ; --sketch-shadow: ; --sketch-ink: ; --archify-active-label-clip: ; --archify-read-pill: ; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
 rect.c-bg-rect { fill: var(--bg); }
-</style><rect x="0" y="0" width="711" height="922" class="c-bg-rect"/><metadata id="archify-software-notices">NOTICE
+</style><rect x="0" y="0" width="960" height="894" class="c-bg-rect"/><metadata id="archify-software-notices">NOTICE
 Archify
 Copyright (c) 2026 tt-a1i (Archify)
 Copyright (c) 2025 Cocoon AI
@@ -1092,9 +1137,11 @@ panel · 右侧对话 — 展开侧聊时绑定相应标签及输入框。侧聊
 input · 侧聊输入框 — 沿用主会话的文件搜索、技能与插件引用、斜杠命令和附件菜单。临时线程无长期目标，切换标签时收起候选。
 catalog · 可用目录 — 文件搜索使用独立取消标识。目录排除栖舟托管的个人包、包内技能和服务。MCP 列表只读配置，不触发服务探测。
 draft · 标签草稿 — 每个标签单独保留草稿。提交成功只清除原版本，计划模式保留到主动退出。失败、切换和迟到回执不会清空新草稿。
-send · 消息发送 — 将文件、技能、插件与图片转换成原生输入。发送前按临时线程的选模和项目来源设置参数，按回合过滤托管的个人包。
-commands · 压缩与代码审查 — 只操作发起命令的临时线程。同步模型失败或标签已被关闭时，不再发起压缩或审查请求。
-core · Codex Core — 在最近的已完成回合分叉，或独立新建。核对只读、沙箱禁网与不发起审批。客户端通过 app-server 在目标线程执行任务。</desc>
+send · 消息发送 — 分叉侧聊在父历史后注明其只供参考。按临时线程的选模、项目来源和主会话权限提交，过滤托管的个人包。
+commands · 压缩与代码审查 — 仅操作发起命令的临时线程。设置同步失败或标签关闭时，取消后续请求。
+access · 主对话权限 — 主会话未创建时取草稿选择。打开冷历史后按需恢复，使用内核回执。无法确认权限时保留旧标签和草稿。
+core · Codex Core — 最近完成的回合可分叉，空白侧聊独立新建。权限回执不符时释放新线程。已在执行的回合保留原设置。
+approval · 侧聊审批 — 审批弹窗标明发起请求的侧聊。切换到其他主会话后仍可处理。线程关闭时移除该线程的请求。</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -1146,7 +1193,7 @@ core · Codex Core — 在最近的已完成回合分叉，或独立新建。核
           svg[data-node-ui][data-preset="blueprint"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask:not(.c-pill), .phase-chip) { rx: 2px; }
           svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask:not(.c-pill), .phase-chip) { rx: 3px; }
         </style>
-        <style>svg[data-node-ui] [data-legend] text { font-size: 10px } svg[data-node-ui] [data-legend] &gt; text { font-size: 12px }</style>
+        <style>svg[data-node-ui] [data-legend] text { font-size: 11px } svg[data-node-ui] [data-legend] &gt; text { font-size: 12px }</style>
 
         <!-- Background Grid -->
         <rect width="100%" height="100%" fill="url(#grid)"/>
@@ -1156,159 +1203,211 @@ core · Codex Core — 在最近的已完成回合分叉，或独立新建。核
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 350.5 108 L 350.5 150" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="panel" data-edge-to="input" data-edge-label="当前标签" data-edge-key="0" data-edge-id="edge1" data-composition-points="350.5,108;350.5,150" data-composition-crossover="halo" data-composition-independent="true" d="M 350.5 108 L 350.5 150" class="a-default" data-animate="edge" style="--step: 0;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 167 135 L 167 213" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="panel" data-edge-to="input" data-edge-label="当前标签" data-edge-key="0" data-edge-id="edge1" data-composition-points="167,135;167,213" data-composition-crossover="halo" data-composition-independent="true" d="M 167 135 L 167 213" class="a-default" data-animate="edge" style="--step: 0;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 262.5 166 L 194.5 166 Q 182.5 166 182.5 154 L 182.5 108" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="input" data-edge-to="catalog" data-edge-label="搜索与查询" data-edge-key="1" data-edge-id="edge2" data-composition-points="262.5,166;182.5,166;182.5,108" data-composition-crossover="halo" data-composition-independent="true" d="M 262.5 166 L 194.5 166 Q 182.5 166 182.5 154 L 182.5 108" class="a-default" data-animate="edge" style="--step: 1;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 167 279 L 167 357" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="input" data-edge-to="catalog" data-edge-label="搜索与查询" data-edge-key="1" data-edge-id="edge2" data-composition-points="167,279;167,357" data-composition-crossover="halo" data-composition-independent="true" d="M 167 279 L 167 357" class="a-default" data-animate="edge" style="--step: 1;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 422.5 210 L 422.5 256 Q 422.5 268 434.5 268 L 486.5 268" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="input" data-edge-to="draft" data-edge-label="编辑与选择" data-edge-key="2" data-edge-id="edge3" data-composition-points="422.5,210;422.5,268;486.5,268" data-composition-crossover="halo" data-composition-independent="true" d="M 422.5 210 L 422.5 256 Q 422.5 268 434.5 268 L 486.5 268" class="a-default" data-animate="edge" style="--step: 2;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 250 213 L 250 167 Q 250 155 262 155 L 407 155 Q 412 155 412 150 L 412 135" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="input" data-edge-to="draft" data-edge-label="编辑与选择" data-edge-key="2" data-edge-id="edge3" data-composition-points="250,213;250,155;412,155;412,135" data-composition-crossover="halo" data-composition-independent="true" d="M 250 213 L 250 167 Q 250 155 262 155 L 407 155 Q 412 155 412 150 L 412 135" class="a-default" data-animate="edge" style="--step: 2;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 262.5 194 L 194.5 194 Q 182.5 194 182.5 206 L 182.5 354" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="input" data-edge-to="commands" data-edge-label="运行命令" data-edge-key="3" data-edge-id="edge4" data-composition-points="262.5,194;182.5,194;182.5,354" data-composition-crossover="halo" data-composition-independent="true" d="M 262.5 194 L 194.5 194 Q 182.5 194 182.5 206 L 182.5 354" class="a-default" data-animate="edge" style="--step: 3;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 250 279 L 250 289.4 Q 250 299 259.6 299 L 400 299 Q 412 299 412 311 L 412 357" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="input" data-edge-to="commands" data-edge-label="运行命令" data-edge-key="3" data-edge-id="edge4" data-composition-points="250,279;250,299;412,299;412,357" data-composition-crossover="halo" data-composition-independent="true" d="M 250 279 L 250 289.4 Q 250 299 259.6 299 L 400 299 Q 412 299 412 311 L 412 357" class="a-default" data-animate="edge" style="--step: 3;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 578.5 312 L 578.5 354" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="draft" data-edge-to="send" data-edge-label="提交快照" data-edge-key="4" data-edge-id="edge5" data-composition-points="578.5,312;578.5,354" data-composition-crossover="halo" data-composition-independent="true" d="M 578.5 312 L 578.5 354" class="a-default" data-animate="edge" style="--step: 4;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 592 102 L 728 102 Q 740 102 740 114 L 740 213" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="draft" data-edge-to="send" data-edge-label="提交快照" data-edge-key="4" data-edge-id="edge5" data-composition-points="592,102;740,102;740,213" data-composition-crossover="halo" data-composition-independent="true" d="M 592 102 L 728 102 Q 740 102 740 114 L 740 213" class="a-default" data-animate="edge" style="--step: 4;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 486.5 398 L 434.5 398 Q 422.5 398 422.5 410 L 422.5 456" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="send" data-edge-to="core" data-edge-label="turn/start" data-edge-key="5" data-edge-id="edge6" data-composition-points="486.5,398;422.5,398;422.5,456" data-composition-crossover="halo" data-composition-independent="true" d="M 486.5 398 L 434.5 398 Q 422.5 398 422.5 410 L 422.5 456" class="a-default" data-animate="edge" style="--step: 5;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 592 246 L 726 246" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="access" data-edge-to="send" data-edge-label="按回合传递" data-edge-key="5" data-edge-id="edge6" data-composition-points="592,246;726,246" data-composition-crossover="halo" data-composition-independent="true" d="M 592 246 L 726 246" class="a-default" data-animate="edge" style="--step: 5;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 182.5 414 L 182.5 460 Q 182.5 472 194.5 472 L 262.5 472" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="commands" data-edge-to="core" data-edge-label="压缩或审查" data-edge-key="6" data-edge-id="edge7" data-composition-points="182.5,414;182.5,472;262.5,472" data-composition-crossover="halo" data-composition-independent="true" d="M 182.5 414 L 182.5 460 Q 182.5 472 194.5 472 L 262.5 472" class="a-default" data-animate="edge" style="--step: 6;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 495 279 L 495 357" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="access" data-edge-to="commands" data-edge-label="先更新设置" data-edge-key="6" data-edge-id="edge7" data-composition-points="495,279;495,357" data-composition-crossover="halo" data-composition-independent="true" d="M 495 279 L 495 357" class="a-default" data-animate="edge" style="--step: 6;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:7">
+          <path data-graph-role="automatic-crossover-underlay" d="M 823 279 L 823 357" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="send" data-edge-to="core" data-edge-label="turn/start" data-edge-key="7" data-edge-id="edge8" data-composition-points="823,279;823,357" data-composition-crossover="halo" data-composition-independent="true" d="M 823 279 L 823 357" class="a-default" data-animate="edge" style="--step: 7;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:8">
+          <path data-graph-role="automatic-crossover-underlay" d="M 592 390 L 726 390" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="commands" data-edge-to="core" data-edge-label="压缩或审查" data-edge-key="8" data-edge-id="edge9" data-composition-points="592,390;726,390" data-composition-crossover="halo" data-composition-independent="true" d="M 592 390 L 726 390" class="a-default" data-animate="edge" style="--step: 8;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:9">
+          <path data-graph-role="automatic-crossover-underlay" d="M 823 423 L 823 501" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="core" data-edge-to="approval" data-edge-label="需要用户确认" data-edge-key="9" data-edge-id="edge10" data-composition-points="823,423;823,501" data-composition-crossover="halo" data-composition-independent="true" d="M 823 423 L 823 501" class="a-default" data-animate="edge" style="--step: 9;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
         <g id="node-panel" data-node-id="panel" data-node-detail="展开侧聊时绑定相应标签及输入框。侧聊采用局部图片批注回调，插件管理沿用工作台入口。" data-node-label="右侧对话" tabindex="0" role="button" aria-label="聚焦右侧对话，按主会话保留标签, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="按主会话保留标签" data-node-context="架构组件" data-node-card="" aria-description="展开侧聊时绑定相应标签及输入框。侧聊采用局部图片批注回调，插件管理沿用工作台入口。">
           <title>右侧对话 · 按主会话保留标签 · 架构组件</title>
-          <rect x="262.5" y="48" width="176" height="60" rx="8" class="c-mask"/>
-          <rect x="262.5" y="48" width="176" height="60" rx="8" class="c-frontend" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(271.5 72) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="70" y="69" width="194" height="66" rx="8" class="c-mask"/>
+          <rect x="70" y="69" width="194" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(82 94) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="291.5" y="73.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="141">右侧对话</text>
-          <text x="291.5" y="90" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">按主会话保留标签</text>
+          <text data-node-label="" x="108" y="102" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="150">右侧对话</text>
+          <text x="108" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">按主会话保留标签</text>
         </g>
 
         <g id="node-input" data-node-id="input" data-node-detail="沿用主会话的文件搜索、技能与插件引用、斜杠命令和附件菜单。临时线程无长期目标，切换标签时收起候选。" data-node-label="侧聊输入框" tabindex="0" role="button" aria-label="聚焦侧聊输入框，共用引用、命令和附件菜单, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="共用引用、命令和附件菜单" data-node-context="架构组件" data-node-card="" aria-description="沿用主会话的文件搜索、技能与插件引用、斜杠命令和附件菜单。临时线程无长期目标，切换标签时收起候选。">
           <title>侧聊输入框 · 共用引用、命令和附件菜单 · 架构组件</title>
-          <rect x="262.5" y="150" width="176" height="60" rx="8" class="c-mask"/>
-          <rect x="262.5" y="150" width="176" height="60" rx="8" class="c-frontend" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(271.5 174) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="70" y="213" width="194" height="66" rx="8" class="c-mask"/>
+          <rect x="70" y="213" width="194" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(82 238) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="291.5" y="175.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="141">侧聊输入框</text>
-          <text x="291.5" y="192" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">共用引用、命令和附件菜单</text>
+          <text data-node-label="" x="108" y="246" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="150">侧聊输入框</text>
+          <text x="108" y="262" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">共用引用、命令和附件菜单</text>
         </g>
 
         <g id="node-catalog" data-node-id="catalog" data-node-detail="文件搜索使用独立取消标识。目录排除栖舟托管的个人包、包内技能和服务。MCP 列表只读配置，不触发服务探测。" data-node-label="可用目录" tabindex="0" role="button" aria-label="聚焦可用目录，按标签工作目录查询, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="按标签工作目录查询" data-node-context="架构组件" data-node-card="" aria-description="文件搜索使用独立取消标识。目录排除栖舟托管的个人包、包内技能和服务。MCP 列表只读配置，不触发服务探测。">
           <title>可用目录 · 按标签工作目录查询 · 架构组件</title>
-          <rect x="46.5" y="48" width="152" height="60" rx="8" class="c-mask"/>
-          <rect x="46.5" y="48" width="152" height="60" rx="8" class="c-frontend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(55.5 72) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="70" y="357" width="194" height="66" rx="8" class="c-mask"/>
+          <rect x="70" y="357" width="194" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-5;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(82 382) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="75.5" y="73.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="117">可用目录</text>
-          <text x="75.5" y="90" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="117">按标签工作目录查询</text>
+          <text data-node-label="" x="108" y="390" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="150">可用目录</text>
+          <text x="108" y="406" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">按标签工作目录查询</text>
         </g>
 
         <g id="node-draft" data-node-id="draft" data-node-detail="每个标签单独保留草稿。提交成功只清除原版本，计划模式保留到主动退出。失败、切换和迟到回执不会清空新草稿。" data-node-label="标签草稿" tabindex="0" role="button" aria-label="聚焦标签草稿，文字、引用、图片和计划模式, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="文字、引用、图片和计划模式" data-node-context="架构组件" data-node-card="" aria-description="每个标签单独保留草稿。提交成功只清除原版本，计划模式保留到主动退出。失败、切换和迟到回执不会清空新草稿。">
           <title>标签草稿 · 文字、引用、图片和计划模式 · 架构组件</title>
-          <rect x="486.5" y="252" width="184" height="60" rx="8" class="c-mask"/>
-          <rect x="486.5" y="252" width="184" height="60" rx="8" class="c-frontend" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(495.5 276) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="398" y="69" width="194" height="66" rx="8" class="c-mask"/>
+          <rect x="398" y="69" width="194" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(410 94) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="515.5" y="277.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="149">标签草稿</text>
-          <text x="515.5" y="294" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="149">文字、引用、图片和计划模式</text>
+          <text data-node-label="" x="436" y="102" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="150">标签草稿</text>
+          <text x="436" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">文字、引用、图片和计划模式</text>
         </g>
 
-        <g id="node-send" data-node-id="send" data-node-detail="将文件、技能、插件与图片转换成原生输入。发送前按临时线程的选模和项目来源设置参数，按回合过滤托管的个人包。" data-node-label="消息发送" tabindex="0" role="button" aria-label="聚焦消息发送，按标签组装输入与模型参数, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="按标签组装输入与模型参数" data-node-context="架构组件" data-node-card="" aria-description="将文件、技能、插件与图片转换成原生输入。发送前按临时线程的选模和项目来源设置参数，按回合过滤托管的个人包。">
+        <g id="node-send" data-node-id="send" data-node-detail="分叉侧聊在父历史后注明其只供参考。按临时线程的选模、项目来源和主会话权限提交，过滤托管的个人包。" data-node-label="消息发送" tabindex="0" role="button" aria-label="聚焦消息发送，按标签组装输入与模型参数, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="按标签组装输入与模型参数" data-node-context="架构组件" data-node-card="" aria-description="分叉侧聊在父历史后注明其只供参考。按临时线程的选模、项目来源和主会话权限提交，过滤托管的个人包。">
           <title>消息发送 · 按标签组装输入与模型参数 · 架构组件</title>
-          <rect x="486.5" y="354" width="184" height="60" rx="8" class="c-mask"/>
-          <rect x="486.5" y="354" width="184" height="60" rx="8" class="c-frontend" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-5;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(495.5 378) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="726" y="213" width="194" height="66" rx="8" class="c-mask"/>
+          <rect x="726" y="213" width="194" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(738 238) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="515.5" y="379.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="149">消息发送</text>
-          <text x="515.5" y="396" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="149">按标签组装输入与模型参数</text>
+          <text data-node-label="" x="764" y="246" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="150">消息发送</text>
+          <text x="764" y="262" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">按标签组装输入与模型参数</text>
         </g>
 
-        <g id="node-commands" data-node-id="commands" data-node-detail="只操作发起命令的临时线程。同步模型失败或标签已被关闭时，不再发起压缩或审查请求。" data-node-label="压缩与代码审查" tabindex="0" role="button" aria-label="聚焦压缩与代码审查，先同步当前标签的模型, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="先同步当前标签的模型" data-node-context="架构组件" data-node-card="" aria-description="只操作发起命令的临时线程。同步模型失败或标签已被关闭时，不再发起压缩或审查请求。">
-          <title>压缩与代码审查 · 先同步当前标签的模型 · 架构组件</title>
-          <rect x="46.5" y="354" width="152" height="60" rx="8" class="c-mask"/>
-          <rect x="46.5" y="354" width="152" height="60" rx="8" class="c-frontend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(55.5 378) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-commands" data-node-id="commands" data-node-detail="仅操作发起命令的临时线程。设置同步失败或标签关闭时，取消后续请求。" data-node-label="压缩与代码审查" tabindex="0" role="button" aria-label="聚焦压缩与代码审查，同步模型、权限和来源, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="同步模型、权限和来源" data-node-context="架构组件" data-node-card="" aria-description="仅操作发起命令的临时线程。设置同步失败或标签关闭时，取消后续请求。">
+          <title>压缩与代码审查 · 同步模型、权限和来源 · 架构组件</title>
+          <rect x="398" y="357" width="194" height="66" rx="8" class="c-mask"/>
+          <rect x="398" y="357" width="194" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(410 382) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="75.5" y="379.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="117">压缩与代码审查</text>
-          <text x="75.5" y="396" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="117">先同步当前标签的模型</text>
+          <text data-node-label="" x="436" y="390" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="150">压缩与代码审查</text>
+          <text x="436" y="406" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">同步模型、权限和来源</text>
         </g>
 
-        <g id="node-core" data-node-id="core" data-node-detail="在最近的已完成回合分叉，或独立新建。核对只读、沙箱禁网与不发起审批。客户端通过 app-server 在目标线程执行任务。" data-node-label="Codex Core" tabindex="0" role="button" aria-label="聚焦Codex Core，只读临时线程, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="只读临时线程" data-node-context="架构组件" data-node-card="" aria-description="在最近的已完成回合分叉，或独立新建。核对只读、沙箱禁网与不发起审批。客户端通过 app-server 在目标线程执行任务。">
-          <title>Codex Core · 只读临时线程 · 架构组件</title>
-          <rect x="262.5" y="456" width="176" height="60" rx="8" class="c-mask"/>
-          <rect x="262.5" y="456" width="176" height="60" rx="8" class="c-external" data-animate="node" style="--step: 6; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(271.5 480) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-access" data-node-id="access" data-node-detail="主会话未创建时取草稿选择。打开冷历史后按需恢复，使用内核回执。无法确认权限时保留旧标签和草稿。" data-node-label="主对话权限" tabindex="0" role="button" aria-label="聚焦主对话权限，档位、审批策略和审批人, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="档位、审批策略和审批人" data-node-context="架构组件" data-node-card="" aria-description="主会话未创建时取草稿选择。打开冷历史后按需恢复，使用内核回执。无法确认权限时保留旧标签和草稿。">
+          <title>主对话权限 · 档位、审批策略和审批人 · 架构组件</title>
+          <rect x="398" y="213" width="194" height="66" rx="8" class="c-mask"/>
+          <rect x="398" y="213" width="194" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(410 238) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+            <rect x="2" y="3" width="12" height="10" rx="2"/>
+            <path d="M2 6.5h12"/>
+            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
+            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
+          </g>
+          <text data-node-label="" x="436" y="246" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="150">主对话权限</text>
+          <text x="436" y="262" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">档位、审批策略和审批人</text>
+        </g>
+
+        <g id="node-core" data-node-id="core" data-node-detail="最近完成的回合可分叉，空白侧聊独立新建。权限回执不符时释放新线程。已在执行的回合保留原设置。" data-node-label="Codex Core" tabindex="0" role="button" aria-label="聚焦Codex Core，仅在目标临时线程执行, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="仅在目标临时线程执行" data-node-context="架构组件" data-node-card="" aria-description="最近完成的回合可分叉，空白侧聊独立新建。权限回执不符时释放新线程。已在执行的回合保留原设置。">
+          <title>Codex Core · 仅在目标临时线程执行 · 架构组件</title>
+          <rect x="726" y="357" width="194" height="66" rx="8" class="c-mask"/>
+          <rect x="726" y="357" width="194" height="66" rx="8" class="c-external" data-animate="node" style="--step: 8; --flow-node-name: archify-relay-node-7;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(738 382) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="291.5" y="481.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="141">Codex Core</text>
-          <text x="291.5" y="498" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="141">只读临时线程</text>
+          <text data-node-label="" x="764" y="390" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="150">Codex Core</text>
+          <text x="764" y="406" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">仅在目标临时线程执行</text>
+        </g>
+
+        <g id="node-approval" data-node-id="approval" data-node-detail="审批弹窗标明发起请求的侧聊。切换到其他主会话后仍可处理。线程关闭时移除该线程的请求。" data-node-label="侧聊审批" tabindex="0" role="button" aria-label="聚焦侧聊审批，显示来源，按原请求回复, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="显示来源，按原请求回复" data-node-context="架构组件" data-node-card="" aria-description="审批弹窗标明发起请求的侧聊。切换到其他主会话后仍可处理。线程关闭时移除该线程的请求。">
+          <title>侧聊审批 · 显示来源，按原请求回复 · 架构组件</title>
+          <rect x="726" y="501" width="194" height="66" rx="8" class="c-mask"/>
+          <rect x="726" y="501" width="194" height="66" rx="8" class="c-frontend" data-animate="node" style="--step: 10; --flow-node-name: archify-relay-node-8;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(738 526) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+            <rect x="2" y="3" width="12" height="10" rx="2"/>
+            <path d="M2 6.5h12"/>
+            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
+            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
+          </g>
+          <text data-node-label="" x="764" y="534" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="150">侧聊审批</text>
+          <text x="764" y="550" class="t-muted" font-size="11" text-anchor="start" data-card-width="150">显示来源，按原请求回复</text>
         </g>
 
         <!-- Connection labels -->
         <g data-edge-from="panel" data-edge-to="input" data-edge-label="当前标签" data-edge-key="0" data-edge-id="edge1">
-          <rect x="296.1" y="122" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="320.3" y="132" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">当前标签</text>
+          <rect x="132.5" y="159" width="69" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
+          <text x="167" y="173" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="167" dy="0">当前标签</tspan></text>
         </g>
         <g data-edge-from="input" data-edge-to="catalog" data-edge-label="搜索与查询" data-edge-key="1" data-edge-id="edge2">
-          <rect x="193.5" y="146" width="58" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="222.5" y="156" class="t-edge-default" font-size="9.8" font-weight="500" text-anchor="middle">搜索与查询</text>
+          <rect x="125.5" y="303" width="83" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
+          <text x="167" y="317" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="167" dy="0">搜索与查询</tspan></text>
         </g>
         <g data-edge-from="input" data-edge-to="draft" data-edge-label="编辑与选择" data-edge-key="2" data-edge-id="edge3">
-          <rect x="362.78813559322026" y="254" width="58" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="391.78813559322026" y="264" class="t-edge-default" font-size="9.8" font-weight="500" text-anchor="middle">编辑与选择</text>
+          <rect x="208.5" y="172.5" width="83" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
+          <text x="250" y="186.5" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="250" dy="0">编辑与选择</tspan></text>
         </g>
         <g data-edge-from="input" data-edge-to="commands" data-edge-label="运行命令" data-edge-key="3" data-edge-id="edge4">
-          <rect x="133.31886792452826" y="227" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="157.51886792452825" y="237" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">运行命令</text>
+          <rect x="296.5" y="288" width="69" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
+          <text x="331" y="302" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="331" dy="0">运行命令</tspan></text>
         </g>
         <g data-edge-from="draft" data-edge-to="send" data-edge-label="提交快照" data-edge-key="4" data-edge-id="edge5">
-          <rect x="524.0999999999999" y="326" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="548.3" y="336" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">提交快照</text>
+          <rect x="633" y="91" width="69" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
+          <text x="667.5" y="105" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="667.5" dy="0">提交快照</tspan></text>
         </g>
-        <g data-edge-from="send" data-edge-to="core" data-edge-label="turn/start" data-edge-key="5" data-edge-id="edge6">
-          <rect x="362.78813559322026" y="398" width="58" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="391.78813559322026" y="408" class="t-edge-default" font-size="10" font-weight="500" textLength="54" lengthAdjust="spacingAndGlyphs" text-anchor="middle">turn/start</text>
+        <g data-edge-from="access" data-edge-to="send" data-edge-label="按回合传递" data-edge-key="5" data-edge-id="edge6">
+          <rect x="613.5" y="235" width="83" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
+          <text x="655" y="249" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="655" dy="0">按回合传递</tspan></text>
         </g>
-        <g data-edge-from="commands" data-edge-to="core" data-edge-label="压缩或审查" data-edge-key="6" data-edge-id="edge7">
-          <rect x="193.5" y="452" width="58" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="222.5" y="462" class="t-edge-default" font-size="9.8" font-weight="500" text-anchor="middle">压缩或审查</text>
+        <g data-edge-from="access" data-edge-to="commands" data-edge-label="先更新设置" data-edge-key="6" data-edge-id="edge7">
+          <rect x="453.5" y="303" width="83" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
+          <text x="495" y="317" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="495" dy="0">先更新设置</tspan></text>
+        </g>
+        <g data-edge-from="send" data-edge-to="core" data-edge-label="turn/start" data-edge-key="7" data-edge-id="edge8">
+          <rect x="781.5" y="303" width="83" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
+          <text x="823" y="317" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="823" dy="0">turn/start</tspan></text>
+        </g>
+        <g data-edge-from="commands" data-edge-to="core" data-edge-label="压缩或审查" data-edge-key="8" data-edge-id="edge9">
+          <rect x="613.5" y="379" width="83" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
+          <text x="655" y="393" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="655" dy="0">压缩或审查</tspan></text>
+        </g>
+        <g data-edge-from="core" data-edge-to="approval" data-edge-label="需要用户确认" data-edge-key="9" data-edge-id="edge10">
+          <rect x="774.5" y="447" width="97" height="22" rx="11" class="c-mask c-pill c-pill-default"/>
+          <text x="823" y="461" class="t-edge-default" font-size="11" font-weight="500" text-anchor="middle"><tspan x="823" dy="0">需要用户确认</tspan></text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
@@ -1316,14 +1415,14 @@ core · Codex Core — 在最近的已完成回合分叉，或独立新建。核
 
         <!-- Legend -->
         <g data-legend="">
-          <text x="40" y="548" class="t-primary" font-size="12" font-weight="650">图例</text>
-          <g data-legend-semantic-kind="frontend" data-legend-x="40" data-legend-baseline="568" data-legend-width="68">
-            <rect x="40" y="559" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
-            <text x="62" y="568" class="t-muted" font-size="10" font-weight="500">前端</text>
+          <text x="40" y="599" class="t-primary" font-size="12" font-weight="650">图例</text>
+          <g data-legend-semantic-kind="frontend" data-legend-x="40" data-legend-baseline="619" data-legend-width="68">
+            <rect x="40" y="610" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
+            <text x="62" y="619" class="t-muted" font-size="10" font-weight="500">前端</text>
           </g>
-          <g data-legend-semantic-kind="external" data-legend-x="130" data-legend-baseline="568" data-legend-width="93">
-            <rect x="130" y="559" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
-            <text x="152" y="568" class="t-muted" font-size="10" font-weight="500">外部系统</text>
+          <g data-legend-semantic-kind="external" data-legend-x="130" data-legend-baseline="619" data-legend-width="93">
+            <rect x="130" y="610" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
+            <text x="152" y="619" class="t-muted" font-size="10" font-weight="500">外部系统</text>
           </g>
         </g>
-      <text x="16" y="611" style="white-space: pre; font-size: 13px; fill: var(--text);">1. panel — 右侧对话 — 展开侧聊时绑定相应标签及输入框。侧聊采用局部图片批注回调，插件管理沿用工作台入</text><text x="16" y="630" style="white-space: pre; font-size: 13px; fill: var(--text);">口。</text><text x="16" y="657" style="white-space: pre; font-size: 13px; fill: var(--text);">2. input — 侧聊输入框 — 沿用主会话的文件搜索、技能与插件引用、斜杠命令和附件菜单。临时线程无长期目标</text><text x="16" y="676" style="white-space: pre; font-size: 13px; fill: var(--text);">，切换标签时收起候选。</text><text x="16" y="703" style="white-space: pre; font-size: 13px; fill: var(--text);">3. catalog — 可用目录 — 文件搜索使用独立取消标识。目录排除栖舟托管的个人包、包内技能和服务。MCP 列</text><text x="16" y="722" style="white-space: pre; font-size: 13px; fill: var(--text);">表只读配置，不触发服务探测。</text><text x="16" y="749" style="white-space: pre; font-size: 13px; fill: var(--text);">4. draft — 标签草稿 — 每个标签单独保留草稿。提交成功只清除原版本，计划模式保留到主动退出。失败、切换</text><text x="16" y="768" style="white-space: pre; font-size: 13px; fill: var(--text);">和迟到回执不会清空新草稿。</text><text x="16" y="795" style="white-space: pre; font-size: 13px; fill: var(--text);">5. send — 消息发送 — 将文件、技能、插件与图片转换成原生输入。发送前按临时线程的选模和项目来源设置参</text><text x="16" y="814" style="white-space: pre; font-size: 13px; fill: var(--text);">数，按回合过滤托管的个人包。</text><text x="16" y="841" style="white-space: pre; font-size: 13px; fill: var(--text);">6. commands — 压缩与代码审查 — 只操作发起命令的临时线程。同步模型失败或标签已被关闭时，不再发起压缩</text><text x="16" y="860" style="white-space: pre; font-size: 13px; fill: var(--text);">或审查请求。</text><text x="16" y="887" style="white-space: pre; font-size: 13px; fill: var(--text);">7. core — Codex Core — 在最近的已完成回合分叉，或独立新建。核对只读、沙箱禁网与不发起审批。客户端</text><text x="16" y="906" style="white-space: pre; font-size: 13px; fill: var(--text);">通过 app-server 在目标线程执行任务。</text></svg>
+      <text x="16" y="662" style="white-space: pre; font-size: 13px; fill: var(--text);">1. panel — 右侧对话 — 展开侧聊时绑定相应标签及输入框。侧聊采用局部图片批注回调，插件管理沿用工作台入口。</text><text x="16" y="689" style="white-space: pre; font-size: 13px; fill: var(--text);">2. input — 侧聊输入框 — 沿用主会话的文件搜索、技能与插件引用、斜杠命令和附件菜单。临时线程无长期目标，切换标签时收起候选。</text><text x="16" y="716" style="white-space: pre; font-size: 13px; fill: var(--text);">3. catalog — 可用目录 — 文件搜索使用独立取消标识。目录排除栖舟托管的个人包、包内技能和服务。MCP 列表只读配置，不触发服务探测。</text><text x="16" y="743" style="white-space: pre; font-size: 13px; fill: var(--text);">4. draft — 标签草稿 — 每个标签单独保留草稿。提交成功只清除原版本，计划模式保留到主动退出。失败、切换和迟到回执不会清空新草稿。</text><text x="16" y="770" style="white-space: pre; font-size: 13px; fill: var(--text);">5. send — 消息发送 — 分叉侧聊在父历史后注明其只供参考。按临时线程的选模、项目来源和主会话权限提交，过滤托管的个人包。</text><text x="16" y="797" style="white-space: pre; font-size: 13px; fill: var(--text);">6. commands — 压缩与代码审查 — 仅操作发起命令的临时线程。设置同步失败或标签关闭时，取消后续请求。</text><text x="16" y="824" style="white-space: pre; font-size: 13px; fill: var(--text);">7. access — 主对话权限 — 主会话未创建时取草稿选择。打开冷历史后按需恢复，使用内核回执。无法确认权限时保留旧标签和草稿。</text><text x="16" y="851" style="white-space: pre; font-size: 13px; fill: var(--text);">8. core — Codex Core — 最近完成的回合可分叉，空白侧聊独立新建。权限回执不符时释放新线程。已在执行的回合保留原设置。</text><text x="16" y="878" style="white-space: pre; font-size: 13px; fill: var(--text);">9. approval — 侧聊审批 — 审批弹窗标明发起请求的侧聊。切换到其他主会话后仍可处理。线程关闭时移除该线程的请求。</text></svg>
