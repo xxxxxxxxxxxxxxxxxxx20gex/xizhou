@@ -234,6 +234,9 @@ function App() {
     setInspectorOpen(false);
   }
 
+  const toggleInspector = inspectorOpen ? hideInspector : () => setInspectorOpen(true);
+  const inspectorLabel = inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区";
+
   function showInspectorHome() {
     setInspectorMaximized(false);
     setInspectorView("home");
@@ -302,9 +305,15 @@ function App() {
     if (event.altKey && key === "s") {
       event.preventDefault();
       openSideChat();
-    } else if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && key === "n") {
-      event.preventDefault();
-      if (event.repeat || switchingThread || threadBusy || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      return;
+    }
+    if (!event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const inspectorShortcut = event.code === "Backquote" || key === "`";
+    if (!inspectorShortcut && key !== "n") return;
+    event.preventDefault();
+    if (event.repeat || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+    if (inspectorShortcut) toggleInspector();
+    else if (!switchingThread && !threadBusy) {
       newConversation(undefined, !session.thread && !!(draft || mentions.length || images.length || skills.length));
     }
   });
@@ -335,9 +344,9 @@ function App() {
       <WindowTitleBar>
         <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen(open => !open)} aria-expanded={sidebarOpen}
           aria-controls="workspace-sidebar" label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<SidebarIcon side="left" />} />
-        <CompactIconButton className="drawer-toggle-right" onClick={inspectorOpen ? hideInspector : () => setInspectorOpen(true)}
-          aria-expanded={inspectorOpen} aria-controls="workspace-inspector"
-          label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<SidebarIcon />} />
+        <CompactIconButton className="drawer-toggle-right" onClick={toggleInspector}
+          aria-expanded={inspectorOpen} aria-controls="workspace-inspector" aria-keyshortcuts="Control+`"
+          label={inspectorLabel} title={inspectorLabel + " (Ctrl+`)"} icon={<SidebarIcon />} />
         <ContentWidthMenu value={personalization.contentWidth} busy={preferenceState === "loading" || preferenceState === "saving"} onChange={contentWidth => savePersonalization({ contentWidth })} />
       </WindowTitleBar>
       <ContextMenuPolicy projectPath={currentProjectPath} />

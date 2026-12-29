@@ -20,6 +20,7 @@ try {
     await page.locator('.app-shell').waitFor();
     const nav = page.getByRole('navigation', { name: '主要操作' });
     const draft = page.getByRole('textbox', { name: '任务内容' });
+    const rightToggle = page.locator('.window-titlebar .drawer-toggle-right');
     for (const theme of ['light','dark']) {
       await page.evaluate(t => { document.documentElement.dataset.theme=t; document.querySelector('.app-shell').dataset.theme=t; }, theme);
       for (const side of ['sidebar','inspector']) {
@@ -84,6 +85,8 @@ try {
       const install = page.getByRole('dialog',{name:'安装插件'});
       await install.waitFor();
       await install.getByRole('textbox').fill('C:/fixture/demo.zip');
+      await page.keyboard.press('Control+Backquote');
+      assert.equal(await rightToggle.getAttribute('aria-expanded'),'false');
       await page.keyboard.press('Control+n');
       assert(await install.isVisible());
       assert.equal(await install.getByRole('textbox').inputValue(),'C:/fixture/demo.zip');
@@ -102,6 +105,20 @@ try {
       await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='任务内容', null, { timeout:3000 });
       assert.equal(await draft.inputValue(),'保留这份草稿');
       assert.equal(await nav.getByRole('button',{name:'新建对话'}).getAttribute('aria-keyshortcuts'),'Control+N');
+      assert.equal(await rightToggle.getAttribute('aria-keyshortcuts'),'Control+`');
+      await page.keyboard.press('Control+Shift+Backquote');
+      assert.equal(await rightToggle.getAttribute('aria-expanded'),'false');
+      await page.keyboard.down('Control');
+      await page.keyboard.down('Backquote');
+      await page.keyboard.down('Backquote');
+      await page.keyboard.up('Backquote');
+      await page.keyboard.up('Control');
+      assert.equal(await rightToggle.getAttribute('aria-expanded'),'true');
+      assert.equal(await rightToggle.getAttribute('title'),'隐藏右侧功能区 (Ctrl+`)');
+      await page.keyboard.press('Control+Backquote');
+      assert.equal(await rightToggle.getAttribute('aria-expanded'),'false');
+      assert(await draft.evaluate(el=>el===document.activeElement));
+      assert.equal(await draft.inputValue(),'保留这份草稿');
       const pet=nav.getByRole('button',{name:'桌宠'});
       const petRow=await pet.boundingBox();
       assert(petRow.y>=skillRow.y+skillRow.height && petRow.x===skillRow.x);
@@ -198,7 +215,6 @@ try {
       const dragPoints = [[entry.x+entry.width/2,entry.y/2], [entry.x+entry.width/2,entry.y+entry.height+entry.y/2]];
       if (gap>0) dragPoints.push([minimize.x-gap/2,entry.y+entry.height/2]);
       assert(await page.evaluate(points=>points.every(([x,y])=>document.elementFromPoint(x,y)?.hasAttribute('data-tauri-drag-region')),dragPoints), 'title-bar gaps must remain draggable');
-      const rightToggle = titleBar.locator('.drawer-toggle-right');
       const rightBox = await rightToggle.boundingBox();
       const rightGap = entry.x - rightBox.x - rightBox.width;
       assert(rightGap>=0 && rightGap<=8 && rightBox.y===entry.y);
@@ -345,6 +361,12 @@ async function checkFileResize(browser, port) {
       await toggle.click();
       assert.equal(await panelWidth(),480);
       assert.equal(await page.locator('.conversation[inert], .sidebar[inert]').count(),0);
+      await button('扩大右侧功能区').click();
+      await page.keyboard.press('Control+Backquote');
+      assert.equal(await panel.isVisible(),false);
+      await page.keyboard.press('Control+Backquote');
+      assert(await panel.locator('.workspace-explorer-layer').isVisible());
+      assert.equal(await panelWidth(),480);
     }
   }
   await drag(0);
