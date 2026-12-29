@@ -30,6 +30,11 @@ test("The download page references a complete demo bundle and immutable release 
   for (const name of demoFiles) {
     const bytes = readFileSync(join(source, name));
     if (name.endsWith(".webp")) assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+    if (name === "base.css") {
+      const previews = [...bytes.toString().matchAll(/url\([\w-]+\.webp\),\s*url\("data:image\/webp;base64,([^"]+)"\)/g)];
+      assert.equal(previews.length, 4, "Both themes need inline previews for pencil and paint");
+      for (const [, data] of previews) assert.equal(Buffer.from(data, "base64").toString("ascii", 8, 12), "WEBP");
+    }
     if (name.endsWith(".css")) {
       for (const match of bytes.toString().matchAll(/url\(["']?([\w.-]+)["']?\)/g)) files.push(match[1]);
     }
