@@ -1,9 +1,14 @@
 import { useCallback } from "react";
 import type { AppServerClient } from "../runtime/appServerClient";
 import { applyPackage, type PackageChange } from "./pluginPackages";
-import { mcpHttpUrl, mcpKey, userMcpConfig, type McpConfig } from "./mcpConfig";
+import { enabledMcpServers, mcpHttpUrl, mcpKey, userMcpConfig, type McpConfig } from "./mcpConfig";
 
 export function useExtensions(ensureConnected: () => Promise<AppServerClient>, projectCwd?: string | null) {
+  const listEnabledMcp = useCallback(async (home: string, threadId?: string) => {
+    const { extensions } = await ensureConnected();
+    const { config } = await extensions.readConfig(projectCwd, false);
+    return enabledMcpServers(config, extensions.catalogUnavailable ? [] : extensions.packages(), home, { cwd: projectCwd, threadId });
+  }, [ensureConnected, projectCwd]);
   const readMcpConfig = useCallback(async () => {
     const { extensions } = await ensureConnected();
     const config = await extensions.readConfig(projectCwd);
@@ -27,5 +32,5 @@ export function useExtensions(ensureConnected: () => Promise<AppServerClient>, p
   const listPackages = useCallback(async () => (await ensureConnected()).extensions.packages(), [ensureConnected]);
   const changePackage = useCallback(async (home: string, change: PackageChange) =>
     applyPackage(await ensureConnected(), home, change), [ensureConnected]);
-  return { readMcpConfig, writeMcpConfig, readSkillContent, listLocalPlugins, listPackages, changePackage };
+  return { listEnabledMcp, readMcpConfig, writeMcpConfig, readSkillContent, listLocalPlugins, listPackages, changePackage };
 }

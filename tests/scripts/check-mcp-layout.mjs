@@ -10,8 +10,9 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.route("**/mcp-layout-check", route => route.fulfill({ contentType: "text/html", body: `<!doctype html><html><head><meta charset="utf-8"><style>
-    .fixture {position:absolute; bottom:120px; left:248px; width:calc(100% - 536px)}
-    @media(max-width:1179px){.fixture{width:calc(100% - 248px)}}
+    .fixture {position:absolute; top:80px; bottom:16px; left:280px; width:min(760px,calc(100% - 320px)); overflow:auto; container-type:inline-size}
+    .composer.command-fixture {position:absolute; bottom:40px; left:280px; width:min(760px,calc(100% - 320px))}
+    @media(max-width:960px){.fixture,.composer.command-fixture{width:360px}}
   </style></head><body><div id="root"></div><script type="module">
     import RefreshRuntime from "/@react-refresh";
     RefreshRuntime.injectIntoGlobalHook(window);
@@ -27,7 +28,21 @@ try {
     window.queries=[];
     const servers=[{name:"browser",pluginId:null,runtimeStatus:"connected",authStatus:"unsupported",tools:{navigate:{},screenshot:{}},resources:[],resourceTemplates:[]}];
     const props={loadServers:async query=>{window.queries.push(query);if(window.delay)await new Promise(resolve=>{window.finish=resolve;});return servers;},readConfig:async()=>config,writeConfig:async(name,value)=>{window.__writes=(window.__writes??0)+1; config.servers[name]=value;},reloadServers:async()=>{},loginServer:async()=>"",readResource:async()=>[]};
-    function Fixture(){const [open,setOpen]=React.useState(true);return React.createElement("div",{className:"fixture"},open&&React.createElement(McpStatusPanel,{...props,onClose:()=>setOpen(false)}));}
+    const {McpCommandList}=await import("/src/features/commands/McpCommandList.tsx");
+    const {enabledMcpServers}=await import("/src/features/extensions/mcpConfig.ts");
+    const workspace={active:true,source:"个人",query:"",onSource:()=>{},onFormChange:()=>{},onAdded:()=>{}};
+    const command={home:"C:/demo",revision:0,load:async()=>enabledMcpServers({mcp_servers:{...config.servers,
+      "docs-reader":{url:"https://example.com/mcp"},"file-index":{command:"index"}}},[],"C:/demo",{})};
+    function Fixture(){
+      const [revision,setRevision]=React.useState(0);
+      window.configChanged=()=>setRevision(n=>n+1);
+      const [menu,setMenu]=React.useState(false);
+      window.openMenu=()=>setMenu(true);
+      return menu
+        ? React.createElement("div",{className:"composer command-fixture"},React.createElement(McpCommandList,command),
+            React.createElement("textarea",{className:"composer-input",placeholder:"描述任务…"}))
+        : React.createElement("div",{className:"fixture"},React.createElement(McpStatusPanel,{...props,workspace,revision,onChanged:window.configChanged}));
+    }
     ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(Fixture));
   </script></body></html>` }));
   for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) for (const theme of ['light','dark']) {
@@ -35,12 +50,12 @@ try {
     const url=`http://127.0.0.1:${process.argv[4]??1435}/mcp-layout-check`;
     await page.goto(url);
     await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
-    const panel=page.getByRole("dialog",{name:"MCP 服务器",exact:true});
+    const panel=page.getByRole("region",{name:"MCP 服务器",exact:true});
     await page.getByRole("button",{name:"编辑 browser",exact:true}).waitFor();
     assert.equal(await page.locator(".mcp-server-entry").count(),2);
     assert.equal(await panel.evaluate(el=>{const r=el.getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth;}),true);
-    assert.equal(await page.locator(".mcp-server-heading strong").last().evaluate(el=>getComputedStyle(el).textOverflow),"ellipsis");
-    if(width===900) assert.equal(await page.locator(".mcp-server-heading strong").last().evaluate(el=>el.scrollWidth>el.clientWidth),true);
+    assert(await page.locator(".mcp-server-heading strong").last().evaluate(el=>el.scrollWidth<=el.clientWidth));
+    if(width===900) assert(await page.locator(".mcp-server-heading strong").last().evaluate(el=>el.offsetHeight>parseFloat(getComputedStyle(el).lineHeight)));
     const add=page.getByRole("button",{name:"添加服务器",exact:true});
     await add.focus();
     assert.equal(await add.evaluate(el=>getComputedStyle(el).outlineStyle),"solid");
@@ -64,12 +79,12 @@ try {
     await page.evaluate(()=>{window.delay=false;window.finish();});
     await page.getByRole("button",{name:"编辑 browser",exact:true}).click();
     await page.getByLabel("可执行命令",{exact:true}).fill("uvx");
-    await page.getByRole("button",{name:"刷新",exact:true}).click();
+    await page.evaluate(()=>window.configChanged());
     assert.equal(await page.getByLabel("可执行命令",{exact:true}).inputValue(),"uvx");
     assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
-    assert.equal(await page.getByRole("button",{name:"保存修改",exact:true}).evaluate(el=>{const r=el.getBoundingClientRect(),p=el.closest('.mcp-panel').getBoundingClientRect();return r.y>=p.y&&r.bottom<=p.bottom;}),true);
+    assert.equal(await page.getByRole("button",{name:"保存修改",exact:true}).evaluate(el=>{const r=el.getBoundingClientRect(),p=el.closest('.fixture').getBoundingClientRect();return r.y>=p.y&&r.bottom<=p.bottom;}),true);
     assert.equal(await page.getByLabel("可执行命令",{exact:true}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=11),true);
-    await page.locator("fieldset").evaluate(el=>{el.scrollTop=0;});
+    await page.locator(".fixture").evaluate(el=>{el.scrollTop=0;});
     await screenshot(page, `editor-${theme}-${width}.png`);
     await page.getByRole("button",{name:"流式 HTTP"}).click();
     await page.getByLabel("HTTP 地址").fill("https://example.com/mcp");
@@ -81,15 +96,15 @@ try {
     await page.getByRole("button",{name:"添加变量",exact:true}).click();
     await page.getByLabel("来自环境变量的请求头 1 环境变量名").fill("TOOLS_KEY");
     assert(await panel.locator("fieldset").evaluate(el=>el.scrollWidth<=el.clientWidth));
-    await page.locator("fieldset").evaluate(el=>{el.scrollTop=0;});
+    await page.locator(".fixture").evaluate(el=>{el.scrollTop=0;});
     await screenshot(page, `http-${theme}-${width}.png`);
     await page.getByRole("button",{name:"STDIO"}).click();
     assert.equal(await page.getByLabel("可执行命令").inputValue(),"uvx");
     const save = page.getByRole('button',{name:'保存修改',exact:true});
-    const button = await save.boundingBox();
-    const editor = await panel.boundingBox();
     await page.getByRole("button",{name:"添加变量",exact:true}).click();
     await page.getByLabel("传递环境变量 1 环境变量名").fill("123");
+    const button = await save.boundingBox();
+    const editor = await panel.boundingBox();
     await save.click();
     await panel.getByRole('alert').waitFor();
     assert.deepEqual(await save.boundingBox(),button);
@@ -105,12 +120,17 @@ try {
     await confirm.waitFor({state:"hidden"});
     assert.equal(await panel.count(),1);
     assert.equal(await page.evaluate(()=>window.__writes??0),0);
-    await page.keyboard.press("Escape");
-    await panel.waitFor({state:"detached"});
-    await page.goto(url);
-    await page.getByRole("button",{name:"编辑 browser",exact:true}).waitFor();
-    await page.mouse.click(10,10);
-    await panel.waitFor({state:"detached"});
+    await page.evaluate(()=>window.openMenu());
+    const list=page.getByRole("region",{name:"可用 MCP 服务"});
+    await list.getByText("browser").waitFor();
+    assert.equal(await list.getByRole("listitem").count(),3);
+    assert.equal(await list.locator("button, input, form, a").count(),0);
+    assert.equal(await list.getByText(/long-server/).count(),0);
+    assert(await list.evaluate(el=>{
+      const menu=el.getBoundingClientRect(),editor=el.parentElement.getBoundingClientRect();
+      return menu.y>=40 && menu.bottom<editor.top && menu.left===editor.left && menu.width===editor.width && el.scrollWidth<=el.clientWidth;
+    }));
+    await screenshot(page, `command-${theme}-${width}.png`);
     assert.deepEqual(errors,[]);
     console.log(width+"x"+height+" "+theme+" passed");
   }

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { RefreshCw, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { RefreshCw } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
 import type { ResourceContent } from "../../generated/app-server/ResourceContent";
@@ -12,18 +12,17 @@ import "./ExtensionManagement.css";
 import "./McpManagement.css";
 import type { UserMcpConfig, McpConfig, McpQuery, McpRegistration } from "../extensions/mcpConfig";
 
-interface McpActions {
+export interface McpWorkspaceActions {
   loadServers: (query: McpQuery) => Promise<McpServerStatus[]>;
   loginServer: (name: string, environmentId?: string | null) => Promise<string>;
   reloadServers: () => Promise<void>;
   readResource: (server: string, uri: string, environmentId?: string | null) => Promise<ResourceContent[]>;
-  readConfig?: () => Promise<UserMcpConfig>;
-  writeConfig?: (name: string, value: McpConfig | null, version: string) => Promise<void | { warning: string | null }>;
-  onChanged?: () => void;
-  revision?: number;
+  readConfig: () => Promise<UserMcpConfig>;
+  writeConfig: (name: string, value: McpConfig | null, version: string) => Promise<void | { warning: string | null }>;
+  onChanged: () => void;
+  revision: number;
 }
 
-export type McpWorkspaceActions = Required<McpActions>;
 interface Workspace {
   active: boolean;
   source: CatalogSource;
@@ -32,10 +31,7 @@ interface Workspace {
   onFormChange: (state: { busy: boolean; editing: boolean }) => void;
   onAdded: () => void;
 }
-type Props = McpActions & (
-  | { onClose: () => void; workspace?: never }
-  | { onClose?: never; workspace: Workspace } & McpWorkspaceActions
-);
+type Props = McpWorkspaceActions & { workspace: Workspace };
 
 const MAX_RESOURCE_PREVIEW_CHARS = 100_000;
 
@@ -53,19 +49,9 @@ function buildResourcePreview(contents: ResourceContent[]) {
   return text;
 }
 
-export function McpStatusPanel({ loadServers, loginServer, reloadServers, readResource, onClose, workspace, readConfig, writeConfig, onChanged, revision }: Props) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const [configBusy, setConfigBusy] = useState(false);
+export function McpStatusPanel({ loadServers, loginServer, reloadServers, readResource, workspace, readConfig, writeConfig, onChanged, revision }: Props) {
   const lifecycle = useRef(0);
-  useEffect(() => {
-    if (!onClose || configBusy) return;
-    const outside = (event: PointerEvent) => { if (!panelRef.current?.contains(event.target as Node)) onClose(); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
-  }, [onClose, configBusy]);
-  const [inventory, setInventory] = useState<{ revision?: number; rows: McpServerStatus[] }>();
+  const [inventory, setInventory] = useState<{ revision: number; rows: McpServerStatus[] }>();
   const servers = inventory && inventory.revision === revision ? inventory.rows : null;
   const [error, setError] = useState("");
   const [actionServer, setActionServer] = useState<string | null>(null);
@@ -73,7 +59,6 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
   const [resourcePreview, setResourcePreview] = useState("");
   const [refreshRevision, setRefreshRevision] = useState(0);
 
-  const active = workspace?.active ?? true;
   useEffect(() => {
     setActionServer(null);
     setAuthorizationUrl("");
@@ -146,42 +131,30 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
 
   function configChanged() {
     setInventory(undefined);
-    onChanged?.();
+    onChanged();
   }
 
   function selectSource(source: CatalogSource) {
-    if (!workspace || workspace.source === source) return;
+    if (workspace.source === source) return;
     setResourcePreview("");
     setAuthorizationUrl("");
     setError("");
     workspace.onSource(source);
   }
 
-  const refreshButton = <button className="mcp-refresh" title="重新加载配置并检查所有已启用的服务" disabled={configBusy || actionServer !== null}
+  const refreshButton = <button className="mcp-refresh" title="重新加载配置并检查所有已启用的服务" disabled={actionServer !== null}
     onClick={() => void reload()}><RefreshCw aria-hidden="true" />刷新</button>;
-  const formChanged = workspace?.onFormChange;
-  const handleForm = useCallback((busy: boolean, editing: boolean) => {
-    setConfigBusy(busy);
-    formChanged?.({ busy, editing });
-  }, [formChanged]);
   const feedback = <>
     {error && <p className="error">{error}</p>}
-    {servers === null && readConfig && <p className="mcp-config-hint">刷新可能启动所有已启用的服务。</p>}
-    {!readConfig && !error && servers?.length === 0 && <p>当前没有配置 MCP 服务器。</p>}
+    {servers === null && <p className="mcp-config-hint">刷新可能启动所有已启用的服务。</p>}
     {authorizationUrl && <p className="mcp-auth-link">浏览器未打开？<a href={authorizationUrl} target="_blank" rel="noreferrer" onClick={(event) => { event.preventDefault(); void openUrl(authorizationUrl).catch((value) => setError(errorMessage(value))); }}>继续 OAuth 登录</a></p>}
     {resourcePreview && <div className="mcp-resource-preview"><button onClick={() => setResourcePreview("")}>关闭预览</button><pre>{resourcePreview}</pre></div>}
   </>;
-  return <div ref={panelRef} className={workspace ? "mcp-panel mcp-workspace" : "agent-command-panel mcp-panel"}
-    role={workspace ? "region" : "dialog"} aria-label="MCP 服务器">
-    {onClose && <header><strong>MCP 服务器</strong><span>{refreshButton}<button className="mcp-close" disabled={configBusy} onClick={onClose} aria-label="关闭 MCP" title="关闭"><X aria-hidden="true" /></button></span></header>}
-    <div className="command-panel-list">
-      {!workspace && feedback}
-      {readConfig && writeConfig ? <McpConfigPanel refreshRevision={refreshRevision} catalogRevision={revision} visible={active} read={readConfig} write={writeConfig}
-        reload={reloadServers} onFormChange={handleForm} onAdded={workspace?.onAdded}
-        workspace={workspace && { source: workspace.source, onSource: selectSource, query: workspace.query,
-          refreshButton, feedback, pending: actionServer !== null }}
-        onChanged={configChanged} registrations={servers} renderServer={renderServer} />
-        : renderServer(servers ?? [])}
-    </div>
+  return <div className="mcp-panel mcp-workspace" role="region" aria-label="MCP 服务器">
+    <McpConfigPanel refreshRevision={refreshRevision} catalogRevision={revision} visible={workspace.active}
+      read={readConfig} write={writeConfig} reload={reloadServers} onFormChange={workspace.onFormChange} onAdded={workspace.onAdded}
+      workspace={{ source: workspace.source, onSource: selectSource, query: workspace.query,
+        refreshButton, feedback, pending: actionServer !== null }}
+      onChanged={configChanged} registrations={servers} renderServer={renderServer} />
   </div>;
 }

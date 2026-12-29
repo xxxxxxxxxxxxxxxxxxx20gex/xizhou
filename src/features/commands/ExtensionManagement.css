@@ -163,8 +163,6 @@
 .mcp-config-panel { padding: var(--space-3); font-size: var(--text-ui); }
 .mcp-config-form { margin: var(--space-2) 0; }
 .mcp-config-panel p { overflow-wrap: anywhere; font-size: var(--text-label); }
-.mcp-panel .command-panel-list { min-height: 0; }
-@media (max-width: 640px) { .agent-command-panel.mcp-panel { width: calc(100vw - 24px); } }
 .extension-catalog .workspace-page-content { container-type: inline-size; }
 .catalog-overview:not([hidden]) { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
 .plugin-source-toolbar {

@@ -1,8 +1,9 @@
 import type { JsonValue } from "../../generated/app-server/serde_json/JsonValue";
 import type { ConfigReadResponse } from "../../generated/app-server/v2/ConfigReadResponse";
 import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
+import { errorMessage } from "../../shared/errors";
 import type { PersonalPackage } from "./pluginPackages";
-import { packageId } from "./pluginPolicy";
+import { effectiveMode, packageId, readRules, type Scope } from "./pluginPolicy";
 
 export type McpConfig = { [key: string]: JsonValue | undefined };
 export type McpQuery = "discover" | Pick<McpServerStatus, "name" | "environmentId">;
@@ -59,6 +60,51 @@ export function userMcpConfig({ layers }: Pick<ConfigReadResponse, "layers">, pa
     for (const name of pkg.mcpServers ?? []) declarations.push({ name, pluginId: packageId(pkg.name) });
   }
   return { version: layer.version, servers: servers as Record<string, McpConfig>, systemServers, declarations };
+}
+
+interface EnabledMcpServer {
+  name: string;
+  source: string;
+  mode: "enabled" | "auto";
+}
+
+export interface EnabledMcpList {
+  servers: EnabledMcpServer[];
+  error?: string;
+}
+
+// Use Core's merged configuration. A status probe can launch every enabled service.
+export function enabledMcpServers(config: McpConfig,
+  packages: PersonalPackage[], home: string, scope: Scope): EnabledMcpList {
+  const servers: EnabledMcpServer[] = [];
+  const entries = config.mcp_servers;
+  if (entries && typeof entries === "object" && !Array.isArray(entries)) {
+    for (const [name, entry] of Object.entries(entries)) {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry) || entry.enabled === false) continue;
+      const tools = entry.enabled_tools;
+      const disabled = entry.disabled_tools;
+      if (Array.isArray(tools) && tools.every(tool => Array.isArray(disabled) && disabled.includes(tool))) continue;
+      servers.push({ name, source: entry.url ? "流式 HTTP" : "本地命令", mode: "enabled" });
+    }
+  }
+  const plugins = config.plugins;
+  let error: string | undefined;
+  if (plugins && typeof plugins === "object" && !Array.isArray(plugins) && packages.some(pkg => pkg.mcpServers?.length)) {
+    let rules;
+    try { rules = readRules(home); }
+    catch (value) { error = errorMessage(value); }
+    for (const pkg of packages) {
+      if (!rules || !pkg.mcpServers?.length) continue;
+      const plugin = plugins[packageId(pkg.name)];
+      if (!plugin || typeof plugin !== "object" || Array.isArray(plugin) || plugin.enabled !== true) continue;
+      const mode = effectiveMode(rules, pkg.name, scope);
+      if (mode === "off") continue;
+      for (const name of pkg.mcpServers) {
+        servers.push({ name, source: "插件 · " + pkg.name, mode: mode === "auto" ? "auto" : "enabled" });
+      }
+    }
+  }
+  return { servers: servers.sort((a, b) => a.name.localeCompare(b.name)), error };
 }
 
 export function mcpKey(name: string) {

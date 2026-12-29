@@ -1,3 +1,4 @@
+import { useComposerMenu } from "./useComposerMenu";
 import { Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type Ref } from "react";
 import { File, Folder, Package, Paperclip, ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import type { FuzzyFileSearchResult } from "../../generated/app-server/FuzzyFileSearchResult";
@@ -163,21 +164,7 @@ export function ComposerMentionMenu(props: Props): ReactElement {
     }
   }
   const [selection, setSelection] = useState<string>();
-  const list = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const menu = list.current!;
-    const composer = menu.parentElement!;
-    function resize() {
-      const top = composer.getBoundingClientRect().top;
-      menu.style.setProperty("--mention-room", `${Math.max(96, top - 56)}px`);
-    }
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(composer);
-    window.addEventListener("resize", resize);
-    return () => { observer.disconnect(); window.removeEventListener("resize", resize); };
-  }, []);
+  const list = useComposerMenu();
 
   useEffect(() => {
     let active = true;
@@ -269,7 +256,7 @@ export function ComposerMentionMenu(props: Props): ReactElement {
     else selected.scrollIntoView({ block: "nearest" });
     input?.setAttribute("aria-activedescendant", selected.id);
     return () => input?.removeAttribute("aria-activedescendant");
-  }, [index, query, expanded, items.length]);
+  }, [list, index, query, expanded, items.length]);
 
   return <div ref={list} className="file-mention-menu" role="listbox" id="composer-mentions" aria-label={(expanded && builtinPlugins.byId(expanded)?.reference.label) || "技能、插件与项目文件"}>
     {items.map(({ key, section, Icon, title, subtitle, fullPath, choose, expand }, i) => <Fragment key={key}>

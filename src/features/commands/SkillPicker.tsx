@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Check, Layers, Search, X } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
+import { useComposerMenu } from "../composer/useComposerMenu";
 import { errorMessage } from "../../shared/errors";
 import { memberKey, readGroups, skillMember } from "../extensions/pluginGroups";
 import type { Scope } from "../extensions/pluginPolicy";
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export function SkillPicker({ codexHome, scope = {}, selected, revision, loadSkills, onToggle, onClose }: Props) {
+  const menu = useComposerMenu();
   const [skills, setSkills] = useState<SkillMetadata[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -40,31 +42,56 @@ export function SkillPicker({ codexHome, scope = {}, selected, revision, loadSki
 
   const enabled = new Map(options.map(({ skill, reference }) => [memberKey(skillMember(skill)), reference]));
   const groupRows = groups.filter(group => group.name.toLowerCase().includes(term));
-  return <div className="agent-command-panel skill-picker">
-    <header><div><strong>Skills</strong><small>选择后会附加到下一条消息</small></div><button onClick={onClose} aria-label="关闭 Skills"><X aria-hidden="true" /></button></header>
-    <div className="command-filter"><Search aria-hidden="true" /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索 Skills…" /></div>
+
+  function navigate(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.nativeEvent.isComposing) return;
+    const search = event.currentTarget.querySelector("input")!;
+    const fromSearch = event.target === search;
+    const submit = fromSearch && event.key === "Enter";
+    if (!submit && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".command-panel-list button:enabled"));
+    if (submit) return rows[0]?.click();
+    const index = rows.indexOf(event.target as HTMLButtonElement);
+    const next = event.key === "ArrowDown" ? index + 1 : index < 0 ? rows.length - 1 : index - 1;
+    (rows[next] ?? search).focus();
+  }
+
+  return <div ref={menu} className="agent-command-panel composer-command-menu skill-picker"
+    role="dialog" aria-label="选择技能" onKeyDown={navigate}>
+    <div className="command-filter">
+      <Search aria-hidden="true" />
+      <input autoFocus aria-label="搜索技能或组合" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索技能或组合" />
+      <button type="button" onClick={onClose} aria-label="关闭技能选择"><X aria-hidden="true" /></button>
+    </div>
     <div className="command-panel-list">
-      {loading && <p>正在读取 Skills…</p>}{error && <p className="error">{error}</p>}
+      {loading && <p>正在读取技能…</p>}{error && <p className="error">{error}</p>}
       {groupError && <p className="error" role="alert">{groupError}</p>}
       {policyError && <p className="error" role="alert">{policyError}</p>}
-      {!loading && !error && !groupRows.length && !filtered.length && <p>没有可用的 Skill。</p>}
+      {!loading && !error && !groupRows.length && !filtered.length && <p role="status">{term ? "没有匹配的技能或组合" : "暂无可用技能"}</p>}
       {!loading && !error && groupRows.map(group => {
         const refs = group.members.filter(item => item.type === "skill");
         const available = refs.flatMap(item => enabled.get(memberKey(item)) ?? []);
         const missing = available.filter(skill => !selected.some(item => item.path === skill.path));
         const mcp = group.members.length - refs.length;
-        return <button key={group.id} disabled={!missing.length} onClick={() => {
+        return <button type="button" key={group.id} disabled={!missing.length} onClick={() => {
           for (const reference of missing) onToggle(reference);
         }}>
-          <i><Layers aria-hidden="true" /></i>
-          <span><strong>{group.name}</strong><small>组合 · {available.length}/{refs.length} 个技能可用{mcp > 0 && " · MCP 沿用原配置"}</small></span>
-          <em>{missing.length ? "添加" : available.length ? "已添加" : "无可添加项"}</em>
+          <Layers aria-hidden="true" />
+          <strong>{group.name}</strong>
+          <small>组合 · {available.length}/{refs.length} 个技能可用{mcp > 0 && " · MCP 沿用原配置"}</small>
+          {!!available.length && !missing.length && <Check aria-label="已添加" />}
         </button>;
       })}
       {filtered.map(({ skill, reference, title, description, source, Icon }) => {
         const active = selected.some((item) => item.path === skill.path);
-        return <button key={skill.path} className={active ? "active" : ""} onClick={() => onToggle(reference)}>
-          <i><Icon aria-hidden="true" /></i><span><strong>{title}</strong><small>{source && source + " · "}{description}</small></span><em>{active ? <Check aria-label="已选择" /> : "可用"}</em>
+        const detail = source ? source + " · " + description : description;
+        return <button type="button" key={skill.path} aria-pressed={active} title={title + " · " + detail}
+          onClick={() => onToggle(reference)}>
+          <Icon aria-hidden="true" />
+          <strong>{title}</strong>
+          <small>{detail}</small>
+          {active && <Check aria-hidden="true" />}
         </button>;
       })}
     </div>

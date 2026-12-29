@@ -312,6 +312,31 @@ it.each(["click", "Enter"])("preserves text, image annotations and attachments w
   expect(result.current.skills).toHaveLength(1);
 });
 
+it("returns focus to the inline editor on Escape after the first selected skill replaced the textarea", async () => {
+  const { result } = renderHook(useAppController);
+  const composer = document.createElement("div");
+  const input = document.createElement("textarea");
+  composer.append(input);
+  document.body.append(composer);
+  result.current.composerRef.current = composer;
+  try {
+    input.focus();
+    act(() => result.current.setDraft("前文 /skills"));
+    await act(() => result.current.runSlashCommand("skills"));
+    const editor = document.createElement("div");
+    editor.className = "composer-input";
+    editor.tabIndex = 0;
+    editor.append(document.createElement("span"), "前文 ");
+    input.replaceWith(editor);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(result.current.commandPanel).toBeNull();
+    expect(document.activeElement).toBe(editor);
+    expect(window.getSelection()?.anchorOffset).toBe(editor.childNodes.length);
+  } finally {
+    composer.remove();
+  }
+});
+
 it("dismisses the slash menu with Escape without changing the draft", () => {
   const { result } = renderHook(useAppController);
   act(() => result.current.setDraft("保留正文\n/skills"));

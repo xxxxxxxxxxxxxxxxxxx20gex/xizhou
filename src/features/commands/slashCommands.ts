@@ -22,14 +22,14 @@ export interface SlashCommandDefinition {
 }
 
 const SLASH_COMMANDS: SlashCommandDefinition[] = [
-  { id: "skills", label: "技能", description: "为下一条消息选择技能", icon: Sparkles },
-  { id: "plugins", label: "管理插件", description: "查询、安装插件或创建组合", icon: Package },
-  { id: "mcp", label: "MCP", description: "管理服务器和工具", icon: Plug },
-  { id: "compact", label: "压缩上下文", description: "总结当前对话，释放上下文空间", icon: ListCollapse, requiresThread: true, blockedWhileRunning: true },
+  { id: "skills", label: "技能", description: "附加到下一条消息", icon: Sparkles },
+  { id: "plugins", label: "管理插件", description: "安装插件或创建组合", icon: Package },
+  { id: "mcp", label: "MCP", description: "查看可用服务", icon: Plug },
+  { id: "compact", label: "压缩上下文", description: "为后续对话腾出空间", icon: ListCollapse, requiresThread: true, blockedWhileRunning: true },
   { id: "plan", label: "计划模式", description: "先分析需求，制定执行计划", icon: ListChecks, blockedWhileRunning: true },
-  { id: "goal", label: "目标", description: "设定目标，持续推进任务", icon: Target, blockedWhileRunning: true },
+  { id: "goal", label: "目标", description: "持续推进任务", icon: Target, blockedWhileRunning: true },
   { id: "review", label: "代码审查", description: "检查当前修改中的问题", icon: ShieldCheck, requiresThread: true, blockedWhileRunning: true },
-  { id: "绘图", label: "绘制草图", description: "在画布上绘制并附加到消息", icon: Pencil },
+  { id: "绘图", label: "绘制草图", description: "画图并附到消息", icon: Pencil },
 ];
 
 export function activeSlashCommandQuery(text: string) {

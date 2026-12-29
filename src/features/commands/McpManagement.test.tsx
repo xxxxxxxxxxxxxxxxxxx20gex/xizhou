@@ -21,7 +21,8 @@ function deferred<T>() {
 
 const defaults = () => ({
   loadServers: vi.fn(async (): Promise<McpServerStatus[]> => []),
-  reloadServers: vi.fn(async () => {}), loginServer: vi.fn(), readResource: vi.fn(), onClose: vi.fn(),
+  reloadServers: vi.fn(async () => {}), loginServer: vi.fn(), readResource: vi.fn(), revision: 0, onChanged: vi.fn(),
+  workspace: { active: true, query: "", source: "个人" as const, onAdded: vi.fn(), onSource: vi.fn(), onFormChange: vi.fn() },
   readConfig: vi.fn(async () => ({ version: "v1", servers: {} })),
   writeConfig: vi.fn(async () => {}),
 });
@@ -119,9 +120,9 @@ describe("MCP mutation boundaries", () => {
     props.writeConfig.mockImplementation(() => pending.promise);
     const view = render(<McpStatusPanel {...props} />);
     await addHttp("https://example.com/mcp"); fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "关闭 MCP" }).hasAttribute("disabled")).toBe(true));
+    await waitFor(() => expect(props.workspace.onFormChange).toHaveBeenLastCalledWith({ busy: true, editing: true }));
     fireEvent.keyDown(document, { key: "Escape" }); fireEvent.pointerDown(document.body);
-    expect(props.onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "取消" })).toHaveProperty("disabled", true);
     view.unmount();
     await act(async () => { pending.resolve(); await pending.promise; });
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("save_mcp_secret", { name: "test", secret: "dummy-token" }));
@@ -131,10 +132,10 @@ describe("MCP mutation boundaries", () => {
     const props = defaults();
     const read = vi.fn().mockResolvedValueOnce({ version: "v1", servers: { test: { command: "old" } } }).mockResolvedValue({ version: "v2", servers: { test: { command: "external" } } });
     props.writeConfig.mockRejectedValue(new Error("配置版本冲突"));
-    render(<McpStatusPanel {...props} readConfig={read} />);
+    const view = render(<McpStatusPanel {...props} readConfig={read} />);
     fireEvent.click(await screen.findByRole("button", { name: "编辑 test" }));
     fireEvent.change(screen.getByLabelText("可执行命令"), { target: { value: "draft" } });
-    fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+    view.rerender(<McpStatusPanel {...props} readConfig={read} revision={1} />);
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
     await waitFor(() => expect(props.writeConfig).toHaveBeenCalledWith("test", expect.objectContaining({ command: "draft" }), "v1"));
@@ -146,9 +147,9 @@ describe("MCP mutation boundaries", () => {
     const props = defaults();
     const readConfig = vi.fn().mockResolvedValueOnce({ version: "v1", servers: { old: { command: "old" } } })
       .mockResolvedValue({ version: "v2", servers: { old: { command: "new" } } });
-    render(<McpStatusPanel {...props} readConfig={readConfig} />);
+    const view = render(<McpStatusPanel {...props} readConfig={readConfig} />);
     fireEvent.click(await screen.findByRole("button", { name: "编辑 old" }));
-    fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+    view.rerender(<McpStatusPanel {...props} readConfig={readConfig} revision={1} />);
     await waitFor(() => expect(readConfig).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole("button", { name: "取消" }));
     fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));

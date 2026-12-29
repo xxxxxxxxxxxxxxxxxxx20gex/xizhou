@@ -23,7 +23,7 @@
   inset-inline: -1px;
   bottom: calc(100% + 6px);
   width: auto;
-  max-height: min(392px, var(--mention-room, 44vh));
+  max-height: min(392px, var(--composer-menu-room, 44vh));
   border-radius: var(--radius-composer);
   padding: 7px;
 }

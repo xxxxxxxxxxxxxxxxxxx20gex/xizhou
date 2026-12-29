@@ -10,6 +10,11 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) })
 
 afterEach(cleanup);
 
+const management = {
+  workspace: { active: true, query: "", source: "个人" as const, onAdded: vi.fn(), onSource: vi.fn(), onFormChange: vi.fn() },
+  revision: 0, onChanged: vi.fn(), readConfig: async () => ({ version: "1", servers: {} }), writeConfig: vi.fn(),
+};
+
 function refresh() {
   fireEvent.click(screen.getByRole("button", { name: "刷新" }));
 }
@@ -23,8 +28,8 @@ describe("McpStatusPanel", () => {
     const loadServers = vi.fn().mockResolvedValueOnce([{ ...local, pluginId: null }, local])
       .mockResolvedValueOnce([local, { ...local, environmentId: "other" }]);
     const readResource = vi.fn(async () => []);
-    render(<McpStatusPanel loadServers={loadServers} loginServer={vi.fn()} reloadServers={vi.fn()}
-      readResource={readResource} onClose={vi.fn()} writeConfig={vi.fn()}
+    render(<McpStatusPanel {...management} loadServers={loadServers} loginServer={vi.fn()} reloadServers={vi.fn()}
+      readResource={readResource} writeConfig={vi.fn()}
       readConfig={async () => ({ version: "1", servers: {}, declarations: [declaration] })} />);
     const summary = await screen.findByText("工具与资源");
     fireEvent.click(summary);
@@ -43,20 +48,20 @@ describe("McpStatusPanel", () => {
       tools: {}, resources: [{ name: "guide", uri: "docs://guide" }] };
     const loadServers = vi.fn().mockImplementation(async query => query !== "discover" ? [server] : [{ ...server, pluginId: "other@provider" }]);
     const props = { loadServers, loginServer: vi.fn(), reloadServers: vi.fn(), readResource: vi.fn(),
-      onClose: vi.fn(), writeConfig: vi.fn(), readConfig: async () => ({ version: "1", servers: { docs: { command: "node" } } }) };
-    const view = render(<McpStatusPanel {...props} />);
+      writeConfig: vi.fn(), readConfig: async () => ({ version: "1", servers: { docs: { command: "node" } } }) };
+    const view = render(<McpStatusPanel {...management} {...props} />);
     await screen.findByRole("button", { name: "编辑 docs" });
     expect(loadServers).not.toHaveBeenCalled();
     refresh();
     await screen.findByText("插件 · other · 无需登录");
     fireEvent.click(screen.getAllByText("工具与资源")[0]);
     await screen.findByText("guide");
-    view.rerender(<McpStatusPanel {...props} />);
+    view.rerender(<McpStatusPanel {...management} {...props} />);
     expect(loadServers).toHaveBeenCalledTimes(2);
     refresh();
     await waitFor(() => expect(loadServers).toHaveBeenCalledTimes(4));
     expect(screen.getByText("guide")).toBeTruthy();
-    view.rerender(<McpStatusPanel {...props} revision={1} />);
+    view.rerender(<McpStatusPanel {...management} {...props} revision={1} />);
     await screen.findByText("已配置");
     expect(screen.queryByText("guide")).toBeNull();
     expect(loadServers).toHaveBeenCalledTimes(4);
@@ -73,8 +78,8 @@ describe("McpStatusPanel", () => {
       .mockResolvedValue([{ ...server, runtimeStatus: "connected" }]);
     const read = async () => ({ version: "1", servers: { docs: { command: "node" }, off: { enabled: false } },
       declarations: [{ name: "docs", pluginId: null }, { name: "off", pluginId: null }, { name: "tools", pluginId: "code@xizhou-local" }] });
-    render(<McpStatusPanel loadServers={loadServers} loginServer={vi.fn()} reloadServers={vi.fn()}
-      readResource={vi.fn()} onClose={vi.fn()} writeConfig={vi.fn()} readConfig={read} />);
+    render(<McpStatusPanel {...management} loadServers={loadServers} loginServer={vi.fn()} reloadServers={vi.fn()}
+      readResource={vi.fn()} writeConfig={vi.fn()} readConfig={read} />);
     await screen.findByText("插件 · code");
     expect(screen.getByText("已禁用")).toBeTruthy();
     expect(screen.getAllByText("已配置")).toHaveLength(2);
@@ -98,8 +103,8 @@ describe("McpStatusPanel", () => {
     const loadServers = vi.fn().mockResolvedValueOnce([server])
       .mockResolvedValueOnce([{ ...server, pluginId: null, resources: [resource] }])
       .mockResolvedValueOnce([{ ...server, resources: [resource] }]);
-    render(<McpStatusPanel loadServers={loadServers} loginServer={vi.fn()} reloadServers={vi.fn()}
-      readResource={vi.fn()} onClose={vi.fn()} />);
+    render(<McpStatusPanel {...management} loadServers={loadServers} loginServer={vi.fn()} reloadServers={vi.fn()}
+      readResource={vi.fn()} />);
     refresh();
     const toggle = await screen.findByText("工具与资源");
     fireEvent.click(toggle);
@@ -121,7 +126,7 @@ describe("McpStatusPanel", () => {
       tools: {}, toolListMeta: null, toolsError: null, resourceTemplates: [],
       resources: [{ name: environmentId, uri: "docs://same" }],
     }));
-    render(<McpStatusPanel loadServers={async () => servers} loginServer={login} reloadServers={vi.fn()} readResource={read} onClose={vi.fn()} />);
+    render(<McpStatusPanel {...management} loadServers={async () => servers} loginServer={login} reloadServers={vi.fn()} readResource={read} />);
     refresh();
     fireEvent.click((await screen.findAllByText("工具与资源"))[1]);
     fireEvent.click(await screen.findByText("two"));
@@ -138,8 +143,8 @@ describe("McpStatusPanel", () => {
     };
     const servers = [{ ...shared, environmentId: "first" }, { ...shared, name: "viewer" }, shared,
       { ...shared, environmentId: "second" }];
-    render(<McpStatusPanel loadServers={async () => servers} loginServer={vi.fn()} reloadServers={vi.fn()}
-      readResource={vi.fn()} onClose={vi.fn()} writeConfig={vi.fn()}
+    render(<McpStatusPanel {...management} loadServers={async () => servers} loginServer={vi.fn()} reloadServers={vi.fn()}
+      readResource={vi.fn()} writeConfig={vi.fn()}
       readConfig={async () => ({ version: "1", servers: { docs: { command: "node" } } })} />);
     await screen.findByRole("button", { name: "编辑 docs" });
     refresh();
@@ -153,7 +158,7 @@ describe("McpStatusPanel", () => {
   it("starts with one server row, edits on demand, and preserves config on toggle", async () => {
     const write = vi.fn(async () => undefined);
     const read = vi.fn(async () => ({ version: "v1", servers: { browser: { command: "npx", args: ["browser"], enabled: false } } }));
-    render(<McpStatusPanel loadServers={vi.fn(async () => [])} loginServer={vi.fn()} reloadServers={vi.fn()} readResource={vi.fn()} onClose={vi.fn()} readConfig={read} writeConfig={write} />);
+    render(<McpStatusPanel {...management} loadServers={vi.fn(async () => [])} loginServer={vi.fn()} reloadServers={vi.fn()} readResource={vi.fn()}  readConfig={read} writeConfig={write} />);
     expect(await screen.findByText("browser")).toBeTruthy();
     expect(screen.queryByLabelText("服务器名称")).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: "启用 browser" }));
@@ -173,7 +178,7 @@ describe("McpStatusPanel", () => {
   });
 
   it("keeps failed edits visible and lets users return to the list", async () => {
-    render(<McpStatusPanel loadServers={vi.fn(async () => [])} loginServer={vi.fn()} reloadServers={vi.fn()} readResource={vi.fn()} onClose={vi.fn()} readConfig={vi.fn(async () => ({ version: "v1", servers: {} }))} writeConfig={vi.fn(async () => { throw new Error("保存失败"); })} />);
+    render(<McpStatusPanel {...management} loadServers={vi.fn(async () => [])} loginServer={vi.fn()} reloadServers={vi.fn()} readResource={vi.fn()}  readConfig={vi.fn(async () => ({ version: "v1", servers: {} }))} writeConfig={vi.fn(async () => { throw new Error("保存失败"); })} />);
     await waitFor(() => expect(screen.getByRole("button", { name: "添加服务器" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
     fireEvent.change(screen.getByLabelText("服务器名称"), { target: { value: "new-server" } });
@@ -191,7 +196,7 @@ describe("McpStatusPanel", () => {
       text: "x".repeat(120_000),
     }]);
     render(
-        <McpStatusPanel
+        <McpStatusPanel {...management}
         loadServers={vi.fn(async () => [{
           name: "docs",
           environmentId: null, runtimeStatus: null,
@@ -209,8 +214,7 @@ describe("McpStatusPanel", () => {
         loginServer={vi.fn()}
         reloadServers={vi.fn()}
         readResource={readResource}
-        onClose={vi.fn()}
-      />,
+     />,
     );
 
     refresh();
@@ -225,7 +229,7 @@ describe("McpStatusPanel", () => {
 
   it("rejects an unsafe OAuth URL returned by an MCP server", async () => {
     render(
-      <McpStatusPanel
+      <McpStatusPanel {...management}
         loadServers={vi.fn(async () => [{
           name: "unsafe",
           environmentId: null, runtimeStatus: null,
@@ -243,8 +247,7 @@ describe("McpStatusPanel", () => {
         loginServer={vi.fn(async () => "javascript:alert(1)")}
         reloadServers={vi.fn()}
         readResource={vi.fn()}
-        onClose={vi.fn()}
-      />,
+     />,
     );
 
     refresh();
@@ -254,7 +257,7 @@ describe("McpStatusPanel", () => {
 
   it("opens a safe OAuth URL with the system opener", async () => {
     render(
-      <McpStatusPanel
+      <McpStatusPanel {...management}
         loadServers={vi.fn(async () => [{
           name: "safe",
           environmentId: null, runtimeStatus: null,
@@ -272,8 +275,7 @@ describe("McpStatusPanel", () => {
         loginServer={vi.fn(async () => "https://example.com/oauth")}
         reloadServers={vi.fn()}
         readResource={vi.fn()}
-        onClose={vi.fn()}
-      />,
+     />,
     );
 
     refresh();

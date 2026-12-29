@@ -255,11 +255,22 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
 
   useEffect(() => setSlashSelectedIndex(0), [slashQuery]);
 
+  function closeSkillPicker() {
+    setCommandPanel(null);
+    // Selecting the first skill replaces the textarea. Resume typing after the preserved draft.
+    const input = composerRef.current?.querySelector<HTMLElement>(".composer-input");
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    if (input instanceof HTMLTextAreaElement) input.setSelectionRange(input.value.length, input.value.length);
+    else window.getSelection()?.collapse(input, input.childNodes.length);
+  }
+
   useDismissiblePopover<HTMLDivElement>({
     open: mentionQuery !== null || slashMenuVisible || typeof commandPanel === "string",
-    onClose: () => {
+    onClose: (reason) => {
       setSlashMenuDismissed(true);
-      setCommandPanel(null);
+      if (reason === "escape" && commandPanel === "skills") closeSkillPicker();
+      else setCommandPanel(null);
     },
     isInside: (target) => target instanceof Element && Boolean(target.closest(".slash-command-menu, .agent-command-panel, .composer-add-menu, .file-mention-menu")
       || (mentionQuery !== null && target.closest(".composer-input"))),
@@ -397,7 +408,13 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
         const direction = event.key === "ArrowDown" ? 1 : -1;
-        setSlashSelectedIndex((current) => (current + direction + slashCommands.length) % slashCommands.length);
+        const count = slashCommands.length;
+        for (let step = 1; step <= count; step++) {
+          const next = (slashSelectedIndex + step * direction + count) % count;
+          if (commandDisabled(slashCommands[next], Boolean(session.thread), session.running)) continue;
+          setSlashSelectedIndex(next);
+          break;
+        }
         return;
       }
       if (event.key === "Escape") {
@@ -494,6 +511,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     ...submission,
     setSlashMenuDismissed,
     slashSelectedIndex,
+    setSlashSelectedIndex,
     currentProjectPath, projectFolders,
     mentionQuery,
     slashQuery,
@@ -510,7 +528,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     attachSelection,
     handleComposerPaste,
     handleComposerKeyDown,
-    toggleSkill,
+    toggleSkill, closeSkillPicker,
     setSkillEnabled,
   };
 }

@@ -73,7 +73,7 @@ export async function checkAssistant(ctx, candidate, updated, mixed, changed) {
     const { runPluginAgent, hasPluginTask } = await load("runtime/pluginAgent");
     const { planPluginChange } = await load("extensions/planPluginChange");
     const { applyPackage } = await load("extensions/pluginPackages");
-    const { matchMcpRegistration, userMcpConfig } = await load("extensions/mcpConfig");
+    const { enabledMcpServers, matchMcpRegistration, userMcpConfig } = await load("extensions/mcpConfig");
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
       getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value),
     } });
@@ -152,6 +152,11 @@ export async function checkAssistant(ctx, candidate, updated, mixed, changed) {
     const config = userMcpConfig(await client.extensions.readConfig(), client.extensions.packages());
     const declaration = config.declarations.find(item => item.pluginId === pluginName + "@xizhou-local");
     assert.equal(declaration?.name, "proof");
+    const merged = await client.extensions.readConfig(ctx.cwd, false);
+    const enabled = enabledMcpServers(merged.config, client.extensions.packages(), home, { cwd: ctx.cwd });
+    assert.deepEqual(enabled.servers.filter(server => server.name === "proof"), [
+      { name: "proof", source: "插件 · " + pluginName, mode: "auto" },
+    ]);
     const details = await client.listMcpServers({ detail: "full", serverName: declaration.name });
     const registration = matchMcpRegistration(declaration, details.data);
     assert(registration?.tools.ping, "the declared MCP must resolve without creating a conversation");

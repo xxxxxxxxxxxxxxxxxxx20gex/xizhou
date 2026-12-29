@@ -13,14 +13,14 @@ interface Props {
   read: () => Promise<UserMcpConfig>;
   write: (name: string, value: McpConfig | null, version: string) => Promise<void | { warning: string | null }>;
   reload: () => Promise<void>;
-  onFormChange: (busy: boolean, editing: boolean) => void;
-  onAdded?: () => void;
+  onFormChange: (state: { busy: boolean; editing: boolean }) => void;
+  onAdded: () => void;
   onChanged: () => void;
   registrations: McpRegistration[] | null;
   refreshRevision: number;
-  catalogRevision?: number;
+  catalogRevision: number;
   visible: boolean;
-  workspace?: {
+  workspace: {
     source: CatalogSource;
     onSource: (source: CatalogSource) => void;
     query: string;
@@ -48,17 +48,17 @@ function groupRegistrations(registrations: McpRegistration[] | null, config: Use
 }
 
 function serverRows(config: UserMcpConfig | null, groups: Map<string, McpRegistration[]>, workspace: Props["workspace"]) {
-  const system = workspace?.source === "系统内置";
-  const query = workspace?.query ?? "";
+  const system = workspace.source === "系统内置";
+  const query = workspace.query;
   return [...groups].sort(([a], [b]) => a.localeCompare(b)).flatMap(([name, group]) => {
     const matches = name.toLowerCase().includes(query);
     const value = config && Object.prototype.hasOwnProperty.call(config.servers, name) ? config.servers[name] : undefined;
-    const servers = workspace ? group.filter(server => {
+    const servers = group.filter(server => {
       if (!matches && !server.pluginId?.split("@")[0].toLowerCase().includes(query)) return false;
       const builtin = server.pluginId ? server.pluginId.endsWith("@openai-primary-runtime")
         : !value && server.environmentId == null && !!config?.systemServers?.has(name);
       return builtin === system;
-    }) : group;
+    });
     return servers.length ? [{ name, value, servers }] : [];
   });
 }
@@ -80,7 +80,7 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
   const addButton = useRef<HTMLButtonElement>(null);
   const saving = useRef(false);
 
-  useLayoutEffect(() => { onFormChange(busy, editorOpen); }, [busy, editorOpen, onFormChange]);
+  useLayoutEffect(() => { onFormChange({ busy, editing: editorOpen }); }, [busy, editorOpen, onFormChange]);
 
   useEffect(() => {
     if (confirmDelete) deleteDialog.current?.showModal();
@@ -145,7 +145,7 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
     } finally {
       if (configSaved && tokenRef.current) tokenRef.current.value = "";
       if (configSaved) {
-        if (!editing) onAdded?.();
+        if (!editing) onAdded();
         onChanged();
       }
       if (writeAttempted) setRevision((value) => value + 1);
@@ -182,7 +182,7 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
   const add = <button ref={addButton} className="mcp-primary" type="button" disabled={busy || !config}
     onClick={() => edit(null)}><Plus aria-hidden="true" />添加服务器</button>;
   const list = <>
-    {workspace?.feedback}
+    {workspace.feedback}
     {error && !confirmDelete && <p className="error" role="alert">{error}</p>}
     {failedReload === refreshRevision && <p className="error" role="alert">配置已保存，但 MCP 重新加载失败。请点击「刷新」重试。</p>}
     {notice && <p role="status">{notice}</p>}
@@ -196,17 +196,15 @@ export function McpConfigPanel({ read, write, reload, onFormChange, onChanged, o
       </div>, value)}
     </div>)}
     {config && !readError && !visible.length && <div className="mcp-empty" role="status">
-      {workspace?.query ? "没有匹配的 MCP 服务器"
+      {workspace.query ? "没有匹配的 MCP 服务器"
         : registrations === null ? "暂无配置，点「刷新」查找更多服务。"
-        : workspace?.source === "系统内置" ? "未发现内置 MCP 服务。" : "尚未添加服务器。"}
+        : workspace.source === "系统内置" ? "未发现内置 MCP 服务。" : "尚未添加服务器。"}
     </div>}
   </>;
   return <section className="mcp-config-panel">
-    {!editorOpen && (workspace
-      ? <CatalogTabs label="MCP 来源" tabs={catalogSources} value={workspace.source} onSelect={workspace.onSource}
-          disabled={busy || workspace.pending}
-          actions={<div className="mcp-source-actions">{workspace.refreshButton}{add}</div>}>{list}</CatalogTabs>
-      : <><header className="mcp-config-toolbar">{add}</header>{list}</>)}
+    {!editorOpen && <CatalogTabs label="MCP 来源" tabs={catalogSources} value={workspace.source} onSelect={workspace.onSource}
+      disabled={busy || workspace.pending}
+      actions={<div className="mcp-source-actions">{workspace.refreshButton}{add}</div>}>{list}</CatalogTabs>}
     {editorOpen && <header className="mcp-config-toolbar">
       <button type="button" disabled={busy} onClick={closeEditor}><ArrowLeft aria-hidden="true" />返回列表</button>
       <strong>{editing ? `编辑 ${editing}` : "添加服务器"}</strong>

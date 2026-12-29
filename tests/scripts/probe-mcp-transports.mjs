@@ -33,8 +33,9 @@ async function probeStartup({ cwd, connect }) {
 
   // Keep the same Core process across threads so they share a usable tool catalog.
   const { rpc, start, turn } = await connect();
-  const readConfig = () => rpc("config/read", { includeLayers: true, cwd });
-  await readConfig();
+  const readConfig = () => rpc("config/read", { includeLayers: false, cwd });
+  const { config } = await readConfig();
+  assert.deepEqual(names.map(name => config.mcp_servers[name].enabled), [true, true, false]);
   assert.deepEqual(await counts("start"), [0, 0, 0]);
   await turn(await start());
   for (let i = 0; i < 100 && (await counts("tools/list")).slice(0, 2).includes(0); i++) await delay(50);

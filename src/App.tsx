@@ -12,7 +12,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useSta
 import { PermissionModeSelector } from "./features/approvals/PermissionModeSelector";
 import { AttachmentGallery, AttachmentPreviewDialog } from "./features/attachments/AttachmentGallery";
 import { ImageAnnotationContext } from "./features/attachments/ImageAnnotationContext";
-import { McpStatusPanel } from "./features/commands/McpStatusPanel";
+import { McpCommandList } from "./features/commands/McpCommandList";
 import { ReviewPanel } from "./features/commands/ReviewPanel";
 import { SkillPicker } from "./features/commands/SkillPicker";
 import { PluginAssistant } from "./features/commands/PluginAssistant";
@@ -138,7 +138,7 @@ function App() {
     composerIntent,
     setComposerIntent,
     setSlashMenuDismissed,
-    slashSelectedIndex,
+    slashSelectedIndex, setSlashSelectedIndex,
     composerRef,
     currentProjectPath, projectFolders,
     mentionQuery,
@@ -161,7 +161,7 @@ function App() {
     attachSelection,
     handleComposerPaste,
     handleComposerKeyDown,
-    toggleSkill,
+    toggleSkill, closeSkillPicker,
     setSkillEnabled,
     clearActiveGoal,
   } = useAppController({ onOpenSketch: () => setSketchOpen(true) });
@@ -483,7 +483,7 @@ function App() {
                 onRemoveImage={(index) => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}
               />
               <ComposerInput inputRef={composerInputRef} value={draft} skills={skills}
-                controls={mentionQuery !== null ? "composer-mentions" : undefined}
+                controls={mentionQuery !== null ? "composer-mentions" : slashMenuVisible ? "composer-commands" : undefined}
                 onChange={(text, next) => {
                   if (text) typing.input(); else typing.stop();
                   setDraft(text);
@@ -508,11 +508,14 @@ function App() {
               {commandPanel === "attachments" && <ComposerAttachmentMenu onSelectPaths={attachSelection}
                 onError={message => { setSlashMenuDismissed(true); setUiError(message); }}
                 onClose={() => { setCommandPanel(null); composerInputRef.current?.focus(); }} />}
-              {slashMenuVisible && <SlashCommandMenu query={slashQuery ?? ""} selectedIndex={slashSelectedIndex} hasThread={Boolean(session.thread)} running={session.running} onSelect={(id) => void runSlashCommand(id)} />}
+              {slashMenuVisible && <SlashCommandMenu query={slashQuery ?? ""} selectedIndex={slashSelectedIndex}
+                hasThread={Boolean(session.thread)} running={session.running} usage={session.tokenUsage}
+                onHighlight={setSlashSelectedIndex} onSelect={(id) => void runSlashCommand(id)} />}
               {commandPanel === "skills" && <SkillPicker key={session.codexHome} codexHome={session.codexHome}
                 scope={{ cwd: currentProjectPath, threadId: session.thread?.id }} selected={skills} revision={session.skillsRevision}
-                loadSkills={session.listSkills} onToggle={toggleSkill} onClose={() => setCommandPanel(null)} />}
-              {commandPanel === "mcp" && <McpStatusPanel key={session.thread?.id} {...mcp} onClose={() => setCommandPanel(null)} />}
+                loadSkills={session.listSkills} onToggle={toggleSkill} onClose={closeSkillPicker} />}
+              {commandPanel === "mcp" && <McpCommandList home={session.codexHome} threadId={session.thread?.id}
+                revision={session.mcpRevision} load={session.extensions.listEnabledMcp} />}
               {commandPanel === "review" && <ReviewPanel startReview={session.startReview} onStarted={() => { setCommandPanel(null); setCommandNotice("已在当前会话启动代码审查。"); }} onClose={() => setCommandPanel(null)} />}
               <div className="composer-toolbar">
                 <div className="composer-tools">

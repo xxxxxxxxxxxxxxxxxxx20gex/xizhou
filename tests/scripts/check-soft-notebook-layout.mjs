@@ -133,7 +133,7 @@ function Host({view}) {
        {name:"office",pluginId:"documents@openai-primary-runtime",runtimeStatus:"connected",authStatus:"unsupported",tools:{},resources:[]}],
      reloadServers:async()=>{},writeConfig:async()=>{},loginServer:noop,readResource:noop},
    loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async(_path,enabled)=>enabled,onChanged:noop,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
- if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
+ if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onHighlight:noop,usage:{modelContextWindow:10000,last:{totalTokens:2200},total:{totalTokens:5100}},onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
  if(view==='empty')return h(EmptyWorkspace);
  if(view==='context')return h(React.Fragment,null,h('button',{id:'anchor'},'操作'),h(ContextMenu,{label:'测试菜单',anchor:document.body,x:80,y:80,actions:[{label:'复制',icon:h(Copy),run:noop}],onClose:close,onError:noop}));
  return h(Settings,{initialSection:view,settings:{smartTitles:true,uiAnimations:true,customInstructions:'',theme:'light'},providerSettings:{schemaVersion:2,activeChannelId:null,channels:[]},onSaveProviderSettings:async()=>{},codexHome:'C:/fixture',codexHomeDisabled:false,windowsSandboxReadiness:sandboxReadiness,sandboxSetup,noticeStore,logStore,onSetupWindowsSandbox:async()=>{setSandboxSetup({pending:true,error:''});window.failSetup=()=>setSandboxSetup({pending:false,error:'沙箱配置服务不可用',detail:'orchestrator_helper_exit_nonzero: '+'long'.repeat(100)});return true},onChangeHome:async change=>{window.storageChange=change;if(change.migrate)throw Error('请选择空目录')},onClose:close,onSave:async()=>{}});
@@ -430,6 +430,9 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
         }
         if (view === "slash") {
           assert.equal(await page.getByRole('option').count(), 8);
+          assert(await locator.getByText("当前已使用 22%").isVisible());
+          assert(await locator.getByRole("option").evaluateAll(rows=>rows.every(row=>row.offsetHeight<=40)));
+          assert.equal(await locator.locator("header").count(),0);
           assert.equal(await page.getByRole('option').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
           await page.getByRole('option').first().click();
           assert.equal(await page.evaluate(()=>window.selectedCommand),'skills');
@@ -634,7 +637,13 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
       await page.evaluate(() => window.show("picker"));
       await page.getByText("Image Gen - Tuzi").waitFor();
       assert.equal(await page.getByText("example:find-docs").count(),0);
-      await page.getByPlaceholder("搜索 Skills…").fill("栖舟办公");
+      const search=page.getByPlaceholder("搜索技能或组合");
+      await search.fill("栖舟办公");
+      await search.press("ArrowDown");
+      assert(await page.locator(".skill-picker .command-panel-list button").first().evaluate(el=>el===document.activeElement));
+      await page.keyboard.press("ArrowUp");
+      assert(await search.evaluate(el=>el===document.activeElement));
+      await screenshot(page, `picker-${theme}-${width}.png`);
       assert.equal(await page.locator(".skill-picker .command-panel-list button").count(), 5);
       assert.equal(await page.getByText("Excel 实时控制").count(), 0);
     }

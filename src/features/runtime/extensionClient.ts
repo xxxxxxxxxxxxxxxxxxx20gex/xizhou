@@ -80,8 +80,8 @@ export class ExtensionClient {
     return { ...params, disabledPluginIds: disabledForTurn(packages, rules, state, params.input) };
   }
 
-  readConfig(cwd?: string | null) {
-    return this.request<ConfigReadResponse>("config/read", { includeLayers: true, ...(cwd && { cwd }) });
+  readConfig(cwd?: string | null, includeLayers = true) {
+    return this.request<ConfigReadResponse>("config/read", { includeLayers, ...(cwd && { cwd }) });
   }
 
   writeConfig(params: ConfigBatchWriteParams) {

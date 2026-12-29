@@ -9,7 +9,9 @@ import { modeLabels, writeRule } from "../extensions/pluginPolicy";
 import "./ExtensionManagement.css";
 
 interface Props {
-  session: Pick<AgentSession, "codexHome" | "extensions" | "listSkills" | "extensionsChanged">;
+  session: Pick<AgentSession, "codexHome" | "listSkills" | "extensionsChanged"> & {
+    extensions: Pick<AgentSession["extensions"], "listPackages" | "readMcpConfig" | "changePackage">;
+  };
   ask: PluginAgent;
   initial?: string | PersonalPackage;
   onClose: () => void;
