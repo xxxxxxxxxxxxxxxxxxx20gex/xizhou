@@ -2,7 +2,7 @@
   "meta": {
     "repository": {
       "url": "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou",
-      "revision": "e4f65656827408cf79b1a8ee2fd544a391907c39"
+      "revision": "6d730cdc686911add03f34796f7a2369c67e9e78"
     },
     "locale": "zh-CN",
     "output": "extension-refresh.html",
@@ -47,25 +47,25 @@
       "id": "session",
       "type": "frontend",
       "label": "会话通知处理",
-      "sublabel": "分别更新两类数据",
+      "sublabel": "启动事件只更新提示",
       "sources": [
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 101,
-          "end_line": 106
+          "line": 103,
+          "end_line": 108
         },
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 254,
-          "end_line": 254
+          "line": 256,
+          "end_line": 256
         },
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 444,
-          "end_line": 459
+          "line": 446,
+          "end_line": 455
         }
       ],
-      "detail": "技能和服务分别使用 skillsRevision 与 mcpRevision。服务启动失败及 OAuth 结果仍进入通知区。"
+      "detail": "个人插件变更同时更新技能目录和 MCP 配置。OAuth 结果只通知服务面板。启动状态通知用于提示和清除失败，不触发服务查询。"
     },
     {
       "id": "catalog",
@@ -75,45 +75,45 @@
       "sources": [
         {
           "path": "src/features/commands/SkillManagementPage.tsx",
-          "line": 62,
-          "end_line": 68
+          "line": 79,
+          "end_line": 85
         },
         {
           "path": "src/features/commands/useManagedSkills.ts",
-          "line": 33,
-          "end_line": 43
+          "line": 32,
+          "end_line": 42
         },
         {
           "path": "src/App.tsx",
-          "line": 359,
-          "end_line": 363
+          "line": 398,
+          "end_line": 403
         }
       ],
-      "detail": "插件和技能视图共享技能数据。切至 MCP 时暂停管理页的技能读取。"
+      "detail": "插件包和技能视图共享技能数据。切至 MCP 或功能模块时暂停技能读取。"
     },
     {
       "id": "status",
       "type": "frontend",
-      "label": "MCP 状态",
-      "sublabel": "管理页和命令浮窗共用",
+      "label": "MCP 管理",
+      "sublabel": "手动检查已启用服务",
       "sources": [
         {
           "path": "src/App.tsx",
-          "line": 280,
-          "end_line": 284
-        },
-        {
-          "path": "src/App.tsx",
-          "line": 465,
-          "end_line": 465
+          "line": 316,
+          "end_line": 320
         },
         {
           "path": "src/features/commands/McpStatusPanel.tsx",
-          "line": 127,
-          "end_line": 141
+          "line": 102,
+          "end_line": 117
+        },
+        {
+          "path": "src/features/runtime/useAgentCommands.ts",
+          "line": 62,
+          "end_line": 72
         }
       ],
-      "detail": "启动状态和登录结果只更新服务信息。手动刷新会重载配置并检查已启用的服务，可能启动服务进程。"
+      "detail": "管理页和命令浮窗共用查询逻辑。手动刷新先重载配置，再请求工具和认证列表，可能临时启动所有已启用的服务。"
     },
     {
       "id": "plugins",
@@ -123,8 +123,8 @@
       "sources": [
         {
           "path": "src/features/commands/SkillManagementPage.tsx",
-          "line": 107,
-          "end_line": 124
+          "line": 136,
+          "end_line": 142
         },
         {
           "path": "src/features/commands/PluginCatalog.tsx",
@@ -152,8 +152,8 @@
         },
         {
           "path": "src-tauri/src/builtin_skills.rs",
-          "line": 212,
-          "end_line": 236
+          "line": 218,
+          "end_line": 237
         }
       ],
       "detail": "首次启用从资源清单释放文件，再由内核写入开关。启动前只自动更新有基线且未改动的副本。技能页保留手动重试和旧副本确认。"
@@ -162,25 +162,25 @@
       "id": "read",
       "type": "frontend",
       "label": "MCP 服务列表",
-      "sublabel": "无会话时仅展示配置",
+      "sublabel": "打开时只读配置",
       "sources": [
         {
-          "path": "src/features/runtime/useAgentCommands.ts",
-          "line": 62,
-          "end_line": 74
+          "path": "src/features/extensions/useExtensions.ts",
+          "line": 6,
+          "end_line": 11
         },
         {
           "path": "src/features/extensions/mcpConfig.ts",
           "line": 46,
-          "end_line": 61
+          "end_line": 68
         },
         {
           "path": "src/features/commands/McpConfigPanel.tsx",
-          "line": 31,
-          "end_line": 60
+          "line": 34,
+          "end_line": 61
         }
       ],
-      "detail": "自动刷新时，有会话就查询工具和授权状态，无会话就列出配置和托管包声明。仅采纳最新请求的结果。独立服务和插件服务分开展示。"
+      "detail": "在新对话和历史会话里都按当前目录读取配置层，合并可见的托管包声明。浏览和搜索无需探测服务。仅运行时可见的服务可通过刷新发现。"
     },
     {
       "id": "draft",
@@ -190,21 +190,21 @@
       "sources": [
         {
           "path": "src/features/commands/SkillManagementPage.tsx",
-          "line": 198,
-          "end_line": 203
+          "line": 67,
+          "end_line": 74
         },
         {
-          "path": "src/features/commands/McpStatusPanel.tsx",
-          "line": 104,
-          "end_line": 107
+          "path": "src/features/commands/McpConfigPanel.tsx",
+          "line": 89,
+          "end_line": 98
         },
         {
           "path": "src/features/commands/McpConfigPanel.tsx",
           "line": 110,
-          "end_line": 118
+          "end_line": 117
         }
       ],
-      "detail": "在管理页内切换标签时保留未提交的编辑状态和原始配置版本。返回 MCP 标签时再读取服务状态。"
+      "detail": "在同一会话切换页面时保留未提交的草稿和原始配置版本。返回 MCP 标签时再读取配置。"
     },
     {
       "id": "details",
@@ -220,15 +220,15 @@
         {
           "path": "src/features/commands/McpServerRow.tsx",
           "line": 32,
-          "end_line": 68
+          "end_line": 65
         },
         {
           "path": "src/features/runtime/useAgentCommands.ts",
           "line": 62,
-          "end_line": 74
+          "end_line": 72
         }
       ],
-      "detail": "无会话时按名称查询。插件声明按服务名和完整插件 ID 匹配唯一注册。已知环境必须一致，无法确定时提示刷新。"
+      "detail": "展开时按名查询完整详情。按服务名和完整插件 ID 匹配唯一注册，已知环境必须一致。手动刷新会更新展开项。收起后保留状态。"
     }
   ],
   "connections": [
@@ -249,8 +249,8 @@
         },
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 444,
-          "end_line": 459
+          "line": 446,
+          "end_line": 455
         }
       ],
       "variant": "emphasis",
@@ -268,8 +268,8 @@
         },
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 101,
-          "end_line": 106
+          "line": 103,
+          "end_line": 108
         }
       ],
       "id": "edge2"
@@ -281,18 +281,18 @@
       "citations": [
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 101,
-          "end_line": 106
+          "line": 103,
+          "end_line": 108
         },
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 254,
-          "end_line": 254
+          "line": 256,
+          "end_line": 256
         },
         {
           "path": "src/App.tsx",
-          "line": 359,
-          "end_line": 363
+          "line": 398,
+          "end_line": 403
         }
       ],
       "variant": "emphasis",
@@ -301,17 +301,22 @@
     {
       "from": "session",
       "to": "status",
-      "label": "服务状态或登录结果",
+      "label": "配置或登录结果",
       "citations": [
         {
           "path": "src/features/runtime/useAgentSession.ts",
-          "line": 444,
-          "end_line": 459
+          "line": 103,
+          "end_line": 108
+        },
+        {
+          "path": "src/features/runtime/useAgentSession.ts",
+          "line": 446,
+          "end_line": 455
         },
         {
           "path": "src/App.tsx",
-          "line": 280,
-          "end_line": 284
+          "line": 316,
+          "end_line": 320
         }
       ],
       "variant": "emphasis",
@@ -320,12 +325,12 @@
     {
       "from": "catalog",
       "to": "plugins",
-      "label": "插件标签",
+      "label": "插件包标签",
       "citations": [
         {
           "path": "src/features/commands/SkillManagementPage.tsx",
-          "line": 117,
-          "end_line": 124
+          "line": 136,
+          "end_line": 142
         },
         {
           "path": "src/features/commands/PluginCatalog.tsx",
@@ -343,8 +348,8 @@
       "citations": [
         {
           "path": "src/features/commands/SkillManagementPage.tsx",
-          "line": 65,
-          "end_line": 66
+          "line": 82,
+          "end_line": 85
         },
         {
           "path": "src/features/commands/useManagedSkills.ts",
@@ -361,13 +366,13 @@
       "citations": [
         {
           "path": "src/features/commands/McpStatusPanel.tsx",
-          "line": 85,
-          "end_line": 107
+          "line": 178,
+          "end_line": 183
         },
         {
-          "path": "src/features/runtime/useAgentCommands.ts",
-          "line": 62,
-          "end_line": 74
+          "path": "src/features/commands/McpConfigPanel.tsx",
+          "line": 89,
+          "end_line": 98
         },
         {
           "path": "src/features/extensions/useExtensions.ts",
@@ -385,13 +390,13 @@
       "citations": [
         {
           "path": "src/features/commands/SkillManagementPage.tsx",
-          "line": 198,
-          "end_line": 203
+          "line": 219,
+          "end_line": 223
         },
         {
-          "path": "src/features/commands/McpStatusPanel.tsx",
-          "line": 104,
-          "end_line": 107
+          "path": "src/features/commands/McpConfigPanel.tsx",
+          "line": 89,
+          "end_line": 98
         }
       ],
       "id": "edge8"
@@ -404,18 +409,18 @@
       "citations": [
         {
           "path": "src/features/commands/McpServerRow.tsx",
-          "line": 39,
-          "end_line": 54
+          "line": 40,
+          "end_line": 63
         },
         {
           "path": "src/features/commands/McpServerRow.tsx",
-          "line": 71,
-          "end_line": 76
+          "line": 74,
+          "end_line": 84
         },
         {
           "path": "src/features/runtime/useAgentCommands.ts",
           "line": 62,
-          "end_line": 74
+          "end_line": 72
         }
       ]
     }
