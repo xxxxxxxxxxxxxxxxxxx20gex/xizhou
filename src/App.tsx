@@ -81,6 +81,7 @@ function App() {
     workspaceGridStyle,
     sidebarOpen,
     setSidebarOpen,
+    filePanelLeft,
     inspectorOpen,
     setInspectorOpen,
     sidebarWidth,
@@ -218,7 +219,15 @@ function App() {
     }
   }, [inspectorView, session.thread?.id, session.sideChat.submitting, session.sideChat.thread, setInspectorMaximized, setInspectorView]);
 
-  const filesMaximized = inspectorView === "files" && inspectorMaximized;
+  const resizingFiles = filePanelLeft !== null && resizingPanel === "inspector";
+  const [composerCovered, setComposerCovered] = useState(false);
+  useLayoutEffect(() => {
+    // Measure once after dragging. The centered editor needs room for at least one character.
+    const input = composerInputRef.current;
+    setComposerCovered(filePanelLeft !== null && !resizingFiles && !!input &&
+      filePanelLeft <= input.getBoundingClientRect().left + parseFloat(getComputedStyle(input).fontSize));
+  }, [filePanelLeft, resizingFiles, sidebarOpen, sidebarWidth, mainView, personalization.contentWidth]);
+  const conversationCovered = inspectorMaximized || resizingFiles || composerCovered;
 
   function hideInspector() {
     setInspectorMaximized(false);
@@ -324,11 +333,8 @@ function App() {
       {conversationImage && <AttachmentPreviewDialog key={conversationImage} target={{ kind: "image", name: conversationImage.split(/[\\/]/).pop() || "图片", path: conversationImage }} readFile={session.readWorkspaceFile} onClose={() => setConversationImage(null)} onOpenPath={openResourceInExplorer} onOpenInExplorer={openResourceInExplorer} />}
       {sketchOpen && <AttachmentPreviewDialog sketchMode target={{ kind: "image", name: "草图.png", url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='%23101112'/%3E%3C/svg%3E" }} readFile={session.readWorkspaceFile} onClose={() => setSketchOpen(false)} />}
       <WindowTitleBar>
-        <CompactIconButton className="drawer-toggle-left" onClick={() => {
-          if (filesMaximized) setInspectorMaximized(false);
-          setSidebarOpen(filesMaximized || !sidebarOpen);
-        }} aria-expanded={sidebarOpen && !filesMaximized}
-          aria-controls="workspace-sidebar" label={sidebarOpen && !filesMaximized ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<SidebarIcon side="left" />} />
+        <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen(open => !open)} aria-expanded={sidebarOpen}
+          aria-controls="workspace-sidebar" label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<SidebarIcon side="left" />} />
         <CompactIconButton className="drawer-toggle-right" onClick={inspectorOpen ? hideInspector : () => setInspectorOpen(true)}
           aria-expanded={inspectorOpen} aria-controls="workspace-inspector"
           label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<SidebarIcon />} />
@@ -340,7 +346,7 @@ function App() {
         className={`workspace-grid ${sidebarOpen ? "" : "sidebar-hidden"} ${inspectorOpen ? "" : "inspector-hidden"} ${resizingPanel ? "resizing" : ""} ${inspectorView === "files" ? "inspector-files" : ""} ${inspectorMaximized ? "inspector-maximized" : ""}`}
         style={workspaceGridStyle}
       >
-        <aside className="sidebar panel" id="workspace-sidebar" inert={filesMaximized}>
+        <aside className="sidebar panel" id="workspace-sidebar">
           <nav className="sidebar-actions" aria-label="主要操作">
             <button className="sidebar-action sidebar-action-new" title="新建对话 (Ctrl+N)" aria-keyshortcuts="Control+N"
               onClick={() => newConversation()} {...threadButtonState(switchingThread, threadBusy)}>
@@ -368,7 +374,6 @@ function App() {
           className={`panel-resizer sidebar-resizer ${sidebarOpen ? "" : "collapsed"}`}
           role="separator"
           aria-label="调整左侧功能区宽度"
-          inert={filesMaximized}
           aria-orientation="vertical"
           aria-valuenow={sidebarWidth}
           aria-valuemin={PANEL_LIMITS.sidebar.minimum}
@@ -381,7 +386,7 @@ function App() {
           onPointerCancel={finishPanelResize}
         />
 
-        <section className="conversation panel" inert={inspectorMaximized} data-content-width={personalization.contentWidth}>
+        <section className="conversation panel" inert={conversationCovered} data-content-width={personalization.contentWidth}>
           <header className="conversation-header" title={mainView === "conversation" && session.thread ? `Session ID：${session.thread.id}` : undefined}>
             {mainView === "conversation" && session.thread && <ThreadIndicator state={indicator(session.thread)} />}
             <strong title={mainView === "conversation" && session.thread ? threadFullTitle(session.thread) : undefined}>{page?.label ?? (mainView === "skills" ? "插件" : session.thread ? threadTitle(session.thread) : "新对话")}</strong>
@@ -409,7 +414,7 @@ function App() {
               retryingMessage={session.retryingMessage}
               threadId={session.thread?.id}
               windowRestore={windowRestore}
-              readState={!session.historyWindow.restoring && !session.historyWindow.newer && !session.historyWindow.busy && !session.historyWindow.focus && session.thread && !settingsOpen && !preferencesOpen && !inspectorMaximized && !session.historyArchived
+              readState={!session.historyWindow.restoring && !session.historyWindow.newer && !session.historyWindow.busy && !session.historyWindow.focus && session.thread && !settingsOpen && !preferencesOpen && !conversationCovered && !session.historyArchived
                 ? session.historyReadStates.get(session.thread.id) : undefined}
               onMarkRead={session.markThreadRead}
               forkDisabled={threadBusy}

@@ -74,14 +74,20 @@ describe("useResizablePanels", () => {
       } as React.KeyboardEvent<HTMLDivElement>, "inspector"));
     }
     step("ArrowLeft", width - 400);
-    step("ArrowLeft", 16);
+    const edge = DEFAULT_SIDEBAR_WIDTH;
+    step("ArrowLeft", edge + 16);
     expect(result.current.inspectorMaximized).toBe(true);
-    expect(result.current.workspaceGridStyle["--inspector-width"]).toBe("100%");
+    expect(result.current.inspectorMaxWidth).toBe(width - edge);
+    expect(result.current.inspectorWidth).toBe(width - edge);
+    act(() => result.current.setSidebarOpen(false));
+    expect(result.current.inspectorWidth).toBe(width);
+    act(() => result.current.setSidebarOpen(true));
+    expect(result.current.inspectorWidth).toBe(width - edge);
     act(() => result.current.setInspectorMaximized(false));
     expect(result.current.inspectorWidth).toBe(416);
     act(() => result.current.setInspectorMaximized(true));
-    step("ArrowRight", 0);
+    step("ArrowRight", edge);
     expect(result.current.inspectorMaximized).toBe(false);
-    expect(result.current.inspectorWidth).toBe(width - 16);
+    expect(result.current.inspectorWidth).toBe(width - edge - 16);
   });
 });

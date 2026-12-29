@@ -24,8 +24,11 @@ export function useResizablePanels() {
   const [widths, setWidths] = useState<Partial<Record<InspectorView, number>>>({});
   const files = inspectorView === "files";
   const savedWidth = widths[inspectorView] ?? defaultInspectorWidth(inspectorView);
+  const visibleSidebarWidth = sidebarOpen ? sidebarWidth : 0;
+  const inspectorMaxWidth = files ? workspaceWidth - visibleSidebarWidth : PANEL_LIMITS.inspector.maximum;
   const inspectorWidth = !files ? savedWidth
-    : inspectorMaximized ? workspaceWidth : Math.min(savedWidth, workspaceWidth - FILE_EDGE_SNAP);
+    : inspectorMaximized ? inspectorMaxWidth : Math.min(savedWidth, inspectorMaxWidth - FILE_EDGE_SNAP);
+  const filePanelLeft = files && inspectorOpen ? workspaceWidth - inspectorWidth : null;
   const [resizingPanel, setResizingPanel] = useState<ResizablePanel | null>(null);
   const sidebarWidthRef = useRef(DEFAULT_SIDEBAR_WIDTH);
   const pendingInspectorWidth = useRef<number | "full" | null>(null);
@@ -62,8 +65,8 @@ export function useResizablePanels() {
       return;
     }
 
-    const width = resizedPanelWidth(files ? "files" : panel, clientX, bounds, sidebarOpen ? sidebarWidth : 0);
-    const full = files && width === bounds.width;
+    const width = resizedPanelWidth(files ? "files" : panel, clientX, bounds, visibleSidebarWidth);
+    const full = files && width === bounds.width - visibleSidebarWidth;
     pendingInspectorWidth.current = full ? "full" : width;
     workspaceGridRef.current?.style.setProperty("--inspector-width", full ? "100%" : `${width}px`);
   }
@@ -94,6 +97,7 @@ export function useResizablePanels() {
   function beginPanelResize(event: PointerEvent<HTMLDivElement>, panel: ResizablePanel) {
     if (event.button !== 0) return;
     event.preventDefault();
+    if (panel === "inspector" && files) event.currentTarget.focus({ preventScroll: true });
     resizingPanelRef.current = panel;
     grabOffset.current = event.clientX - dividerPosition(event.currentTarget, panel);
     resizeBoundsRef.current = workspaceGridRef.current?.getBoundingClientRect() ?? null;
@@ -134,7 +138,7 @@ export function useResizablePanels() {
   useEffect(() => { sidebarWidthRef.current = sidebarWidth; }, [sidebarWidth]);
 
   const workspaceGridStyle = {
-    "--sidebar-width": sidebarOpen ? `${sidebarWidth}px` : "0px",
+    "--sidebar-width": `${visibleSidebarWidth}px`,
     "--inspector-width": !inspectorOpen ? "0px" : files && inspectorMaximized ? "100%" : `${inspectorWidth}px`,
   } as WorkspaceGridStyle;
 
@@ -143,11 +147,12 @@ export function useResizablePanels() {
     workspaceGridStyle,
     sidebarOpen,
     setSidebarOpen,
+    filePanelLeft,
     inspectorOpen,
     setInspectorOpen,
     sidebarWidth,
     inspectorWidth,
-    inspectorMaxWidth: files ? workspaceWidth : PANEL_LIMITS.inspector.maximum,
+    inspectorMaxWidth,
     inspectorMaximized,
     setInspectorMaximized,
     inspectorView,

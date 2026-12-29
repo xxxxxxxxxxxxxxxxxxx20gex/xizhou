@@ -34,8 +34,8 @@ export function resizedPanelWidth(
 ) {
   const desiredWidth = panel === "sidebar" ? pointerX - bounds.left : bounds.right - pointerX;
   if (panel === "files") {
-    return pointerX < bounds.left + FILE_EDGE_SNAP
-      ? bounds.width
+    return pointerX < bounds.left + oppositePanelWidth + FILE_EDGE_SNAP
+      ? bounds.width - oppositePanelWidth
       : Math.max(PANEL_LIMITS.inspector.minimum, desiredWidth);
   }
   const limits = PANEL_LIMITS[panel];

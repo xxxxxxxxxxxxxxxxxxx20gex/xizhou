@@ -247,9 +247,10 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .panel-resizer.collapsed::before { display: none; }
 .inspector-heading { display: flex; height: var(--header-height); align-items: center; justify-content: space-between; padding: 0 var(--space-3); }
 /* Files can extend over the conversation beyond the width reserved by the grid. */
-.workspace-grid.inspector-files { --inspector-visible-width: var(--inspector-width); }
+.workspace-grid.inspector-files { --inspector-visible-width: min(var(--inspector-width), 100% - var(--sidebar-width)); }
 .inspector-files > .inspector { position: absolute; z-index: 19; grid-column: auto; inset: 0 0 0 auto; width: var(--inspector-visible-width); }
 .inspector-files > .inspector-resizer { z-index: 20; }
+.inspector-files.inspector-maximized > .sidebar-resizer { display: none; }
 .inspector-files.inspector-maximized > .inspector-resizer { width: 8px; }
 .workspace-grid.inspector-maximized:not(.inspector-files) { grid-template-columns: var(--sidebar-width) 0 minmax(0, 1fr); }
 .inspector-maximized > .inspector-chat { position: relative; z-index: 19; grid-column: 3; width: auto; height: 100%; }

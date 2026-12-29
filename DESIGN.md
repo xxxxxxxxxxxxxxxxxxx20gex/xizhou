@@ -246,7 +246,8 @@ Radii:
 
 ### Project file reader
 
-- Let the outer divider move from a 240px panel to the full workspace below the title bar. At the left edge, keep a drag target for pulling back. Expanding by drag or button preserves the last split width for restore. Keep covered panes out of keyboard navigation in full view.
+- Size the file panel from 240px up to the right edge of the visible sidebar. When the sidebar is hidden, allow the panel to fill the workspace below the title bar. Apply the same limits to dragging, arrow keys and the expand button.
+- In expanded view, keep the sidebar usable and a single divider for pulling the file panel back. Preserve the last split width for restore. Focus the divider while dragging. Keep the main pane out of keyboard navigation while the editor has no visible writing space.
 - Use the region header for a scrollable file tab strip and panel controls. In full view, keep a route back to the current conversation. Keep path and file actions on the secondary bar. Move less frequent actions into the menu before labels or controls wrap.
 - Show the tree alone until a file opens. Below 600px of panel width, switch between tree and reader. At 600px and above, place the collapsible tree on the right. Dragging its divider left widens the tree. Support arrow keys and keep at least 364px for content.
 - Render Markdown as prose by default. Source views keep their logical line numbers when wrapping. Constrain wide tables and fenced code to their own scroll area.
