@@ -4,9 +4,16 @@
 
 ## 从任务开始
 
-- 提交或复查改动：[提交粒度、标题与验证依据](../AGENTS.md#提交与复查) · [分支与发布](../AGENTS.md#分支与发布)。
-- 安装、配置或恢复数据：[正式版快速开始](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.8.0/docs/user-guide.md#快速开始) · [对应版本的安装说明](status/testing-release-status.md#最近发布) · [默认路径与隔离](user-guide.md#默认路径与隔离) · [Windows 安装兼容](../src-tauri/installer/README.md)。
-- 换机开发、更新内核或准备发布：[从源码运行](development.md#从源码运行) · [升级内核](development.md#升级内核) · [发布 Windows 安装包](windows-release.md) · [打包隐私检查](windows-release.md#打包隐私检查) · [排查和续发](windows-release.md#排查和续发)。
+| 要完成的任务 | 推荐入口 |
+| --- | --- |
+| 安装或更新 | [正式版快速开始](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.8.0/docs/user-guide.md#快速开始) · [安装与更新](user-guide.md#下载-windows-安装包) · [版本记录](status/testing-release-status.md#最近发布) · [Windows 安装兼容](../src-tauri/installer/README.md) |
+| 开始对话或切换模型 | [配置渠道](user-guide.md#配置-gpt--deepseek) → [创建第一条对话](user-guide.md#创建第一条对话) · [已有对话的选模范围](user-guide.md#模型配置) · [多目录权限](user-guide.md#项目菜单) |
+| 改变文件保存位置 | [只换工作目录](user-guide.md#只更改普通对话的工作目录) · [核对数据位置](user-guide.md#默认路径与隔离) |
+| 搬迁或恢复历史 | [迁移会话和技能](user-guide.md#迁移会话和技能) · [切回已有数据](user-guide.md#切回已有数据) · [确认后清理原目录](user-guide.md#确认后清理原目录) |
+| 换机开发或升级内核 | [从源码运行](development.md#从源码运行) · [构建与验证](development.md#构建与质量验证) · [升级内核](development.md#升级内核) |
+| 提交或复查 | [提交粒度、标题与验证依据](../AGENTS.md#提交与复查) · [分支与发布](../AGENTS.md#分支与发布) |
+| 发布 Windows 安装包 | [正式发布](windows-release.md#正式发布) · [打包隐私检查](windows-release.md#打包隐私检查) · [核对发布结果](windows-release.md#核对发布结果) · [排查和续发](windows-release.md#排查和续发) |
+
 - 接手跨模块工作：[项目总状态](status/PROJECT_STATUS.md)。核对某项能力是否已交付时，分开看[全量门禁结果](status/PROJECT_STATUS.md#完整验证基线)、[专项覆盖与限制](status/testing-release-status.md#专项覆盖与边界)和[发布记录](status/testing-release-status.md#最近发布)。
 - 排查会话问题可从[输入与历史编辑](status/timeline-status.md#输入确认与历史编辑)、[定位与已读](status/timeline-status.md#历史读取与定位)、[队列与引导](status/workspace-thread-status.md#排队与引导)、[临时侧聊](status/side-chat-status.md)或[后台提醒](status/ui-shell-status.md#后台任务提醒)进入。复测环境见[对话能力隔离核对](status/testing-release-status.md#对话能力隔离核对)。
 - 评估未排期功能时，查看[对话体验候选项](../design-plans/conversation-experience.md)和[模型渠道后续目标](../design-plans/model-channels-v1.md)。
@@ -37,7 +44,7 @@
 
 [工作台 3D 依赖图](../README.md#项目结构) · [静态大图](assets/workbench-atlas-still.webp)
 
-Archify Atlas 3D 基于 [`2c0252f` 的前端源码](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/tree/2c0252fae731f0701ecef3a4cd709ffd93c568e2/src)，按三级目录聚合 `src/` 下的 TypeScript 和 TSX，排除生成类型、声明、测试和测试夹具。图中只标主要模块，依赖包含类型导入。前端模块边界变化时，重新采集同一视角的动图和静态图，并更新来源提交。跨进程调用见下表。
+Archify Atlas 3D 基于 [`2c0252f` 的前端源码](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/tree/2c0252fae731f0701ecef3a4cd709ffd93c568e2/src)，按三级目录聚合 `src/` 下的 TypeScript 和 TSX，排除生成类型、声明、测试和测试夹具。图中只标主要模块，依赖包含类型导入。前端模块边界变化时，重新采集同一视角的动图和静态图，并更新来源提交。跨进程调用见下表。源图中标有 `meta.repository.revision` 的源码行号对应所标提交，排查当前行为时请对照模块状态和当前源码。
 
 | 主题 | 预览 | 可编辑源图 | 设计依据 |
 | --- | --- | --- | --- |
@@ -57,19 +64,18 @@ Archify Atlas 3D 基于 [`2c0252f` 的前端源码](https://github.com/xxxxxxxxx
 
 ## 重要决策
 
-- [ADR-001：原版执行核心的选型背景](decisions/ADR-001-unmodified-codex-app-server.md)（历史决策，已由 ADR-003 替代；现行职责见[架构边界](../AGENTS.md#架构边界)）
-- [ADR-002：隔离栖舟的运行数据与凭据](decisions/ADR-002-isolated-runtime-data.md)
-- [ADR-003：允许通过协议门禁的 Runtime 兼容更新](decisions/ADR-003-compatible-runtime-updates.md)
-- [ADR-004：渠道与厂商、模型参数的归属](decisions/ADR-004-model-provider-channels.md)（历史决策，已由 ADR-009 替代）
-- [ADR-005：使用 Core 原生迁移保留旧会话编辑](decisions/ADR-005-native-history-migration.md)
-- [ADR-006：按需启用混合渠道协议转换](decisions/ADR-006-optional-model-bridge.md)（历史决策，已由 ADR-009 替代）
-- [ADR-007：个人插件由宿主确认、原版内核安装与选择](decisions/ADR-007-personal-plugin-boundary.md)
-- [ADR-008：本机服务启动授权独立于插件选择](decisions/ADR-008-plugin-service-consent.md)
-- [ADR-009：在一个原版内核中按会话选择模型和渠道](decisions/ADR-009-conversation-model-routing.md)（单 Provider 方案已替代）
-- [ADR-010：区分模型首选协议和会话使用的协议](decisions/ADR-010-multi-protocol-models.md)（启动条件和协议来源已替代）
-- [ADR-011：按会话选择原生 Provider，按需启动协议转换](decisions/ADR-011-native-providers.md)
-- [ADR-012：按原厂型号维护协议，渠道提供可见模型](decisions/ADR-012-model-protocol-rules.md)
-- [ADR-013：功能模块共用导航，按能力区分交付方式](decisions/ADR-013-workbench-modules.md)
+| 主题 | 现行决策 |
+| --- | --- |
+| 执行核心与更新 | [原版 Core 的职责](../AGENTS.md#架构边界) · [ADR-003 兼容更新与协议门禁](decisions/ADR-003-compatible-runtime-updates.md) |
+| 数据与历史 | [ADR-002 数据和凭据隔离](decisions/ADR-002-isolated-runtime-data.md) · [ADR-005 原生迁移保留旧会话编辑](decisions/ADR-005-native-history-migration.md) |
+| 模型与渠道 | [ADR-011 按会话直连与按需转换](decisions/ADR-011-native-providers.md) · [ADR-012 原厂协议规则与渠道模型目录](decisions/ADR-012-model-protocol-rules.md) |
+| 插件与功能模块 | [ADR-007 个人插件安装与选择](decisions/ADR-007-personal-plugin-boundary.md) · [ADR-008 本机服务启动授权](decisions/ADR-008-plugin-service-consent.md) · [ADR-013 功能模块导航与交付](decisions/ADR-013-workbench-modules.md) |
+
+**追溯旧设计时再读**
+
+- [ADR-001 内核选型](decisions/ADR-001-unmodified-codex-app-server.md)由 ADR-003 替代。
+- [ADR-004 渠道与厂商](decisions/ADR-004-model-provider-channels.md)和 [ADR-006 混合渠道转换](decisions/ADR-006-optional-model-bridge.md)的全局激活与启动条件已替代。
+- [ADR-009 会话选模](decisions/ADR-009-conversation-model-routing.md)保留渠道身份与凭据隔离，[ADR-010 多协议模型](decisions/ADR-010-multi-protocol-models.md)保留首选协议与会话协议的区分。Provider、转换启动和协议来源以 ADR-011、ADR-012 为准。
 
 ## 配套资料
 
