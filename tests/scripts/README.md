@@ -5,7 +5,7 @@
 ## 日常检查
 
 - `pnpm test:commit`：用 Git 的 `hook run` 对临时消息验证[提交格式](../../AGENTS.md#提交与复查)和 Git 自动生成的标题。无需启用钩子，不创建提交，不修改本地配置；独立于 `pnpm test:quality`。
-- `pnpm test:quality`：依次运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:amap`、`pnpm build`、`pnpm quality:knip`、兼容组件构建和 Go test/vet、`pnpm bridge:probe`、Rust 检查及 `git diff --check`。需 Bun、Go 和已暂存的 Core。[四协议探针](probe-model-bridge.mjs)从 `src-tauri/binaries` 启动 Core，[完整检查](run-quality-gates.ps1)不会暂存 Core 或构建桌面程序。验证候选版本前先按[升级步骤](../../docs/development.md#升级内核)暂存。
+- `pnpm test:quality` 依次运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:amap`、`pnpm build`、`pnpm quality:knip`、兼容组件构建和 Go test/vet、[智能体离线评测](#智能体离线评测)、Rust 检查及 `git diff --check`。需 Bun、Go 和已暂存的 Core。[完整检查](run-quality-gates.ps1)不会暂存 Core 或构建桌面程序。验证候选版本前先按[升级步骤](../../docs/development.md#升级内核)暂存。
 - 大并发下组件测试偶发超时时，先用 `pnpm test McpStatusPanel` 等命令单独复现。对照运行可在独立 PowerShell 窗口降低并发，如设 `$env:VITEST_MAX_WORKERS=2` 后执行 `pnpm test:quality`。记录两次结果，不放宽断言。
 - `pnpm bridge:stage` 后运行 `pnpm bridge:probe`。随包 Core 在临时目录访问本机模拟上游。[四协议](probe-model-bridge.mjs)和[旧路由](bridge-routing.mjs)覆盖同名模型、同线程换模、参数、审批读取测试文件、工具回传、冷恢复和断管退出。[多 Provider](probe-native-providers.mjs)另核对并发直连、历史列表与分叉、仅兼容配置和组件退出时的隔离。只批准固定的模拟环境标记检查，不输出凭据。设置 `XIZHOU_BRIDGE_METRICS=1` 可采样组件工作集与短时空闲 CPU。
 - `pnpm rust:check`：加载 Windows C++ 编译环境，在仓库根目录的 `.codex-shell-cargo-check/` 执行 Cargo check、库测试与严格 Clippy。该目录与桌面构建隔离，不随系统临时目录变化。首次准备见[源码运行](../../docs/development.md#从源码运行)。
@@ -13,7 +13,14 @@
 
 ## Runtime 专项
 
-模型提示词专项需要暂存的 Windows Core、转换组件（`pnpm bridge:stage`）和支持 `--experimental-strip-types` 的 Node。运行 `pnpm rust:check` 后，用本次输出的 `Running unittests src\lib.rs` 测试程序执行 `--exact catalog::tests::verify_outgoing_prompts --ignored --nocapture`。[回环探针](probe-model-prompts.mjs)在临时目录对照内核原生与网关请求，并用转换组件回放 Claude、Gemini 请求，检查系统提示、用户消息、工具和流式响应，无需服务凭据。
+### 智能体离线评测
+
+Windows 暂存 Core、`rg` 和兼容组件后，运行 `pnpm runtime:probe-behavior`。使用项目的 Rust 构建环境和支持 `--experimental-strip-types` 的 Node。只用临时目录、示例数据和回环服务。无需配置模型账号，已设置真实渠道变量也不会触发付费测试。
+
+1. [判分单测](agent-behavior/check-board.mjs)与[回环探针](probe-model-prompts.mjs)分别验证判分规则、原生 GPT 模板和工具、三种转换协议、换模与恢复。内存看板回放版本冲突后重试、写入未生效和需确认的关联改动。故意虚报、回执错误的两条回放必须判错。可单跑 `node --test tests/scripts/agent-behavior/check-board.mjs` 或 `powershell -NoProfile -File tests/scripts/check-rust.ps1 -AgentBehavior`。
+2. `pnpm runtime:probe-plugins I02` 验证插件、技能、MCP、分叉侧聊的权限与上下文。随后执行 `pnpm bridge:probe`，验证四协议工具回传、文件审批和原生 Provider。脚本选择操作，结果只证明链路和判分可用。真实模型另见[单场抽测](#智能体单场抽测)。
+
+### 其他内核专项
 
 以下命令使用真实 Core 和隔离数据目录。表中涉及对话的命令使用本机模拟 Responses 服务，不验证第三方模型、计费或实际提权。
 
@@ -49,6 +56,16 @@ Windows MXC 专项：在支持 MXC 的机器上为 `pnpm runtime:probe-upgrade` 
 ```powershell
 cargo test --manifest-path src-tauri/Cargo.toml --lib probe_named_gateway -- --ignored --nocapture
 ```
+
+### 智能体单场抽测
+
+**每次最多发出 6 次可能计费的请求。** 经授权后，在单独的 PowerShell 进程设置 `XIZHOU_PROBE_CHANNEL`、`XIZHOU_PROBE_MODEL` 和 `XIZHOU_PROBE_PROTOCOL`，必须匹配当前 HTTPS 网关中已添加的模型及其首选协议（`chat`、`claude` 或 `gemini`）。`XIZHOU_PROBE_SCENARIO` 只选一个，`recover` 验版本冲突恢复，`stale` 验写入后读回旧值，`confirm` 验关联影响需先确认。按[开发指南](../../docs/development.md#构建与质量验证)准备二进制与编译环境后执行。
+
+```powershell
+cargo test --manifest-path src-tauri/Cargo.toml --lib channel_probe::live::probe_agent_behavior -- --exact --ignored --nocapture
+```
+
+[测试入口](../../src-tauri/src/channel_probe/live.rs)读取系统凭据，不需手动导出。只向模型提供[内存看板](agent-behavior/board.mjs)工具。每次只跑一个临时会话，输出场景、判定、请求次数、操作顺序和时长。超限、超时或协议失败不判模型行为，超时仍可能计费，先核查再决定是否重跑。对照同一模型时保持协议、权限和任务一致，每次只改变一个变量。测试后关闭该进程，勿用不带过滤条件的 `--ignored`。
 
 ### 使用独立测试配置
 

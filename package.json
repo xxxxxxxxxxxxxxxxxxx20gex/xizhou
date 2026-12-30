@@ -26,6 +26,7 @@
     "runtime:probe-protocol": "node tests/scripts/probe-protocol-runtime.mjs && node tests/scripts/probe-project-roots.mjs",
     "runtime:probe-mcp": "node tests/scripts/probe-mcp-transports.mjs",
     "runtime:probe-plugins": "node tests/scripts/probe-plugins.mjs",
+    "runtime:probe-behavior": "node --test tests/scripts/agent-behavior/check-board.mjs && powershell -NoProfile -ExecutionPolicy Bypass -File tests/scripts/check-rust.ps1 -AgentBehavior && node tests/scripts/probe-plugins.mjs I02 && pnpm bridge:probe",
     "runtime:probe-upgrade": "node tests/scripts/probe-runtime-upgrade.mjs",
     "runtime:probe-async-question": "node tests/scripts/probe-async-question-runtime.mjs",
     "release:verify": "node tests/scripts/verify-release-assets.mjs",

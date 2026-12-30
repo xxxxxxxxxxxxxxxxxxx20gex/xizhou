@@ -53,7 +53,7 @@
 
 ## 构建与质量验证
 
-**日常检查**　准备好内核和 `rg.exe` 后运行 `pnpm test:quality`。尚未做过桌面构建时先运行 `pnpm tools:stage`。完整检查会构建兼容组件，直接使用已暂存的 Core 做四协议探针，不会生成桌面程序。
+**日常检查**　准备好内核和 `rg.exe` 后运行 `pnpm test:quality`。尚未做过桌面构建时先运行 `pnpm tools:stage`。完整检查会构建兼容组件，使用已暂存的 Core 做[智能体离线评测](../tests/scripts/README.md#智能体离线评测)，包含四协议探针。不会生成桌面程序或调用付费模型。
 
 **专项检查**　内核升级另跑下方协议和历史探针。发布流程和随包资源另用 `pnpm test:release`。单项检查和浏览器探针见[测试脚本说明](../tests/scripts/README.md)。`pnpm rust:check` 和完整门禁共用仓库内的 `.codex-shell-cargo-check/` 缓存，停止检查后可删除，下次运行会重新编译。
 

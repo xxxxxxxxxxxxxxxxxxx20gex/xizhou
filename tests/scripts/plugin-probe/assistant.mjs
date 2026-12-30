@@ -45,10 +45,25 @@ async function sideRequest(client, ctx, threadId, start) {
 async function checkSideCommands(client, ctx, office, guide, buildUserInput, load) {
   const { permissionParams } = await load("approvals/permissionModes");
   const { sideConversationContext: additionalContext } = await load("runtime/sideChatContext");
+  const { buildHostInstructions } = await load("runtime/hostInstructions");
   const access = permissionParams("workspace", "user");
-  const { thread, sandbox, approvalPolicy } = await client.startThread({
-    cwd: ctx.cwd, ...access, ephemeral: true, threadSource: "xizhou-side-chat",
+  const { thread: parent } = await client.startThread({
+    cwd: ctx.cwd, ...access, developerInstructions: buildHostInstructions("PARENT_PREFERENCE"),
   });
+  const parentPrompt = "Prepare the main report";
+  let fork;
+  try {
+    await sideRequest(client, ctx, parent.id, () => client.startTurn({
+      threadId: parent.id, input: buildUserInput(parentPrompt, [], []),
+    }));
+    const { thread: history } = await client.readThread({ threadId: parent.id, includeTurns: true });
+    fork = await client.forkThread({
+      cwd: ctx.cwd, ...access, ephemeral: true, threadSource: "xizhou-side-chat",
+      threadId: parent.id, lastTurnId: history.turns.at(-1).id, excludeTurns: true,
+      developerInstructions: buildHostInstructions("NEW_PREFERENCE"),
+    });
+  } finally { await client.unsubscribeThread({ threadId: parent.id }); }
+  const { thread, sandbox, approvalPolicy } = fork;
   const threadId = thread.id;
   assert(thread.ephemeral && sandbox.type === "workspaceWrite" && approvalPolicy === access.approvalPolicy);
   const mode = mode => ({ mode, settings: { model: "gpt-6-sol", reasoning_effort: null, developer_instructions: null } });
@@ -58,6 +73,10 @@ async function checkSideCommands(client, ctx, office, guide, buildUserInput, loa
     const input = buildUserInput("Plan the report", [file], [office]);
     const plan = await run(() => client.startTurn({ threadId, input, ...access, additionalContext }, mode("plan")));
     assert(plan.includes("Plan Mode") && plan.includes("report.md") && plan.includes("Capabilities from the `栖舟办公` plugin"));
+    assert(plan.includes("PARENT_PREFERENCE") && !plan.includes("NEW_PREFERENCE"));
+    assert.equal(plan.split("<xizhou_host_context>").length, 2);
+    const boundary = plan.indexOf(additionalContext.xizhou_side_chat.value);
+    assert(plan.includes(parentPrompt) && plan.indexOf(parentPrompt) < boundary && boundary < plan.indexOf("Plan the report"));
     const single = await run(() => client.startTurn({ threadId, ...access, additionalContext,
       input: buildUserInput("Check", [], [{ name: guide.name, path: guide.path }]) }, mode("default")));
     assert(single.includes("跨格式任务先核对源材料"));

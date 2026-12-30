@@ -2,16 +2,18 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { buildHostInstructions } from "../../src/features/runtime/hostInstructions.ts";
 import { fixture } from "./bridge-fixtures.mjs";
 import { isolated } from "./plugin-probe/runtime.mjs";
+import { checkBoard } from "./agent-behavior/run.mjs";
 
 // Run via catalog::tests::verify_outgoing_prompts so the fixture uses the actual Rust catalog.
 const catalog = process.argv[2];
+const { models: catalogModels } = JSON.parse(await readFile(catalog, "utf8"));
 const developerInstructions = buildHostInstructions("FIXTURE_CUSTOM_INSTRUCTION");
 const unknown = "xz-site/other/unknown";
 const start = (client, model) => client.start({ model, developerInstructions, ephemeral: true });
@@ -20,6 +22,7 @@ const base = payload => payload.input.flatMap(item => item.content ?? []).find(i
 // Replay the exact Core requests through the packaged translator. Inspect only synthetic data.
 async function checkTranslation(request, desktop) {
   const models = [
+    { id: "demo-chat", protocol: "chat" },
     { id: "claude-opus-5-6", protocol: "claude" },
     { id: "models/gemini-3.1-pro-preview", protocol: "gemini" },
   ];
@@ -30,7 +33,8 @@ async function checkTranslation(request, desktop) {
     for await (const chunk of req) raw += chunk;
     received.push({ url: req.url, body: JSON.parse(raw) });
     res.writeHead(200, { "content-type": "text/event-stream" });
-    res.end(fixture(req.url === "/v1/messages" ? "claude" : "gemini", "prompt", false));
+    const protocol = req.url === "/v1/messages" ? "claude" : req.url === "/v1/chat/completions" ? "chat" : "gemini";
+    res.end(fixture(protocol, "prompt", false));
   });
   upstream.listen(0, "127.0.0.1");
   await once(upstream, "listening");
@@ -57,13 +61,17 @@ async function checkTranslation(request, desktop) {
       assert.match(stream, /response\.completed/);
       assert.equal(received.length, 1);
       const { url, body } = received.pop();
-      const claude = protocol === "claude";
-      assert.equal(url, claude ? "/v1/messages" : "/v1beta/" + id + ":streamGenerateContent?alt=sse");
-      if (claude) assert.equal(body.model, id);
-      const system = (claude ? body.system : body.systemInstruction.parts).map(p => p.text).join("\n");
-      const messages = claude ? body.messages : body.contents;
+      const routes = { chat: "/v1/chat/completions", claude: "/v1/messages", gemini: "/v1beta/" + id + ":streamGenerateContent?alt=sse" };
+      assert.equal(url, routes[protocol]);
+      if (protocol !== "gemini") assert.equal(body.model, id);
+      const messages = protocol === "chat" ? body.messages.filter(m => m.role !== "developer") : body.messages ?? body.contents;
+      const systemParts = protocol === "chat"
+        ? body.messages.filter(m => m.role === "developer").flatMap(m => m.content)
+        : body.system ?? body.systemInstruction.parts;
+      const system = systemParts.map(p => typeof p === "string" ? p : p.text).join("\n");
       const conversation = JSON.stringify(messages);
-      for (const marker of [desktop, "<xizhou_host_context>", "FIXTURE_CUSTOM_INSTRUCTION"]) {
+      assert(system.includes(developerInstructions));
+      for (const marker of [desktop, "<xizhou_host_context>", "FIXTURE_CUSTOM_INSTRUCTION", "<permissions instructions>"]) {
         assert.equal(system.split(marker).length - 1, 1);
         assert(!conversation.includes(JSON.stringify(marker).slice(1, -1)));
       }
@@ -85,6 +93,9 @@ await isolated(async ({ home, connect }) => {
   let client = await connect();
   const before = await client.turn(await start(client, unknown), [], { model: unknown });
   const bundled = await client.turn(await start(client, "gpt-6-sol"), [], { model: "gpt-6-sol" });
+  const current = catalogModels.find(m => m.slug.startsWith("gpt-") && m.visibility === "list")?.slug;
+  assert(current, "Expected a visible native GPT model in the bundled catalog");
+  const original = await client.turn(await start(client, current), [], { model: current });
   await client.disconnect();
   await writeFile(join(home, "config.toml"), "model_catalog_json=" + JSON.stringify(catalog) + "\n[features]\napi_key_model_discovery=false\n");
   client = await connect();
@@ -124,11 +135,25 @@ await isolated(async ({ home, connect }) => {
   const native = base((await request("gpt-6-sol")).payload);
   assert(native && native !== base(first.payload));
   assert.equal(native, base(bundled.payload));
+  const { payload: merged } = await request(current);
+  assert.equal(base(merged), base(original.payload), "Native instructions changed");
+  const tools = payload => payload.tools ?? payload.input.find(item => item.type === "additional_tools")?.tools;
+  assert(tools(merged)?.length);
+  assert.deepEqual(tools(merged), tools(original.payload));
+  console.log(current, "native template and tool definitions unchanged");
   for (const protocol of ["responses", "chat"]) {
     const model = "xz-site." + protocol + "/gpt-6-sol";
     assert.equal(base((await request(model)).payload), native);
   }
   const switched = await request("xz-site.responses/gpt-6-sol", thread);
-  assert(switched.payload.input.some(item => item.content?.some?.(part => part.text?.includes(native))));
+  assert(switched.payload.input.some(item => item.role === "developer" && item.content?.some?.(part => part.text?.includes(native))));
+  await client.disconnect();
+  client = await connect();
+  await client.rpc("thread/resume", { threadId: thread, excludeTurns: true });
+  const resumed = await request("xz-site.responses/gpt-6-sol", thread);
+  assert(resumed.payload.input.some(item => item.role === "assistant" && item.content.some(p => p.text === "Probe answer.")));
+  assert(resumed.payload.input.some(item => item.content?.some?.(part => part.text?.includes(native))));
   console.log("Unknown model first request, bytes", before.bytes, "->", first.bytes);
 });
+
+await checkBoard(catalog, unknown);

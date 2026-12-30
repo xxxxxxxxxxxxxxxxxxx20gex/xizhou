@@ -3,10 +3,10 @@
 - 模块职责：维护质量门禁、Runtime 兼容验证、Windows 发布证据及未覆盖边界；模块行为由对应状态文档维护，历史由 Git 保留。
 - 当前状态：[最近发布](#最近发布)仅记录已上传资产。v0.8.0 已在 GitHub 和下载站发布。自动下载默认关闭，安装需要用户确认。
 - 最近变更：[Windows 发布流程](../windows-release.md)在 GitHub 发布并核对摘要后直接同步下载站。客户端构建与质量检查仍在本机执行。
-- 当前接口：[`pnpm test:quality`](../../tests/scripts/README.md#日常检查)使用已暂存的 Core。Rust 检查在独立缓存中执行。浏览器和原生界面专项单独按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择。
+- 当前接口：[`pnpm test:quality`](../../tests/scripts/README.md#日常检查)使用已暂存的 Core，包含[智能体离线评测](../../tests/scripts/README.md#智能体离线评测)。真实渠道抽测单独授权。Rust 检查在独立缓存中执行。浏览器和原生界面专项单独按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择。
 - 已知问题：缺少客户端 CI、Windows Authenticode 和超长活动虚拟化。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。
 - 下一步：优先验证干净 Windows 安装升级、真实凭据与外网跨渠道对话，其余见[未覆盖范围](#未覆盖范围)。
-- 最后更新：2026-12-29
+- 最后更新：2026-12-31
 
 ## 当前验证基线
 
@@ -27,7 +27,7 @@
 
 | 改动范围 | 专项证据 |
 | --- | --- |
-| 模型配置和兼容组件 | [渠道、路由、历史隔离与资源开销](../verification/model-routing.md) |
+| 模型配置和兼容组件 | [渠道、路由、历史隔离与资源开销](../verification/model-routing.md) · [智能体行为评测](../verification/model-routing.md#智能体行为评测) |
 | 输入、历史、文件与侧聊 | [消息发送](../verification/conversation.md#消息发送与输入框) · [历史与阅读](../verification/conversation.md#历史与阅读) · [侧聊与预览](../verification/conversation.md#侧聊与预览) |
 | 插件包、技能与 MCP | [回合引用与插件安装](../verification/extensions.md) · [服务启动与协议](../verification/extensions.md#mcp-传输与启动) · [随包技能](../verification/extensions.md#随包技能) |
 | 功能模块 | [侧栏、清单与跨页恢复](../verification/extensions.md#功能模块与导航) · [宿主、桌宠、素材与工坊](../verification/desktop-pet.md) |

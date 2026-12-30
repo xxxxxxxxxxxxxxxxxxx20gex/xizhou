@@ -26,8 +26,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Bridge tests failed" }
     & go -C bridge vet -mod=readonly ./...
     if ($LASTEXITCODE -ne 0) { throw "Bridge vet failed" }
-    & pnpm bridge:probe
-    if ($LASTEXITCODE -ne 0) { throw "Bridge protocol probe failed" }
+    & pnpm runtime:probe-behavior
+    if ($LASTEXITCODE -ne 0) { throw "Offline agent behavior or bridge probe failed" }
 
     & pnpm rust:check
     if ($LASTEXITCODE -ne 0) { throw "Rust 校验失败，退出码：$LASTEXITCODE" }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -17,6 +18,8 @@ export async function isolated(run, executable = runtime) {
   const home = join(root, "runtime");
   const cwd = join(root, "project");
   const requests = [];
+  const probeKey = randomUUID();
+  let respond, responseError;
   let responseSequence = 0;
   const toolCalls = [];
   let hold;
@@ -36,10 +39,12 @@ export async function isolated(run, executable = runtime) {
   }
   const gateway = createServer(async (req, res) => {
     if (req.url !== "/v1/responses") { req.resume(); res.writeHead(404).end(); return; }
+    if (respond && req.headers.authorization !== "Bearer " + probeKey) { req.resume(); res.writeHead(403).end(); return; }
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const body = Buffer.concat(chunks);
-    requests.push({ payload: JSON.parse(body), bytes: body.length, time: performance.now() });
+    const payload = JSON.parse(body);
+    requests.push({ payload, bytes: body.length, time: performance.now() });
     if (hold) {
       const wait = hold;
       hold = undefined;
@@ -47,6 +52,17 @@ export async function isolated(run, executable = runtime) {
       if (res.destroyed) return;
     }
     const id = "local-" + ++responseSequence;
+    if (respond) {
+      try {
+        const stream = await respond(payload, id);
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.end(stream);
+      } catch (error) {
+        res.writeHead(400).end("Probe stopped");
+        responseError = error;
+      }
+      return;
+    }
     const call = toolCalls.shift();
     if (call) {
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -83,7 +99,7 @@ export async function isolated(run, executable = runtime) {
       'model_providers.probe.env_key="OPENAI_API_KEY"', "model_providers.probe.requires_openai_auth=false",
       "model_providers.probe.request_max_retries=0", "model_providers.probe.stream_max_retries=0",
     ];
-    const env = { CODEX_HOME: home, OPENAI_API_KEY: "local-test-only", USERPROFILE: root, TEMP: root, TMP: root };
+    const env = { CODEX_HOME: home, OPENAI_API_KEY: probeKey, USERPROFILE: root, TEMP: root, TMP: root };
     env.MCP_FIXTURE_VALUE = "fixture-only";
     for (const key of ["SystemRoot", "Path", "ComSpec", "PATHEXT", "ProgramFiles"]) {
       if (process.env[key]) env[key] = process.env[key];
@@ -95,8 +111,10 @@ export async function isolated(run, executable = runtime) {
     return server;
   }
 
-  async function connect(onEvent) {
+  async function connect(onEvent, handlers = {}) {
     const server = await launch();
+    respond = handlers.respond;
+    responseError = undefined;
     const pending = new Map();
     const completed = new Map();
     let seq = 0;
@@ -106,7 +124,9 @@ export async function isolated(run, executable = runtime) {
       if (msg.method) {
         onEvent?.(msg);
         if (msg.method === "turn/completed") completed.set(msg.params.turn.id, msg.params.turn);
-        if (msg.id != null) send({ id: msg.id, error: { code: -32601, message: "No interactive approvals" } });
+        if (msg.method === "item/tool/call" && handlers.tool) {
+          send({ id: msg.id, result: handlers.tool(msg.params) });
+        } else if (msg.id != null) send({ id: msg.id, error: { code: -32601, message: "No interactive approvals" } });
         return;
       }
       const waiter = pending.get(msg.id);
@@ -141,8 +161,10 @@ export async function isolated(run, executable = runtime) {
       assert(Array.isArray(disabledPluginIds), "thread/start must report exclusions");
       return thread.id;
     }
-    async function finish(turnId) {
-      for (let i = 0; i < 300; i++) {
+    async function finish(turnId, timeoutMs = 12000) {
+      const deadline = performance.now() + timeoutMs;
+      while (performance.now() < deadline) {
+        if (responseError) throw responseError;
         const done = completed.get(turnId);
         if (done) {
           completed.delete(turnId);

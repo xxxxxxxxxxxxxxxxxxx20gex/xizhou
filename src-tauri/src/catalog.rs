@@ -451,6 +451,7 @@ mod tests {
             models: vec![
                 gpt,
                 ModelRoute::new("other/unknown".into(), Protocol::Responses),
+                ModelRoute::new("demo-chat".into(), Protocol::Chat),
                 ModelRoute::new("claude-opus-5-6".into(), Protocol::Claude),
                 ModelRoute {
                     protocols: vec![Protocol::Responses, Protocol::Gemini],

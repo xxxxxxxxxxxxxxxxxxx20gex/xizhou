@@ -1,7 +1,7 @@
 # 项目总状态
 
 - 当前阶段：Milestone 2 · P0 Windows 桌面编程工作台。
-- 最后更新：2026-12-30
+- 最后更新：2026-12-31
 
 ## 跨模块当前快照
 
@@ -38,5 +38,5 @@
 
 ## 完整验证基线
 
-- 2026-12-29，`main` 工作区以 `VITEST_MAX_WORKERS=2`、`NO_PROXY=127.0.0.1,localhost,::1` 通过 `pnpm test:quality`，包含 129 个文件共 1295 项 Vitest、34 项高德离线、144 项 Rust（另 4 项按需运行）、Go test/vet、四协议与双渠道隔离探针、类型检查、静态分析和生产前端构建。
+- 2026-12-31，`main` 工作区以 `VITEST_MAX_WORKERS=2`、`NO_PROXY=127.0.0.1,localhost,::1` 通过 `pnpm test:quality`，包含 129 个文件共 1307 项 Vitest、34 项高德离线、[智能体离线评测](../verification/model-routing.md#智能体行为评测)、144 项常规 Rust 测试、Go test/vet、类型检查、静态分析和生产前端构建。Rust 默认跳过的 5 项中，模型提示词专项由离线评测单独执行。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。

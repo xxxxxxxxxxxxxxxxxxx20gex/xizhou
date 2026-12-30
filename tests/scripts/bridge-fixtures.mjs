@@ -1,6 +1,5 @@
 // Minimal upstream SSE conversations; never forward probe content outside loopback.
-export function fixture(protocol, id, call, name = "xz_probe", args = { value: id }) {
-  const text = "ok-" + id;
+export function fixture(protocol, id, call, name = "xz_probe", args = { value: id }, text = "ok-" + id) {
   const data = value => "data: " + JSON.stringify(value) + "\n\n";
   const event = (type, body) => "event: " + type + "\n" + data({ type, ...body });
   switch (protocol) {

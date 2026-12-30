@@ -1,10 +1,8 @@
 use super::*;
-use crate::config::ModelSettings;
+use crate::config::{Channel, ChannelCatalog, ModelSettings};
 
 // Explicitly opt-in: do not load or migrate the user's settings during normal tests.
-#[test]
-#[ignore = "uses the explicitly named active Windows channel"]
-fn probe_named_gateway() -> Result<(), String> {
+fn active_channel() -> Result<Channel, String> {
     let name = std::env::var("XIZHOU_PROBE_CHANNEL").map_err(|_| "Missing channel name")?;
     let root = std::env::var_os("APPDATA").ok_or("AppData not available")?;
     let path = std::path::PathBuf::from(root).join("com.codexshell.desktop/settings.json");
@@ -19,6 +17,13 @@ fn probe_named_gateway() -> Result<(), String> {
     if !endpoint.starts_with("https://") {
         return Err("HTTPS required".into());
     }
+    Ok(channel.clone())
+}
+
+#[test]
+#[ignore = "uses the explicitly named active Windows channel"]
+fn probe_named_gateway() -> Result<(), String> {
+    let channel = active_channel()?;
     let key =
         crate::credentials::read_channel_secret(&channel.id)?.ok_or("No channel credential")?;
     let started = std::time::Instant::now();
@@ -42,7 +47,7 @@ fn probe_named_gateway() -> Result<(), String> {
             .iter()
             .find(|m| m.id == id && !m.tool_only)
             .ok_or("Model not listed")?;
-        let mut probe = channel.clone();
+        let mut probe = channel;
         let protocol = match std::env::var("XIZHOU_PROBE_PROTOCOL").as_deref() {
             Ok("responses") => Protocol::Responses,
             Ok("chat") => Protocol::Chat,
@@ -52,7 +57,7 @@ fn probe_named_gateway() -> Result<(), String> {
         };
         let mut route = ModelRoute::new(id.clone(), protocol);
         route.google_auth = item.google_auth;
-        probe.catalog = crate::config::ChannelCatalog::Gateway {
+        probe.catalog = ChannelCatalog::Gateway {
             models: vec![
                 route,
                 ModelRoute::new("probe-unused".into(), Protocol::Chat),
@@ -105,6 +110,79 @@ fn probe_named_gateway() -> Result<(), String> {
             println!("Live stream completed with expected text");
             Ok(())
         })?;
+    }
+    Ok(())
+}
+
+// One paid scenario via the configured compatibility route. Only the temporary
+// bridge receives the channel credential. The Node probe gets a loopback token.
+#[test]
+#[ignore = "opt-in paid agent scenario on the named active gateway"]
+fn probe_agent_behavior() -> Result<(), String> {
+    use crate::app_server::bridge;
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let scenario = std::env::var("XIZHOU_PROBE_SCENARIO").map_err(|_| "Missing scenario")?;
+    let model = std::env::var("XIZHOU_PROBE_MODEL").map_err(|_| "Missing model")?;
+    let protocol = std::env::var("XIZHOU_PROBE_PROTOCOL").map_err(|_| "Missing protocol")?;
+    let mut channel = active_channel()?;
+    let ChannelCatalog::Gateway { models } = &mut channel.catalog else {
+        return Err("Expected a gateway model".into());
+    };
+    models.retain(|route| route.id == model);
+    let [route] = models.as_mut_slice() else {
+        return Err("Choose one configured gateway model".into());
+    };
+    if route.protocol == Protocol::Responses || serde_json::json!(route.protocol) != protocol {
+        return Err("Choose the saved chat, claude or gemini protocol".into());
+    }
+    route.protocols = vec![route.protocol];
+    let key =
+        crate::credentials::read_channel_secret(&channel.id)?.ok_or("No channel credential")?;
+    channel.id = "probe".into();
+    let settings = ModelSettings {
+        schema_version: 0,
+        active_channel_id: Some(channel.id.clone()),
+        routed: true,
+        channels: vec![channel],
+    };
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let home = tempfile::tempdir().map_err(|_| "Cannot create temporary home")?;
+    let catalog = crate::catalog::prepare(
+        home.path(),
+        &root.join("binaries/codex-x86_64-pc-windows-msvc.exe"),
+        &settings,
+    )?
+    .ok_or("Missing model catalog")?;
+    let token = bridge::token()?;
+    let local = bridge::Bridge::launch(
+        &root.join("binaries/xizhou-bridge-x86_64-pc-windows-msvc.exe"),
+        &settings.channels,
+        true,
+        &std::collections::BTreeMap::from([("probe".into(), key)]),
+        &token,
+        false,
+    )?
+    .ok_or("No compatibility route")?;
+    let mut probe = Command::new("node")
+        .arg("--experimental-strip-types")
+        .arg(root.join("../tests/scripts/agent-behavior/live.mjs"))
+        .arg(catalog)
+        .arg(format!("xz-probe.{protocol}/{model}"))
+        .arg(scenario)
+        .stdin(Stdio::piped())
+        .spawn()
+        .map_err(|_| "Cannot start agent probe")?;
+    let packet = serde_json::json!({ "endpoint": local.base_url, "token": token });
+    probe
+        .stdin
+        .take()
+        .ok_or("No probe input")?
+        .write_all(packet.to_string().as_bytes())
+        .map_err(|_| "Cannot pass probe endpoint")?;
+    if !probe.wait().map_err(|_| "Cannot wait for probe")?.success() {
+        return Err("Agent probe failed".into());
     }
     Ok(())
 }

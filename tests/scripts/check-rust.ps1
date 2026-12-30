@@ -1,3 +1,5 @@
+param([switch]$AgentBehavior)
+
 $ErrorActionPreference = "Stop"
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $installationPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Out-String).Trim()
@@ -27,6 +29,12 @@ else {
 }
 if (-not (Test-Path -LiteralPath $cargo -PathType Leaf)) {
     throw "未找到 cargo.exe；请将 Cargo 加入 PATH 或设置 CARGO_HOME"
+}
+
+if ($AgentBehavior) {
+    # Select only the local fixture. Other ignored tests can contact paid services.
+    & $cargo test --manifest-path (Join-Path $projectRoot "src-tauri\Cargo.toml") --lib catalog::tests::verify_outgoing_prompts -- --exact --ignored --nocapture
+    exit $LASTEXITCODE
 }
 
 & $cargo check --manifest-path (Join-Path $projectRoot "src-tauri\Cargo.toml")
