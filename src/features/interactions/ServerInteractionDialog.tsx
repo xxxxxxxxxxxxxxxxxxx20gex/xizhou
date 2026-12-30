@@ -3,12 +3,13 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { errorMessage } from "../../shared/errors";
 import type { JsonValue } from "../../shared/jsonRpc";
 import { safeHttpUrl } from "../../shared/externalUrl";
-import { assertModelVisibleInput, MAX_MODEL_VISIBLE_INPUT_BYTES } from "../../shared/modelVisibleInput";
+import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
 import type {
   ServerInteraction,
   ServerInteractionStore,
 } from "./serverInteractionStore";
 import "./ServerInteractionDialog.css";
+import { UserInputDialog } from "./UserInputDialog";
 
 interface Props {
   store: ServerInteractionStore;
@@ -70,80 +71,7 @@ function ApprovalInteraction({ interaction, store, sideChatSource }: Props & { i
 }
 
 // Retain unsent form input only while the exact reverse request is still alive.
-const answerDrafts = new WeakMap<ServerInteraction, Record<string, string>>();
 const formDrafts = new WeakMap<ServerInteraction, { values: FormValues; jsonText: string }>();
-
-function UserInputInteraction({ interaction, store }: Props & { interaction: ServerInteraction }) {
-  const params = interaction.kind === "userInput" ? interaction.params : null;
-  const [answers, setAnswers] = useState<Record<string, string>>(() => answerDrafts.get(interaction) ?? Object.fromEntries(
-    params?.questions.map((question) => [question.id, ""]) ?? [],
-  ));
-  useLayoutEffect(() => { answerDrafts.set(interaction, answers); }, [answers, interaction]);
-  const [inputError, setInputError] = useState("");
-  if (!params) return null;
-  const questions = params.questions;
-  const complete = questions.every((question) => answers[question.id]?.trim());
-
-  function submit() {
-    const response = Object.fromEntries(questions.map((question) => [
-      question.id,
-      { answers: [answers[question.id].trim()] },
-    ]));
-    try {
-      questions.forEach((question) => assertModelVisibleInput(
-        answers[question.id].trim(),
-        `${question.header}的回答`,
-      ));
-      assertModelVisibleInput(JSON.stringify(response), "全部回答");
-      store.resolveCurrent({ answers: response }, interaction);
-    } catch (submitError) {
-      setInputError(errorMessage(submitError));
-    }
-  }
-
-  return (
-    <>
-      <span className="eyebrow">Codex 需要更多信息</span>
-      <h2 id="interaction-title">请回答后继续</h2>
-      <p>这些问题由 app-server 原生工具请求发起，答案会返回当前 Turn。</p>
-      <div className="interaction-form">
-        {questions.map((question) => (
-          <fieldset key={question.id}>
-            <legend><strong>{question.header}</strong><span>{question.question}</span></legend>
-            {question.options?.map((option) => (
-              <button
-                type="button"
-                className={answers[question.id] === option.label ? "selected" : ""}
-                key={option.label}
-                onClick={() => setAnswers((current) => ({ ...current, [question.id]: option.label }))}
-              >
-                <strong>{option.label}</strong><small>{option.description}</small>
-              </button>
-            ))}
-            {(!question.options || question.isOther) && (
-              <input
-                type={question.isSecret ? "password" : "text"}
-                value={answers[question.id] ?? ""}
-                onChange={(event) => setAnswers((current) => ({
-                  ...current,
-                  [question.id]: event.target.value,
-                }))}
-                placeholder={question.isSecret ? "输入内容（界面将隐藏）" : "输入回答"}
-                maxLength={MAX_MODEL_VISIBLE_INPUT_BYTES}
-                autoComplete="off"
-              />
-            )}
-          </fieldset>
-        ))}
-      </div>
-      {inputError && <p className="interaction-error">{inputError}</p>}
-      <footer>
-        <button className="secondary-button danger-button" onClick={() => store.declineCurrent(interaction)}>取消请求</button>
-        <button className="primary-button" disabled={!complete} onClick={submit}>提交回答</button>
-      </footer>
-    </>
-  );
-}
 
 type FormValues = Record<string, JsonValue>;
 type SchemaRecord = Record<string, unknown>;
@@ -410,9 +338,6 @@ function McpFormInteraction({ interaction, store }: Props & { interaction: Serve
 }
 
 function InteractionContent({ interaction, store, sideChatSource }: Props & { interaction: ServerInteraction }) {
-  if (interaction.kind === "userInput") {
-    return <UserInputInteraction interaction={interaction} store={store} />;
-  }
   if (interaction.kind === "mcpElicitation") {
     return <McpFormInteraction interaction={interaction} store={store} />;
   }
@@ -429,6 +354,10 @@ export function ServerInteractionDialog({ store, activeThreadId, isMainThread, s
     return pending && onOpen ? <button type="button" className="interaction-pending" onClick={() => onOpen(pending.params.threadId)}>
       其他会话待处理 · {waiting.length}
     </button> : null;
+  }
+  if (interaction.kind === "userInput") {
+    return <UserInputDialog key={interaction.sequence} interaction={interaction} store={store}
+      count={interactions.length} source={sideChatSource?.(interaction.params.threadId)} />;
   }
   return (
     <div className="interaction-backdrop" role="presentation">

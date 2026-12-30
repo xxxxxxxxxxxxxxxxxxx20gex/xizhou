@@ -16,11 +16,20 @@ try {
     const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
     await import('/src/styles/tokens.css'); await import('/src/App.css'); await import('/src/features/threads/ConversationTimeline.css');
     const {ConversationTimeline}=await import('/src/features/threads/ConversationTimeline.tsx');
+    const {ServerInteractionDialog}=await import('/src/features/interactions/ServerInteractionDialog.tsx');
+    const {ServerInteractionStore}=await import('/src/features/interactions/serverInteractionStore.ts');
     const {ReviewPanel}=await import('/src/features/commands/ReviewPanel.tsx');
     await import('/src/features/commands/CommandPanels.css');
     window.sent=[];
     const h=React.createElement;
     const root=ReactDOM.createRoot(document.getElementById('root'));
+    window.ask=()=>{
+      const store=new ServerInteractionStore();
+      const questions=['行程长度','目的地','交通方式'].map((header,i)=>({id:'q'+i,header,question:'请选择'+header,
+        options:i===1?null:[{label:'第一项 (Recommended)',description:'建议的选择'},{label:'第二项',description:'备选'}],isOther:true}));
+      store.request(1,{kind:'userInput',params:{threadId:'trip',questions}}).then(answer=>{window.result=answer});
+      root.render(h(ServerInteractionDialog,{store}));
+    };
     window.review=()=>root.render(h('div',{className:'composer',style:{position:'absolute',bottom:80,width:'50vw',left:'25vw'}},h(ReviewPanel,{startReview:async target=>{window.target=target;return true},onStarted:()=>root.render(null),onClose:()=>root.render(null)})));
     const questions=[{title:'需要哪种项目？请选择或填写自己的需求。',options:['成品工具','可部署或二次开发的开源项目，包含中文说明和本地运行方式']},{title:'补充说明',options:null}];
     const text=questions.map(q=>[q.title,...(q.options??[]).map(s=>'- '+s)].join('\\n')).join('\\n\\n');
@@ -79,6 +88,29 @@ try {
         .map(selector=>document.querySelector(selector).getBoundingClientRect().top));
       assert(positions.every((y,i)=>!i || y>positions[i-1]), positions.join(' '));
       await screenshot(page, `running-${theme}-${width}.png`);
+      await page.evaluate(()=>window.ask());
+      const board=page.getByRole('dialog');
+      await board.getByText('行程长度',{exact:true}).waitFor();
+      assert.equal(await board.getByRole('heading').count(),1);
+      assert(await board.evaluate(el=>el.clientWidth<500 && el.clientHeight<innerHeight*0.7 && el.scrollWidth<=el.clientWidth));
+      const previousBounds=await board.boundingBox();
+      await page.keyboard.press('1');
+      await screenshot(page, `questions-${theme}-${width}.png`);
+      await page.keyboard.press('ArrowRight');
+      assert.deepEqual(await board.boundingBox(),previousBounds);
+      await board.getByRole('textbox').fill('自定义目的地');
+      await page.keyboard.press('ArrowLeft');
+      await board.getByText('目的地',{exact:true}).waitFor();
+      await page.keyboard.press('Escape');
+      await page.getByText(/继续回答/).click();
+      assert.equal(await board.getByRole('textbox').inputValue(),'自定义目的地');
+      await board.getByRole('button',{name:'下一题'}).click();
+      await board.getByText('第二项').click();
+      await board.getByRole('button',{name:'提交回答'}).click();
+      await board.waitFor({state:'hidden'});
+      assert.deepEqual(await page.evaluate(()=>window.result),{answers:{
+        q0:{answers:['第一项 (Recommended)']},q1:{answers:['自定义目的地']},q2:{answers:['第二项']},
+      }});
       await page.evaluate(()=>window.review());
       const target=page.getByRole('combobox',{name:'审查目标'});
       await target.waitFor();
