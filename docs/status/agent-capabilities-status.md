@@ -2,9 +2,9 @@
 
 - 模块职责：管理智能体命令、插件包与技能目录，协调主会话与侧聊的 `@` 引用、`/` 命令、目标和计划。
 - 当前状态：工作台管理内置聚合包、个人插件包、独立 Skill 和用户级 MCP，不提供市场。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：主对话和[侧聊](side-chat-status.md#输入与命令)的 `/plan`、`/review` 保留多行指令。主对话的 `/goal` 也支持多行目标。
+- 最近变更：[目标栏](../../src/features/composer/ComposerGoalStatus.tsx)可直接暂停、继续或确认清除目标。[目标编辑](../../src/features/composer/GoalEditor.tsx)在右栏进行，不阻塞主对话。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。主会话和侧聊分别在自己的线程发起审查。
-- 最后更新：2026-12-29
+- 最后更新：2026-12-31
 
 ## 管理页刷新
 
@@ -75,7 +75,8 @@
 
 - [计划与目标](../../src/features/composer/useComposerSubmission.ts)共用输入框。进入计划模式前先确认没有活动目标。等待期间若正文、附件、技能或模式变化，保留最新草稿并提示确认后重发。切换会话后忽略原查询的结果和错误。
 - [目标启动](../../src/features/runtime/useTurnExecution.ts)复用建会话、模型和插件过滤。同步设置后由 Core 激活目标并启动首轮，不再另发 `turn/start`。提交结果未知时保留草稿，重试前核对目标与最近回合。
-- 目标条显示内核回执。暂停保留当前回合，编辑目标重置用量并暂停，单改预算保留目标状态。见[隔离实测](testing-release-status.md#对话能力隔离核对)。
+- 目标状态、耗时、更新时间和用量取自内核回执。暂停保留当前回合，编辑正文会重置用量并暂停。只改预算时只传预算，留空传 `null`。继续沿用原有激活路径，详见[隔离实测](testing-release-status.md#对话能力隔离核对)。
+- [编辑器](../../src/features/composer/GoalEditor.tsx)在同一数据目录的窗口内保留最近 64 个会话的未保存目标草稿，按会话和目标创建时间区分。切换会话或保存失败保留草稿。刷新计数或状态不改正文。内核另行改写正文或预算时，先提示保留草稿并载入最新目标，避免覆盖。见[界面验证](../verification/conversation.md#消息发送与输入框)。
 
 ## 风险与验证
 

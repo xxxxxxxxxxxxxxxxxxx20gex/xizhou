@@ -25,6 +25,7 @@ try {
     await import("/src/styles/tokens.css");
     await import("/src/App.css");
     const {ComposerGoalStatus} = await import("/src/features/composer/ComposerGoalStatus.tsx");
+    const {GoalEditor} = await import("/src/features/composer/GoalEditor.tsx");
     const {RuntimeNoticeBanner} = await import("/src/features/runtime/RuntimeNoticeBanner.tsx");
     const {RuntimeNoticeStore} = await import("/src/features/runtime/runtimeNoticeStore.ts");
     const {TransientNotice} = await import("/src/shared/TransientNotice.tsx");
@@ -69,6 +70,19 @@ try {
     const store = new RuntimeNoticeStore();
     store.push({kind:"warning",destination:"runtime",title:"运行环境提示",message:"检查当前项目的运行环境和权限设置"});
     const goal = {threadId:"thread-1",objective:"检查文档记录，确认最新内容，并逐项处理需要修复的问题；随后检查所有相关项目，逐项记录和处理还需要修复的问题",status:"active",tokenBudget:null,tokensUsed:0,timeUsedSeconds:131,createdAt:1,updatedAt:1};
+    function GoalFixture() {
+      const [current, setGoal] = React.useState(goal);
+      const [open, setOpen] = React.useState(false);
+      const editorRef = React.useRef(null);
+      React.useLayoutEffect(()=>{if (open) editorRef.current.focus();},[open]);
+      return React.createElement(React.Fragment, null,
+        React.createElement(ComposerGoalStatus, {goal:current, onEdit:()=>setOpen(true), editing:open,
+          onToggle:()=>setGoal({...current,status:current.status==="paused"?"active":"paused"}),onClear:()=>{window.__cleared=true;}}),
+        React.createElement("aside",{hidden:!open,className:"inspector panel inspector-goal",
+          style:{position:"fixed",display:open?"grid":"none",right:0,top:0,height:"100vh",width:288,zIndex:10}},
+          React.createElement(GoalEditor,{goal:current,editing:open,editorRef,onHide:()=>setOpen(false),onClose:()=>setOpen(false),
+            onSave:async change=>setGoal({...current,...change})})));
+    }
     const {EffortPicker} = await import("/src/features/models/EffortPicker.tsx");
     function Efforts() {
       const [reasoningEffort,setEffort] = React.useState("medium");
@@ -89,7 +103,7 @@ try {
       React.createElement(RuntimeNoticeBanner,{store,onShowStatus:()=>{}}),
       React.createElement(TransientNotice,{message:"已保存当前任务的设置",tone:"success",onDismiss:()=>{}}),
       React.createElement(QueuedMessageList,{items:queued,editing,onEditing,onSave:async()=>{},onReorder:async(ids)=>{window.order=ids},running:true,canSteer:true,readFile:async()=>"",onEdit:()=>{},onSteer:async()=>{},onRemove:()=>{},onResume:()=>{},onError:()=>{}}),
-      React.createElement(ComposerGoalStatus,{goal,onChange:async()=>goal,onClear:()=>{window.__cleared=true;}}),
+      React.createElement(GoalFixture),
       React.createElement("div",{className:"composer"},
         React.createElement(ComposerResizeHandle,{inputRef}),
         React.createElement(DraftAttachments),
@@ -171,12 +185,28 @@ try {
       await page.getByRole("button",{name:"保存",exact:true}).click();
       await page.getByLabel("编辑待发内容").waitFor({state:"hidden"});
       await strip.locator(".goal-summary").click();
-      const editor = page.getByRole('dialog',{name:'管理目标'});
+      const editor = page.getByRole('region',{name:'编辑目标'});
       await editor.waitFor();
       assert(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().bottom<=innerHeight));
+      assert(await editor.getByLabel("目标内容").evaluate(el=>el===document.activeElement));
+      assert.equal(await page.locator("dialog[open]").count(),0);
+      await editor.getByRole("button",{name:/预算/}).click();
       await editor.getByLabel("Token 预算").fill("0");
-      assert(await editor.getByText("保存").isDisabled());
+      assert(await editor.getByRole("button",{name:"保存",exact:true}).isDisabled());
+      await editor.getByLabel("Token 预算").fill("16000");
+      await page.keyboard.press("Control+s");
+      await editor.getByText("0 / 16,000 Token").waitFor();
+      await editor.getByLabel("目标内容").fill("不提交的临时目标");
+      await editor.getByRole("button",{name:"撤销更改"}).click();
+      await editor.getByLabel("目标内容").focus();
       await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await editor.waitFor({state:"hidden"});
+      await strip.getByRole("button",{name:"暂停目标"}).click();
+      await strip.getByRole("button",{name:"继续目标"}).click();
+      await strip.getByRole("button",{name:"清除当前目标"}).click();
+      await page.keyboard.press("Escape");
+      await strip.getByRole("group",{name:"确认清除目标"}).waitFor({state:"hidden"});
       await page.evaluate(()=>window.setProjectPath(null));
       await page.getByRole('button',{name:'选择项目',exact:true}).waitFor();
       assert((await selector.boundingBox()).width<150,'empty project selector stretches across the composer');

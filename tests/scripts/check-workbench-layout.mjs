@@ -55,7 +55,7 @@ try {
  h('aside',{className:'sidebar panel'},h('div',{className:'sidebar-actions'},h('button',{className:'sidebar-action sidebar-action-new',...threadButtonState(switching)},h(Plus),'新建对话')),history,h('div',{className:'sidebar-footer'},h('button',{className:'sidebar-settings'},h(Settings),h('strong',null,'设置')))),
  h('section',{className:'conversation panel'},h('header',{className:'conversation-header'},h('strong',null,'工作台 UI 优化')),
  h('div',{className:'timeline-shell'},h('div',{className:'timeline'},h('div',{className:'conversation-turn-frame first'},h(ConversationTurn,{turn,active:false,canFork:true,onEditMessage:noop,onFork:noop,activeItemTurnIds:{},mcpProgressByItemId:{}})))),
- h('div',{className:'composer-wrap'},h(ComposerGoalStatus,{goal:{objective:'统一交互与视觉层级',status:'active',tokensUsed:0,tokenBudget:null,timeUsedSeconds:80},onClear:noop}),h('div',{className:'composer'},h('textarea',{placeholder:'交给 Codex 一个任务…'}),h('div',{className:'composer-toolbar'},h('div',{className:'composer-tools'},h(ComposerAddMenu,{hasThread:true,running:false,onSelectPaths:noop,onCommand:noop,onError:noop,onOpen:noop})),h('div',{className:'composer-actions'},h(PermissionModeSelector,{switching,loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:'read',reviewer:'user',onChange:noop,onReviewerChange:noop}),h('button',{className:'model-button'},'GPT-6')))))),
+ h('div',{className:'composer-wrap'},h(ComposerGoalStatus,{goal:{objective:'统一交互与视觉层级'.repeat(30),status:'active',tokensUsed:0,tokenBudget:null,timeUsedSeconds:80},onClear:noop,onEdit:noop,onToggle:noop}),h('div',{className:'composer'},h('textarea',{placeholder:'交给 Codex 一个任务…'}),h('div',{className:'composer-toolbar'},h('div',{className:'composer-tools'},h(ComposerAddMenu,{hasThread:true,running:false,onSelectPaths:noop,onCommand:noop,onError:noop,onOpen:noop})),h('div',{className:'composer-actions'},h(PermissionModeSelector,{switching,loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:'read',reviewer:'user',onChange:noop,onReviewerChange:noop}),h('button',{className:'model-button'},'GPT-6')))))),
  h('aside',{className:'inspector panel'},h('header',{className:'inspector-heading'},h('strong',null,'工作区')),h('div',{className:'inspector-home'},h('button',{className:'inspector-feature-entry'},h('span',{className:'inspector-feature-icon'},h(Folder)),h('span',null,h('strong',null,'项目文件'),h('small',null,'浏览项目目录')))))));
  }
  ReactDOM.createRoot(document.getElementById('root')).render(h(Workbench));
@@ -244,6 +244,8 @@ try {
   const geometry=await page.evaluate(()=>{
    const f=document.querySelector('.conversation-turn-frame'),c=document.querySelector('.composer'),t=document.querySelector('.timeline');
    const box=f.getBoundingClientRect(),style=getComputedStyle(f),composer=c.getBoundingClientRect();
+   if(c.closest('.conversation').clientWidth < c.closest('.composer-wrap').offsetWidth ||
+      t.clientWidth > c.closest('.conversation').clientWidth) throw Error('Long goal widened the conversation');
    return {left:box.left+parseFloat(style.paddingLeft),right:box.right-parseFloat(style.paddingRight),composerLeft:composer.left,composerRight:composer.right,header:document.querySelector('.conversation-header').getBoundingClientRect().height,overflow:getComputedStyle(t).overflowX};
   });
   assert(Math.abs(geometry.left-geometry.composerLeft)<1,'message/composer left alignment');

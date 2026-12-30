@@ -1,7 +1,7 @@
 # 栖舟 · xizhou Design Standard
 
 > Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
-> Last updated: 2026-12-29.
+> Last updated: 2026-12-31.
 
 ## Product Character
 
@@ -320,7 +320,7 @@ Radii:
 
 - On a new conversation, group the welcome heading, compact task modes, project selector and composer on one center axis. Only the selected mode has a persistent fill. Keep the project picker aligned to the writing surface. Show the context meter only after a thread exists. Bound upward menus to the space above the toolbar.
 - The composer uses `--radius-composer` and `--surface-composer`. Its edges align with the main conversation text column. The main timeline measures column width outside the scrollbar gutter.
-- Notices and queue panels stack above the composer with an `8px` gap. The goal strip is an independent borderless row with an 8px gap above the composer.
+- Notices and queue panels stack above the composer with an `8px` gap. Inset the goal strip by 12px and tuck its lower edge behind the composer, keeping both top corners of the writing surface visible.
 - Align `@`, slash commands and their inline panels to both composer edges, 6px above the input, with the composer corner radius. Limit height to the available room. Keep focus in the editor for `@` and `/`. Place the description next to the name and truncate the description first. Use 40px single-line rows for commands, skills and MCP, with 16px icons, a 14px label, secondary text and a trailing state or disclosure arrow. Share one active command between pointer and keyboard. Focus the search field on skill selection and mark selected rows with a check. Anchor the narrower `+` menu to its trigger, separate attachments from commands with one divider and align shortcuts on the right.
 - With an empty `@` query, put the attachment action first and label only populated groups. Hide the labels and the attachment action when searching. Show the keyboard shortcut at the trailing edge. Keep 36px rows, 7px inset and 15px labels in the full-width list, 34px rows, 6px inset and 14px labels in the compact menu. Use 17px icons. Let each menu scroll without moving the conversation.
 - For grouped plugins, clicking the row, Enter or Tab selects the group. Reserve a separate 36px trailing button and Right Arrow for member selection. Left Arrow returns to the group.
@@ -329,7 +329,7 @@ Radii:
 - In the main conversation, the timeline spans the full area below the header and the composer overlays its bottom center. Resizing the composer must not move the message-navigation rail or shorten the scrollbar track. Reserve the measured composer height after the last turn; keep the latest reply above it when already at the bottom, and preserve the scroll position while browsing history. This does not change the side-chat layout.
 - Main-conversation content and composer share edge clearance of at least one compact control plus `--space-3` (40px), preserving access to both navigation rails. The composer wrapper has transparent, pointer-transparent gutters; its actual contents remain interactive. Verify with sidebar/inspector widths deducted, including a 320px input, rather than treating the full window as the conversation width.
 - Composer height is adjusted from a compact handle at the upper right, with space reserved so it never covers text. Dragging upward expands the input upward while the bottom toolbar stays anchored; dragging downward shrinks it. Preserve the 64–320px input range, support Up/Down keys, and let Escape cancel an active drag. Disable the native bottom-right textarea resizer.
-- An active goal uses a single compact status strip immediately above the composer. Its icon and readable objective lead; status and elapsed time are secondary metadata; a separate right-side icon button owns the clear action. Long objectives truncate with their full text available on hover. The strip has no bounding box and does not remove the composer’s top corners.
+- Keep the goal state and actions visible. Truncate long objectives within the available width and hide elapsed time first on narrow strips. The summary and pencil open a non-modal inspector. Pause and resume act directly on the goal. Clearing requires an inline confirmation. Preserve the conversation and its draft while editing. Keep undo and save beside the update time and reveal budget controls on demand.
 - Nearby runtime, error, success, and queue notices use `--text-label` for actionable text; reserve `--text-meta` for counts, elapsed time, and secondary state. Notices keep their main message readable and truncate only when space is constrained.
 - Repeated icon-only actions around the composer use the 28px compact button with a 16px Lucide icon by default. Draft removal uses the [inline exception](#icons). Both keep a focus ring and descriptive hover title. Status text itself does not trigger destructive or dismiss actions.
 - Permission triggers are borderless 28px ghost controls with regular 12px labels. Full access retains an amber shield only.

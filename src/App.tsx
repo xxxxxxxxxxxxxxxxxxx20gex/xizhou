@@ -8,7 +8,7 @@ import {
   Boxes,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { Activity, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { PermissionModeSelector } from "./features/approvals/PermissionModeSelector";
 import { AttachmentGallery, AttachmentPreviewDialog, SketchDialog } from "./features/attachments/AttachmentGallery";
 import { ImageAnnotationContext } from "./features/attachments/ImageAnnotationContext";
@@ -20,6 +20,8 @@ import { SkillManagementPage } from "./features/commands/SkillManagementPage";
 import { SendModeControl } from "./features/composer/SendModeControl";
 import { ComposerAddMenu, ComposerAttachmentMenu } from "./features/composer/ComposerAddMenu";
 import { ComposerIntentControl } from "./features/composer/ComposerIntentControl";
+import { GoalEditor } from "./features/composer/GoalEditor";
+import { useGoalInspector } from "./features/app/useGoalInspector";
 import { ComposerGoalStatus } from "./features/composer/ComposerGoalStatus";
 import { SlashCommandMenu } from "./features/commands/SlashCommandMenu";
 import { modelLabel } from "./features/models/modelDirectory";
@@ -76,6 +78,8 @@ function App() {
   const [mainView, setMainView] = useState<MainView>("conversation");
   const modules = useWorkbenchModules(pluginPages, defaultPins);
   const page = modules.pages.find(plugin => plugin.id === mainView);
+  const controller = useAppController({ onOpenSketch: () => setSketchOpen(true) });
+  const goalPanel = useGoalInspector(controller);
   const {
     workspaceGridRef,
     workspaceGridStyle,
@@ -163,8 +167,7 @@ function App() {
     handleComposerKeyDown,
     toggleSkill, closeSkillPicker,
     setSkillEnabled,
-    clearActiveGoal,
-  } = useAppController({ onOpenSketch: () => setSketchOpen(true) });
+  } = controller;
   const [positions] = useState(() => new Map<string, { id: string; offset: number }>());
   const indicator = useThreadIndicator(session);
   const windowRestore = useTaskbarBadge(session, indicator, sidebarProjects.removed, personalization.taskNotifications !== false);
@@ -234,7 +237,7 @@ function App() {
     setInspectorOpen(false);
   }
 
-  const toggleInspector = inspectorOpen ? hideInspector : () => setInspectorOpen(true);
+  const toggleInspector = inspectorOpen ? (goalPanel.visible ? goalPanel.hide : hideInspector) : () => setInspectorOpen(true);
   const inspectorLabel = inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区";
 
   function showInspectorHome() {
@@ -470,7 +473,9 @@ function App() {
             <QueuedMessageList key={session.thread?.id} items={session.queuedTurns} editing={queuedEdit} onEditing={setQueuedEdit}
               onSave={!session.queueUnsupported.edit ? saveQueuedTurn : undefined}
               onReorder={!session.queueUnsupported.reorder && session.thread ? ids => session.modifyQueue(session.thread!.id, ids) : undefined} running={session.running} canSteer={session.canSteer} readFile={session.readWorkspaceFile} onEdit={editQueuedTurn} onSteer={steerQueuedTurn} onRemove={session.removeQueued} onResume={() => void session.resumeQueued()} onError={(error) => setUiError(errorMessage(error))} />
-            {session.threadGoal && <ComposerGoalStatus key={session.threadGoal.threadId} goal={session.threadGoal} running={session.running} onChange={session.setThreadGoal} onClear={() => void clearActiveGoal()} />}
+            {session.threadGoal && <ComposerGoalStatus key={goalPanel.key} goal={session.threadGoal}
+              busy={goalPanel.busy} running={session.running} editing={goalPanel.visible} editRef={goalPanel.editRef}
+              onToggle={goalPanel.toggle} onEdit={goalPanel.open} onClear={goalPanel.clear} />}
             <div ref={composerRef} className="composer">
               <ComposerResizeHandle inputRef={composerInputRef} />
               <AttachmentGallery
@@ -592,7 +597,7 @@ function App() {
           onPointerCancel={finishPanelResize}
         />
 
-        <aside id="workspace-inspector" className={`inspector panel ${inspectorView !== "home" ? "inspector-detail" : ""} ${inspectorView === "chat" ? "inspector-chat" : ""}`}>
+        <aside id="workspace-inspector" className={`inspector panel ${inspectorView === "home" ? "" : "inspector-detail inspector-" + inspectorView}`}>
           {inspectorView === "home" && <>
             <div className="inspector-heading"><strong>功能区</strong></div>
             {session.sideChat.error && <p className="error" role="alert">{session.sideChat.error}</p>}
@@ -617,19 +622,27 @@ function App() {
               </button>
             </div>
           </>}
-          {inspectorView === "files" && currentProjectPath ? (
-            <WorkspaceExplorer key={currentProjectId} rootPath={currentProjectPath} projectFolders={projectFolders} visible={inspectorOpen}
-              initialFile={workspaceExplorerInitialFile} conversationTitle={session.thread ? threadTitle(session.thread) : "新对话"}
-              maximized={inspectorMaximized} onToggleMaximize={() => toggleInspectorMaximized("files")}
-              onReturnToConversation={returnFromFiles} onClose={showInspectorHome}
-              readDirectory={session.readWorkspaceDirectory} readFile={session.readWorkspaceFile}
-              watchPath={session.watchWorkspacePath} searchFiles={session.searchFiles}
-              onOpenPath={openConversationPath} onOpenThread={openLinkedThread}
-              onRevealPath={openResourceInExplorer} onAddToConversation={path => {
-                addDroppedPaths([path]);
-                returnFromFiles();
-                setCommandNotice("文件已加入草稿，请确认后发送。");
-              }} />
+          <GoalEditor key={session.codexHome} goal={session.threadGoal} threadId={session.thread?.id}
+            editing={inspectorView === "goal"}
+            busy={goalPanel.busy} editorRef={goalPanel.editorRef} onSave={goalPanel.save}
+            maximized={inspectorMaximized} onToggleMaximize={toggleInspectorMaximized}
+            onClose={goalPanel.close} onHide={goalPanel.hide} />
+          {(inspectorView === "files" || goalPanel.keepFiles) && currentProjectPath ? (
+            <Activity mode={goalPanel.keepFiles ? "hidden" : "visible"}>
+              <WorkspaceExplorer key={currentProjectId} rootPath={currentProjectPath} projectFolders={projectFolders}
+                visible={inspectorOpen && !goalPanel.keepFiles}
+                initialFile={workspaceExplorerInitialFile} conversationTitle={session.thread ? threadTitle(session.thread) : "新对话"}
+                maximized={inspectorMaximized} onToggleMaximize={() => toggleInspectorMaximized("files")}
+                onReturnToConversation={returnFromFiles} onClose={showInspectorHome}
+                readDirectory={session.readWorkspaceDirectory} readFile={session.readWorkspaceFile}
+                watchPath={session.watchWorkspacePath} searchFiles={session.searchFiles}
+                onOpenPath={openConversationPath} onOpenThread={openLinkedThread}
+                onRevealPath={openResourceInExplorer} onAddToConversation={path => {
+                  addDroppedPaths([path]);
+                  returnFromFiles();
+                  setCommandNotice("文件已加入草稿，请确认后发送。");
+                }} />
+            </Activity>
           ) : inspectorView === "files" && <>
             <div className="inspector-heading inspector-detail-heading"><CompactIconButton onClick={showInspectorHome} label="返回功能区" icon={<ChevronLeft aria-hidden="true" />} /><strong>项目文件</strong></div>
             <div className="inspector-project-empty">项目路径尚未准备好。选择项目或等待默认工作区加载后，再从功能区打开项目文件。</div>
