@@ -299,6 +299,7 @@ header {
 .mast {
   display: flex;
   align-items: center;
+  white-space: nowrap;
   gap: clamp(22px, 2.5vw, 54px);
   font-size: clamp(14px, 1.06vw, 20px);
   font-weight: 600;
@@ -641,7 +642,7 @@ footer .cta {
   }
   .mast {
     font-size: 13px;
-    gap: 20px;
+    gap: 3.8vw;
   }
   .panorama {
     min-height: clamp(338px, 45svh, 522px);
@@ -660,14 +661,15 @@ footer .cta {
   :root {
     --width: 90%;
   }
-  footer .logo span {
+  footer .logo span,
+  .mast .repo svg {
     display: none;
   }
   .theme {
-    margin-left: -0.65em;
+    margin-left: 0;
   }
   .mast {
-    gap: 13px;
+    gap: 2.8vw;
   }
   .intro {
     margin-top: 22px;

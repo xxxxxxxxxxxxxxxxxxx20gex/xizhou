@@ -83,6 +83,41 @@ function openDownloadPage(t, clipboard) {
   return document;
 }
 
+test("Each bundled standalone skill has a selectable example that copies only its question", async t => {
+  let copied;
+  const clipboard = { writeText: async text => { copied = text; } };
+  const document = openDownloadPage(t, clipboard);
+  const choices = [...document.querySelectorAll("#skills input")];
+  const copy = document.querySelector(".copy-prompt");
+  const { bundle } = JSON.parse(readFileSync(join(root, "src-tauri/tauri.conf.json")));
+  const shipped = bundle.resources.flatMap(path => path.match(/^\.\.\/bundled\/skills\/([^/]+)\/SKILL\.md$/)?.[1] ?? []);
+  assert(shipped.length);
+  assert.deepEqual(choices.map(input => input.getAttribute("aria-controls")).sort(), shipped.sort());
+  assert(document.querySelector('nav a[href="#skills"]'));
+  assert(choices[0].checked);
+  for (const choice of choices) {
+    choice.click();
+    const active = document.querySelectorAll("#skills article:not([hidden])");
+    assert.equal(active.length, 1);
+    assert.equal(active[0].id, choice.getAttribute("aria-controls"));
+    assert.equal(copy.textContent, "复制提问");
+    await copy.onclick();
+    assert(copied && copied === active[0].querySelector("p").textContent);
+    assert.equal(copy.textContent, "已复制");
+  }
+  const pending = Promise.withResolvers();
+  clipboard.writeText = () => pending.promise;
+  const previous = copy.onclick();
+  choices[0].click();
+  pending.resolve();
+  await previous;
+  assert.equal(copy.textContent, "复制提问");
+  clipboard.writeText = async () => { throw new Error("denied"); };
+  await copy.onclick();
+  assert.equal(copy.textContent, "请手动复制");
+  assert.equal(document.getSelection().toString(), document.querySelector("#image-gen p").textContent);
+});
+
 test("The QQ dialog copies only the visible group number and keeps it selectable on denial", async t => {
   let copied;
   const clipboard = { writeText: async text => { copied = text; } };

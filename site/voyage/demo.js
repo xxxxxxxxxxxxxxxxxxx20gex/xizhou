@@ -273,7 +273,7 @@ function select(i, animate = true) {
     b.setAttribute("aria-selected", String(i === idx));
     b.tabIndex = i === idx ? 0 : -1;
   }
-  one("h2").innerHTML = item.title;
+  one("h2", main).innerHTML = item.title;
   models.selectedIndex = modelFor[i];
   chooseModel();
   one(".panel-title>span").textContent = item.file;
@@ -398,17 +398,17 @@ one('[aria-controls="qq-group"]').onclick = () => {
   group.showModal();
 };
 one(".group-heading button", group).onclick = () => group.close();
-copyNumber.onclick = async () => {
-  const number = one(".group-number b", group);
+async function copyText(source, label) {
   try {
-    await navigator.clipboard.writeText(number.textContent);
-    copyNumber.textContent = "已复制";
+    await navigator.clipboard.writeText(source.textContent);
+    if (!source.closest("[hidden], dialog:not([open])")) label.textContent = "已复制";
   } catch {
-    if (!group.open) return;
-    document.getSelection().selectAllChildren(number);
-    copyNumber.textContent = "请手动复制";
+    if (source.closest("[hidden], dialog:not([open])")) return;
+    document.getSelection().selectAllChildren(source);
+    label.textContent = "请手动复制";
   }
-};
+}
+copyNumber.onclick = () => copyText(one(".group-number b", group), copyNumber);
 for (const dialog of [modal, group]) {
   dialog.onclick = (e) => {
     if (e.target === dialog) dialog.close();
@@ -425,3 +425,15 @@ modal.onclose = () => {
     one("#open").focus({ preventScroll: true });
   } else if (restorePlay && visible && !document.hidden && !reduce.matches) start();
 };
+
+const skillIndex = one(".skill-index");
+const copyPrompt = one(".copy-prompt");
+const copyLabel = one("span", copyPrompt);
+function showSkill(input) {
+  const id = input.getAttribute("aria-controls");
+  for (const article of all(".skill-page article")) article.hidden = article.id !== id;
+  copyLabel.textContent = "复制提问";
+}
+skillIndex.onchange = (event) => showSkill(event.target);
+showSkill(one("input:checked", skillIndex));
+copyPrompt.onclick = () => copyText(one(".skill-page article:not([hidden]) p"), copyLabel);

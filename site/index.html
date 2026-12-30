@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#fbf8f0">
   <title>栖舟 xizhou · 用你选的模型驱动 Codex</title>
-  <meta name="description" content="接入自己的模型渠道，在 Windows 上用原版 Codex 编程、检查改动、处理表格。拖动查看栖舟的项目对话、侧聊、办公、草图与桌宠演示。">
+  <meta name="description" content="接入自己的模型渠道，在 Windows 上用原版 Codex 编程、检查改动、处理表格。体验栖舟的交互演示，看看如何用内置技能画图、规划行程和整理项目文档。">
   <meta property="og:title" content="栖舟 · 用你选的模型，驱动 Codex">
   <meta property="og:description" content="拖动帆船，试用项目对话、独立侧聊、办公技能、草图标注和桌宠工坊。">
   <meta property="og:image" content="https://xizhou.doublell.online/{{bundle}}/paint.webp">
@@ -35,6 +35,8 @@
  <symbol id="move" viewBox="0 0 32 24"><path d="m11 5-7 7 7 7M21 5l7 7-7 7"/></symbol>
 
  <symbol id="drop" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+ <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></symbol>
+ <symbol id="key" viewBox="0 0 24 24"><path d="M11.6 11.6a6.1 6.1 0 1 1 3 3L12.2 17H9.5v2.5H7V22H2v-5Z"/><circle cx="17.8" cy="6.2" r="1.3"/></symbol>
 </svg>
 <header id="top">
   <div class="panorama">
@@ -50,6 +52,7 @@
   <nav class="mast wrap" aria-label="网站导航">
     <a class="logo" href="#top"><img src="./{{tag}}/icon.svg" width="36" height="36" alt="">栖舟<span>xizhou</span></a>
     <a href="#studio">交互演示</a>
+    <a href="#skills">内置技能</a>
     <a class="help" href="{{repo}}/blob/main/docs/user-guide.md" target="_blank" rel="noopener">使用指南</a>
     <a class="repo" href="{{repo}}" target="_blank" rel="noopener">GitHub<svg><use href="#ext"/></svg></a>
     <button class="theme" aria-label="切换深浅主题"><svg viewBox="0 0 24 24"><path class="moon" d="M20.8 14.5A9 9 0 0 1 9.4 3.2 8.2 8.2 0 0 0 20.8 14.5Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g></svg></button>
@@ -65,7 +68,8 @@
   </div>
   <a class="to-demo" href="#studio"><svg><use href="#arr"/></svg>动手试一试</a>
 </header>
-<main id="studio" class="wrap">
+<main class="wrap">
+ <div id="studio">
   <div class="topics" role="tablist" aria-label="栖舟工作台功能演示">
     <button role="tab" id="tab-0" aria-controls="example" aria-selected="true">项目对话</button>
     <button role="tab" id="tab-1" aria-controls="example" aria-selected="false" tabindex="-1">独立侧聊</button>
@@ -191,6 +195,112 @@
     </div>
   </section>
   <div class="annotation"><span>以上为模拟对话与示例数据，不调用模型。</span><button data-movie>观看客户端录屏<svg><use href="#arr"/></svg></button></div>
+ </div>
+ <section id="skills" aria-labelledby="skills-title">
+  <div class="skills-head">
+    <h2 id="skills-title">内置技能 <em lang="en">Skills</em></h2>
+    <a href="{{repo}}/blob/main/docs/user-guide.md#技能" target="_blank" rel="noopener">配置指南<svg aria-hidden="true"><use href="#ext"/></svg></a>
+  </div>
+  <p>在栖舟的「插件 → 技能 → 系统内置」中按需启用。回到对话，输入 <b>@</b> 选中技能，再粘贴提问。</p>
+  <div class="skill-book">
+    <div class="skill-index" role="radiogroup" aria-label="选择内置技能">
+      <label>
+        <input type="radio" name="skill" aria-controls="image-gen" checked>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h6M3 17l5-5 5 5 3-3 5 5M18.5 1.5c.5 3 1 3.5 4 4-3 .5-3.5 1-4 4-.5-3-1-3.5-4-4 3-.5 3.5-1 4-4Z"/></svg>
+        通用生图<small>按描述画图，或修改参考图</small>
+      </label>
+      <label>
+        <input type="radio" name="skill" aria-controls="amap">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        高德地图<small>查路线和天气，绘制行程图</small>
+      </label>
+      <label>
+        <input type="radio" name="skill" aria-controls="project-management-docs">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2Z"/></svg>
+        文档管理<small>整理项目索引和交接资料</small>
+      </label>
+      <label>
+        <input type="radio" name="skill" aria-controls="project-doc-audit">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9l5 5v2M14 3v5h5M7 8h3m-3 4h2m10 7 3 3"/><circle cx="15.5" cy="15.5" r="4.5"/></svg>
+        文档审查<small>对照代码，找出过期和矛盾的说明</small>
+      </label>
+      <label>
+        <input type="radio" name="skill" aria-controls="cs-docs">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 2 4v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v15"/></svg>
+        栖舟文档<small>查用法，排查模型和会话问题</small>
+      </label>
+      <label>
+        <input type="radio" name="skill" aria-controls="local-credential-memory">
+        <svg aria-hidden="true"><use href="#key"/></svg>
+        凭证管理<small>按授权查找、保存和更新任务凭证</small>
+      </label>
+    </div>
+    <div class="skill-page">
+      <div aria-live="polite" aria-atomic="true">
+        <article id="image-gen">
+          <div class="skill-art regatta" aria-hidden="true">
+            <div><strong>栖舟杯</strong>帆船邀请赛</div>
+            <img src="./{{bundle}}/red.webp" alt="" width="600" height="423">
+          </div>
+          <h3>@通用生图</h3>
+          <p>画一张「栖舟杯」帆船邀请赛海报。红帆靠右，远处有座灯塔，左上角留给标题。</p>
+          <small>生成和改图需配置生图渠道，可能产生费用。纯色背景抠图可在本地完成。</small>
+        </article>
+        <article id="amap" hidden>
+          <div class="skill-art lake" aria-hidden="true">
+            <svg viewBox="0 0 660 244">
+              <path fill="#b6caae" d="m-20 136 33-80 60-72h201l-16 62-58 14-33 50Zm360-20 35-25 80-50 34 3-23 29-59 46Zm237 15 47-62 88 23-7 123-66-15Z"/>
+              <path fill="#94cdd7" d="M-20 230 19 135l57-16 73-14 50-37 121 19 96-35 88 2 53 43 57 96 42 4 70 61H-20Z"/>
+              <path fill="#9fbb90" d="m-4 163 58-20 76 15 53-8 31 20-42 53-97 30H-4Zm316 53 32-14 21 6-25 18Z"/>
+              <path stroke="#fff9e5" stroke-width="6" d="m-5 134 160-28 54-49 90 22 117-39L484 6l88 88 42 70 34 29 60-17M556-5l-32 46-50 54-77 36-76 3-92 18-49 15-55 13-43 70M640-6l-36 52-38 25-19 33M395 7l14 43M83 135l48 32M248-6l7 76"/>
+              <path stroke="#fffaf2" stroke-width="12" d="m520 51-46 44-77 36-76 3-92 18-49 15-55 13"/>
+              <path class="trail" pathLength="1" stroke="#cf481c" stroke-width="5" d="m520 51-46 44-77 36-76 3-92 18-49 15-55 13"/>
+              <g fill="#fff9eb" stroke="#b23b14" stroke-width="5"><circle cx="520" cy="51" r="8"/><circle cx="321" cy="134" r="8"/><circle cx="125" cy="180" r="8"/></g>
+              <g text-anchor="middle"><text x="525" y="29">断桥残雪</text><text x="315" y="110">白堤</text><text x="125" y="157">平湖秋月</text></g>
+            </svg>
+          </div>
+          <h3>@高德地图</h3>
+          <p>从断桥残雪出发，沿白堤走到平湖秋月。帮我查步行时间，画一张带时间表的西湖游览图。</p>
+          <small>上图为路线示意。查询需配置高德 Web 服务密钥，行程图可导出为 PNG 和 PDF。</small>
+        </article>
+        <article id="project-management-docs" hidden>
+          <div class="skill-art handbook" aria-hidden="true">
+            <div><strong>帆船赛回放</strong><span>项目交接手册</span></div>
+            <ol><li>启动项目</li><li>导入航迹</li><li>导出赛报</li></ol>
+          </div>
+          <h3>@项目文档管理</h3>
+          <p>新同事要接手帆船赛项目。把启动、导入航迹和导出赛报的步骤写进交接手册，在 README 里加上链接。</p>
+          <small>打开项目后使用。栖舟会核对现有文档，补上缺失的步骤和链接。</small>
+        </article>
+        <article id="project-doc-audit" hidden>
+          <div class="skill-art proof" aria-hidden="true">
+            <div><b>README.md</b><s>支持导出 PDF 赛报</s><strong>代码只导出了 Excel</strong></div>
+          </div>
+          <h3>@项目文档质量治理规范</h3>
+          <p>对照项目代码，检查 README 里列出的赛报导出格式。指出不一致的段落和代码位置，先别改文件。</p>
+          <small>审查时只列出问题和依据。需要修改时，可以指定整理范围。</small>
+        </article>
+        <article id="cs-docs" hidden>
+          <div class="skill-art directions" aria-hidden="true">
+            <div><strong>运行环境</strong><span>普通对话工作目录 <b>更改位置</b></span></div>
+          </div>
+          <h3>@栖舟文档</h3>
+          <p>我想把新对话生成的文件存到 D 盘，保留原来的聊天记录。该改哪项设置？</p>
+          <small>告诉栖舟你使用的版本，方便它按对应界面说明设置和排查步骤。</small>
+        </article>
+        <article id="local-credential-memory" hidden>
+          <div class="skill-art keyring" aria-hidden="true">
+            <svg><use href="#key"/></svg><div>测试环境<strong>•••• •••• ••••</strong></div>
+          </div>
+          <h3>@凭证管理</h3>
+          <p>本机存过测试环境的天气服务密钥吗？只告诉我有没有记录，不要显示密钥。</p>
+          <small>任务凭证保存在本机独立的明文文件中。此技能不读取栖舟的模型渠道密钥。</small>
+        </article>
+      </div>
+      <button class="copy-prompt"><svg aria-hidden="true"><use href="#copy"/></svg><span aria-live="polite">复制提问</span></button>
+    </div>
+  </div>
+ </section>
 </main>
 <footer><div class="wrap">
   <a class="logo" href="#top"><img src="./{{tag}}/icon.svg" alt="" width="36" height="36">栖舟<span>xizhou</span></a>
