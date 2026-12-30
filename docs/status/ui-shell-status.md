@@ -2,9 +2,9 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、已固定模块和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或打开侧聊。[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
-- 最近变更：<kbd>Ctrl</kbd> + <kbd>&#96;</kbd> 与标题栏右侧开关共用同一操作，保留当前文件或侧聊视图。按住不重复开合，输入法组字或模态对话框打开时忽略。
+- 最近变更：[关于栖舟](../../src/features/preferences/AboutPreferences.tsx)在项目仓库入口提示如何点 Star。点击链接通过系统浏览器打开公开仓库，收藏由用户在 GitHub 完成。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
-- 最后更新：2026-12-29
+- 最后更新：2026-12-30
 
 ## 内置 UI 插件与桌宠
 
@@ -22,6 +22,7 @@
 
 - 默认窗口：启动最大化；标题栏还原按钮和双击共用 `toggle_window_maximized`，按当前显示器工作区宽、高的 85% 居中。最小外框为 900×640 逻辑像素，换算 DPI 并受工作区上限约束。普通窗口跨显示器、DPI 或工作区变化时只校正不再适配的边界，最大化／最小化时暂缓；不保存退出位置和大小。原生拖拽／快捷键还原沿用 Windows 保存位置。自绘标题栏不保证 Windows 11 Snap Layout 悬停菜单。
 - [标题栏](../../src/features/window/WindowTitleBar.css)的左、右栏开关分别位于产品名右侧和「预览宽度」左侧，独立于窗口拖动区，开合时保持原位。对话标题和模块标题从内容区左侧开始。
+- <kbd>Ctrl</kbd> + <kbd>&#96;</kbd> 与标题栏右侧开关共用同一操作，保留当前文件或侧聊视图。按住不重复开合，输入法组字或模态对话框打开时忽略。
 - [系统托盘](../../src-tauri/src/window_tray.rs)仅拦截主窗 `CloseRequested`。关闭时查不到托盘图标或隐藏失败则最小化；最小化按钮始终使用任务栏。托盘左键、「显示栖舟」、桌宠菜单与[再次启动](../../src-tauri/src/single_instance.rs)共用恢复逻辑。Windows 登录会话内 Debug 和正式版各保留一个实例，不区分数据目录。托盘「退出栖舟」与 Shift 点击 × 共用[退出保护](runtime-status.md)。
 - 收起托盘时同步设置 [WebView2 可见性](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2controller#get_isvisible)。支持 `ICoreWebView2_19` 时把内存目标调为 `LOW`，恢复时切回 `NORMAL`。不挂起脚本或停止内核，回收量由系统决定。
 - Windows 名称：产品名、文件描述和发布者为“栖舟”。安装路径、旧注册键与快捷方式归属见[安装兼容说明](../../src-tauri/installer/README.md)。从 v0.4.0 起，普通安装创建快捷方式时也会检查同名冲突。

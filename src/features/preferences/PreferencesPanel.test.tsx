@@ -148,15 +148,22 @@ describe("PreferencesPanel", () => {
     expect(screen.queryByRole("button", { name: "桌宠" })).toBeNull();
   });
 
-  it("shows only the project repository link and opens it using the native opener", async () => {
+  it("invites the user to star the public repository and lets them retry opening it", async () => {
     render(<PreferencesPanel {...panelProps()} initialSection="about" onSave={async () => undefined} />);
     expect(screen.getByRole("heading", { name: "关于栖舟" })).toBeTruthy();
     expect(screen.getAllByRole("link")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("link", { name: "项目仓库" }));
+    const link = screen.getByRole("link", { name: "GitHub 项目仓库", description: /点个 Star/ });
     const repository = "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou";
-    await waitFor(() => expect(openUrl).toHaveBeenCalledWith(repository));
-    expect(screen.getByRole("link", { name: "项目仓库" }).getAttribute("href")).toBe(repository);
+    expect(link.getAttribute("href")).toBe(repository);
     expect(bundleConfig.plugins.updater.endpoints).toEqual([`${repository}/releases/latest/download/latest.json`]);
+    expect(openUrl).not.toHaveBeenCalled();
+    vi.mocked(openUrl).mockRejectedValueOnce(new Error("无法打开浏览器"));
+    fireEvent.click(link);
+    expect((await screen.findByRole("alert")).textContent).toContain("无法打开浏览器");
+    fireEvent.click(link);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(vi.mocked(openUrl).mock.calls).toEqual([[repository], [repository]]);
+    expect(check).not.toHaveBeenCalled();
   });
 
   it("shows a quiet update notice and clears it when a manual check finds no update", async () => {
@@ -165,7 +172,10 @@ describe("PreferencesPanel", () => {
     fireEvent.click(screen.getByText("检查更新"));
     await screen.findByText("新版本 v1.2.3");
     expect(screen.getByText("请先备份。")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "完整说明" }).getAttribute("href")).toMatch(/\/releases\/tag\/v1\.2\.3$/);
+    const notes = screen.getByRole("link", { name: "完整说明" });
+    expect(notes.getAttribute("href")).toMatch(/\/releases\/tag\/v1\.2\.3$/);
+    fireEvent.click(notes);
+    expect(openUrl).toHaveBeenCalledWith(notes.getAttribute("href"));
     expect(screen.getByRole("button", { name: "关于 新版" })).toBeTruthy();
     expect(invoke).not.toHaveBeenCalled();
     vi.mocked(check).mockResolvedValueOnce(null);

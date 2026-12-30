@@ -1,6 +1,6 @@
-# 栖舟使用指南（v0.8.0）
+# 栖舟使用指南（开发版）
 
-[本版更新与权限变化](releases/v0.8.0.md) · [v0.7.0 使用指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.7.0/docs/user-guide.md)
+[v0.8.0 正式版使用指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.8.0/docs/user-guide.md) · [v0.8.0 更新与权限变化](releases/v0.8.0.md) · [v0.7.0 使用指南](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/blob/v0.7.0/docs/user-guide.md)
 
 [安装与更新](#下载-windows-安装包) · [配置模型](#配置-gpt--deepseek) · [开始对话](#创建第一条对话) · [图解示例](#从一张草图到一次改动) · [插件](#管理扩展) · [桌宠](#可选桌宠) · [隐私](#隐私与数据传输) · [数据迁移](#默认路径与隔离)
 
@@ -18,6 +18,7 @@
 
 **核对结果**　打开「设置 → 关于」确认版本。新安装默认位于 `%LOCALAPPDATA%\xizhou`，升级沿用原安装目录。Windows 中显示为“栖舟”，程序名为 `xizhou.exe`。任务栏仍显示旧名称时，取消旧固定后重新固定。详见[安装兼容说明](../src-tauri/installer/README.md)。
 
+- **支持栖舟**　在「设置 → 关于」点击「GitHub 项目仓库」打开[栖舟主页](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)。登录 GitHub 后，点击仓库右上角的 **Star** 即可收藏项目。
 - **后台提醒**　默认每小时检查一次，窗口隐藏时暂停。重新显示时若已到期，只检查一次。可关闭自动检查，也可开启「自动下载新版本」。自动下载默认关闭，安装始终需要确认。
 - **从 v0.4.0 升级**：旧版入口在“设置 → 运行环境 → 检查并更新”，会连续下载并启动安装器。升级后入口移到“关于”。
 - **签名**：更新使用 Tauri Updater 的 minisign 签名；安装器没有 Windows Authenticode 代码签名，可能出现 SmartScreen 提示。栖舟不是 OpenAI 官方产品。

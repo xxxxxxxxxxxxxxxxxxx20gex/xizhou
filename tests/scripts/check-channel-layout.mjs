@@ -170,6 +170,13 @@ window.show("providers");
 const modelTrigger = page.getByRole("button", { name: /^新对话默认模型：/ });
 const modelList = page.getByRole("dialog", { name: "新对话默认模型", exact: true });
 
+function recordOpenedUrls() {
+  return page.evaluate(() => {
+    window.opened = [];
+    window.__TAURI_INTERNALS__ = {invoke:async (method, args) => window.opened.push([method, args.url])};
+  });
+}
+
 function modelLayout() {
   return page.locator(".settings-modal").evaluate(modal => {
     const body = modal.querySelector(".settings-body");
@@ -364,10 +371,7 @@ try {
           assert(await primary.isChecked());
           assert.equal(await page.locator(".channel-row").getByText(/#\d/).count(),0);
           const website = page.getByRole("link", {name:"gateway.doublell.online"});
-          await page.evaluate(() => {
-            window.opened = [];
-            window.__TAURI_INTERNALS__ = {invoke:async (method, args) => window.opened.push([method, args.url])};
-          });
+          await recordOpenedUrls();
           await website.click();
           await website.press("Enter");
           assert.deepEqual(await page.evaluate(() => window.opened), Array(2).fill(["plugin:opener|open_url", "https://gateway.doublell.online/"]));
@@ -586,14 +590,21 @@ try {
           await page.getByRole('button', {name:'关于', exact:true}).click();
           await page.getByRole('heading', {name:'关于栖舟'}).waitFor();
           assert.equal(await page.getByRole('link').count(),1);
-          assert.equal(await page.getByRole('link', {name:'项目仓库'}).getAttribute('href'),'https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou');
-          await page.getByRole('link', {name:'项目仓库'}).focus();
-          assert(await page.getByRole('link', {name:'项目仓库'}).evaluate(el=>el===document.activeElement));
+          const repository = page.getByRole('link', {name:'GitHub 项目仓库', exact:true});
+          const repositoryUrl = 'https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou';
+          assert.equal(await repository.getAttribute('href'),repositoryUrl);
+          assert(await page.getByText(/点个 Star/).isVisible());
+          await repository.focus();
+          assert(await repository.evaluate(el=>el===document.activeElement));
           await screenshot(page, `about-${theme}-${width}.png`);
           await page.keyboard.press('Tab');
           assert(await page.getByRole('button',{name:'关闭设置'}).evaluate(el=>el===document.activeElement));
           await page.keyboard.press('Shift+Tab');
-          assert(await page.getByRole('link',{name:'项目仓库'}).evaluate(el=>el===document.activeElement));
+          assert(await repository.evaluate(el=>el.matches(':focus-visible')));
+          await recordOpenedUrls();
+          await page.keyboard.press('Enter');
+          assert.deepEqual(await page.evaluate(() => window.opened), [['plugin:opener|open_url',repositoryUrl]]);
+          await page.evaluate(() => { delete window.__TAURI_INTERNALS__; });
           const hourly = page.getByRole("switch",{name:"每小时自动检查更新"});
           const auto = page.getByRole("switch",{name:"自动下载新版本"});
           assert((await hourly.boundingBox()).height >= 20);

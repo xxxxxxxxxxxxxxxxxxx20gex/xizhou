@@ -1,6 +1,6 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ExternalLink } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { ExternalLink, Star } from "lucide-react";
+import { type MouseEvent, useState, useSyncExternalStore } from "react";
 import { APP_VERSION } from "../../shared/appVersion";
 import { errorMessage } from "../../shared/errors";
 
@@ -23,12 +23,10 @@ export function AboutPreferences({ updates, blockedReason, acquireRuntimeChange,
   const releaseUrl = REPOSITORY + "/releases/tag/v" + encodeURIComponent(version ?? "");
   const published = Number.isFinite(Date.parse(date)) ? new Date(date).toLocaleDateString("zh-CN") : "";
   const progressText = total ? Math.floor(received / total * 100) + "%" : (received / 1048576).toFixed(1) + " MB";
-  function link(url: string, label: string) {
-    return <a href={url} onClick={event => {
-      event.preventDefault();
-      setError("");
-      void openUrl(url).catch(reason => setError(errorMessage(reason)));
-    }}>{label}<ExternalLink aria-hidden="true" /></a>;
+  function openLink(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    setError("");
+    void openUrl(event.currentTarget.href).catch(reason => setError(errorMessage(reason)));
   }
 
   return <div className="preferences-section preferences-about">
@@ -63,7 +61,7 @@ export function AboutPreferences({ updates, blockedReason, acquireRuntimeChange,
           <div className="preferences-about-row">
             <strong>新版本 v{version}</strong>
             <span>{published}</span>
-            {link(releaseUrl, "完整说明")}
+            <a href={releaseUrl} onClick={openLink}>完整说明<ExternalLink aria-hidden="true" /></a>
           </div>
           {notes && <p>{notes}</p>}
         </div>}
@@ -79,7 +77,15 @@ export function AboutPreferences({ updates, blockedReason, acquireRuntimeChange,
         <button type="button" role="switch" className="skill-enable-switch" aria-label="自动下载新版本" disabled={!autoCheck} aria-checked={autoCheck && autoDownload} onClick={() => updates.setAutoDownload(!autoDownload)}><span /></button>
       </div>
     </div>
-    <div className="preferences-about-row">{link(REPOSITORY, "项目仓库")}</div>
+    <div className="preferences-about-row preferences-about-support">
+      <span id="about-star-invitation">
+        <Star aria-hidden="true" />
+        如果栖舟帮到了你，欢迎在仓库右上角点个 Star。
+      </span>
+      <a className="secondary-button" href={REPOSITORY} onClick={openLink} aria-describedby="about-star-invitation">
+        GitHub 项目仓库<ExternalLink aria-hidden="true" />
+      </a>
+    </div>
     {error && <small role="alert" className="update-preferences-error">{error}</small>}
   </div>;
 }
