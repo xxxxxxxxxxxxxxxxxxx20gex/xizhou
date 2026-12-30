@@ -35,6 +35,7 @@ interface Props {
   mainTurns: Turn[];
   olderCursor?: string | null;
   projectCwd?: string | null;
+  projectId?: string | null;
   getProjectFolders?: ProjectFolders;
   settings: ModelSettings;
   directory?: ModelDirectory;
@@ -57,7 +58,7 @@ const MAX_SIDE_CHATS = 10;
 
 export function useSideChat({
   codexHome = "", skillsRevision = 0, mcpRevision = 0,
-  clientRef, ensureConnected, getPermissions, mainThread, mainModelId, mainTurns, olderCursor, projectCwd, getProjectFolders, settings, directory, personalization,
+  clientRef, ensureConnected, getPermissions, mainThread, mainModelId, mainTurns, olderCursor, projectCwd, projectId, getProjectFolders, settings, directory, personalization,
   markThreadRunning, markThreadStopped,
 }: Props) {
   const tabsRef = useRef<SideChatTabs | null>(null);
@@ -66,7 +67,7 @@ export function useSideChat({
   // A blank conversation may switch folders before Core assigns a thread ID.
   // Preserve the current group while its directory is being refreshed.
   const draftParent = useRef("");
-  if (!mainThread && projectCwd) draftParent.current = "draft:" + projectPathKey(projectCwd);
+  if (!mainThread && projectCwd) draftParent.current = "draft:" + JSON.stringify([projectId, projectPathKey(projectCwd)]);
   const parentId = mainThread?.id ?? draftParent.current;
   const visibleParentId = useRef(parentId);
   visibleParentId.current = parentId;
@@ -177,13 +178,13 @@ export function useSideChat({
       const options = {
         ...access,
         ...threadModelParams(model), serviceTier: model.serviceTier, cwd,
-        ...workspaceParams(cwd, getProjectFolders),
+        ...workspaceParams(cwd, getProjectFolders, mainThread && lastTurnId ? "existing" : "new"),
         developerInstructions: buildHostInstructions(personalization?.customInstructions),
         ephemeral: true, threadSource: SIDE_CHAT_SOURCE,
       } as const;
       const response = mainThread && lastTurnId
         ? await client.forkThread({ ...options, threadId: mainThread.id, lastTurnId, excludeTurns: true })
-        : await client.startThread(options);
+        : await client.startThread({ ...options, projectId: projectId ?? undefined });
       if (!isRetained(entry)) {
         await releaseSideThread(client, response.thread.id);
         return false;
@@ -221,7 +222,7 @@ export function useSideChat({
       if (isRetained(entry)) entry.submitting = false;
       refresh();
     }
-  }, [apply, ensureConnected, getPermissions, isRetained, latestCompleted, parent, parentModel, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, getProjectFolders, release, settings, directory, tabs]);
+  }, [apply, ensureConnected, getPermissions, isRetained, latestCompleted, parent, parentModel, mainThread, olderCursor, parentId, personalization?.customInstructions, projectCwd, projectId, getProjectFolders, release, settings, directory, tabs]);
 
   const setModelOverride = useCallback((model: ModelSettings | null) => {
     const entry = tabs.active(parentId);

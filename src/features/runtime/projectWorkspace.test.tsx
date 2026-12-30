@@ -16,13 +16,34 @@ const roots = ["D:/资料", cwd];
 const folders = (path: string) => roots.includes(path) ? roots : undefined;
 const environment = (runtimeWorkspaceRoots: string[]) => ({ environmentId: "local", cwd, runtimeWorkspaceRoots });
 
+it("serializes the native project catalog, mutation and thread membership fields", async () => {
+  const transport = new FakeTransport();
+  const client = new AppServerClient(transport);
+  await client.start();
+  const roots = [{ path: cwd }];
+  const create = { name: "wave", roots, idempotencyKey: "create-1" };
+  const update = { projectId: "p", name: "新名字", roots };
+  const requests = [
+    ["project/list", { limit: 100 }, client.listProjects({ limit: 100 })],
+    ["project/create", create, client.createProject(create)],
+    ["project/update", update, client.updateProject(update)],
+    ["thread/list", { modelProviders: [], projectId: null, cwd: [cwd] }, client.listThreads({ projectId: null, cwd: [cwd] })],
+  ] as const;
+  const sent = transport.sent.slice(-requests.length);
+  for (const [i, [method, params, request]] of requests.entries()) {
+    expect(sent[i]).toMatchObject({ method, params });
+    transport.emit({ id: sent[i].id, result: {} });
+    await request;
+  }
+});
+
 it("serializes workspace roots on creation and local environment changes on a loaded thread", async () => {
   const transport = new FakeTransport();
   const client = new AppServerClient(transport);
   await client.start();
-  const start = client.startThread({ cwd, ...workspaceParams(cwd, folders) });
+  const start = client.startThread({ cwd, projectId: "p", ...workspaceParams(cwd, folders) });
   const first = transport.sent[transport.sent.length - 1]!;
-  expect(first).toMatchObject({ method: "thread/start", params: { cwd, runtimeWorkspaceRoots: roots } });
+  expect(first).toMatchObject({ method: "thread/start", params: { cwd, projectId: "p", runtimeWorkspaceRoots: roots } });
   transport.emit({ id: first.id, result: {} });
   await start;
   const loaded = thread("t", { environments: [environment(roots)] });
@@ -78,9 +99,9 @@ it("does not replace the environment selection of remote or multi-environment th
 
 it("passes sources without changing the draft cwd or injecting extra user input", async () => {
   const { client, props } = setup();
-  const { result } = renderHook(() => useThreadController({ ...props, getProjectFolders: folders }));
+  const { result } = renderHook(() => useThreadController({ ...props, projectId: "b", getProjectFolders: (path, id) => id === "b" ? folders(path) : undefined }));
   await act(async () => { expect(await result.current.send("check")).toBe(true); });
-  expect(client.startThread).toHaveBeenCalledWith(expect.objectContaining({ cwd, runtimeWorkspaceRoots: roots, permissions: ":workspace" }));
+  expect(client.startThread).toHaveBeenCalledWith(expect.objectContaining({ cwd, projectId: "b", runtimeWorkspaceRoots: roots, permissions: ":workspace" }));
   expect(client.startTurn.mock.calls[0][0]).toMatchObject({ input: [{ type: "text", text: "check" }] });
   expect(client.updateThreadSettings).not.toHaveBeenCalled();
 });
@@ -100,9 +121,9 @@ it("keeps history reads local and resumes with the selected thread's latest scop
 
 it("updates only changed roots before execution and forks with the active project instead of the draft", async () => {
   const { client, props } = setup();
-  const activeThread = thread("thread-a", { environments: [environment([cwd])] });
+  const activeThread = thread("thread-a", { projectId: "a", environments: [environment([cwd])] });
   const { result, rerender } = renderHook((selected) => useThreadController({
-    ...props, activeThread: selected, projectCwd: "E:/unrelated", getProjectFolders: folders,
+    ...props, activeThread: selected, projectCwd: "E:/unrelated", projectId: "b", getProjectFolders: (path, id) => id === "a" ? folders(path) : undefined,
   }), { initialProps: activeThread });
   await act(async () => { await result.current.openThread(activeThread.id); });
   await act(async () => { await Promise.all([result.current.ensureActiveThread(), result.current.ensureActiveThread()]); });

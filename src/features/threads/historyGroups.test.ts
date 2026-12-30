@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import type { Thread } from "../../generated/app-server/v2/Thread";
-import { historyGroupKey, historyGroups } from "./historyGroups";
+import { indexProjects, LEGACY_ROOTS, projectFolders } from "./projectIndex";
+import { project } from "./projectFixtures";
+import { historyGroupKey, historyGroups, visibleMainThread } from "./historyGroups";
 import { PINNED_THREAD_SECTION_ID } from "../runtime/threadSection";
 
 const thread = (id: string, cwd: string) => ({ id, cwd, section: null } as Thread);
@@ -60,8 +62,8 @@ it("groups exact sources by their primary folder without rewriting working direc
   const rows = [thread("1", "e:/NOTES"), thread("2", "D:/work"), thread("3", "E:/notes/sub")];
   const groups = historyGroups(rows, rows, undefined, ["d:/work"], [], [], index);
   expect(groups.folders).toEqual([
-    { label: "交付", path: "D:/work", threads: rows.slice(0, 2) },
-    { label: "sub", path: "E:/notes/sub", threads: [rows[2]] },
+    { key: "d:/work", label: "交付", path: "D:/work", threads: rows.slice(0, 2) },
+    { key: "e:/notes/sub", label: "sub", path: "E:/notes/sub", threads: [rows[2]] },
   ]);
   expect(groups.folders[0].threads[0].cwd).toBe("e:/NOTES");
 });
@@ -74,4 +76,36 @@ it("keeps pinned sessions out of recent activity and handles root directories", 
   expect(groups.pinned).toEqual([b]);
   expect(groups.recent).toEqual([a]);
   expect(historyGroups([], [])).toMatchObject({ folders: [], recent: [], pinned: [] });
+});
+
+it("groups by ID through a primary change and never exposes hidden project sessions in another group", () => {
+  const index = indexProjects([], [
+    project("a", "wave", ["D:/shared", "D:/a"], { [LEGACY_ROOTS]: '["D:/shared"]' }),
+    project("b", "展示", ["D:/shared", "D:/b"]),
+  ]);
+  const rows = [
+    { ...thread("1", "D:/shared"), projectId: "a" },
+    { ...thread("2", "D:/shared"), projectId: "b" },
+    { ...thread("3", "D:/old"), projectId: "b" },
+    thread("legacy", "D:/SHARED"),
+  ];
+  const grouped = historyGroups(rows, rows, undefined, ["id:a", "id:b"], [], ["id:b"], index);
+  expect(grouped.folders.map(group => [group.key, group.label, group.threads.map(row => row.id)])).toEqual([
+    ["id:b", "展示", ["2", "3"]], ["id:a", "wave", ["1", "legacy"]],
+  ]);
+  const hidden = ["id:a", "d:/shared"];
+  expect(rows.filter(row => visibleMainThread(row, hidden)).map(row => row.id)).toEqual(["2", "3"]);
+});
+
+it("keeps ambiguous unassigned history local to its cwd, independent of catalog order", () => {
+  const old = { [LEGACY_ROOTS]: '["D:/shared"]' };
+  const first = project("a", "wave", ["D:/shared", "D:/a"], old);
+  const second = project("b", "统计", ["d:/SHARED", "E:/reports"], old);
+  const row = thread("old", "D:/shared");
+  for (const data of [[first, second], [second, first]]) {
+    const index = indexProjects([], data);
+    expect(historyGroupKey(row, undefined, index)).toBe("project:d:/shared");
+    expect(projectFolders(index, row.cwd)).toBeUndefined();
+    expect(projectFolders(index, row.cwd, "a")).toEqual(["D:/shared", "D:/a"]);
+  }
 });

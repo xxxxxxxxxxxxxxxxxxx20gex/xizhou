@@ -38,7 +38,7 @@ it("previews all project folders across pages and skips pinned, unrelated, queue
     data: [thread("first"), thread("second", { cwd: "d:\\DESIGN" }), thread("later")], nextCursor: null,
   });
   const plan = await result.current.prepareProjectArchive(folders, new AbortController().signal);
-  expect(client.listThreads).toHaveBeenLastCalledWith({ cwd: folders, cursor: "older", archived: false, limit: 100 });
+  expect(client.listThreads).toHaveBeenLastCalledWith({ cwd: folders, projectId: null, cursor: "older", archived: false, limit: 100 });
   expect(plan).toMatchObject({ count: 3, more: false });
   expect(archive).not.toHaveBeenCalled();
   running.add("later");
@@ -72,4 +72,19 @@ it("reports partial results and does not continue or retry after a failed archiv
   await act(async () => { expect(await plan.run(vi.fn())).toEqual({ done: 1, error: "archive failed" }); });
   expect(archive).toHaveBeenCalledTimes(2);
   expect(result.current.threadActionId).toBeNull();
+});
+
+it("keeps other projects out of a shared folder archive, including a detached native cwd", async () => {
+  const { result, client, archive } = fixture();
+  const mine = thread("mine", { projectId: "a", cwd: "D:/detached" });
+  const other = thread("other", { projectId: "b" });
+  const legacy = thread("legacy");
+  client.listThreads.mockResolvedValueOnce({ data: [mine, other], nextCursor: null })
+    .mockResolvedValueOnce({ data: [other, legacy], nextCursor: null });
+  const plan = await result.current.prepareProjectArchive(["C:/work"], new AbortController().signal, "a");
+  expect(client.listThreads).toHaveBeenNthCalledWith(1, { projectId: "a", cursor: null, archived: false, limit: 100 });
+  expect(client.listThreads).toHaveBeenNthCalledWith(2, { projectId: null, cwd: ["C:/work"], cursor: null, archived: false, limit: 100 });
+  expect(plan.count).toBe(2);
+  await act(async () => { await plan.run(vi.fn()); });
+  expect(archive.mock.calls).toEqual([[{ threadId: "mine" }], [{ threadId: "legacy" }]]);
 });

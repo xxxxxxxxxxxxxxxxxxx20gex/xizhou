@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { confirm } from "@tauri-apps/plugin-dialog";
+import { project, projectClient } from "../threads/projectFixtures";
+import { useSidebarProjects } from "../threads/useSidebarProjects";
 import { ThreadHistoryList } from "../threads/ThreadHistoryList";
 import { ModelQuickPicker } from "../models/ModelQuickPicker";
 import type { Thread } from "../../generated/app-server/v2/Thread";
@@ -48,22 +50,26 @@ const session = vi.hoisted(() => ({
   listModels: vi.fn(async () => []),
   removeQueued: vi.fn(async () => {}),
 }));
+let projects = projectClient();
 vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn() }));
 vi.mock("../runtime/useAgentSession", () => ({
   useAgentSession: (...args: Parameters<typeof import("../runtime/useAgentSession").useAgentSession>) => {
     session.onThreadCreated = args[6];
-    session.getProjectFolders = args[8];
-    return { ...session, conversation: args[0] };
+    const sidebarProjects = useSidebarProjects(session.codexHome, projects);
+    session.getProjectFolders = sidebarProjects.getProjectFolders;
+    return { ...session, sidebarProjects, conversation: args[0] };
   },
 }));
 vi.mock("../../shared/useDropPaths", () => ({ useDropPaths: vi.fn() }));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.clearAllMocks(); session.send.mockReset(); session.running = false; session.thread = { id: "thread-1", cwd: "C:/work" }; session.codexHome = "C:/CS"; });
+afterEach(() => { cleanup(); projects = projectClient(); vi.unstubAllGlobals(); localStorage.clear(); vi.clearAllMocks(); session.send.mockReset(); session.running = false; session.thread = { id: "thread-1", cwd: "C:/work" }; session.codexHome = "C:/CS"; });
 
-it("resolves configured sources by home and exact folder and attaches the selected directory from another source", () => {
+it("resolves configured sources by home and exact folder and attaches the selected directory from another source", async () => {
+  const roots = ["C:/work", "D:/notes"];
+  localStorage.setItem("codex-shell.sidebar-projects:c:/cs", JSON.stringify({
+    added: ["c:/work"], removed: [], configured: [{ name: "work", folders: roots }],
+  }));
   const { result, rerender } = renderHook(useAppController);
   const resolve = session.getProjectFolders!;
-  const roots = ["C:/work", "D:/notes"];
-  act(() => { result.current.sidebarProjects.configure("C:/work", "work", roots); });
   expect(resolve("\\\\?\\D:\\NOTES")).toEqual(roots);
   expect(resolve("C:/work/child")).toBeUndefined();
   expect(result.current.projectFolders).toEqual(roots);
@@ -77,7 +83,7 @@ it("resolves configured sources by home and exact folder and attaches the select
   session.codexHome = "C:/CS";
   rerender();
   expect(resolve("C:/work")).toEqual(roots);
-  act(() => { result.current.sidebarProjects.configure("C:/work", "", ["C:/work"]); });
+  await act(async () => { await result.current.sidebarProjects.configure("c:/work", "", ["C:/work"]); });
   expect(resolve("D:/notes")).toBeUndefined();
 });
 
@@ -103,7 +109,7 @@ it("keeps separate drafts and references through navigation and discards them on
   expect(result.current.draft).toBe("");
 });
 
-it("applies the new daily workspace only to ordinary drafts and leaves existing sessions and projects alone", () => {
+it("applies the new daily workspace only to ordinary drafts and leaves existing sessions and projects alone", async () => {
   const { result, rerender } = renderHook(useAppController);
   const next = { rootPaths: ["C:/default", "D:/daily"], rootPath: "D:/daily", path: "D:/daily/2026-12-16", custom: true, error: null };
   act(() => result.current.applyWorkspace(next));
@@ -111,10 +117,10 @@ it("applies the new daily workspace only to ordinary drafts and leaves existing 
   session.thread = null;
   rerender();
   expect(result.current.currentProjectPath).toBe(next.path);
-  act(() => result.current.changeProject("D:/OKR"));
+  await act(async () => { await result.current.changeProject("D:/OKR"); });
   act(() => result.current.applyWorkspace({ ...next, custom: false, rootPath: "C:/default", path: "C:/default/2026-12-16" }));
   expect(result.current.currentProjectPath).toBe("D:/OKR");
-  act(() => result.current.changeProject(null));
+  await act(async () => { await result.current.changeProject(null); });
   expect(result.current.currentProjectPath).toBe("C:/default/2026-12-16");
 });
 
@@ -134,18 +140,18 @@ it("refreshes the date for a new chat without letting a late read undo a directo
   expect(result.current.currentProjectPath).toBe("D:/work/2026-12-16");
 });
 
-it("switches project drafts independently and adopts only the created project's draft", () => {
+it("switches project drafts independently and adopts only the created project's draft", async () => {
   session.thread = null;
   const { result, rerender } = renderHook(useAppController);
   act(() => result.current.setDraft("普通草稿"));
-  act(() => result.current.startNewTask("D:/A"));
+  await act(async () => { await result.current.startNewTask("D:/A"); });
   expect(result.current.draft).toBe("");
   expect(result.current.currentProjectPath).toBe("D:/A");
   act(() => result.current.setDraft("A"));
-  act(() => result.current.startNewTask("D:/B"));
+  await act(async () => { await result.current.startNewTask("D:/B"); });
   expect(result.current.draft).toBe("");
   act(() => result.current.setDraft("B"));
-  act(() => result.current.startNewTask("d:/a"));
+  await act(async () => { await result.current.startNewTask("d:/a"); });
   expect(result.current.draft).toBe("A");
   act(() => {
     session.thread = { id: "created-a", cwd: "D:/A" };
@@ -155,48 +161,68 @@ it("switches project drafts independently and adopts only the created project's 
   session.thread = null;
   rerender();
   expect(result.current.draft).toBe("普通草稿");
-  act(() => result.current.startNewTask("D:/A"));
+  await act(async () => { await result.current.startNewTask("D:/A"); });
   expect(result.current.draft).toBe("");
-  act(() => result.current.startNewTask("D:/B"));
+  await act(async () => { await result.current.startNewTask("D:/B"); });
   expect(result.current.draft).toBe("B");
 });
 
-it("moves a draft when selecting a folder, clears old file references and preserves an occupied destination", () => {
+it("keeps separate drafts and file roots for the same repository under two projects", async () => {
+  session.thread = null;
+  projects = projectClient([
+    project("wave", "wave", ["D:/wave", "D:/ui"]),
+    project("usage", "网关消费展示", ["D:/wave", "D:/reports"]),
+  ]);
+  const { result } = renderHook(useAppController);
+  await waitFor(() => expect(result.current.sidebarProjects.index.has("id:wave")).toBe(true));
+  await act(async () => { await result.current.startNewTask("D:/wave", "id:wave"); });
+  act(() => result.current.setDraft("release"));
+  expect(result.current.projectFolders).toEqual(["D:/wave", "D:/ui"]);
+  await act(async () => { await result.current.startNewTask("D:/wave", "id:usage"); });
+  expect(result.current.pendingProjectName).toBe("网关消费展示");
+  expect(result.current.projectFolders).toEqual(["D:/wave", "D:/reports"]);
+  expect(result.current.draft).toBe("");
+  await act(async () => { await result.current.startNewTask("D:/wave", "id:wave"); });
+  expect(result.current.draft).toBe("release");
+  expect(projects.createProject).not.toHaveBeenCalled();
+});
+
+it("moves a draft when selecting a folder, clears old file references and preserves an occupied destination", async () => {
   session.thread = null;
   const { result } = renderHook(useAppController);
   act(() => {
     result.current.setDraft("未发");
     result.current.setMentions([{ path: "C:/old/report.txt", name: "report.txt" }]);
   });
-  act(() => result.current.changeProject("D:/A"));
+  await act(async () => { await result.current.changeProject("D:/A"); });
   expect(result.current.draft).toBe("未发");
   expect(result.current.mentions).toEqual([]);
-  act(() => result.current.startNewTask());
+  await act(async () => { await result.current.startNewTask(); });
   expect(result.current.draft).toBe("");
   act(() => result.current.setDraft("第二条"));
-  act(() => result.current.changeProject("D:/A"));
+  await act(async () => { await result.current.changeProject("D:/A"); });
   expect(result.current.draft).toBe("未发");
-  act(() => result.current.startNewTask());
+  await act(async () => { await result.current.startNewTask(); });
   expect(result.current.draft).toBe("第二条");
 });
 
-it("immediately enrolls a homepage selection and restores a previously removed project", () => {
+it("immediately enrolls a homepage selection and restores a previously removed project", async () => {
   session.thread = null;
   localStorage.setItem("codex-shell.sidebar-projects:c:/cs", JSON.stringify({ removed: ["d:/okr"], added: [] }));
   const { result, rerender } = renderHook(useAppController);
-  act(() => result.current.changeProject("D:/OKR"));
+  await act(async () => { await result.current.changeProject("D:/OKR"); });
   expect(result.current.pendingProjectPath).toBe("D:/OKR");
   expect(result.current.sidebarProjects.removed).toEqual([]);
-  expect(result.current.sidebarProjects.added).toEqual(["d:/okr"]);
-  act(() => result.current.sidebarProjects.remove("D:/OKR"));
+  expect(result.current.sidebarProjects.added).toEqual(["id:1"]);
+  act(() => result.current.sidebarProjects.remove("id:1"));
   session.thread = { id: "created", cwd: "D:/OKR" };
   rerender();
-  expect(result.current.sidebarProjects.removed).toEqual(["d:/okr"]);
-  act(() => result.current.changeProject("D:/other"));
+  expect(result.current.sidebarProjects.removed).toEqual(["id:1", "d:/okr"]);
+  await act(async () => { await result.current.changeProject("D:/other"); });
   expect(result.current.sidebarProjects.added).toEqual([]);
 });
 
-it("renders the selected project and its new session without waiting for a model reply", () => {
+it("renders the selected project and its new session without waiting for a model reply", async () => {
   session.thread = null;
   localStorage.setItem("codex-shell.sidebar-projects:c:/cs", JSON.stringify({ removed: ["d:/okr"], added: [] }));
   const noop = () => {};
@@ -206,38 +232,37 @@ it("renders the selected project and its new session without waiting for a model
     return <><button onClick={() => app.changeProject("D:/OKR")}>首页选择</button><ThreadHistoryList projects={app.sidebarProjects} threads={threads} archived={false} activeThreadId={session.thread?.id ?? null} loading={false} error="" disabled={false} actionThreadId={null} runningThreadIds={new Set()} hasMore={false} onOpen={noop} onRename={noop} onTogglePin={noop} onArchive={noop} onUnarchive={noop} onDelete={noop} onShowArchived={noop} onLoadMore={noop} /></>;
   }
   const view = render(<Workbench />);
-  fireEvent.click(screen.getByText("首页选择"));
-  expect(screen.getByText("okr")).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getByText("首页选择")); });
+  expect(screen.getByText("OKR")).toBeTruthy();
   session.thread = { id: "new", cwd: "D:/OKR" };
   view.rerender(<Workbench />);
   expect(screen.getByRole("button", { name: "new session" })).toBeTruthy();
 });
 
-it("keeps project membership when clearing the composer selection", () => {
+it("keeps project membership when clearing the composer selection", async () => {
   session.thread = null;
   const { result } = renderHook(useAppController);
-  act(() => result.current.changeProject("D:/new"));
-  act(() => result.current.changeProject(null));
+  await act(async () => { await result.current.changeProject("D:/new"); });
+  await act(async () => { await result.current.changeProject(null); });
   expect(result.current.pendingProjectPath).toBeNull();
-  expect(result.current.sidebarProjects.added).toEqual(["d:/new"]);
+  expect(result.current.sidebarProjects.added).toEqual(["id:1"]);
 });
 
-it("preserves the previous selection when project enrollment cannot be saved", () => {
+it("preserves the previous selection when project enrollment cannot be saved", async () => {
   session.thread = null;
   const { result } = renderHook(useAppController);
-  act(() => result.current.changeProject("D:/old"));
-  const getItem = localStorage.getItem.bind(localStorage);
-  vi.stubGlobal("localStorage", { getItem, setItem: () => { throw new Error("quota"); } });
-  act(() => result.current.changeProject("D:/new"));
+  await act(async () => { await result.current.changeProject("D:/old"); });
+  projects.createProject.mockRejectedValueOnce(new Error("无法保存"));
+  await act(async () => { await result.current.changeProject("D:/new"); });
   expect(result.current.pendingProjectPath).toBe("D:/old");
   expect(result.current.sidebarProjects.error).toContain("无法保存");
 });
 
-it("does not save a project against an unknown runtime home", () => {
+it("does not save a project against an unknown runtime home", async () => {
   session.thread = null;
   session.codexHome = "";
   const { result } = renderHook(useAppController);
-  act(() => result.current.changeProject("D:/new"));
+  await act(async () => { await result.current.changeProject("D:/new"); });
   expect(result.current.pendingProjectPath).toBeNull();
   expect(result.current.uiError).toContain("运行环境尚未准备好");
   expect(result.current.sidebarProjects.added).toEqual([]);

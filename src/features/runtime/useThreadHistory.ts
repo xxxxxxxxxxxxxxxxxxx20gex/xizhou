@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import type { Thread } from "../../generated/app-server/v2/Thread";
+import type { ThreadProjectUpdatedNotification } from "../../generated/app-server/v2/ThreadProjectUpdatedNotification";
 import type { ThreadReadState } from "../../generated/app-server/v2/ThreadReadState";
 import type { ThreadReadStateChangedNotification } from "../../generated/app-server/v2/ThreadReadStateChangedNotification";
 import type { ThreadSectionChangedNotification } from "../../generated/app-server/v2/ThreadSectionChangedNotification";
@@ -10,7 +11,7 @@ import { readSavedThreadForks } from "./threadHistoryClient";
 import { isMainConversation } from "./threadSource";
 import type { AgentSessionAction } from "./sessionState";
 
-type ThreadPatch = Partial<Pick<Thread, "section" | "sectionEnteredAt" | "name" | "status" | "forkedFromId">>;
+type ThreadPatch = Partial<Pick<Thread, "projectId" | "section" | "sectionEnteredAt" | "name" | "status" | "forkedFromId">>;
 
 interface PendingPage {
   fields: Map<string, ThreadPatch>;
@@ -283,6 +284,11 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
     }
   }, [patchThread]);
 
+  const onThreadProjectUpdated = useCallback(({ threadId, projectId }: ThreadProjectUpdatedNotification) => {
+    patchThread(threadId, { projectId });
+    dispatch({ type: "threadProjectUpdated", threadId, projectId });
+  }, [dispatch, patchThread]);
+
   const onSectionChanged = useCallback(async ({ threadId }: ThreadSectionChangedNotification) => {
     const token = Symbol();
     sectionRequests.current.set(threadId, token);
@@ -362,7 +368,7 @@ export function useThreadHistory({ codexHome, ensureConnected, dispatch, current
     showArchived,
     upsert,
     onThreadOpened,
-    onSectionChanged,
+    onSectionChanged, onThreadProjectUpdated,
     rename,
     updateStatus,
     remove,

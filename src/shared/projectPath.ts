@@ -8,6 +8,11 @@ export function projectPathKey(cwd: string) {
   return /^(?:[a-z]:|\/\/)/i.test(path) ? path.toLowerCase() : path;
 }
 
+/** A native project owns its identity even when its cwd is also a source elsewhere. */
+export function projectKey(cwd: string, projectId?: string | null) {
+  return projectId ? `id:${projectId}` : projectPathKey(cwd);
+}
+
 export function joinProjectPath(directory: string, name: string) {
   const separator = directory.includes("\\") ? "\\" : "/";
   return `${directory.replace(/[\\/]+$/, "")}${separator}${name.replace(/^[\\/]+/, "")}`;

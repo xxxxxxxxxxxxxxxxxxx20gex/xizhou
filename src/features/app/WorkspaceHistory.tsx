@@ -13,7 +13,7 @@ interface Props {
   positions: ReadonlyMap<string, unknown>;
   openLatest: (threadId: string, options: { markAsRead: boolean }) => Promise<boolean>;
   setMainView: (view: "conversation") => void;
-  onNewProjectChat?: (path: string) => void;
+  onNewProjectChat?: (path: string, key: string) => void;
 }
 
 export function WorkspaceHistory({ session, projects, defaultProjectRoots, indicator, positions, openLatest, setMainView, onNewProjectChat }: Props) {

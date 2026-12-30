@@ -168,25 +168,33 @@ export function useThreadActions({
   );
 
   // Snapshot IDs before moving any rows. Archiving while paging invalidates the list cursor.
-  const prepareProjectArchive = useCallback(async (cwd: string[], signal: AbortSignal) => {
+  const prepareProjectArchive = useCallback(async (cwd: string[], signal: AbortSignal, projectId?: string) => {
     const client = await ensureConnected();
     const sources = new Set(cwd.map(projectPathKey));
     const ids = new Set<string>();
+    // A project can keep threads whose cwd is no longer a source. Only the
+    // unassigned legacy portion is safe to query by exact directory.
+    let native = !!projectId;
     let cursor: string | null = null;
+    let more = false;
     for (let page = 0; page < 10; page++) {
       signal.throwIfAborted();
-      const result = await client.listThreads({ cwd, archived: false, cursor, limit: 100 });
+      const filter = native ? { projectId } : { projectId: null, cwd };
+      const result = await client.listThreads({ ...filter, archived: false, cursor, limit: 100 });
       for (const thread of result.data) {
-        if (sources.has(projectPathKey(thread.cwd)) && isMainConversation(thread) && !isThreadPinned(thread)
+        const belongs = native ? thread.projectId === projectId : !thread.projectId && sources.has(projectPathKey(thread.cwd));
+        if (belongs && isMainConversation(thread) && !isThreadPinned(thread)
           && thread.status.type !== "active" && !hasPendingWork(thread.id)) ids.add(thread.id);
       }
       cursor = result.nextCursor;
-      if (!cursor || ids.size >= 100) break;
+      more = !!cursor || (native && cwd.length > 0);
+      if (!more || ids.size >= 100) break;
+      if (!cursor) native = false;
     }
     const batch = [...ids].slice(0, 100);
     return {
       count: batch.length,
-      more: !!cursor || ids.size > batch.length,
+      more: more || ids.size > batch.length,
       async run(progress: (count: number) => void) {
         let done = 0;
         let error = "";
@@ -236,7 +244,7 @@ export function useThreadActions({
       const source = activeThreadRef.current;
       const response = await client.forkThread({
         threadId, lastTurnId, ephemeral: false, excludeTurns: true,
-        ...workspaceParams(source?.id === threadId ? source.cwd : null, getProjectFolders),
+        ...workspaceParams(source?.id === threadId ? source.cwd : null, getProjectFolders, "existing", source?.projectId),
       });
       if (!isCurrent(token)) return false;
       const { thread, history } = await client.hydrateThreadHistory(response.thread, undefined);

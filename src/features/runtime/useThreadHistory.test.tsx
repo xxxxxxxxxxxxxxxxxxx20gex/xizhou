@@ -374,3 +374,18 @@ it("preserves names observed during an older list request without hiding future 
   await act(async () => { finish({ data: [{ ...old, name: "later server name" }], nextCursor: null }); await pending; });
   expect(result.current.threads[0].name).toBe("later server name");
 });
+
+it("keeps a live project change when a pending list still has the previous project", async () => {
+  const { result, listThreads, dispatch, page } = setup();
+  await act(async () => { await result.current.refresh(); });
+  let finish!: (data: typeof page) => void;
+  listThreads.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  let request!: Promise<unknown>;
+  await act(async () => { request = result.current.refresh(); });
+  act(() => result.current.onThreadProjectUpdated({ threadId: "t", projectId: "shared-b" }));
+  expect(result.current.threads[0].projectId).toBe("shared-b");
+  expect(dispatch).toHaveBeenLastCalledWith({ type: "threadProjectUpdated", threadId: "t", projectId: "shared-b" });
+  await act(async () => { finish(page); await request; });
+  expect(result.current.threads[0].projectId).toBe("shared-b");
+  expect(listThreads).toHaveBeenCalledTimes(2);
+});

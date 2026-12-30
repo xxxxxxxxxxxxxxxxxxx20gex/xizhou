@@ -17,7 +17,7 @@ import { useComposerSubmission } from "../composer/useComposerSubmission";
 import { pasteComposerImage, splitAttachmentPaths } from "../composer/composerAttachments";
 import { useDropPaths } from "../../shared/useDropPaths";
 import { useComposerDraft } from "../composer/useComposerDraft";
-import { projectPathKey } from "../../shared/projectPath";
+import { projectKey } from "../../shared/projectPath";
 import { useResizablePanels } from "../layout/useResizablePanels";
 import { replaceChannel } from "../models/channels";
 import { createModelDirectory } from "../models/modelDirectory";
@@ -34,8 +34,7 @@ import {
   selectFileMention,
 } from "../workspaces/workspaceState";
 import { errorMessage } from "../../shared/errors";
-import type { ProjectIndex } from "../threads/historyGroups";
-import { useSidebarProjects } from "../threads/useSidebarProjects";
+import { projectFolders as resolveFolders } from "../threads/projectIndex";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import { reportActivity } from "../../plugins/workspaceActivity";
 import { permissionModeFromThread } from "../runtime/authoritativeThreadSettings";
@@ -67,7 +66,9 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const [createdId, setCreatedId] = useState<string>();
   const [draftMode, setDraftMode] = useState<PermissionMode>(DEFAULT_PERMISSION_MODE);
   const [draftReviewer, setDraftReviewer] = useState<ApprovalReviewerMode>(DEFAULT_APPROVAL_REVIEWER);
-  const [pendingProjectPath, setPendingProjectPath] = useState<string | null>(null);
+  const [pendingProject, setPendingProject] = useState<{ path: string; id: string; home: string } | null>(null);
+  const pendingProjectPath = pendingProject?.path ?? null;
+  const projectRequest = useRef(0);
   const [defaultProjectDirectory, setDefaultProjectDirectory] = useState<DefaultProjectDirectory | null>(null);
   const directoryRequest = useRef<symbol | null>(null);
   const [loadingDirectory, setLoadingDirectory] = useState(false);
@@ -79,14 +80,13 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const newThreadCwd = pendingProjectPath ?? (loadingDirectory ? null : defaultProjectDirectory?.path ?? null);
   const [keyedChannels, setKeyedChannels] = useState<string[]>();
   const directory = useMemo(() => createModelDirectory(settings, keyedChannels), [settings, keyedChannels]);
-  // The session determines the home. Only resolve its project index at execution time.
-  const projectIndex = useRef<ProjectIndex | null>(null);
-  const getProjectFolders = useCallback((cwd: string) => projectIndex.current?.get(projectPathKey(cwd))?.folders, []);
   const session = useAgentSession(directory.defaultModel, draftMode, draftReviewer, newThreadCwd, personalization, settingsReady,
-    id => { setCreatedId(id); setPendingProjectPath(null); }, directory, getProjectFolders);
+    id => { setCreatedId(id); setPendingProject(null); }, directory, pendingProject?.id);
+  if (pendingProject && session.codexHome && pendingProject.home !== session.codexHome) setPendingProject(null);
+  const sidebarProjects = session.sidebarProjects;
   const conversation = session.conversation;
   const composer = useComposerDraft(session.codexHome, session.thread?.id ?? "", createdId,
-    pendingProjectPath ? projectPathKey(pendingProjectPath) : "");
+    pendingProject ? projectKey(pendingProject.path, pendingProject.id) : "");
   const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills } = composer;
   const listModels = session.listModels;
   const loadModels = directory.choices;
@@ -95,8 +95,6 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     onOpenSketch: options.onOpenSketch,
   });
   const { commandPanel, setCommandPanel, setCommandNotice, setComposerIntent, composerRef, runSlashCommand, submitWithMode } = submission;
-  const sidebarProjects = useSidebarProjects(session.codexHome ?? "");
-  useLayoutEffect(() => { projectIndex.current = sidebarProjects.byFolder; }, [sidebarProjects.byFolder]);
   const listAvailableSkills = session.listSkills;
   const hasSelectedSkills = useEffectEvent(() => skills.some(item => item.type !== "mention" || builtinPlugins.byPath(item.path)));
   useEffect(() => {
@@ -108,7 +106,11 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     return () => { active = false; };
   }, [session.skillsRevision, session.codexHome, listAvailableSkills, setSkills]);
   const currentProjectPath = session.thread?.cwd ? String(session.thread.cwd) : newThreadCwd;
-  const projectFolders = currentProjectPath ? sidebarProjects.byFolder.get(projectPathKey(currentProjectPath))?.folders : undefined;
+  const currentProjectId = session.thread ? session.thread.projectId : pendingProject?.id;
+  const projectFolders = useMemo(() =>
+    currentProjectPath ? resolveFolders(sidebarProjects.index, currentProjectPath, currentProjectId) : undefined,
+    [sidebarProjects.index, currentProjectPath, currentProjectId]);
+  const pendingProjectName = pendingProject && sidebarProjects.index.get(projectKey("", pendingProject.id))?.name;
   const mentionQuery = currentProjectPath && !slashMenuDismissed && !commandPanel ? activeFileMentionQuery(draft) : null;
   const typedSlashQuery = activeSlashCommandQuery(draft);
   const slashQuery = slashMenuDismissed ? null : typedSlashQuery;
@@ -279,12 +281,24 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   });
 
   const resetSession = session.startNewTask;
-  const startNewTask = useCallback((project?: string) => {
+  useLayoutEffect(() => {
+    projectRequest.current++;
+  }, [session.codexHome, activeThreadId, session.openingThreadId, session.submitting]);
+
+  const selectProject = useCallback(async (path: string, key?: string) => {
+    const request = ++projectRequest.current;
+    const id = await sidebarProjects.select(path, key);
+    if (id && request === projectRequest.current) return { path, id, home: session.codexHome };
+  }, [session.codexHome, sidebarProjects]);
+  const startNewTask = useCallback(async (project?: string, key?: string) => {
+    const selected = project ? await selectProject(project, key) : null;
+    if (project && !selected) return false;
+    if (!project) projectRequest.current++;
     if (!project && !activeThreadId && !pendingProjectPath) {
       setDraft(""); setMentions([]); setSkills([]); setImages([]);
       setComposerIntent("default");
     }
-    setPendingProjectPath(project ?? null);
+    setPendingProject(selected ?? null);
     setCommandPanel(null);
     setSlashMenuDismissed(false);
     setCommandNotice("");
@@ -292,7 +306,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     if (!project && "__TAURI_INTERNALS__" in window) void loadProjectDirectory();
     resetSession();
     reportActivity("newConversation");
-  }, [activeThreadId, pendingProjectPath, resetSession, loadProjectDirectory, setDraft, setMentions,
+    return true;
+  }, [activeThreadId, pendingProjectPath, selectProject, resetSession, loadProjectDirectory, setDraft, setMentions,
     setSkills, setImages, setComposerIntent, setCommandPanel, setCommandNotice]);
 
   function changePermissionMode(next: PermissionMode) {
@@ -307,15 +322,15 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     void session.changePermissions({ approvalsReviewer: next });
   }
 
-  function changeProject(path: string | null) {
+  async function changeProject(path: string | null, key?: string) {
     if (session.thread) return;
-    if (path) {
-      if (!session.codexHome) { setUiError("运行环境尚未准备好，请连接后再选择项目。"); return; }
-      if (!sidebarProjects.enroll(path)) return;
-    }
+    if (path && !session.codexHome) { setUiError("运行环境尚未准备好，请连接后再选择项目。"); return; }
+    const selected = path ? await selectProject(path, key) : null;
+    if (path && !selected) return;
+    if (!path) projectRequest.current++;
     setWorkspaceExplorerInitialFile(null);
-    composer.retarget(path ? projectPathKey(path) : "");
-    setPendingProjectPath(path);
+    composer.retarget(selected ? projectKey(selected.path, selected.id) : "");
+    setPendingProject(selected ?? null);
   }
 
   function selectMention(result: FuzzyFileSearchResult) {
@@ -456,7 +471,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     setDraft,
     permissionMode,
     approvalReviewer,
-    pendingProjectPath,
+    pendingProjectPath, pendingProjectName, currentProjectId,
     sidebarProjects,
     defaultProjectDirectory,
     applyWorkspace,

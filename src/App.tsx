@@ -119,7 +119,7 @@ function App() {
     setDraft,
     permissionMode,
     approvalReviewer,
-    pendingProjectPath,
+    pendingProjectPath, pendingProjectName, currentProjectId,
     sidebarProjects,
     defaultProjectDirectory,
     applyWorkspace,
@@ -293,9 +293,9 @@ function App() {
   const switchingThread = session.openingThreadId !== null;
   const needsModelSetup = !session.thread && !session.modelPending && !!session.modelNotice && !directory.hasAvailable;
   const threadBusy = session.submitting || session.threadActionId !== null;
-  const newConversation = useCallback((project?: string, keepUnsent = false) => {
+  const newConversation = useCallback(async (project?: string, key?: string, keepUnsent = false) => {
+    if (!keepUnsent && !await startNewTask(project, key)) return;
     openPage("conversation");
-    if (!keepUnsent) startNewTask(project);
     requestAnimationFrame(() => composerInputRef.current?.focus());
   }, [openPage, startNewTask, composerInputRef]);
 
@@ -314,7 +314,7 @@ function App() {
     if (event.repeat || document.querySelector('dialog[open], [aria-modal="true"]')) return;
     if (inspectorShortcut) toggleInspector();
     else if (!switchingThread && !threadBusy) {
-      newConversation(undefined, !session.thread && !!(draft || mentions.length || images.length || skills.length));
+      newConversation(undefined, undefined, !session.thread && !!(draft || mentions.length || images.length || skills.length));
     }
   });
   useEffect(() => {
@@ -462,7 +462,7 @@ function App() {
             <TransientNotice key={session.thread?.id ?? "new"} message={uiError} onDismiss={() => setUiError("")} />
             <TransientNotice message={commandNotice} onDismiss={() => setCommandNotice("")} tone="success" />
             {!session.thread && !session.turns.length && <WorkspaceSelector
-              path={pendingProjectPath}
+              key={session.codexHome} path={pendingProjectPath} name={pendingProjectName} choices={path => sidebarProjects.choices(path, session.activeHistory)}
               disabled={session.submitting} switching={switchingThread}
               onChange={changeProject}
               onError={setUiError}
@@ -498,7 +498,7 @@ function App() {
                   : composerIntent === "plan" ? "描述需要分析和规划的任务…"
                   : currentProjectPath ? "描述任务，输入 @ 搜索技能、插件或文件，/ 使用命令…" : "正在准备默认项目目录…"} />
               {mentionQuery !== null && <ComposerMentionMenu ref={mentionKey} query={mentionQuery}
-                key={JSON.stringify([session.codexHome, currentProjectPath, session.thread?.id, projectFolders])}
+                key={JSON.stringify([session.codexHome, currentProjectPath, currentProjectId, session.thread?.id, projectFolders])}
                 multiRoot={!!projectFolders && projectFolders.length > 1}
                 revision={session.skillsRevision} installBuiltinPlugin={session.installBuiltinPlugin}
                 home={session.codexHome} scope={{ cwd: currentProjectPath, threadId: session.thread?.id }}
@@ -618,7 +618,7 @@ function App() {
             </div>
           </>}
           {inspectorView === "files" && currentProjectPath ? (
-            <WorkspaceExplorer rootPath={currentProjectPath} projectFolders={projectFolders} visible={inspectorOpen}
+            <WorkspaceExplorer key={currentProjectId} rootPath={currentProjectPath} projectFolders={projectFolders} visible={inspectorOpen}
               initialFile={workspaceExplorerInitialFile} conversationTitle={session.thread ? threadTitle(session.thread) : "新对话"}
               maximized={inspectorMaximized} onToggleMaximize={() => toggleInspectorMaximized("files")}
               onReturnToConversation={returnFromFiles} onClose={showInspectorHome}
@@ -635,7 +635,7 @@ function App() {
             <div className="inspector-project-empty">项目路径尚未准备好。选择项目或等待默认工作区加载后，再从功能区打开项目文件。</div>
           </>}
           {inspectorView === "chat" && <SideChatPanel
-            key={session.thread?.id ?? "new"}
+            key={session.thread?.id ?? currentProjectId ?? "new"}
             onOpenPath={openConversationPath} onOpenThread={openLinkedThread}
             onRevealFolder={openResourceInExplorer} managePlugins={plugins => setCommandPanel({ plugins })}
             installBuiltinPlugin={session.installBuiltinPlugin}

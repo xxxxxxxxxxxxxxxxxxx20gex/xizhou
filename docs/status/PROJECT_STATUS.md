@@ -1,7 +1,7 @@
 # 项目总状态
 
 - 当前阶段：Milestone 2 · P0 Windows 桌面编程工作台。
-- 最后更新：2026-12-29
+- 最后更新：2026-12-30
 
 ## 跨模块当前快照
 
@@ -18,7 +18,7 @@
 | --- | --- |
 | 执行与连接 | React 经 Tauri 的 stdio JSON-RPC 连接唯一核心 `codex app-server`。[收起和再启动](ui-shell-status.md#窗口与设置)保留原进程。主动退出和更新安装共用[清理流程](runtime-status.md)。 |
 | 模型与渠道 | [新会话](model-config-status.md)按激活渠道选模。渠道提供凭据可见的 ID，栖舟按[原厂资料](../model-protocols.md#原厂接口依据)维护协议。原生 Responses 由同一 Core 按渠道直连，其他协议和部分旧历史按需启动[本机组件](../model-protocols.md#转换与传输)。原生对话换站、任何对话换协议都需手动新建。 |
-| 主会话与侧聊 | [项目与线程](workspace-thread-status.md)负责本地阅读、按需恢复和队列。[项目来源](workspace-thread-status.md#侧栏收录与排序)统一用于 Codex 工作区、[项目文件与搜索](workspace-thread-status.md#项目文件与工作台事件)和归档，[工作区写入](approvals-status.md)覆盖全部来源。[时间线](timeline-status.md)处理消息、链接跳转、审批与[变更](diff-status.md)。[侧聊](side-chat-status.md)复用主对话输入组件，跟随所属主会话的权限和审批设置，按标签保留草稿与独立临时上下文。[后台提醒](ui-shell-status.md#后台任务提醒)按会话定位。 |
+| 主会话与侧聊 | [项目与线程](workspace-thread-status.md)负责本地阅读、按需恢复和队列。[项目 ID](workspace-thread-status.md#侧栏收录与排序)区分共享目录中的会话与归档，Codex 工作区、[项目文件与搜索](workspace-thread-status.md#项目文件与工作台事件)和[工作区写入](approvals-status.md)只使用当前项目的来源。[时间线](timeline-status.md)处理消息、链接跳转、审批与[变更](diff-status.md)。[侧聊](side-chat-status.md)复用主对话输入组件，跟随所属主会话的权限和审批设置，按标签保留草稿与独立临时上下文。[后台提醒](ui-shell-status.md#后台任务提醒)按会话定位。 |
 | 数据与扩展 | [数据目录](runtime-status.md)独立于官方 Codex，[凭据](credentials-status.md)与普通配置分开。[内置技能](agent-capabilities-status.md#随包技能的职责)随客户端更新、按需启用。插件包与技能按回合选择，[服务启动与授权](mcp-status.md)单独管理。 |
 | 工作台功能模块 | 在「插件」中统一[打开和固定模块](ui-shell-status.md#内置-ui-插件与桌宠)。侧栏与页面生命周期独立。[内置 UI 插件](../plugin-development.md)随应用编译，宿主连接 Codex，插件定义业务操作。[个人检查清单](../user-guide.md#功能模块)可以独立安装、更新和回退。 |
 

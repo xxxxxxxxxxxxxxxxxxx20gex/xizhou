@@ -15,12 +15,28 @@ try {
  await import('/src/styles/tokens.css');await import('/src/App.css');
  const {ThreadHistoryList:HistoryList}=await import('/src/features/threads/ThreadHistoryList.tsx');
  const {useSidebarProjects}=await import('/src/features/threads/useSidebarProjects.ts');
+ const {WorkspaceSelector}=await import('/src/features/workspaces/WorkspaceSelector.tsx');
+ const projectsDb = [];
+ const client = {
+  onNotification:()=>()=>{},
+  listProjects:async()=>({data:projectsDb.slice(),nextCursor:null}),
+  createProject:async({roots,name,metadata})=>{
+    const project={roots,name,metadata:metadata??{},id:String(projectsDb.length+1)};
+    projectsDb.push(project);return {project};
+  },
+  updateProject:async({projectId,roots,name})=>{
+    const i=projectsDb.findIndex(p=>p.id===projectId);
+    projectsDb[i]={...projectsDb[i],roots,name};return {project:projectsDb[i]};
+  },
+ };
  function ThreadHistoryList(props){
-  const projects=useSidebarProjects(props.orderScope??'default');
+  const projects=useSidebarProjects(props.orderScope??'default',client);
   const [archived,setArchived]=React.useState(false);
-  return React.createElement(HistoryList,{...props,projects,archived,onShowArchived:setArchived,threads:archived?[]:props.threads,
-    onNewProjectChat:path=>window.newProject=path,
-    prepareProjectArchive:async path=>({count:1,more:false,run:async()=>{window.archived=path;return {done:1,error:""};}})});
+  const selector=projectsDb.length>1 && React.createElement('div',{style:{position:'fixed',left:'50%',top:'52%'}},
+    React.createElement(WorkspaceSelector,{path:null,choices:projects.choices,onChange:(path,key)=>window.selection={path,key}}));
+  return React.createElement(React.Fragment,null,selector,React.createElement(HistoryList,{...props,projects,archived,onShowArchived:setArchived,threads:archived?[]:props.threads,
+    onNewProjectChat:(path,key)=>window.newProject={path,key},
+    prepareProjectArchive:async (path,signal,key)=>({count:1,more:false,run:async()=>{window.archived={path,key};return {done:1,error:""};}})}));
  }
  const threads=[['a','C:/default/2026-12-10'],['b','D:/daily/2026-12-09'],['custom','D:/OKR'],['pin','D:/OKR'],['date','D:/2026-12-10']].map(([id,cwd])=>({id,cwd,name:id,preview:'',path:null,updatedAt:1,section:id==='pin'?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));
  threads.unshift({...threads.find(t=>t.id==='custom'),id:'branch',forkedFromId:'custom'});
@@ -95,7 +111,7 @@ try {
    const heading=page.locator('details[aria-label="OKR"] summary');
    await heading.hover();
    await create.click();
-   assert.equal(await page.evaluate(()=>window.newProject),'D:/OKR');
+   assert.deepEqual(await page.evaluate(()=>window.newProject),{path:'D:/OKR',key:'d:/okr'});
    assert(await main.isVisible());
    await more.click();
    const menu=page.getByRole('menu',{name:'项目操作'});
@@ -209,11 +225,11 @@ try {
    const merged=page.locator('details[aria-label="产品设计"]');
    await merged.locator('summary').hover();
    await merged.getByRole('button',{name:/新建对话/}).click();
-   assert.equal(await page.evaluate(()=>window.newProject),'D:/delivery/素材');
+   assert.deepEqual(await page.evaluate(()=>window.newProject),{path:'D:/delivery/素材',key:'id:1'});
    await merged.getByRole('button',{name:/更多操作/}).click();
    await page.keyboard.press('a');
    await page.getByRole('button',{name:'归档会话',exact:true}).click();
-   assert.deepEqual(await page.evaluate(()=>window.archived),['D:/delivery/素材','D:/OKR']);
+   assert.deepEqual(await page.evaluate(()=>window.archived),{path:['D:/OKR'],key:'1'});
    await merged.locator('summary').click({button:'right'});
    await page.keyboard.press('e');
    await page.getByRole('button',{name:'移除文件夹 素材'}).click();
@@ -223,7 +239,33 @@ try {
    await name.fill('');
    await save.click();
    await heading.waitFor();
-   await page.evaluate(()=>{delete window.archived;});
+   await add.click();
+   const shared=page.locator('details[aria-label="OKR (2)"]');
+   await shared.locator('summary').hover();
+   await shared.getByRole('button',{name:/新建对话/}).click();
+   assert.deepEqual(await page.evaluate(()=>window.newProject),{path:'D:/OKR',key:'id:2'});
+   assert(await main.isVisible());
+   await screenshot(page, `shared-${width}-${theme}.png`);
+   const choose=page.getByRole("button",{name:"选择项目",exact:true});
+   await choose.click();
+   const choices=page.getByRole('menu',{name:'选择所属项目'});
+   await choices.waitFor();
+   assert.deepEqual(await choices.getByRole('menuitem').allTextContents(),['OKR','OKR (2)']);
+   await page.keyboard.press('Escape');
+   assert(await choose.evaluate(el=>el===document.activeElement));
+   await choose.click();
+   await choices.waitFor();
+   await page.keyboard.press('ArrowDown');
+   await screenshot(page, `choose-${width}-${theme}.png`);
+   await page.keyboard.press('Enter');
+   assert.deepEqual(await page.evaluate(()=>window.selection),{path:'D:/OKR',key:'id:2'});
+   await shared.locator('summary').click({button:'right'});
+   await hide.click();
+   assert(await main.isVisible());
+   assert.equal(await shared.count(),0);
+   await page.evaluate(()=>localStorage.clear());
+   await page.reload();
+   await heading.waitFor();
   }
   console.log(width+'x'+height+' ordinary chats and remove/re-add passed');
  }

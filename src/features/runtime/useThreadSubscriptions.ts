@@ -57,7 +57,7 @@ export function useThreadSubscriptions({
       let permissions: ThreadPermissions | undefined;
       if (!subscriptions.has(threadId)) {
         const response = await client.resumeThread({
-          threadId, excludeTurns: true, ...workspaceParams(selected?.cwd, getProjectFolders, "existing"),
+          threadId, excludeTurns: true, ...workspaceParams(selected?.cwd, getProjectFolders, "existing", selected?.projectId),
         });
         if (subscriptions !== subscribedThreadIdsRef.current) return;
         thread = response.thread;

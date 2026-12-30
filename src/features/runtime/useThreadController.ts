@@ -54,6 +54,7 @@ interface Props {
   permissionMode: PermissionMode;
   approvalReviewer: ApprovalReviewerMode;
   projectCwd: string | null;
+  projectId?: string;
   getProjectFolders?: ProjectFolders;
   activeThread?: Thread | null;
   settingsReady?: boolean;
@@ -85,7 +86,7 @@ export function useThreadController(props: Props) {
     markThreadStatus,
     markThreadStopped,
     permissionMode,
-    projectCwd, getProjectFolders,
+    projectCwd, projectId, getProjectFolders,
     settingsReady = true,
     setError,
     setSubmitting,
@@ -217,7 +218,7 @@ export function useThreadController(props: Props) {
     personalization,
     permissionMode: permissionMode,
     approvalReviewer: approvalReviewer,
-    projectCwd, getProjectFolders,
+    projectCwd, projectId, getProjectFolders,
     submitting: submitting,
     setSubmitting: setSubmitting,
     setError: setError,
@@ -346,7 +347,7 @@ export function useThreadController(props: Props) {
         mode = activeHistory.find(row => row.id === threadId)?.historyMode;
       }
       // Reading a dormant thread must not launch an agent or its MCP servers.
-      let saved = local && readSavedThreadSummary(threadId, onRuntimeLog, getProjectFolders?.(local.cwd));
+      let saved = local && readSavedThreadSummary(threadId, onRuntimeLog, getProjectFolders?.(local.cwd, local.projectId));
       const { thread: openedThread, permissions, history } = local
         ? { ...await client.hydrateThreadHistory(local, undefined), permissions: undefined }
         : await resumeWithHistory(client, threadId, mode);
@@ -369,7 +370,7 @@ export function useThreadController(props: Props) {
       setSubmitting(false);
       // Resuming an already loaded thread doesn't replay its last usage notification.
       if (!saved && !openedThread.ephemeral && !live?.tokenUsage) {
-        saved = readSavedThreadSummary(threadId, onRuntimeLog, getProjectFolders?.(openedThread.cwd));
+        saved = readSavedThreadSummary(threadId, onRuntimeLog, getProjectFolders?.(openedThread.cwd, openedThread.projectId));
       }
       dispatch({ type: "loadThread", thread: openedThread, permissions, live, summaryRequest: saved && token,
         history: focus ? { older: history?.older ?? null, focus } : history });
@@ -583,6 +584,7 @@ export function useThreadController(props: Props) {
     markThreadRead: markRead,
     onReadStateChanged,
     onSectionChanged: threadHistory.onSectionChanged,
+    onThreadProjectUpdated: threadHistory.onThreadProjectUpdated,
     openingThreadId,
     threadActionId,
     refreshHistory,

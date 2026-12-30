@@ -20,11 +20,11 @@ function setup() {
   const clientRef = { current: client as unknown as AppServerClient };
   const ensureConnected = vi.fn(async () => clientRef.current);
   const markThreadStopped = vi.fn();
-  const initialProps: { parentId: string | null; mainModel?: string; folder?: string } = { parentId: "main-a" };
-  const hook = renderHook(({ parentId, mainModel, folder }) => useSideChat({
+  const initialProps: { parentId: string | null; mainModel?: string; folder?: string; projectId?: string } = { parentId: "main-a" };
+  const hook = renderHook(({ parentId, mainModel, folder, projectId }) => useSideChat({
     getPermissions,
     clientRef, ensureConnected, mainThread: parentId === null ? null : { ...fakeThread(), id: parentId }, mainTurns: [],
-    projectCwd: folder ?? "C:\\selected", settings: mainModel ? { ...settings, modelId: mainModel } : settings, markThreadRunning: vi.fn(), markThreadStopped,
+    projectId, projectCwd: folder ?? "C:\\selected", settings: mainModel ? { ...settings, modelId: mainModel } : settings, markThreadRunning: vi.fn(), markThreadStopped,
   }), { initialProps });
   return { ...hook, client, ensureConnected, markThreadStopped };
 }
@@ -426,4 +426,18 @@ it("deleting a hidden parent interrupts its side chat and leaves the visible cha
   expect(client.unsubscribeThread).toHaveBeenCalledExactlyOnceWith({ threadId: "side-1" });
   expect(result.current.thread?.id).toBe("side-2");
   expect(result.current.subscriptionHandlers.ownsThread("side-1")).toBe(false);
+});
+
+it("keeps two draft side chats independent when the projects share a repository", async () => {
+  const { result, rerender, client } = setup();
+  const shared = { parentId: null, folder: "D:/wave" };
+  rerender({ ...shared, projectId: "wave" });
+  await act(async () => { await result.current.openChat(); });
+  act(() => result.current.setDraft("wave draft"));
+  rerender({ ...shared, projectId: "usage" });
+  expect(result.current.thread).toBeNull();
+  await act(async () => { await result.current.openChat(); });
+  expect(client.startThread).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: "usage", cwd: "D:/wave" }));
+  rerender({ ...shared, projectId: "wave" });
+  expect(result.current.draft).toBe("wave draft");
 });

@@ -14,18 +14,18 @@
       "id": "panel",
       "type": "frontend",
       "label": "右侧对话",
-      "sublabel": "先按目录，再按主会话分组",
-      "detail": "主对话创建前按工作目录保留标签与草稿。创建后只接收当前目录的侧聊，切换主会话后可返回原组。",
+      "sublabel": "按项目和目录隔离草稿",
+      "detail": "主对话创建前按项目 ID 和工作目录保留标签与草稿。创建后只接收当前组的侧聊，切换主会话后可返回原组。",
       "sources": [
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 63,
-          "end_line": 72
+          "line": 64,
+          "end_line": 73
         },
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 123,
-          "end_line": 137
+          "line": 124,
+          "end_line": 138
         },
         {
           "path": "src/features/runtime/sideChatTabs.ts",
@@ -77,8 +77,8 @@
         },
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 451,
-          "end_line": 454
+          "line": 452,
+          "end_line": 455
         }
       ]
     },
@@ -96,8 +96,8 @@
         },
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 295,
-          "end_line": 312
+          "line": 296,
+          "end_line": 313
         }
       ]
     },
@@ -115,8 +115,8 @@
         },
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 254,
-          "end_line": 270
+          "line": 255,
+          "end_line": 271
         },
         {
           "path": "src/features/extensions/pluginPolicy.ts",
@@ -134,8 +134,8 @@
       "sources": [
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 329,
-          "end_line": 342
+          "line": 330,
+          "end_line": 343
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
@@ -182,8 +182,8 @@
       "sources": [
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 175,
-          "end_line": 198
+          "line": 176,
+          "end_line": 199
         },
         {
           "path": "src/features/runtime/appServerClient.ts",
@@ -206,8 +206,8 @@
       "sources": [
         {
           "path": "src/features/runtime/useSideChat.ts",
-          "line": 480,
-          "end_line": 485
+          "line": 481,
+          "end_line": 486
         },
         {
           "path": "src/features/interactions/ServerInteractionDialog.tsx",

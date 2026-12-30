@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { WindowsSandboxReadiness } from "../../generated/app-server/v2/WindowsSandboxReadiness";
 import type { WindowsSandboxSetupMode } from "../../generated/app-server/v2/WindowsSandboxSetupMode";
-import type { ThreadProjectUpdatedNotification } from "../../generated/app-server/v2/ThreadProjectUpdatedNotification";
 import { errorMessage } from "../../shared/errors";
 import type { PluginAgent } from "@xizhou/plugin-api";
 import { hasPluginTask, ownsPluginThread, runPluginAgent } from "./pluginAgent";
@@ -26,7 +25,7 @@ import { useAgentCommands } from "./useAgentCommands";
 import { useExtensions } from "../extensions/useExtensions";
 import { canSteerRunningTurn, runningTurnLabel, useRunningTurns } from "./useRunningTurns";
 import { useThreadController } from "./useThreadController";
-import type { ProjectFolders } from "./projectWorkspace";
+import { useSidebarProjects } from "../threads/useSidebarProjects";
 import { useWorkspaceFiles } from "./useWorkspaceFiles";
 import { useSideChat } from "./useSideChat";
 import { useExecutionActivity } from "../../plugins/workspaceActivity";
@@ -91,7 +90,7 @@ export function useAgentSession(
   settingsReady = true,
   onCreated?: (threadId: string) => void,
   directory?: ModelDirectory,
-  getProjectFolders?: ProjectFolders,
+  projectId?: string,
 ) {
   const clientRef = useRef<AppServerClient | null>(null);
   clientRef.current ??= new AppServerClient();
@@ -167,6 +166,11 @@ export function useAgentSession(
     return client;
   }, [readSandboxReadiness]);
 
+  const sidebarProjects = useSidebarProjects(codexHome, clientRef.current);
+  const { getProjectFolders } = sidebarProjects;
+  const activeProjectId = sessionState.thread ? sessionState.thread.projectId : projectId;
+  const activeFolders = useCallback((cwd: string) => getProjectFolders(cwd, activeProjectId),
+    [getProjectFolders, activeProjectId]);
   const sideChat = useSideChat({
     clientRef, codexHome, skillsRevision, mcpRevision,
     ensureConnected,
@@ -174,7 +178,7 @@ export function useAgentSession(
     mainModelId: selection.persisted,
     mainTurns: sessionState.turns,
     olderCursor: sessionState.history?.older,
-    projectCwd, getProjectFolders,
+    projectCwd, projectId: activeProjectId, getProjectFolders: activeFolders,
     settings, directory,
     personalization,
     markThreadRunning,
@@ -201,7 +205,7 @@ export function useAgentSession(
     personalization,
     permissionMode,
     approvalReviewer,
-    projectCwd, getProjectFolders, activeThread: sessionState.thread,
+    projectCwd, projectId, getProjectFolders, activeThread: sessionState.thread,
     settingsReady,
     dispatch,
     submitting,
@@ -247,7 +251,7 @@ export function useAgentSession(
     onTurnCompleted,
     onThreadName,
     onReadStateChanged,
-    onSectionChanged,
+    onSectionChanged, onThreadProjectUpdated,
     onThreadStarted,
     onThreadStatus,
     removeThread,
@@ -322,7 +326,7 @@ export function useAgentSession(
         onThreadName(notification);
       },
       onReadStateChanged,
-      onSectionChanged,
+      onSectionChanged, onThreadProjectUpdated,
       onThreadSettings: notification => {
         const action = { type: "threadSettingsUpdated", notification } as const;
         if (notification.threadId === currentThreadId()) dispatch(action);
@@ -359,17 +363,6 @@ export function useAgentSession(
         }
         runtimeNoticeStore.dismissWhere((notice) => notice.category === "modelBuffering" && notice.threadId === notification.threadId);
         onThreadClosed(notification.threadId);
-      },
-      onThreadProjectUpdated: (notification: ThreadProjectUpdatedNotification) => {
-        if (notification.threadId !== currentThreadId()) {
-          void refreshHistory();
-          return;
-        }
-        const client = clientRef.current;
-        if (!client) return;
-        void client.readThread({ threadId: notification.threadId, includeTurns: false })
-          .then(({ thread }) => dispatch({ type: "updateThread", thread }))
-          .catch((readError) => setError(`项目目录同步失败：${errorMessage(readError)}`));
       },
       onThreadReverted: (notification) => {
         titles.cancel(notification.threadId);
@@ -513,7 +506,7 @@ export function useAgentSession(
     onThreadReverted,
     onThreadName,
     onReadStateChanged,
-    onSectionChanged,
+    onSectionChanged, onThreadProjectUpdated,
     onThreadStarted,
     onThreadStatus,
     onThreadUnarchived,
@@ -521,7 +514,6 @@ export function useAgentSession(
     onTurnStarted,
     removeThread,
     resetThreads,
-    refreshHistory,
     runtimeLogStore,
     runtimeNoticeStore,
     resetSideChat,
@@ -542,7 +534,7 @@ export function useAgentSession(
     : projectCwd;
   const { searchFiles, readWorkspaceDirectory, readWorkspaceFile, pathExists, watchWorkspacePath } = useWorkspaceFiles(
     ensureConnected,
-    activeProjectCwd, getProjectFolders,
+    activeProjectCwd, activeFolders,
   );
   const agentCommands = useAgentCommands(
     ensureConnected,
@@ -672,7 +664,7 @@ export function useAgentSession(
       if (hasRunningTurns() || submitting || sideChat.anySubmitting || hasPluginTask(clientRef.current!)) throw new Error("有任务正在执行或提交，请完成后再试");
       return clientRef.current!.pauseExecution();
     },
-    codexHome,
+    codexHome, sidebarProjects,
     skillsRevision,
     skillsChanged,
     mcpRevision,

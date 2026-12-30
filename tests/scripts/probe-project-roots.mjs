@@ -17,11 +17,27 @@ await isolated(async ({ connect, cwd }) => {
   await mkdir(primary);
   const runtimeWorkspaceRoots = [primary, cwd];
   const settings = [];
+  const changes = [];
   let { rpc, turn } = await connect(msg => {
+    if (msg.method === "project/changed") changes.push(msg.params);
     if (msg.method === "thread/settings/updated") settings.push(msg.params);
   });
   const workspace = { permissions: ":workspace", approvalPolicy: "on-request", approvalsReviewer: "user" };
-  const start = await rpc("thread/start", { cwd, runtimeWorkspaceRoots, ...workspace });
+  const roots = runtimeWorkspaceRoots.map(path => ({ path }));
+  const { project: a } = await rpc("project/create", { name: "wave", roots, idempotencyKey: "a" });
+  const metadata = { "xizhou.legacyRoots": JSON.stringify([cwd]) };
+  const { project: b } = await rpc("project/create", { name: "网关消费展示", roots, metadata, idempotencyKey: "b" });
+  assert.notEqual(a.id, b.id);
+  const first = await rpc("project/list", { limit: 1 });
+  const second = await rpc("project/list", { cursor: first.nextCursor, limit: 1 });
+  assert.deepEqual(new Set([first.data[0].id, second.data[0].id]), new Set([a.id, b.id]));
+  assert(changes.some(item => item.projectId === b.id));
+  const independent = await rpc("thread/start", { cwd, projectId: a.id, ...workspace });
+  assert.equal(independent.thread.projectId, a.id);
+  assert.deepEqual(independent.sandbox.writableRoots, []);
+  await turn(independent.thread.id);
+  const start = await rpc("thread/start", { cwd, projectId: b.id, runtimeWorkspaceRoots, ...workspace });
+  assert.equal(start.thread.projectId, b.id);
   const threadId = start.thread.id;
   assert.equal(start.cwd, cwd);
   assert.equal(start.sandbox.type, "workspaceWrite");
@@ -30,6 +46,10 @@ await isolated(async ({ connect, cwd }) => {
 
   const branch = await rpc("thread/fork", { threadId, runtimeWorkspaceRoots, ephemeral: false, excludeTurns: true });
   assert.equal(branch.thread.cwd, cwd);
+  assert.equal(branch.thread.projectId, b.id);
+  const owned = await rpc("thread/list", { projectId: b.id, archived: false });
+  assert.deepEqual(new Set(owned.data.map(row => row.id)), new Set([threadId, branch.thread.id]));
+  assert.equal((await rpc("thread/list", { projectId: null, cwd: [cwd] })).data.length, 0);
   assert.deepEqual(branch.sandbox.writableRoots, [primary]);
   const fork = await rpc("thread/fork", {
     threadId, cwd, runtimeWorkspaceRoots, ephemeral: true, excludeTurns: true, threadSource: "xizhou-side-chat", ...workspace,
@@ -66,7 +86,13 @@ await isolated(async ({ connect, cwd }) => {
 
   await rpc("thread/settings/update", { threadId, environments: [{ ...local, runtimeWorkspaceRoots }] });
   assert.deepEqual(visibleRoots(await turn(threadId)), runtimeWorkspaceRoots);
+  const renamed = await rpc("project/update", { projectId: b.id, name: "展示", roots: [{ path: primary }] });
+  assert.deepEqual(renamed.project.metadata, metadata);
+  assert.deepEqual(renamed.project.roots, [{ path: primary }]);
   ({ rpc, turn } = await connect());
+  assert.equal((await rpc("thread/read", { threadId })).thread.projectId, b.id);
+  assert.equal((await rpc("thread/read", { threadId: branch.thread.id })).thread.projectId, b.id);
+  assert.equal((await rpc("thread/read", { threadId: independent.thread.id })).thread.projectId, a.id);
   const resumed = await rpc("thread/resume", { threadId, excludeTurns: true, runtimeWorkspaceRoots: [cwd] });
   assert.deepEqual(resumed.thread.environments, [local]);
   assert.deepEqual(resumed.sandbox.writableRoots, []);
@@ -84,4 +110,4 @@ await isolated(async ({ connect, cwd }) => {
   const { files } = await rpc("fuzzyFileSearch", { roots: runtimeWorkspaceRoots, query: "view-alpha" });
   assert.deepEqual(new Set(files.map(file => file.root)), new Set(runtimeWorkspaceRoots));
 });
-console.log("Project sources passed: model context, permissions, fork, hot update, restart and file search.");
+console.log("Project sources passed: shared roots, project IDs, model context, permissions, fork, hot update, restart and file search.");

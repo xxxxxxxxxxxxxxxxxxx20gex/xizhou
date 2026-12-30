@@ -6,8 +6,9 @@ import { CompactIconButton } from "../../shared/CompactIconButton";
 import { ContextMenu } from "../../shared/ContextMenu";
 import { writeClipboardText } from "../../shared/clipboard";
 import { errorMessage } from "../../shared/errors";
-import { projectPath, projectPathKey } from "../../shared/projectPath";
+import { projectPathKey } from "../../shared/projectPath";
 import type { AgentSession } from "../runtime/useAgentSession";
+import { folderName } from "./projectIndex";
 import { isDailyFolder } from "./historyGroups";
 import type { useSidebarProjects } from "./useSidebarProjects";
 import "./ProjectMenu.css";
@@ -16,6 +17,7 @@ type Projects = ReturnType<typeof useSidebarProjects>;
 type PrepareArchive = AgentSession["prepareProjectArchive"];
 type Plan = Awaited<ReturnType<PrepareArchive>>;
 export interface ProjectSelection {
+  key: string;
   path: string;
   label: string;
   anchor: HTMLElement;
@@ -36,8 +38,8 @@ export function ProjectMenu({ item, projects, defaultRoots, canReorder, onClose,
   onRemove: (path: string) => void;
   prepareArchive?: PrepareArchive;
 }) {
-  const { path, x, y, anchor, dialog } = item;
-  const pinned = projects.pinned.includes(projectPathKey(path));
+  const { key, path, x, y, anchor, dialog } = item;
+  const pinned = projects.pinned.includes(key);
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     if (!dialog) return;
@@ -50,32 +52,29 @@ export function ProjectMenu({ item, projects, defaultRoots, canReorder, onClose,
   if (!dialog) return <ContextMenu label="项目操作" x={x} y={y} anchor={anchor}
     onClose={onClose} onError={onClose} actions={[
       { label: pinned ? "取消置顶项目" : "置顶项目", shortcut: "P", icon: pinned ? <PinOff /> : <Pin />,
-        disabled: !canReorder, run: () => projects.togglePin(path) },
+        disabled: !canReorder, run: () => projects.togglePin(key) },
       { label: "本地项目设置", shortcut: "E", icon: <Settings />, run: () => onSelect({ ...item, dialog: "settings" }) },
       ...(prepareArchive ? [{ label: "归档会话", shortcut: "A", icon: <Archive />, separatorBefore: true,
         disabled: busy, run: () => onSelect({ ...item, dialog: "archive" }) }] : []),
-      { label: "从侧栏移除", icon: <X />, separatorBefore: true, run: () => onRemove(path) },
+      { label: "从侧栏移除", icon: <X />, separatorBefore: true, run: () => onRemove(key) },
     ]} />;
 
   return <dialog ref={ref} className="project-dialog" aria-labelledby="project-dialog-title"
     onCancel={onClose} onKeyDown={event => event.stopPropagation()}>
-    {dialog === "settings" ? <ProjectSettings path={path} projects={projects} close={onClose} defaultRoots={defaultRoots} onRemove={onRemove} />
+    {dialog === "settings" ? <ProjectSettings projectKey={key} path={path} projects={projects} close={onClose} defaultRoots={defaultRoots} onRemove={onRemove} />
       : prepareArchive && <ProjectArchive item={item} projects={projects} prepare={prepareArchive} close={onClose} />}
   </dialog>;
 }
 
-function folderName(path: string) {
-  return projectPath(path).split("/").pop() || path;
-}
-
-function ProjectSettings({ path, projects, defaultRoots, close, onRemove }: {
-  path: string; projects: Projects; defaultRoots: ReadonlySet<string>; close: () => void; onRemove: (path: string) => void;
+function ProjectSettings({ projectKey: key, path, projects, defaultRoots, close, onRemove }: {
+  projectKey: string; path: string; projects: Projects; defaultRoots: ReadonlySet<string>; close: () => void; onRemove: (path: string) => void;
 }) {
-  const project = projects.byFolder.get(projectPathKey(path));
+  const project = projects.index.get(key);
   const [name, setName] = useState(project?.name || (folderName(path).length <= 64 ? folderName(path) : ""));
   const [folders, setFolders] = useState(project?.folders ?? [path]);
   const [copied, setCopied] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [choosing, setChoosing] = useState(false);
 
   useEffect(() => {
@@ -95,8 +94,6 @@ function ProjectSettings({ path, projects, defaultRoots, close, onRemove }: {
         const key = projectPathKey(folder);
         if (next.has(key)) continue;
         if (isDailyFolder(folder, defaultRoots)) return setError("普通会话的日期目录不能作为来源文件夹。");
-        const owner = projects.byFolder.get(key);
-        if (owner && owner !== project) return setError(`文件夹已属于「${owner.name || folderName(owner.folders[0])}」。`);
         next.set(key, folder);
       }
       setFolders([...next.values()]);
@@ -109,10 +106,13 @@ function ProjectSettings({ path, projects, defaultRoots, close, onRemove }: {
 
   const names = new Map<string, number>();
   for (const folder of folders) names.set(folderName(folder), (names.get(folderName(folder)) ?? 0) + 1);
-  return <form className="project-settings" onSubmit={event => {
+  return <form className="project-settings" onSubmit={async event => {
     event.preventDefault();
-    const alias = name.trim() === folderName(folders[0]) ? "" : name;
-    if (projects.configure(path, alias, folders)) close();
+    if (saving || choosing) return;
+    setSaving(true);
+    setError("");
+    if (await projects.configure(key, name, folders)) close();
+    else setSaving(false);
   }}>
     <header>
       <h2 id="project-dialog-title">项目设置</h2>
@@ -145,16 +145,16 @@ function ProjectSettings({ path, projects, defaultRoots, close, onRemove }: {
           </div>;
         })}
       </div>
-      <button type="button" className="project-add-source" onClick={() => void addFolder()} disabled={choosing}>
+      <button type="button" className="project-add-source" onClick={() => void addFolder()} disabled={choosing || saving}>
         <FolderPlus aria-hidden="true" />添加文件夹
       </button>
     </div>
     {folders.length > 1 && <p>AI 可见全部来源路径。「工作区写入」允许修改这 {folders.length} 个文件夹。</p>}
     {(error || projects.error) && <p role="alert">{error || projects.error}</p>}
     <footer>
-      <button type="button" className="project-remove" title="只从侧栏移除，保留文件和会话" onClick={() => onRemove(path)}>从侧栏移除</button>
+      <button type="button" className="project-remove" title="只从侧栏移除，保留文件和会话" onClick={() => onRemove(key)}>从侧栏移除</button>
       <button type="button" className="project-cancel" onClick={close}>取消</button>
-      <button type="submit" className="primary-button" disabled={choosing}>保存</button>
+      <button type="submit" className="primary-button" disabled={choosing || saving}>保存</button>
     </footer>
   </form>;
 }
@@ -167,8 +167,10 @@ function ProjectArchive({ item, projects, prepare, close }: {
   const [completed, setCompleted] = useState<number>();
   const [attempt, setAttempt] = useState(0);
   const load = useEffectEvent((signal: AbortSignal) => {
-    const folders = projects.byFolder.get(projectPathKey(item.path))?.folders ?? [item.path];
-    return prepare(folders, signal);
+    const project = projects.index.get(item.key);
+    const folders = project?.folders.filter(path => projects.index.get(projectPathKey(path)) === project) ?? [item.path];
+    const id = item.key.startsWith("id:") ? item.key.slice(3) : undefined;
+    return prepare(id && !project ? [] : folders, signal, id);
   });
   useEffect(() => {
     const controller = new AbortController();
@@ -181,7 +183,7 @@ function ProjectArchive({ item, projects, prepare, close }: {
   async function archive() {
     if (!plan || completed !== undefined) return;
     // Keep the folder available for new chats when its last history row leaves.
-    if (!projects.added.includes(projectPathKey(item.path)) && !projects.enroll(item.path)) return;
+    if (!projects.added.includes(item.key) && !projects.enroll(item.key)) return;
     setCompleted(0);
     const { done, error } = await plan.run(setCompleted);
     if (done === plan.count) close();

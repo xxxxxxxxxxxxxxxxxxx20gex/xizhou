@@ -54,6 +54,12 @@ import type { ThreadGoalGetResponse } from "../../generated/app-server/v2/Thread
 import type { ThreadGoalSetParams } from "../../generated/app-server/v2/ThreadGoalSetParams";
 import type { ThreadGoalSetResponse } from "../../generated/app-server/v2/ThreadGoalSetResponse";
 import type { ThreadSearchParams, ThreadSearchResponse, ThreadSearchOccurrencesParams, ThreadSearchOccurrencesResponse } from "../../generated/app-server/v2";
+import type { ProjectCreateParams } from "../../generated/app-server/v2/ProjectCreateParams";
+import type { ProjectCreateResponse } from "../../generated/app-server/v2/ProjectCreateResponse";
+import type { ProjectListParams } from "../../generated/app-server/v2/ProjectListParams";
+import type { ProjectListResponse } from "../../generated/app-server/v2/ProjectListResponse";
+import type { ProjectUpdateParams } from "../../generated/app-server/v2/ProjectUpdateParams";
+import type { ProjectUpdateResponse } from "../../generated/app-server/v2/ProjectUpdateResponse";
 import type { ThreadListParams } from "../../generated/app-server/v2/ThreadListParams";
 import type { ThreadListResponse } from "../../generated/app-server/v2/ThreadListResponse";
 import type { ThreadItemsListParams, ThreadItemsListResponse, ThreadItemsReadParams, ThreadItemsReadResponse } from "../../generated/app-server/v2";
@@ -245,6 +251,18 @@ export class AppServerClient {
   onProtocolError(handler: ProtocolErrorHandler) {
     this.protocolErrorHandlers.add(handler);
     return () => this.protocolErrorHandlers.delete(handler);
+  }
+
+  listProjects(params: ProjectListParams) {
+    return this.request<ProjectListResponse>("project/list", params);
+  }
+
+  createProject(params: ProjectCreateParams) {
+    return this.request<ProjectCreateResponse>("project/create", params);
+  }
+
+  updateProject(params: ProjectUpdateParams) {
+    return this.request<ProjectUpdateResponse>("project/update", params);
   }
 
   listThreads(params: ThreadListParams = {}) {

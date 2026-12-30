@@ -1,35 +1,81 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { afterEach, expect, it, vi } from "vitest";
+import { thread } from "../runtime/threadControllerFixtures";
+import { project, projectClient } from "./projectFixtures";
 import { useSidebarProjects } from "./useSidebarProjects";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.resetAllMocks(); });
 
-it("retains the pin and order on a primary change and restores every folder from a secondary path", () => {
-  const { result, unmount } = renderHook(() => useSidebarProjects("home"));
-  act(() => {
+it("promotes a local project once and keeps its old history, position and pin across primary changes", async () => {
+  const client = projectClient();
+  const key = "codex-shell.sidebar-projects:home";
+  localStorage.setItem(key, JSON.stringify({ added: ["d:/main"], removed: [],
+    configured: [{ name: "发布", folders: ["D:/main", "E:/notes"] }] }));
+  const { result, unmount } = renderHook(() => useSidebarProjects("home", client));
+  await act(async () => {
     result.current.move("D:/main", "D:/other", false, ["D:/other", "D:/main"]);
     result.current.togglePin("D:/main");
-    result.current.configure("D:/main", "发布", ["E:/notes", "D:/main"]);
+    await result.current.configure("d:/main", "发布", ["E:/notes", "D:/main"]);
   });
-  expect(result.current.order).toEqual(["e:/notes", "d:/other"]);
-  expect(result.current.pinned).toEqual(["e:/notes"]);
-  expect(result.current.byFolder.get("d:/main")?.name).toBe("发布");
-  act(() => result.current.remove("E:/notes"));
-  expect(result.current.removed).toEqual(["e:/notes", "d:/main"]);
+  expect(result.current.order).toEqual(["id:1", "d:/other"]);
+  expect(result.current.pinned).toEqual(["id:1"]);
+  expect(result.current.index.get("d:/main")?.name).toBe("发布");
+  act(() => result.current.remove("id:1"));
+  expect(result.current.removed).toEqual(["id:1", "e:/notes", "d:/main"]);
   unmount();
-  const next = renderHook(() => useSidebarProjects("home"));
-  act(() => { expect(next.result.current.enroll("D:/MAIN")).toBe(true); });
-  expect(next.result.current.added).toEqual(["e:/notes"]);
+  const next = renderHook(() => useSidebarProjects("home", client));
+  await waitFor(() => expect(next.result.current.index.has("id:1")).toBe(true));
+  await act(async () => { expect(await next.result.current.select("D:/MAIN")).toBe("1"); });
+  expect(next.result.current.added).toEqual(["id:1"]);
   expect(next.result.current.removed).toEqual([]);
-  act(() => { expect(next.result.current.configure("D:/other", "", ["D:/other", "d:/Main"])).toBe(false); });
-  expect(next.result.current.error).toContain("发布");
-  act(() => { next.result.current.configure("E:/notes", "", ["D:/main"]); });
-  expect(next.result.current.byFolder.size).toBe(0);
-  expect(next.result.current.pinned).toEqual(["d:/main"]);
+  await act(async () => { await next.result.current.configure("id:1", "", ["D:/main"]); });
+  expect(next.result.current.index.has("e:/notes")).toBe(false);
+  expect(next.result.current.pinned).toEqual(["id:1"]);
+  expect(client.createProject).toHaveBeenCalledOnce();
+  expect(client.updateProject).toHaveBeenCalledOnce();
   expect(next.result.current.error).toBe("");
+});
+
+it("accepts shared sources, deduplicates within a project and never lends another project's roots", async () => {
+  const client = projectClient([project("a", "wave", ["D:/main", "D:/private"])]);
+  const { result } = renderHook(() => useSidebarProjects("home", client));
+  await waitFor(() => expect(result.current.index.has("id:a")).toBe(true));
+  await act(async () => {
+    await result.current.configure("e:/stats", "网关消费展示", ["D:/main", "d:/MAIN/", "E:/stats"]);
+  });
+  expect(result.current.added).toEqual(["id:a", "id:2"]);
+  const resolve = result.current.getProjectFolders;
+  expect(resolve("D:/main", "a")).toEqual(["D:/main", "D:/private"]);
+  expect(resolve("D:/main", "2")).toEqual(["D:/main", "E:/stats"]);
+  expect(resolve("D:/main", "missing")).toBeUndefined();
+  expect(resolve("D:/main")).toBeUndefined();
+  expect(resolve("E:/stats")).toEqual(["D:/main", "E:/stats"]);
+  act(() => { result.current.togglePin("id:2"); result.current.remove("id:2"); });
+  expect(result.current.added).toEqual(["id:a"]);
+  expect(result.current.removed).toEqual(["id:2", "e:/stats"]);
+  vi.mocked(open).mockResolvedValue("D:/main");
+  await act(async () => { await result.current.add(); });
+  expect(result.current.added).toEqual(["id:a", "id:2"]);
+  await act(async () => { await result.current.configure("id:2", "网关消费展示", ["E:/stats", "E:/new"]); });
+  expect(resolve("D:/main", "2")).toBeUndefined();
+  expect(resolve("D:/main", "a")).toEqual(["D:/main", "D:/private"]);
+  expect(result.current.pinned).toEqual(["id:2"]);
+});
+
+it("creates a distinct project on repeated add and leaves existing sources untouched on failed save", async () => {
+  const client = projectClient([project("1", "wave", ["D:/wave"])]);
+  const { result } = renderHook(() => useSidebarProjects("home", client));
+  await waitFor(() => expect(result.current.index.has("id:1")).toBe(true));
+  vi.mocked(open).mockResolvedValue("D:/wave");
+  await act(async () => { await result.current.add(); });
+  expect(result.current.index.get("id:2")?.name).toBe("wave (2)");
+  client.updateProject.mockRejectedValueOnce(new Error("写入失败"));
+  await act(async () => { await result.current.configure("id:1", "wave", ["D:/changed"]); });
+  expect(result.current.error).toContain("写入失败");
+  expect(result.current.index.get("id:1")?.folders).toEqual(["D:/wave"]);
 });
 
 it("persists pins without altering manual order and rejects cross-pin moves", () => {
@@ -176,4 +222,32 @@ it("merges picker completion with intervening removals", async () => {
   expect(result.current.removed).toEqual(["d:/other"]);
   expect(result.current.added).toEqual(["d:/new"]);
   expect(result.current.order).toEqual(["d:/b", "d:/a"]);
+});
+
+it("shares in-flight promotion and ignores a late reply after leaving its home", async () => {
+  const client = projectClient();
+  let finish!: () => void;
+  client.createProject.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ project: project("a", "wave", ["D:/wave"]) });
+  }));
+  const { result, rerender } = renderHook(home => useSidebarProjects(home, client), { initialProps: "one" });
+  const first = result.current.select("D:/wave");
+  const second = result.current.select("d:/WAVE");
+  expect(client.createProject).toHaveBeenCalledOnce();
+  rerender("two");
+  await act(async () => { finish(); await Promise.all([first, second]); });
+  expect(result.current.index.size).toBe(0);
+  expect(localStorage.length).toBe(0);
+});
+
+it("offers a history-only folder separately from the project that just added it as a source", async () => {
+  const client = projectClient([project("stats", "统计", ["D:/stats", "D:/wave"])]);
+  const { result } = renderHook(() => useSidebarProjects("home", client));
+  await waitFor(() => expect(result.current.index.has("id:stats")).toBe(true));
+  const history = [thread("old", { cwd: "D:/wave" })];
+  const choices = result.current.choices("D:/wave", history);
+  expect(choices.map(item => item.key)).toEqual(["id:stats", "d:/wave"]);
+  await act(async () => { await result.current.select("D:/wave", "d:/wave"); });
+  expect(result.current.index.get("d:/wave")?.folders).toEqual(["D:/wave"]);
+  expect(result.current.index.get("id:stats")?.folders).toEqual(["D:/stats", "D:/wave"]);
 });

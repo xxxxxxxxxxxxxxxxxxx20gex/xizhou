@@ -34,6 +34,7 @@ interface Props {
   permissionMode: PermissionMode;
   approvalReviewer: ApprovalReviewerMode;
   projectCwd: string | null;
+  projectId?: string;
   getProjectFolders?: ProjectFolders;
   submitting: boolean;
   setSubmitting: Dispatch<SetStateAction<boolean>>;
@@ -86,7 +87,8 @@ export function useTurnExecution(props: Props) {
         const response = await client.startThread({
           ...threadModelParams(props.settings),
           cwd: props.projectCwd,
-          ...workspaceParams(props.projectCwd, props.getProjectFolders),
+          projectId: props.projectId,
+          ...workspaceParams(props.projectCwd, props.getProjectFolders, "new", props.projectId),
           ...permissions,
           developerInstructions: buildHostInstructions(props.personalization?.customInstructions),
           ephemeral: false,

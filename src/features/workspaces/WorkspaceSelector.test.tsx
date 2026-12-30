@@ -3,8 +3,10 @@
 import { cleanup, fireEvent, render as renderDom, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { open } from "@tauri-apps/plugin-dialog";
 import { WorkspaceSelector } from "./WorkspaceSelector";
 
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 afterEach(cleanup);
 
 function render(path: string | null, disabled = false) {
@@ -55,4 +57,16 @@ describe("WorkspaceSelector", () => {
 
     expect((markup.match(/disabled=""/g) ?? []).length).toBe(2);
   });
+});
+
+it("asks which project owns a shared directory and keeps the chosen cwd", async () => {
+  vi.mocked(open).mockResolvedValue("D:/repo");
+  const onChange = vi.fn();
+  renderDom(<WorkspaceSelector path={null} disabled={false} onChange={onChange} onError={vi.fn()}
+    choices={() => [{ key: "id:a", label: "wave" }, { key: "id:b", label: "网关消费展示" }]} />);
+  fireEvent.click(screen.getByRole("button", { name: "选择项目" }));
+  const target = await screen.findByRole("menuitem", { name: "网关消费展示" });
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(target);
+  expect(onChange).toHaveBeenCalledExactlyOnceWith("D:/repo", "id:b");
 });

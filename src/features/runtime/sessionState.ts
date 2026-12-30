@@ -75,6 +75,7 @@ export type AgentSessionAction =
   | { type: "loadThread"; thread: Thread; pendingClientId?: string; live?: AgentSessionState; history?: AgentSessionState["history"]; permissions?: ThreadPermissions; summaryRequest?: symbol }
   | { type: "updateThread"; thread: Thread; permissions?: ThreadPermissions }
   | { type: "savedThreadSummary"; request: symbol; summary: SavedThreadSummary }
+  | { type: "threadProjectUpdated"; threadId: string; projectId: Thread["projectId"] }
   | { type: "threadSectionChanged"; threadId: string; section: Thread["section"]; sectionEnteredAt: Thread["sectionEnteredAt"] }
   | { type: "renameThread"; threadId: string; name: string | null }
   | { type: "threadStatusChanged"; threadId: string; status: ThreadStatus }
@@ -254,6 +255,10 @@ export function agentSessionReducer(
     case "updateThread":
       return state.thread?.id === action.thread.id
         ? { ...state, thread: { ...action.thread, turns: [] }, threadSettings: action.permissions ?? state.threadSettings }
+        : state;
+    case "threadProjectUpdated":
+      return state.thread?.id === action.threadId
+        ? { ...state, thread: { ...state.thread, projectId: action.projectId } }
         : state;
     case "threadSectionChanged":
       return state.thread?.id === action.threadId

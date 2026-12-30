@@ -30,7 +30,7 @@ import { ThreadIndicator, type Indicator } from "./ThreadIndicator";
 import { HistorySearch, type SearchProps } from "./HistorySearch";
 import { useHistoryOrder } from "./useHistoryOrder";
 import { useHistoryDrag } from "./useHistoryDrag";
-import { projectPathKey } from "../../shared/projectPath";
+import { projectKey, projectPathKey } from "../../shared/projectPath";
 import { isThreadPinned } from "../runtime/threadSection";
 import { historyGroupKey, historyGroups, primaryKey } from "./historyGroups";
 import type { useSidebarProjects } from "./useSidebarProjects";
@@ -46,7 +46,7 @@ interface Props {
   search?: SearchProps["api"];
   onSearchOpen?: SearchProps["onOpen"];
   projects: ReturnType<typeof useSidebarProjects>;
-  onNewProjectChat?: (path: string) => void;
+  onNewProjectChat?: (path: string, key: string) => void;
   prepareProjectArchive?: AgentSession["prepareProjectArchive"];
   orderScope?: string;
   defaultProjectRoots?: readonly string[];
@@ -92,10 +92,10 @@ function useProjectDisclosure(scope: string, folders: ReturnType<typeof historyG
   const [state, setState] = useState({ scope, expanded: true, open: new Map<string, boolean>() });
   // Only newly mounted folders take their default. A session switch must not
   // undo the user's disclosure choices or keep removed projects in memory.
-  if (scope !== state.scope || folders.length !== state.open.size || folders.some(group => !state.open.has(projectPathKey(group.path)))) {
+  if (scope !== state.scope || folders.length !== state.open.size || folders.some(group => !state.open.has(group.key))) {
     const open = new Map<string, boolean>();
     for (const group of folders) {
-      const key = projectPathKey(group.path);
+      const key = group.key;
       const previous = scope === state.scope ? state.open.get(key) : undefined;
       open.set(key, previous ?? (props.archived || folders.length === 1 || !group.threads.length || group.threads.some(t => t.id === props.activeThreadId)));
     }
@@ -109,8 +109,8 @@ function useProjectDisclosure(scope: string, folders: ReturnType<typeof historyG
     current.scope === scope ? { ...current, expanded } : current) };
 }
 
-function ProjectSection({ projects, archived, disclosure, children }: {
-  projects: Props["projects"]; archived: boolean; disclosure: ReturnType<typeof useProjectDisclosure>; children: ReactNode;
+function ProjectSection({ projects, archived, disclosure, children, threads }: {
+  projects: Props["projects"]; threads: Thread[]; archived: boolean; disclosure: ReturnType<typeof useProjectDisclosure>; children: ReactNode;
 }) {
   const { expanded, setExpanded } = disclosure;
   if (archived) return children;
@@ -121,7 +121,7 @@ function ProjectSection({ projects, archived, disclosure, children }: {
         项目<ChevronRight aria-hidden="true" />
       </button>
       <CompactIconButton label="添加项目" icon={<Plus aria-hidden="true" />} disabled={projects.choosing}
-        onClick={async () => { if (await projects.add()) setExpanded(true); }} />
+        onClick={async () => { if (await projects.add(threads)) setExpanded(true); }} />
     </div>
     {children}
   </section>;
@@ -140,30 +140,30 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
   const projects = props.projects;
   const viewToggle = useRef<HTMLButtonElement>(null);
   const defaultRoots = useMemo(() => new Set(props.defaultProjectRoots?.map(projectPathKey)), [props.defaultProjectRoots]);
-  const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived, defaultRoots, projects.byFolder);
+  const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived, defaultRoots, projects.index);
   const { folders: projectGroups, pinned, ordinary, ordinaryIds, recent, visibleThreads, dragItems } = useMemo(() => {
     const hidden = new Set(projects.removed);
-    const visible = (thread: Thread) => !hidden.has(projectPathKey(thread.cwd));
+    const visible = (thread: Thread) => !hidden.has(projectKey(thread.cwd, thread.projectId));
     const visibleThreads = props.threads.filter(visible);
     const groups = historyGroups(order.ordered.filter(visible), visibleThreads, defaultRoots,
-      props.archived ? [] : projects.added, projects.order, projects.pinned, projects.byFolder);
-    const dragItems = visibleThreads.map(thread => ({ id: thread.id, group: historyGroupKey(thread, defaultRoots, projects.byFolder) }));
+      props.archived ? [] : projects.added, projects.order, projects.pinned, projects.index);
+    const dragItems = visibleThreads.map(thread => ({ id: thread.id, group: historyGroupKey(thread, defaultRoots, projects.index) }));
     return { ...groups, visibleThreads, dragItems };
   }, [defaultRoots, order.ordered, projects, props.archived, props.threads]);
-  const isPinnedProject = (path: string) => projects.pinned.includes(projectPathKey(path));
+  const isPinnedProject = (key: string) => projects.pinned.includes(key);
   const switching = props.openingThreadId != null;
   const canReorder = !props.archived && !props.disabled && !switching && !props.loading && !props.actionThreadId;
   const dragScope = `${props.orderScope ?? "default"}:${props.archived}:${JSON.stringify(props.defaultProjectRoots)}`;
   const disclosure = useProjectDisclosure(dragScope, projectGroups, props);
-  const visibleRecent = disclosure.expanded ? recent.filter(thread => !disclosure.open.get(primaryKey(thread.cwd, projects.byFolder))) : recent;
+  const visibleRecent = disclosure.expanded ? recent.filter(thread => !disclosure.open.get(primaryKey(thread.cwd, projects.index, thread.projectId))) : recent;
   const drag = useHistoryDrag(dragItems, canReorder, order.move, "data-history-thread", dragScope);
   function moveProject(source: string, target: string, after: boolean) {
     if (!canReorder) return;
-    projects.move(source, target, after, projectGroups.map(group => projectPathKey(group.path)));
+    projects.move(source, target, after, projectGroups.map(group => group.key));
   }
-  const projectDrag = useHistoryDrag(projectGroups.map(group => ({ id: projectPathKey(group.path), group: isPinnedProject(group.path) ? "pinned-projects" : "projects" })), canReorder, moveProject, "data-history-project", dragScope);
+  const projectDrag = useHistoryDrag(projectGroups.map(group => ({ id: group.key, group: isPinnedProject(group.key) ? "pinned-projects" : "projects" })), canReorder, moveProject, "data-history-project", dragScope);
   const [projectMenu, setProjectMenu] = useState<ProjectSelection | null>(null);
-  const menuKey = projectMenu ? projectPathKey(projectMenu.path) : "";
+  const menuKey = projectMenu ? projectMenu.key : "";
   if (projectMenu && (projectMenu.scope !== dragScope || !disclosure.open.has(menuKey))) setProjectMenu(null);
   const closeProjectMenu = useCallback(() => setProjectMenu(null), []);
   const [copyFeedback, setCopyFeedback] = useState<{ threadId: string; label: string } | null>(null);
@@ -244,7 +244,7 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
     }
   }
 
-  function openProjectMenu(event: MouseEvent<HTMLElement>, group: { path: string; label: string }, fromButton = false) {
+  function openProjectMenu(event: MouseEvent<HTMLElement>, group: { key: string; path: string; label: string }, fromButton = false) {
     event.preventDefault();
     event.stopPropagation();
     setMenu(null);
@@ -252,7 +252,7 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
     if (fromButton && projectMenu?.anchor === anchor) return closeProjectMenu();
     const rect = anchor.getBoundingClientRect();
     const atPointer = !fromButton && (event.clientX !== 0 || event.clientY !== 0);
-    setProjectMenu({ path: group.path, label: group.label, scope: dragScope, anchor,
+    setProjectMenu({ key: group.key, path: group.path, label: group.label, scope: dragScope, anchor,
       x: atPointer ? event.clientX : fromButton ? rect.left : rect.right - 64,
       y: atPointer ? event.clientY : rect.bottom + 2 });
   }
@@ -338,7 +338,7 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
         />
         {props.search && props.onSearchOpen && <HistorySearch key={String(props.archived)} api={props.search} onOpen={props.onSearchOpen}
           disabled={switching || props.disabled} archived={props.archived} hidden={projects.removed} />}
-        {(props.archived || !projectGroups.length) && <CompactIconButton label="添加项目" icon={<FolderPlus aria-hidden="true" />} disabled={projects.choosing} onClick={() => void projects.add()} />}
+        {(props.archived || !projectGroups.length) && <CompactIconButton label="添加项目" icon={<FolderPlus aria-hidden="true" />} disabled={projects.choosing} onClick={() => void projects.add(props.threads)} />}
       </div>
       <nav className="thread-list" aria-label={props.archived ? "已归档会话" : "本地历史会话"}>
         {order.error && <p className="sidebar-error" role="alert">{order.error}</p>}
@@ -351,9 +351,9 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
           <summary className="history-section-title">置顶<ChevronRight aria-hidden="true" /></summary>
           {renderThreads(pinned)}
         </details>}
-        {projectGroups.length > 0 && <ProjectSection key={dragScope} projects={projects} archived={props.archived} disclosure={disclosure}>
+        {projectGroups.length > 0 && <ProjectSection key={dragScope} projects={projects} threads={props.threads} archived={props.archived} disclosure={disclosure}>
           {disclosure.expanded && projectGroups.map(group => {
-            const key = projectPathKey(group.path);
+            const key = group.key;
             const open = disclosure.open.get(key);
             const menuOpen = key === menuKey;
             return <details key={key} className="history-project project" aria-label={group.label} data-history-project={key}
@@ -374,16 +374,16 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
                 onKeyDown={event => {
                   if (event.target !== event.currentTarget || !canReorder || !event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
                   event.preventDefault();
-                  const peers = projectGroups.filter(item => isPinnedProject(item.path) === isPinnedProject(group.path));
+                  const peers = projectGroups.filter(item => isPinnedProject(item.key) === isPinnedProject(group.key));
                   const target = peers[peers.indexOf(group) + (event.key === "ArrowUp" ? -1 : 1)];
-                  if (target) moveProject(group.path, target.path, event.key === "ArrowDown");
+                  if (target) moveProject(group.key, target.key, event.key === "ArrowDown");
                 }}
               >
                 <Folder className="history-folder-closed" aria-hidden="true" />
                 <FolderOpen className="history-folder-open" aria-hidden="true" />
                 <span className="history-project-name">{group.label}</span>
                 {projectDrag.target?.id === key && <span aria-hidden="true" className={`project-drop-marker ${projectDrag.target.after ? "after" : "before"}`} />}
-                {isPinnedProject(group.path) && <Pin className="project-pin" aria-label="已置顶项目" />}
+                {isPinnedProject(group.key) && <Pin className="project-pin" aria-label="已置顶项目" />}
                 <span className="project-actions" onPointerDown={event => event.stopPropagation()}
                   onClick={event => { event.stopPropagation(); event.preventDefault(); }}>
                   <CompactIconButton label={`${group.label} 的更多操作`} title="更多操作" icon={<Ellipsis />}
@@ -391,7 +391,7 @@ export const ThreadHistoryList = memo(function ThreadHistoryList(props: Props) {
                     onClick={event => openProjectMenu(event, group, true)} />
                   {props.onNewProjectChat && <CompactIconButton label={`在 ${group.label} 中新建对话`} title="新建对话"
                     icon={<SquarePen />} {...threadButtonState(switching, props.disabled)}
-                    onClick={() => props.onNewProjectChat?.(group.path)} />}
+                    onClick={() => props.onNewProjectChat?.(group.path, group.key)} />}
                 </span>
               </summary>
               {open && (group.threads.length ? renderThreads(group.threads) : <p className="sidebar-empty">暂无会话</p>)}

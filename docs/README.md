@@ -56,7 +56,7 @@ Archify Atlas 3D 基于 [`2c0252f` 的前端源码](https://github.com/xxxxxxxxx
 | 插件与技能刷新、`/mcp` 只读列表与管理页连接查询 | [SVG](diagrams/extension-refresh.svg) | [Archify JSON](diagrams/extension-refresh.architecture.json) | [智能体命令与扩展能力](status/agent-capabilities-status.md#管理页刷新) |
 | 侧聊按目录分组、权限继承、命令与插件范围 | [SVG](diagrams/side-chat-composer.svg) | [Archify JSON](diagrams/side-chat-composer.architecture.json) | [侧聊输入与命令](status/side-chat-status.md#输入与命令) |
 | 首次发送的即时显示、权限核对与草稿恢复 | [SVG](diagrams/first-send.svg) | [Archify JSON](diagrams/first-send.architecture.json) | [输入确认与历史编辑](status/timeline-status.md#输入确认与历史编辑) |
-| 项目来源、工作区写入范围、侧聊权限、文件搜索和归档 | [SVG](diagrams/sidebar-projects.svg) | [Archify JSON](diagrams/sidebar-projects.architecture.json) | [侧栏收录与排序](status/workspace-thread-status.md#侧栏收录与排序) |
+| 共享目录的项目归属、工作区写入、侧聊、文件搜索和归档 | [SVG](diagrams/sidebar-projects.svg) | [Archify JSON](diagrams/sidebar-projects.architecture.json) | [侧栏收录与排序](status/workspace-thread-status.md#侧栏收录与排序) |
 | 本地阅读、用量与权限、原文定位和按需恢复会话 | [SVG](diagrams/conversation-history.svg) | [Archify JSON](diagrams/conversation-history.architecture.json) | [历史读取与定位](status/timeline-status.md#历史读取与定位) · [目录与历史](status/workspace-thread-status.md#目录与历史) · [权限回显](status/approvals-status.md) |
 | 会话红点、应用内待办、后台通知和返回原窗口 | [SVG](diagrams/task-return.svg) | [Archify JSON](diagrams/task-return.architecture.json) | [后台任务提醒](status/ui-shell-status.md#后台任务提醒) |
 
