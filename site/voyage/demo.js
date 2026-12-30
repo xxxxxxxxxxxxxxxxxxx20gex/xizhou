@@ -1,7 +1,7 @@
 const main = one("#example"),
   stage = one(".stage"),
   work = one(".work"),
-  modal = one("dialog"),
+  modal = one("#viewer"),
   media = one("#media");
 const query = one(".ask p"),
   answer = one(".answer p"),
@@ -390,10 +390,30 @@ all("[data-movie]").forEach((b) => (b.onclick = () => show("film")));
 one(".shot").onclick = () => show("shot");
 one(".providers").onclick = () => show("models");
 one("#open").onclick = () => show("expand");
-one("dialog button").onclick = () => modal.close();
-modal.onclick = (e) => {
-  if (e.target === modal) modal.close();
+one("button", modal).onclick = () => modal.close();
+const group = one("#qq-group");
+const copyNumber = one(".group-number button", group);
+one('[aria-controls="qq-group"]').onclick = () => {
+  copyNumber.textContent = "复制群号";
+  group.showModal();
 };
+one(".group-heading button", group).onclick = () => group.close();
+copyNumber.onclick = async () => {
+  const number = one(".group-number b", group);
+  try {
+    await navigator.clipboard.writeText(number.textContent);
+    copyNumber.textContent = "已复制";
+  } catch {
+    if (!group.open) return;
+    document.getSelection().selectAllChildren(number);
+    copyNumber.textContent = "请手动复制";
+  }
+};
+for (const dialog of [modal, group]) {
+  dialog.onclick = (e) => {
+    if (e.target === dialog) dialog.close();
+  };
+}
 modal.onclose = () => {
   playAttempt++;
   const movie = one("video", media);

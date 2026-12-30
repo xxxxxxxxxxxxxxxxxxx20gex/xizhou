@@ -416,6 +416,105 @@ dialog::backdrop {
 #media .panel-title button {
   display: none;
 }
+#qq-group {
+  width: min(334px, 92vw);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--text);
+  box-shadow: 0 24px 80px #06132440;
+}
+#qq-group::backdrop {
+  background: rgb(7 20 36 / 46%);
+  backdrop-filter: blur(5px);
+}
+.group-card {
+  padding: 16px 24px 24px;
+}
+.group-heading,
+.group-number {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.group-heading h3 {
+  font-size: 19px;
+  font-weight: 650;
+}
+.group-heading button {
+  width: 44px;
+  height: 44px;
+  margin: 0 -12px 0 auto;
+  color: var(--dim);
+  border-radius: 50%;
+}
+.group-heading button:hover {
+  background: var(--canvas);
+}
+.group-qr {
+  display: block;
+  width: min(100%, 246px);
+  height: auto;
+  margin: 12px auto 6px;
+  border-radius: 14px;
+}
+.group-number {
+  justify-content: center;
+  gap: 16px;
+  color: var(--sub);
+  font-size: 14px;
+}
+.group-number b {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--text);
+  user-select: all;
+}
+.group-number button {
+  min-height: 44px;
+  min-width: 5em;
+  color: var(--cool);
+}
+.group-number button:hover {
+  text-decoration: underline;
+}
+.group-card > a {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 10px;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--paper);
+  font-weight: 600;
+}
+.group-card > a:hover {
+  background: var(--cool);
+}
+#qq-group :focus-visible {
+  outline-width: 2px;
+  outline-offset: 1px;
+}
+@media (max-height: 474px) and (min-width: 510px) {
+  #qq-group {
+    width: min(510px, 94vw);
+  }
+  .group-card {
+    display: grid;
+    grid-template-columns: 205px 1fr;
+    column-gap: 20px;
+    align-items: center;
+    padding: 20px;
+  }
+  .group-qr {
+    grid-area: 1 / 1 / 4 / 2;
+    margin: 0;
+  }
+  .group-card > a {
+    margin: 0;
+  }
+}
 body:has(dialog[open]) {
   overflow: hidden;
 }

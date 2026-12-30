@@ -461,16 +461,29 @@ footer {
 footer .wrap {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
+  gap: clamp(20px, 3vw, 44px);
 }
-footer .wrap .logo {
-  margin-right: 0;
-}
-footer .wrap > span {
+.contact {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 2.2vw, 36px);
+  font-size: 15px;
   color: var(--sub);
 }
-footer a:last-child {
+.contact button {
+  -webkit-tap-highlight-color: transparent;
+}
+.contact button:active {
+  color: var(--hot);
+}
+.contact a svg {
+  width: 0.95em;
+  height: 0.95em;
+}
+.contact > *, footer .cta {
+  min-height: 44px;
+}
+footer .cta {
   font-weight: 640;
 }
 @media (min-width: 1900px) {
@@ -609,9 +622,14 @@ footer a:last-child {
     gap: 14px 4px;
     font-size: 14px;
   }
-  footer .wrap > span {
+  footer {
+    padding-block: 25px;
+  }
+  .contact {
     grid-row: 2;
-    grid-column: 1/-1;
+    grid-column: 1 / -1;
+    gap: 24px;
+    font-size: 14px;
   }
   footer .logo {
     font-size: 20px;
@@ -641,6 +659,9 @@ footer a:last-child {
 @media (max-width: 365px) {
   :root {
     --width: 90%;
+  }
+  footer .logo span {
+    display: none;
   }
   .theme {
     margin-left: -0.65em;

@@ -61,7 +61,7 @@ test("Release and site publishing share the GitHub updater repository", () => {
   assert.throws(() => releaseRepository(config), /GitHub updater endpoint/);
 });
 
-test("The tour ignores interrupted playback but offers a fallback for an unavailable video", async (t) => {
+function openDownloadPage(t, clipboard) {
   const window = new Window();
   t.after(() => window.close());
   const { document } = window;
@@ -69,7 +69,8 @@ test("The tour ignores interrupted playback but offers a fallback for an unavail
   document.write(template.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<link [^>]*>/g, ""));
   const scripts = [...template.matchAll(/<script src="\.\/{{bundle}}\/([\w.-]+)"/g)];
   runInNewContext(scripts.map(([, name]) => readFileSync(join(root, "site/voyage", name), "utf8")).join("\n"), {
-    document, matchMedia: window.matchMedia.bind(window), IntersectionObserver: window.IntersectionObserver,
+    document, navigator: { clipboard },
+    matchMedia: window.matchMedia.bind(window), IntersectionObserver: window.IntersectionObserver,
     addEventListener: window.addEventListener.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window), setTimeout: window.setTimeout.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window), performance,
@@ -79,10 +80,42 @@ test("The tour ignores interrupted playback but offers a fallback for an unavail
       return option;
     },
   });
+  return document;
+}
+
+test("The QQ dialog copies only the visible group number and keeps it selectable on denial", async t => {
+  let copied;
+  const clipboard = { writeText: async text => { copied = text; } };
+  const document = openDownloadPage(t, clipboard);
+  const trigger = document.querySelector('footer [aria-controls="qq-group"]');
+  const group = document.querySelector("#qq-group");
+  const copy = group.querySelector(".group-number button");
+  assert(!group.open);
+  trigger.click();
+  assert(group.open && !document.querySelector("#viewer").open);
+  assert.equal(group.querySelector("a").href, "https://qm.qq.com/q/enxukcB3Ta");
+  assert.match(group.querySelector(".group-qr").src, /^data:image\/webp;base64,/);
+  await copy.onclick();
+  assert.equal(copied, "760083670");
+  assert.equal(copy.textContent, "已复制");
+  group.querySelector(".group-heading button").click();
+  assert(!group.open);
+  trigger.click();
+  assert.equal(copy.textContent, "复制群号");
+  clipboard.writeText = async () => { throw new DOMException("denied", "NotAllowedError"); };
+  await copy.onclick();
+  assert.equal(document.getSelection().toString(), copied);
+  assert.equal(copy.textContent, "请手动复制");
+  group.click();
+  assert(!group.open);
+});
+
+test("The tour ignores interrupted playback but offers a fallback for an unavailable video", async (t) => {
+  const document = openDownloadPage(t);
   const video = document.querySelector("#media video");
   const fallback = document.querySelector("#media a");
   const replay = document.querySelector("[data-movie]");
-  const close = document.querySelector("dialog button");
+  const close = document.querySelector("#viewer button");
   const pending = Promise.withResolvers();
   video.play = () => pending.promise;
   replay.click();

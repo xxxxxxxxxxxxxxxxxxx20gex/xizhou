@@ -194,11 +194,37 @@
 </main>
 <footer><div class="wrap">
   <a class="logo" href="#top"><img src="./{{tag}}/icon.svg" alt="" width="36" height="36">栖舟<span>xizhou</span></a>
-  <span>内置原版 Codex，使用你自己的 API 密钥。</span>
+  <nav class="contact" aria-label="交流与反馈">
+    <button aria-haspopup="dialog" aria-controls="qq-group">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M4 16.3c-1.2-1.4-1.9-3-1.9-4.9 0-4.6 4.3-8.2 9.9-8.2s9.9 3.6 9.9 8.2-4.3 8.2-9.9 8.2a12 12 0 0 1-4.2-.7l-5 1.8Z"/>
+        <path d="M7.6 11.5h.2m4.1 0h.2m4.1 0h.2" stroke-width="2.4"/>
+      </svg>QQ 交流群
+    </button>
+    <a href="{{repo}}/issues" target="_blank" rel="noopener">反馈问题<svg aria-hidden="true"><use href="#ext"/></svg></a>
+  </nav>
   <a class="cta" href="{{download}}" download>下载 Windows 版<svg><use href="#save"/></svg></a>
 </div></footer>
-<dialog aria-label="客户端演示"><div class="dialog-head"><span></span><button aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+<dialog id="viewer" aria-label="客户端演示"><div class="dialog-head"><span></span><button aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
 <div id="media"><video aria-label="草图与侧聊演示" playsinline controls preload="none" src="./{{tag}}/tour.mp4" hidden></video><a hidden href="./{{tag}}/tour.mp4" download>下载演示视频</a><img hidden alt="客户端截图"></div></dialog>
+<dialog id="qq-group" aria-labelledby="group-title">
+  <div class="group-card">
+    <div class="group-heading">
+      <img src="./{{tag}}/icon.svg" width="28" height="28" alt="">
+      <h3 id="group-title">栖舟交流群</h3>
+      <button aria-label="关闭" autofocus><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+    </div>
+    <img class="group-qr" width="246" height="246" alt="用 QQ 扫码加入栖舟交流群"
+      src="data:image/webp;base64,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">
+    <div class="group-number">
+      <span>群号 <b>760083670</b></span>
+      <button aria-live="polite">复制群号</button>
+    </div>
+    <a href="https://qm.qq.com/q/enxukcB3Ta" target="_blank" rel="noopener noreferrer">
+      打开 QQ 加群<svg aria-hidden="true"><use href="#ext"/></svg>
+    </a>
+  </div>
+</dialog>
 <template data-output="0" data-href="./{{bundle}}/replay.html"></template>
 <template data-output="1" data-href="./{{bundle}}/tracks.csv"></template>
 <template data-output="2" data-href="./{{bundle}}/report.xlsx"></template>
