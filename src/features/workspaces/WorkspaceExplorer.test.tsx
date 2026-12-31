@@ -65,6 +65,23 @@ describe("WorkspaceExplorer", () => {
     expect(readFile).not.toHaveBeenCalled();
   });
 
+  it("restores the file panel without replaying a closed link when returning from the goal editor", async () => {
+    const props = {
+      rootPath: "C:/work", maximized: false, onToggleMaximize: vi.fn(), onClose: vi.fn(),
+      readDirectory: async () => [], watchPath: async () => () => {}, readFile: async () => btoa("first"),
+      initialFile: { path: "C:/work/notes.txt", anchor: "L1" },
+    };
+    const view = render(<WorkspaceExplorer {...props} />);
+    fireEvent.click(await screen.findByLabelText("关闭 notes.txt"));
+    view.rerender(<WorkspaceExplorer {...props} visible={false} />);
+    expect(screen.queryByRole("region", { name: "项目文件浏览器" })).toBeNull();
+    view.rerender(<WorkspaceExplorer {...props} visible />);
+    expect(screen.getByRole("region", { name: "项目文件浏览器" })).toBeTruthy();
+    expect(screen.queryByRole("tab")).toBeNull();
+    view.rerender(<WorkspaceExplorer {...props} initialFile={{ ...props.initialFile }} />);
+    expect(await screen.findByRole("tab", { name: "notes.txt" })).toBeTruthy();
+  });
+
   it("follows a line, a Markdown heading and an unavailable anchor in the same file", async () => {
     const path = "C:/work/guide.md";
     const props = {

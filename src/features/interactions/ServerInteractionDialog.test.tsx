@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ServerInteractionDialog } from "./ServerInteractionDialog";
 import { ServerInteractionStore } from "./serverInteractionStore";
@@ -101,6 +101,7 @@ describe("ServerInteractionDialog", () => {
     render(<ServerInteractionDialog store={store} />);
 
     fireEvent.click(screen.getByRole("button", { name: /当前项目/ }));
+    fireEvent.click(screen.getByRole("button", { name: "继续" }));
     fireEvent.change(screen.getByPlaceholderText("输入内容（界面将隐藏）"), {
       target: { value: "secret-value" },
     });
@@ -112,6 +113,90 @@ describe("ServerInteractionDialog", () => {
         token: { answers: ["secret-value"] },
       },
     });
+  });
+
+  it("pages questions, preserves raw labels and submits only a complete set after explicit confirmation", async () => {
+    const store = new ServerInteractionStore();
+    const questions = ["天数", "目的地", "交通"].map((header, i) => ({
+      id: "q" + i, header, question: "选择" + header, isOther: true, isSecret: false,
+      options: [{ label: header + " A (Recommended)", description: "优先考虑" }, { label: header + " B", description: "" }],
+    }));
+    const result = store.request("input", { kind: "userInput", params: {
+      threadId: "a", turnId: "t", itemId: "item", questions, isBlocking: true, autoResolutionMs: null,
+    } });
+    render(<ServerInteractionDialog store={store} />);
+    expect(screen.queryByText("选择目的地")).toBeNull();
+    expect(screen.getByText("推荐")).toBeTruthy();
+    expect(screen.queryByText(/Recommended/)).toBeNull();
+    const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "继续" }).disabled).toBe(true);
+    click("上一题");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "2" });
+    expect(screen.getByText("交通 B").closest("button")?.getAttribute("aria-pressed")).toBe("true");
+    click("继续");
+    expect(screen.getByText("天数")).toBeTruthy();
+    fireEvent.click(screen.getByText("天数 A"));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowRight" });
+    const field = screen.getByRole<HTMLInputElement>("textbox");
+    fireEvent.change(field, { target: { value: " 济南 " } });
+    fireEvent.keyDown(field, { key: "ArrowLeft" });
+    expect(screen.getByText("目的地")).toBeTruthy();
+    click("稍后回答");
+    expect(store.getSnapshot()).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByText(/继续回答/));
+    expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe(" 济南 ");
+    click("下一题");
+    expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe("");
+    click("提交回答");
+    await expect(result).resolves.toEqual({ answers: {
+      q0: { answers: ["天数 A (Recommended)"] }, q1: { answers: ["济南"] }, q2: { answers: ["交通 B"] },
+    } });
+  });
+
+  it("lets a later side approval through while the main question stays postponed with its draft", async () => {
+    const store = new ServerInteractionStore();
+    const result = store.request("plan", { kind: "userInput", params: {
+      threadId: "main", turnId: "t", itemId: "q", isBlocking: true, autoResolutionMs: null,
+      questions: [{ id: "q", header: "行程", question: "哪里出发？", isOther: false, isSecret: false, options: null }],
+    } });
+    render(<ServerInteractionDialog store={store} activeThreadId="main" isMainThread={id => id === "main"}
+      sideChatSource={id => id === "side" ? "侧聊 · 住宿" : undefined} />);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "青岛" } });
+    fireEvent.click(screen.getByLabelText("稍后回答"));
+    let approval!: ReturnType<typeof store.request>;
+    act(() => {
+      approval = store.request("edit", { kind: "fileChangeApproval", params: {
+        threadId: "side", turnId: "s", itemId: "file", startedAtMs: 1, grantRoot: "C:/work",
+      } });
+    });
+    expect(screen.getByText("侧聊 · 住宿")).toBeTruthy();
+    fireEvent.click(screen.getByText("仅本次允许"));
+    await expect(approval).resolves.toEqual({ decision: "accept" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByText("继续回答"));
+    expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe("青岛");
+    fireEvent.click(screen.getByText("提交回答"));
+    await expect(result).resolves.toEqual({ answers: { q: { answers: ["青岛"] } } });
+  });
+
+  it("accepts free text when there are no options and retains an oversized answer for correction", async () => {
+    const store = new ServerInteractionStore();
+    const result = store.request(17, { kind: "userInput", params: {
+      threadId: "a", turnId: "t", itemId: "item", isBlocking: true, autoResolutionMs: null,
+      questions: [{ id: "a", header: "行程", question: "有什么要求？", isOther: false, isSecret: false, options: [] }],
+    } });
+    render(<ServerInteractionDialog store={store} />);
+    expect(screen.queryByRole("navigation")).toBeNull();
+    const field = screen.getByRole<HTMLInputElement>("textbox");
+    fireEvent.change(field, { target: { value: "行程".repeat(1500) } });
+    fireEvent.click(screen.getByText("提交回答"));
+    expect(screen.getByRole("alert").textContent).toContain("UTF-8");
+    expect(field.value).toHaveLength(3000);
+    expect(store.getSnapshot()).toHaveLength(1);
+    fireEvent.change(field, { target: { value: "少转车" } });
+    fireEvent.click(screen.getByText("提交回答"));
+    await expect(result).resolves.toEqual({ answers: { a: { answers: ["少转车"] } } });
   });
 
   it("returns arrays for typed MCP multi-select fields", async () => {

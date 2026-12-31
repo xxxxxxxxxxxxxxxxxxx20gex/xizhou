@@ -94,11 +94,11 @@ export function useComposerSubmission({ session, composer, setUiError, setSlashM
 
   async function clearActiveGoal() {
     try {
-      if (await session.clearThreadGoal()) {
+      if (await session.clearThreadGoal() && session.currentThreadId() === threadId) {
         setCommandNotice("目标已清除。");
       }
     } catch (error) {
-      setUiError(errorMessage(error));
+      if (session.currentThreadId() === threadId) setUiError(errorMessage(error));
     }
   }
 

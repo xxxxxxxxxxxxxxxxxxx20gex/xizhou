@@ -6,7 +6,7 @@ import { DEFAULT_SIDEBAR_WIDTH } from "./panelLayout";
 import { useResizablePanels } from "./useResizablePanels";
 
 describe("useResizablePanels", () => {
-  it("keeps user sizing separate for chat, files and the home view", () => {
+  it("keeps user sizing separate for chat, goals, files and the home view", () => {
     const { result } = renderHook(useResizablePanels);
     act(() => result.current.setInspectorView("chat"));
     const handle = document.createElement("div");
@@ -20,6 +20,8 @@ describe("useResizablePanels", () => {
     expect(result.current.inspectorWidth).toBe(496);
     act(() => result.current.setInspectorView("files"));
     expect(result.current.inspectorWidth).toBe(400);
+    act(() => result.current.setInspectorView("goal"));
+    expect(result.current.inspectorWidth).toBe(480);
     act(() => result.current.setInspectorView("home"));
     expect(result.current.inspectorWidth).toBe(288);
     act(() => result.current.setInspectorView("chat"));

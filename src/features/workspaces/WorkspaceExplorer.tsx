@@ -228,7 +228,7 @@ function ProjectFiles({
     setTreeWidth(Math.max(184, Math.min(maximum, value)));
   }
 
-  return <div ref={layer} className="workspace-explorer-layer" role="region" aria-label="项目文件浏览器">
+  return <div ref={layer} className="workspace-explorer-layer" hidden={!visible} role="region" aria-label="项目文件浏览器">
     <header className="explorer-header">
       {maximized && onReturnToConversation &&
         <button className="explorer-return" onClick={onReturnToConversation} aria-label="返回对话" title={conversationTitle}>

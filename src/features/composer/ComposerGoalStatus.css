@@ -1,12 +1,75 @@
-.goal-summary { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0; border: 0; border-radius: var(--radius-control); padding: 4px; text-align: left; background: transparent; cursor: pointer; }
-.goal-summary:hover { background: var(--surface-input); }
-.goal-editor { width: min(430px, 90vw); margin: auto; padding: 22px; color: var(--text-primary); background: var(--surface-panel); border: 1px solid var(--border-subtle); border-radius: var(--radius-dialog); box-shadow: var(--shadow-popover); font-size: var(--text-ui); }
-.goal-editor::backdrop { background: rgb(0 0 0 / 25%); }
-.goal-editor header, .goal-editor footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.goal-editor label { display: grid; gap: var(--space-2); margin: var(--space-4) 0; }
-.goal-editor input, .goal-editor textarea { padding: 10px; color: inherit; background: var(--surface-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-control); resize: vertical; line-height: 1.5; }
-.goal-editor p, .goal-editor small { color: var(--text-secondary); font-size: var(--text-meta); line-height: 1.6; }
-.goal-editor [role="alert"] { color: var(--accent-danger); }
-.goal-editor footer { justify-content: flex-end; margin-top: var(--space-4); }
-.goal-editor footer button { padding: 6px 16px; min-height: 32px; }
-.goal-editor button:disabled { opacity: .55; }
+.composer-goal-status {
+  container: goal-strip / inline-size;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 var(--space-3) -10px;
+  padding: var(--space-1) var(--space-2) 14px;
+  border: 1px solid var(--border-default);
+  border-bottom: 0;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: color-mix(in srgb, var(--surface-raised) 76%, var(--surface-panel));
+  color: var(--text-secondary);
+  font-size: var(--text-ui);
+}
+
+.goal-summary {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-1);
+  height: var(--control-height-compact);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.goal-summary svg { width: 15px; height: 15px; flex: none; color: var(--text-secondary); stroke-width: 1.75; }
+.goal-summary span { font-weight: 500; }
+.goal-summary strong { overflow: hidden; color: var(--text-secondary); font-weight: 400; text-overflow: ellipsis; }
+.goal-summary:hover strong { color: var(--text-primary); }
+.composer-goal-status time {
+  flex: none;
+  margin: 0 var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.composer-goal-status .compact-icon-button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--surface-composer);
+  color: var(--text-primary);
+}
+.composer-goal-status .goal-clear:is(:hover, :focus-visible) { color: var(--accent-danger); }
+.goal-confirm {
+  position: absolute;
+  inset: 0 0 10px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-3) var(--space-2);
+  background: inherit;
+  border-radius: inherit;
+}
+.goal-confirm span { flex: 1; color: var(--text-primary); }
+.goal-confirm button { height: var(--control-height-compact); padding-inline: var(--space-2); }
+.goal-confirm-clear {
+  color: var(--text-on-danger);
+  background: var(--accent-danger);
+  border-radius: var(--radius-control);
+  border: 0;
+  cursor: pointer;
+}
+@container goal-strip (width < 320px) {
+  .composer-goal-status time { display: none; }
+}
+@container goal-strip (width < 222px) {
+  .goal-summary strong { display: none; }
+}

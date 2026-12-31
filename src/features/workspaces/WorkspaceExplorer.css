@@ -1,4 +1,4 @@
-.workspace-explorer-layer {
+.workspace-explorer-layer:not([hidden]) {
   position: relative;
   display: flex;
   flex-direction: column;
