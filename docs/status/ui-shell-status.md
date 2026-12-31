@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、插件、已固定模块和历史列表，中间展示主对话或所选功能页。右栏默认收起，可查看项目文件、打开侧聊或从目标栏进入[目标编辑](agent-capabilities-status.md#目标控制)。[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](side-chat-status.md)。
-- 最近变更：[目标编辑](../../src/features/app/useGoalInspector.ts)复用右栏拖宽、放大和收起操作。关闭编辑时恢复原先的文件、侧聊或功能首页及开合状态。
+- 最近变更：[目标编辑](../../src/features/app/useGoalInspector.ts)复用右栏拖宽、放大和收起操作。关闭编辑时恢复原先的文件、侧聊或功能首页及开合状态。文件栏隐藏期间暂停目录监听，返回时保留当前标签，只有再次点击对话链接才重新定位。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`SidebarFooter`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-31
 
