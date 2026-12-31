@@ -347,7 +347,7 @@ function InteractionContent({ interaction, store, sideChatSource }: Props & { in
 export function ServerInteractionDialog({ store, activeThreadId, isMainThread, sideChatSource, visible, onOpen }: Props) {
   const all = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const interactions = all.filter(({ params }) => !isMainThread?.(params.threadId) || params.threadId === activeThreadId);
-  const interaction = interactions[0];
+  const interaction = interactions.find(entry => !store.isPostponed(entry)) ?? interactions[0];
   if (!interaction) {
     const waiting = visible ? all.filter(row => visible(row.params.threadId)) : all;
     const pending = waiting[0];

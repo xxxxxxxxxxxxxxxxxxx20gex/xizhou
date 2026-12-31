@@ -41,6 +41,7 @@ export function declineResult(interaction: ServerInteractionPayload): JsonValue 
 export class ServerInteractionStore {
   private sequence = 0;
   private entries: ServerInteraction[] = [];
+  private postponed = new WeakSet<ServerInteraction>();
   private listeners = new Set<() => void>();
   private resolvers = new Map<JsonRpcId, (result: ReverseRequestResult) => void>();
 
@@ -97,9 +98,22 @@ export class ServerInteractionStore {
     if (interaction) this.resolve(interaction.requestId, result);
   };
 
+  isPostponed(entry: ServerInteraction) {
+    return this.postponed.has(entry);
+  }
+
+  postpone(entry: Extract<ServerInteraction, { kind: "userInput" }>) {
+    if (!this.entries.includes(entry)) return;
+    this.postponed.add(entry);
+    this.entries = [...this.entries.filter(item => item !== entry), entry];
+    this.emitChange();
+  }
+
   focus(threadId: string, requestId: JsonRpcId) {
     const entry = this.entries.find(item => item.requestId === requestId && item.params.threadId === threadId);
-    if (!entry || entry === this.entries[0]) return;
+    if (!entry) return;
+    const resumed = this.postponed.delete(entry);
+    if (!resumed && entry === this.entries[0]) return;
     this.entries = [entry, ...this.entries.filter(item => item !== entry)];
     this.emitChange();
   }

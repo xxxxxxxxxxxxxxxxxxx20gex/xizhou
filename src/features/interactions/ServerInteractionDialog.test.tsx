@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ServerInteractionDialog } from "./ServerInteractionDialog";
 import { ServerInteractionStore } from "./serverInteractionStore";
@@ -152,6 +152,32 @@ describe("ServerInteractionDialog", () => {
     await expect(result).resolves.toEqual({ answers: {
       q0: { answers: ["天数 A (Recommended)"] }, q1: { answers: ["济南"] }, q2: { answers: ["交通 B"] },
     } });
+  });
+
+  it("lets a later side approval through while the main question stays postponed with its draft", async () => {
+    const store = new ServerInteractionStore();
+    const result = store.request("plan", { kind: "userInput", params: {
+      threadId: "main", turnId: "t", itemId: "q", isBlocking: true, autoResolutionMs: null,
+      questions: [{ id: "q", header: "行程", question: "哪里出发？", isOther: false, isSecret: false, options: null }],
+    } });
+    render(<ServerInteractionDialog store={store} activeThreadId="main" isMainThread={id => id === "main"}
+      sideChatSource={id => id === "side" ? "侧聊 · 住宿" : undefined} />);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "青岛" } });
+    fireEvent.click(screen.getByLabelText("稍后回答"));
+    let approval!: ReturnType<typeof store.request>;
+    act(() => {
+      approval = store.request("edit", { kind: "fileChangeApproval", params: {
+        threadId: "side", turnId: "s", itemId: "file", startedAtMs: 1, grantRoot: "C:/work",
+      } });
+    });
+    expect(screen.getByText("侧聊 · 住宿")).toBeTruthy();
+    fireEvent.click(screen.getByText("仅本次允许"));
+    await expect(approval).resolves.toEqual({ decision: "accept" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByText("继续回答"));
+    expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe("青岛");
+    fireEvent.click(screen.getByText("提交回答"));
+    await expect(result).resolves.toEqual({ answers: { q: { answers: ["青岛"] } } });
   });
 
   it("accepts free text when there are no options and retains an oversized answer for correction", async () => {

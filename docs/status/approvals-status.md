@@ -2,7 +2,7 @@
 
 - 模块职责：接收 app-server 反向请求并让用户批准或拒绝 Shell、文件和权限操作。
 - 当前状态：常规对话的三类审批、工具结构化问答与 MCP elicitation 共用反向请求队列。新启动的 UI 默认使用「完全访问」。`request_user_input_async` 随 AgentMessage 抵达，由[时间线问答卡片](timeline-status.md#输入确认与历史编辑)处理。
-- 最近变更：`item/tool/requestUserInput` 使用[单题面板](../../src/features/interactions/UserInputDialog.tsx)，按请求在内存中保存题号和草稿。收起不提交。全部答完后按问题 ID 一次回传，推荐标记只改变显示。取消仍返回空的 `answers`。见[问答验证](../verification/conversation.md#消息发送与输入框)。
+- 最近变更：`item/tool/requestUserInput` 使用[单题面板](../../src/features/interactions/UserInputDialog.tsx)，按请求在内存中保存题号和草稿。收起后不提交，优先展示其他待处理请求，包括新到的侧聊审批。点击「继续回答」或从对应通知返回时恢复原题。全部答完后按问题 ID 一次回传，推荐标记只改变显示。取消仍返回空的 `answers`。见[问答验证](../verification/conversation.md#消息发送与输入框)。
 - [侧聊](side-chat-status.md#权限与审批)跟随所属主对话的权限和审批设置。即使切到其他主会话，[审批弹窗](../../src/features/interactions/ServerInteractionDialog.tsx)仍显示侧聊请求。有首问文本时显示摘要，否则显示「侧边聊天」。「本侧聊允许」只针对发起请求的临时线程。线程关闭时清除该线程的待处理请求。
 - 当前会话和侧聊都没有待处理请求时，后台主会话的请求显示为「其他会话待处理」。通过[系统通知](ui-shell-status.md#后台任务提醒)返回时，按会话与请求定位，未提交的问答或 MCP 表单按请求对象在内存中隔离。提交、拒绝只响应当前展示的请求，已关闭或被替换的请求不可操作。
 - [临时插件对话](app-server-client-status.md#连接和消息归属)要求只读、禁网和 `never` 回执，匹配该线程的审批及结构化交互直接拒绝，不进入主队列。插件工具调用由宿主单独路由。

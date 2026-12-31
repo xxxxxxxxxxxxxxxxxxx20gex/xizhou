@@ -23,7 +23,7 @@ export function UserInputDialog({ interaction, store, count, source }: Props) {
   const [draft, setDraft] = useState<Draft>(() => drafts.get(interaction) ?? {
     index: 0, answers: questions.map(() => ({ value: "", custom: false })),
   });
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsed = store.isPostponed(interaction);
   const [error, setError] = useState("");
   const panel = useRef<HTMLDialogElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -80,12 +80,13 @@ export function UserInputDialog({ interaction, store, count, source }: Props) {
     }
   }
 
-  if (collapsed) return <button type="button" className="interaction-pending" onClick={() => setCollapsed(false)}>
+  if (collapsed) return <button type="button" className="interaction-pending"
+    onClick={() => store.focus(interaction.params.threadId, interaction.requestId)}>
     继续回答{multiple && ` · ${index + 1}/${questions.length}`}
   </button>;
 
   return <dialog className="question-board" ref={panel} data-paged={paged} aria-labelledby="question-title"
-    onCancel={event => { event.preventDefault(); setCollapsed(true); }}
+    onCancel={event => { event.preventDefault(); store.postpone(interaction); }}
     onKeyDown={event => {
       event.stopPropagation();
       if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -116,7 +117,7 @@ export function UserInputDialog({ interaction, store, count, source }: Props) {
         <span aria-live="polite">{index + 1} / {questions.length}</span>
         <CompactIconButton label="下一题" title="下一题 (→)" icon={<ChevronRight aria-hidden="true" />} onClick={() => go(index + 1)} />
       </nav>}
-      <CompactIconButton label="稍后回答" title="稍后回答 (Esc)" icon={<Minus aria-hidden="true" />} onClick={() => setCollapsed(true)} />
+      <CompactIconButton label="稍后回答" title="稍后回答 (Esc)" icon={<Minus aria-hidden="true" />} onClick={() => store.postpone(interaction)} />
     </header>
     <div className="question-page" key={index} ref={page} tabIndex={-1} role="group" aria-labelledby="question-title">
       <h2 id="question-title" aria-live="polite">{question?.question || "暂无问题"}</h2>
